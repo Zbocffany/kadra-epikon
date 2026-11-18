@@ -5,12 +5,11 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
+import { GoalIcon as BallIcon } from '@/components/icons'
 import {
-  BallIcon,
   CalendarIcon,
   CaretRightIcon,
   ChevronDownIcon,
-  GoalIcon,
   PersonIcon,
   PitchIcon,
   ShirtIcon,
@@ -52,10 +51,10 @@ type PublicMatchesListViewProps = {
 }
 
 const TABS: Array<{ key: ActiveTab; label: string; icon: (cls: string) => ReactNode }> = [
-  { key: 'matches', label: 'Mecze', icon: (cls) => <BallIcon className={cls} /> },
+  { key: 'matches', label: 'Mecze', icon: (cls) => <PitchIcon className={cls} /> },
   { key: 'coaches', label: 'Trenerzy', icon: (cls) => <PersonIcon className={cls} /> },
   { key: 'appearances', label: 'Występy', icon: (cls) => <ShirtIcon className={cls} /> },
-  { key: 'goals', label: 'Gole', icon: (cls) => <GoalIcon className={cls} /> },
+  { key: 'goals', label: 'Gole', icon: (cls) => <BallIcon className={cls} /> },
 ]
 
 function matchesWord(count: number): string {
@@ -149,11 +148,11 @@ function ScoreWithFlags({ match }: { match: AdminMatch }) {
   }
 
   const markerClass = 'absolute -top-2.5 z-10 select-none leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
-  const flagClass = 'h-[20px] w-[30px] shadow-[0_1px_3px_rgba(0,0,0,0.5)]'
+  const flagClass = 'h-[22px] w-[33px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)]'
 
   return (
     <span className="inline-flex items-center gap-4">
-      <CountryFlag fifaCode={match.home_team_fifa_code} countryName={match.home_team_name} glossy={false} className={flagClass} />
+      <CountryFlag fifaCode={match.home_team_fifa_code} countryName={match.home_team_name} glossy className={flagClass} />
       <span className="group/score relative">
         {homeShootoutWin && <span className={`${markerClass} -left-3 text-[17px] text-amber-400`}>★</span>}
         {awayShootoutWin && <span className={`${markerClass} -right-3 text-[17px] text-amber-400`}>★</span>}
@@ -171,7 +170,7 @@ function ScoreWithFlags({ match }: { match: AdminMatch }) {
           </span>
         )}
       </span>
-      <CountryFlag fifaCode={match.away_team_fifa_code} countryName={match.away_team_name} glossy={false} className={flagClass} />
+      <CountryFlag fifaCode={match.away_team_fifa_code} countryName={match.away_team_name} glossy className={flagClass} />
     </span>
   )
 }
@@ -240,7 +239,7 @@ function SidebarFilter({ filter }: { filter: LeftFilter }) {
       {isUpcoming
         ? <CalendarIcon className="h-5 w-5 shrink-0 text-[var(--kv-green-bright)]" />
         : <CaretRightIcon className="h-2.5 w-2.5 shrink-0 text-[var(--kv-text-subtle)]" />}
-      <span>{filter.label}</span>
+      <span className="font-bold">{filter.label}</span>
     </>
   )
 
@@ -284,7 +283,7 @@ export default function PublicMatchesListView({
   const hrefFor = (match: AdminMatch) => (buildMatchHref ? buildMatchHref(match) : `${detailBasePath}/${match.id}`)
 
   return (
-    <main className="kadra-v2 -mb-24 min-h-screen px-4 pb-32 pt-8 sm:px-8">
+    <main className="kadra-v2 font-barlow -mb-24 min-h-screen px-4 pb-32 pt-8 sm:px-8">
       <div className={`mx-auto ${maxWidthClass}`}>
         <header className="mb-8 flex flex-wrap items-center justify-between gap-6">
           <div className="flex items-center gap-5">
@@ -325,7 +324,7 @@ export default function PublicMatchesListView({
                     onClick={() => setActiveTab(tab.key)}
                     className={`kv-tab relative inline-flex items-center gap-2 border-b-0 px-5 py-3 text-[17px] font-semibold transition-colors ${index === 0 ? 'rounded-tl-xl' : ''} ${index === visibleTabs.length - 1 ? 'rounded-tr-xl' : ''} ${isActive ? 'kv-tab--active rounded-t-xl' : ''}`}
                   >
-                    {tab.icon(`h-6 w-6 ${tab.key === 'matches' ? '' : isActive ? 'text-[#fff]' : 'text-[var(--kv-icon)]'}`)}
+                    {tab.icon(`h-6 w-6 ${tab.key === 'goals' ? '' : isActive ? 'text-[#fff]' : 'text-[var(--kv-icon)]'}`)}
                     {tab.label}
                     {isActive ? <span aria-hidden className="absolute inset-x-6 bottom-1 h-[3px] rounded-full bg-[var(--kv-green-bright)]" /> : null}
                   </button>
@@ -394,12 +393,12 @@ export default function PublicMatchesListView({
                               <WdlValue wins={stats.wins} draws={stats.draws} losses={stats.losses} className="w-[6.5rem] text-center text-[22px]" />
                               <Divider />
                               <span className="inline-flex w-[7.5rem] items-center gap-2" title="Bramki zdobyte – stracone">
-                                <GoalIcon className="h-7 w-7 text-[var(--kv-icon)]" />
+                                <BallIcon className="h-7 w-7" />
                                 <span className="text-[22px] font-bold tabular-nums">{stats.goalsScored} – {stats.goalsConceded}</span>
                               </span>
                             </span>
                           ) : (
-                            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                            <span className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1.5 pr-12">
                               {panelItems?.map((item) => <PanelChip key={`${year}-${activeTab}-${item.id}`} name={item.name} value={item.value} />)}
                             </span>
                           )}
