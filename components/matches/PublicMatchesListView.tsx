@@ -218,9 +218,9 @@ function MatchRow({ match, href }: { match: AdminMatch; href: string }) {
 
 function PanelChip({ name, value }: { name: string; value: number }) {
   return (
-    <span className="kv-chip inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[13px] font-semibold">
+    <span className="kv-chip inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[16px] font-semibold">
       <span>{formatInitialsAndSurname(name)}</span>
-      <span className="inline-flex min-w-[1.75rem] justify-center rounded bg-[var(--kv-green)] px-1 text-[12px] font-bold tabular-nums text-[#fff]">
+      <span className="inline-flex min-w-[2rem] justify-center rounded border border-[var(--kv-chip-border)] px-1 text-[15px] font-bold tabular-nums">
         {value}
       </span>
     </span>
@@ -252,7 +252,7 @@ function SidebarFilter({ filter }: { filter: LeftFilter }) {
 
 export default function PublicMatchesListView({
   title = 'Mecze reprezentacji Polski',
-  subtitle = 'Kompletne archiwum spotkań biało-czerwonych',
+  subtitle,
   matches,
   fetchError,
   detailBasePath,
@@ -296,7 +296,7 @@ export default function PublicMatchesListView({
             <span aria-hidden className="hidden h-16 w-px bg-[var(--kv-divider)] sm:block" />
             <div>
               <h1 className="font-barlow text-3xl font-bold leading-tight sm:text-[2.6rem]">{title}</h1>
-              <p className="mt-1 text-[17px] text-[var(--kv-text-muted)]">{subtitle}</p>
+              {subtitle ? <p className="mt-1 text-[17px] text-[var(--kv-text-muted)]">{subtitle}</p> : null}
             </div>
           </div>
           {globalPolandStats.totalMatches > 0 ? <GlobalStatsBox stats={globalPolandStats} /> : null}
