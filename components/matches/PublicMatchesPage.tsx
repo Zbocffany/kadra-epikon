@@ -1,4 +1,4 @@
-import MatchesListView from '@/components/matches/MatchesListView'
+import PublicMatchesListView from '@/components/matches/PublicMatchesListView'
 import PublicMatchesClient from '@/components/matches/PublicMatchesClient'
 import {
   getPublicMatchesList,
@@ -143,33 +143,26 @@ export default async function PublicMatchesPage({
 
   if (fetchError) {
     return (
-      <div className="public-theme">
-        <MatchesListView
-          title={title}
-          totalMatches={0}
-          matches={[]}
-          fetchError={fetchError}
-          detailBasePath={detailBasePath}
-          maxWidthClass={PUBLIC_CONTENT_MAX_WIDTH_CLASS}
-          publicUnifiedSection
-          showEditorialStatus={false}
-        />
-      </div>
+      <PublicMatchesListView
+        title={title}
+        matches={[]}
+        fetchError={fetchError}
+        detailBasePath={detailBasePath}
+        maxWidthClass={PUBLIC_CONTENT_MAX_WIDTH_CLASS}
+      />
     )
   }
 
   return (
-    <div className="public-theme">
-      <PublicMatchesClient
-        title={title}
-        basePath={basePath}
-        detailBasePath={detailBasePath}
-        maxWidthClass={PUBLIC_CONTENT_MAX_WIDTH_CLASS}
-        matches={matches}
-        initialPeriod={period}
-        yearStats={yearStats}
-        globalPolandStats={globalPolandStats}
-      />
-    </div>
+    <PublicMatchesClient
+      title={title}
+      basePath={basePath}
+      detailBasePath={detailBasePath}
+      maxWidthClass={PUBLIC_CONTENT_MAX_WIDTH_CLASS}
+      matches={matches}
+      initialPeriod={period}
+      yearStats={yearStats}
+      globalPolandStats={globalPolandStats}
+    />
   )
 }

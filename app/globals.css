@@ -312,3 +312,197 @@ textarea {
   bottom: 0;
   background: #dc143c;
 }
+
+/* ==========================================================================
+   KADRA V2 — nowy wygląd publicznych kart (pierwsza: /matches).
+   Paleta = tokeny --kv-*. Każda nowa karta w nowym looku: root z klasą
+   .kadra-v2 + klasy .kv-* poniżej. Nie używać tu klas bg/text/border-neutral-*
+   ani text-white (nadpisują je reguły .public-theme / html.theme-light wyżej).
+   ========================================================================== */
+.kadra-v2 {
+  --kv-page: #0a1119;
+  --kv-page-overlay: linear-gradient(180deg, rgba(8, 13, 20, 0.25) 0%, rgba(8, 13, 20, 0.55) 30%, rgba(8, 13, 20, 0.72) 65%, rgba(8, 13, 20, 0.35) 100%);
+  --kv-page-image: url('/backgrounds/stadium-poland.jpg');
+
+  --kv-text: #f1f5f9;
+  --kv-text-muted: #a3b1c2;
+  --kv-text-subtle: #6f7f92;
+  --kv-icon: #cbd5e1;
+  --kv-divider: rgba(148, 163, 184, 0.28);
+
+  --kv-panel-bg: rgba(14, 21, 30, 0.82);
+  --kv-panel-border: rgba(148, 163, 184, 0.18);
+  --kv-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  /* belka roku (rozwijana) */
+  --kv-bar-bg: linear-gradient(180deg, #1f2934 0%, #18212b 100%);
+  --kv-bar-bg-hover: linear-gradient(180deg, #26323e 0%, #1d2731 100%);
+  --kv-bar-border: rgba(148, 163, 184, 0.14);
+  --kv-bar-accent: #e5202e;
+
+  /* wiersz meczu (wewnątrz belki) — ciemniejszy, bez czerwonego akcentu */
+  --kv-row-bg: #0f171f;
+  --kv-row-bg-hover: #16212b;
+  --kv-row-border: rgba(148, 163, 184, 0.09);
+
+  --kv-chip-bg: rgba(255, 255, 255, 0.04);
+  --kv-chip-border: rgba(148, 163, 184, 0.24);
+  --kv-score-bg: #0b1219;
+
+  --kv-green: #1c9a52;
+  --kv-green-grad: linear-gradient(180deg, #23a85c 0%, #168044 100%);
+  --kv-green-bright: #4ade80;
+  --kv-green-glow: 0 0 14px rgba(34, 197, 94, 0.45);
+  --kv-upcoming: #38bdf8;
+
+  --kv-win: #3ddc5f;
+  --kv-draw: #e8edf2;
+  --kv-loss: #f2414b;
+
+  --kv-sidebar-item-bg: rgba(19, 28, 38, 0.85);
+  --kv-stats-bg: rgba(10, 15, 22, 0.72);
+  --kv-stats-border: rgba(226, 232, 240, 0.42);
+
+  color: var(--kv-text);
+  background-color: var(--kv-page);
+  background-image: var(--kv-page-overlay), var(--kv-page-image);
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+html.theme-light .kadra-v2 {
+  --kv-page: #eef2f6;
+  --kv-page-overlay: linear-gradient(180deg, rgba(238, 242, 246, 0.55) 0%, rgba(238, 242, 246, 0.86) 30%, rgba(238, 242, 246, 0.93) 65%, rgba(238, 242, 246, 0.8) 100%);
+
+  --kv-text: #0f172a;
+  --kv-text-muted: #475569;
+  --kv-text-subtle: #64748b;
+  --kv-icon: #475569;
+  --kv-divider: rgba(15, 23, 42, 0.16);
+
+  --kv-panel-bg: rgba(255, 255, 255, 0.8);
+  --kv-panel-border: rgba(15, 23, 42, 0.1);
+  --kv-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+
+  --kv-bar-bg: linear-gradient(180deg, #ffffff 0%, #f4f6f9 100%);
+  --kv-bar-bg-hover: linear-gradient(180deg, #f8fafc 0%, #eaeff4 100%);
+  --kv-bar-border: rgba(15, 23, 42, 0.1);
+
+  --kv-row-bg: #f1f5f9;
+  --kv-row-bg-hover: #e5ecf3;
+  --kv-row-border: rgba(15, 23, 42, 0.07);
+
+  --kv-chip-bg: rgba(15, 23, 42, 0.03);
+  --kv-chip-border: rgba(15, 23, 42, 0.16);
+  --kv-score-bg: #ffffff;
+
+  --kv-green-bright: #16a34a;
+  --kv-green-glow: 0 0 10px rgba(22, 163, 74, 0.3);
+  --kv-upcoming: #0284c7;
+
+  --kv-win: #16a34a;
+  --kv-draw: #334155;
+  --kv-loss: #dc2626;
+
+  --kv-sidebar-item-bg: rgba(255, 255, 255, 0.85);
+  --kv-stats-bg: rgba(255, 255, 255, 0.85);
+  --kv-stats-border: rgba(15, 23, 42, 0.2);
+}
+
+.kadra-v2 .kv-panel {
+  border: 1px solid var(--kv-panel-border);
+  background: var(--kv-panel-bg);
+  box-shadow: var(--kv-shadow);
+  backdrop-filter: blur(6px);
+}
+
+.kadra-v2 .kv-stats-box {
+  border: 1.5px solid var(--kv-stats-border);
+  background: var(--kv-stats-bg);
+  backdrop-filter: blur(6px);
+}
+
+.kadra-v2 .kv-bar {
+  border: 1px solid var(--kv-bar-border);
+  border-left: 4px solid var(--kv-bar-accent);
+  background-image: var(--kv-bar-bg);
+}
+
+.kadra-v2 .kv-bar:hover {
+  background-image: var(--kv-bar-bg-hover);
+}
+
+.kadra-v2 .kv-bar--upcoming {
+  border-left-color: var(--kv-upcoming);
+}
+
+.kadra-v2 .kv-row {
+  border-top: 1px solid var(--kv-row-border);
+  background: var(--kv-row-bg);
+  transition: background-color 120ms;
+}
+
+.kadra-v2 .kv-row:hover {
+  background: var(--kv-row-bg-hover);
+}
+
+.kadra-v2 .kv-chip {
+  border: 1px solid var(--kv-chip-border);
+  background: var(--kv-chip-bg);
+  color: var(--kv-text);
+}
+
+.kadra-v2 .kv-tab {
+  color: var(--kv-text);
+  background: var(--kv-panel-bg);
+  border: 1px solid var(--kv-panel-border);
+}
+
+.kadra-v2 .kv-tab:hover {
+  background-image: var(--kv-bar-bg-hover);
+}
+
+.kadra-v2 .kv-tab--active,
+.kadra-v2 .kv-tab--active:hover {
+  color: #ffffff;
+  background-image: var(--kv-green-grad);
+  border-color: transparent;
+}
+
+.kadra-v2 .kv-side-item {
+  color: var(--kv-text);
+  border: 1px solid transparent;
+  background: var(--kv-sidebar-item-bg);
+}
+
+.kadra-v2 .kv-side-item:hover {
+  border-color: var(--kv-panel-border);
+  background-image: var(--kv-bar-bg-hover);
+}
+
+.kadra-v2 .kv-side-item--special {
+  color: #ffffff;
+  background-image: linear-gradient(180deg, rgba(35, 168, 92, 0.55) 0%, rgba(22, 128, 68, 0.55) 100%);
+}
+
+.kadra-v2 .kv-side-item--special:hover {
+  background-image: linear-gradient(180deg, rgba(35, 168, 92, 0.75) 0%, rgba(22, 128, 68, 0.75) 100%);
+}
+
+html.theme-light .kadra-v2 .kv-side-item--special {
+  color: #ffffff;
+  background-image: var(--kv-green-grad);
+}
+
+.kadra-v2 .kv-side-item--active {
+  border-color: var(--kv-green-bright);
+  box-shadow: var(--kv-green-glow);
+}
+
+.kadra-v2 .kv-chevron {
+  border: 1px solid var(--kv-panel-border);
+  background: var(--kv-chip-bg);
+  color: var(--kv-icon);
+}

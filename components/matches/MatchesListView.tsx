@@ -23,12 +23,12 @@ function EditorialStatusBadge({ status }: { status: EditorialStatus }) {
   )
 }
 
-function formatDate(dateStr: string) {
+export function formatDate(dateStr: string) {
   const [year, month, day] = dateStr.split('-')
   return `${day}.${month}.${year}`
 }
 
-function getCompetitionDisplay(name: string): { label: string; fullName: string; isCompact: boolean } {
+export function getCompetitionDisplay(name: string): { label: string; fullName: string; isCompact: boolean } {
   const normalized = name.trim()
 
   if (normalized === 'Mistrzostwa Świata') {
@@ -50,7 +50,7 @@ function getCompetitionDisplay(name: string): { label: string; fullName: string;
   return { label: normalized, fullName: normalized, isCompact: false }
 }
 
-function getCompetitionLevelTooltip(competitionName: string, matchLevelName: string | null): string {
+export function getCompetitionLevelTooltip(competitionName: string, matchLevelName: string | null): string {
   if (!matchLevelName || competitionName === 'Towarzyski' || competitionName === 'Nieoficjalny') {
     return competitionName
   }
@@ -58,7 +58,7 @@ function getCompetitionLevelTooltip(competitionName: string, matchLevelName: str
   return `${competitionName} - ${matchLevelName}`
 }
 
-function getScheduledCountdownLabel(match: AdminMatch): string | null {
+export function getScheduledCountdownLabel(match: AdminMatch): string | null {
   if (match.match_status !== 'SCHEDULED') return null
 
   const matchDate = new Date(match.match_date)
@@ -74,7 +74,7 @@ function getScheduledCountdownLabel(match: AdminMatch): string | null {
   return null
 }
 
-function getPolandMatchOutcome(match: AdminMatch): 'WIN' | 'LOSS' | 'DRAW' | null {
+export function getPolandMatchOutcome(match: AdminMatch): 'WIN' | 'LOSS' | 'DRAW' | null {
   if (!match.final_score) return null
 
   const scoreMatch = match.final_score.match(/(\d+)\s*[:\-]\s*(\d+)/)
@@ -110,7 +110,7 @@ function getScoreBadgeClass(match: AdminMatch): string {
   return 'border-neutral-400'
 }
 
-function formatInitialsAndSurname(fullName: string): string {
+export function formatInitialsAndSurname(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean)
   if (parts.length <= 1) return parts[0] ?? fullName
 
@@ -242,7 +242,7 @@ type YearPolandResultStats = {
   goalsConceded: number
 }
 
-type PolandGlobalStats = {
+export type PolandGlobalStats = {
   totalMatches: number
   wins: number
   draws: number
@@ -273,7 +273,7 @@ function getYearPolandResultStats(yearMatches: AdminMatch[]): YearPolandResultSt
   return getPolandResultStats(yearMatches)
 }
 
-function getPolandResultStats(matches: AdminMatch[]): YearPolandResultStats {
+export function getPolandResultStats(matches: AdminMatch[]): YearPolandResultStats {
   const nonWalkoverMatches = matches.filter((match) => match.result_type !== 'WALKOVER')
   let wins = 0
   let draws = 0

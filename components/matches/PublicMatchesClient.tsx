@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import MatchesListView from '@/components/matches/MatchesListView'
+import PublicMatchesListView from '@/components/matches/PublicMatchesListView'
 import type { AdminMatch, MatchYearStatsData } from '@/lib/db/matches'
 
 type DecadeFilter = {
@@ -88,15 +88,12 @@ export default function PublicMatchesClient({
 
   return (
     <div>
-      <MatchesListView
+      <PublicMatchesListView
         title={title}
-        totalMatches={visibleMatches.length}
         matches={visibleMatches}
         fetchError={null}
         detailBasePath={detailBasePath}
         maxWidthClass={maxWidthClass}
-        publicUnifiedSection
-        showEditorialStatus={false}
         displayMode={selectedPeriod === 'upcoming' ? 'upcoming' : 'history'}
         buildMatchHref={(match) => `${detailBasePath}/${match.id}?from=${encodeURIComponent(currentListHref)}`}
         yearStats={yearStats}
@@ -110,7 +107,7 @@ export default function PublicMatchesClient({
         },
         ...decadeFilters.map((decade) => ({
           key: String(decade.startYear),
-          label: `${decade.startYear}-${decade.endYear}`,
+          label: `${decade.startYear} – ${decade.endYear}`,
           isActive: selectedPeriod === String(decade.startYear),
           onClick: () => switchPeriod(String(decade.startYear)),
         })),

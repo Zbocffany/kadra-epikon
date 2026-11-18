@@ -65,3 +65,16 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Etap 3: RPC w bazie zamiast klejenia zapytań w TS, filtry w URL.
 - Etap 4: tabele agregacyjne — dopiero po zamrożeniu modelu i filtrów.
 - Etap 5: granularny cache (wersje per domena) — gdy ruch realnie wzrośnie.
+
+## 7) Nowy wygląd publicznych kart („Kadra V2”)
+
+- Paleta i klasy: sekcja `KADRA V2` na końcu `app/globals.css` (tokeny `--kv-*`,
+  wariant jasny pod `html.theme-light .kadra-v2`).
+- Root karty: klasa `kadra-v2` (tło stadionu `public/backgrounds/stadium-poland.jpg`),
+  elementy: `kv-panel`, `kv-stats-box`, `kv-tab(--active)`, `kv-side-item(--special/--active)`,
+  `kv-bar` (belka roku, czerwony akcent z lewej), `kv-row` (wiersz meczu, ciemniejszy), `kv-chip`, `kv-chevron`.
+- Kolory: tło #0a1119, belka #1f2934→#18212b, akcent #e5202e, wiersz #0f171f,
+  zielony aktywny #23a85c→#168044 (jasny #4ade80), Z #3ddc5f / R #e8edf2 / P #f2414b.
+- W kartach V2 nie używać `bg/text/border-neutral-*` ani `text-white`
+  (nadpisuje je `.public-theme`). Ikony: `components/kadra-v2/KadraV2Icons.tsx`.
+- Wzorzec referencyjny: `components/matches/PublicMatchesListView.tsx`.
