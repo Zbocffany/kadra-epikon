@@ -3,6 +3,7 @@ import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
 import { formatClubWithLocation } from '@/lib/utils/clubLabel'
+import { compareEventsChronologically, formatEventMinute } from '@/lib/matches/eventMinute'
 
 type QueryError = { message: string } | null
 type QueryResult<T> = { data: T[] | null; error: QueryError }
@@ -210,7 +211,7 @@ export type AdminMatchEvent = {
   id: string
   team_id: string | null
   event_type: MatchEventType
-  minute: number
+  minute: number | null
   minute_extra: number | null
   primary_person_id: string | null
   secondary_person_id: string | null
@@ -369,7 +370,7 @@ type MatchEventRow = {
   match_id?: string
   team_id: string | null
   event_type: MatchEventType
-  minute: number
+  minute: number | null
   minute_extra: number | null
   primary_person_id: string | null
   secondary_person_id: string | null
@@ -1087,14 +1088,6 @@ export async function getAdminPlayerGoalsByYear(personId: string): Promise<Recor
   return yearGoals
 }
 
-function compareEventsChronologicallyForPlayer(a: MatchEventRow, b: MatchEventRow) {
-  if (a.minute !== b.minute) return a.minute - b.minute
-  const aExtra = a.minute_extra ?? 0
-  const bExtra = b.minute_extra ?? 0
-  if (aExtra !== bExtra) return aExtra - bExtra
-  return (a.event_order ?? Number.MAX_SAFE_INTEGER) - (b.event_order ?? Number.MAX_SAFE_INTEGER)
-}
-
 function getPlayerEventIconName(eventType: MatchEventType): AdminPlayerMatchEventIconName | null {
   if (eventType === 'GOAL') return 'goal'
   if (eventType === 'OWN_GOAL') return 'ownGoal'
@@ -1106,12 +1099,6 @@ function getPlayerEventIconName(eventType: MatchEventType): AdminPlayerMatchEven
   if (eventType === 'RED_CARD') return 'redCard'
   if (eventType === 'SUBSTITUTION') return 'substitution'
   return null
-}
-
-function formatEventMinuteForPlayerEvent(event: Pick<MatchEventRow, 'minute' | 'minute_extra'>): string {
-  return event.minute_extra && event.minute_extra > 0
-    ? `${event.minute}+${event.minute_extra}'`
-    : `${event.minute}'`
 }
 
 export async function getPublicPlayerMatchEventsByMatch(
@@ -1187,18 +1174,18 @@ export async function getAdminPlayerMatchEventsByMatch(
     result[matchId].icons.push(icon)
   }
 
-  for (const event of allPrimaryEvents.sort(compareEventsChronologicallyForPlayer)) {
+  for (const event of allPrimaryEvents.sort(compareEventsChronologically)) {
     if (!event.match_id) continue
     const iconName = getPlayerEventIconName(event.event_type)
     if (!iconName) continue
     append(event.match_id, {
       icon_name: iconName,
-      minute: event.event_type === 'SUBSTITUTION' ? formatEventMinuteForPlayerEvent(event) : null,
+      minute: event.event_type === 'SUBSTITUTION' ? formatEventMinute(event) : null,
       minute_left: false,
     })
   }
 
-  for (const event of allSecondaryEvents.sort(compareEventsChronologicallyForPlayer)) {
+  for (const event of allSecondaryEvents.sort(compareEventsChronologically)) {
     if (!event.match_id) continue
 
     if (event.event_type === 'GOAL' || event.event_type === 'OWN_GOAL') {
@@ -1215,7 +1202,7 @@ export async function getAdminPlayerMatchEventsByMatch(
 
     append(event.match_id, {
       icon_name: iconName,
-      minute: event.event_type === 'SUBSTITUTION' ? formatEventMinuteForPlayerEvent(event) : null,
+      minute: event.event_type === 'SUBSTITUTION' ? formatEventMinute(event) : null,
       minute_left: true,
     })
   }
@@ -1256,18 +1243,18 @@ export async function getAdminPlayerMatchEventsByMatch(
     }
   }
 
-  const subOnByMatchId = new Map<string, Pick<MatchEventRow, 'minute' | 'minute_extra'>>()
-  const subOffByMatchId = new Map<string, Pick<MatchEventRow, 'minute' | 'minute_extra'>>()
+  const subOnByMatchId = new Map<string, { minute: number; minute_extra: number | null }>()
+  const subOffByMatchId = new Map<string, { minute: number; minute_extra: number | null }>()
 
-  for (const event of allSecondaryEvents.sort(compareEventsChronologicallyForPlayer)) {
-    if (event.event_type !== 'SUBSTITUTION' || !event.match_id) continue
+  for (const event of allSecondaryEvents.sort(compareEventsChronologically)) {
+    if (event.event_type !== 'SUBSTITUTION' || !event.match_id || event.minute === null) continue
     if (!subOnByMatchId.has(event.match_id)) {
       subOnByMatchId.set(event.match_id, { minute: event.minute, minute_extra: event.minute_extra })
     }
   }
 
-  for (const event of allPrimaryEvents.sort(compareEventsChronologicallyForPlayer)) {
-    if (event.event_type !== 'SUBSTITUTION' || !event.match_id) continue
+  for (const event of allPrimaryEvents.sort(compareEventsChronologically)) {
+    if (event.event_type !== 'SUBSTITUTION' || !event.match_id || event.minute === null) continue
     if (!subOffByMatchId.has(event.match_id)) {
       subOffByMatchId.set(event.match_id, { minute: event.minute, minute_extra: event.minute_extra })
     }
@@ -2390,7 +2377,7 @@ export async function getAdminMatchEvents(matchId: string): Promise<AdminMatchEv
     .from('tbl_Match_Events')
     .select('id, team_id, event_type, minute, minute_extra, primary_person_id, secondary_person_id, notes, event_order')
     .eq('match_id', matchId)
-    .order('minute', { ascending: true })
+    .order('minute', { ascending: true, nullsFirst: true })
     .order('minute_extra', { ascending: true, nullsFirst: true })
     .order('event_order', { ascending: true, nullsFirst: true })
     .order('id', { ascending: true })

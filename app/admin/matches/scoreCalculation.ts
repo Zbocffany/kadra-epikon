@@ -35,12 +35,12 @@ export function calculateMatchScore(
     if (GOAL_TYPES.has(event.event_type)) {
       if (event.team_id === homeTeamId) {
         homeGoals += 1
-        if (event.minute <= 45) {
+        if (event.minute !== null && event.minute <= 45) {
           homeGoalsHT += 1
         }
       } else if (event.team_id === awayTeamId) {
         awayGoals += 1
-        if (event.minute <= 45) {
+        if (event.minute !== null && event.minute <= 45) {
           awayGoalsHT += 1
         }
       }

@@ -5,6 +5,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { Icon, type AppIconName } from '@/components/icons'
 import { getFlagAssetPath } from '@/lib/flags/fifaFlagMap'
 import type { AdminMatchEvent, AdminMatchParticipant, PlayerPosition, PublicPolandPlayerMiniStats } from '@/lib/db/matches'
+import { compareEventsChronologically, formatEventMinute } from '@/lib/matches/eventMinute'
 
 type InteractiveLineupGraphicProps = {
   homeTeamName: string
@@ -228,18 +229,6 @@ function buildPitchCoordinates(players: PitchPlayer[]): Array<PitchPlayer & { x:
   }
 
   return placed
-}
-
-function compareEventsChronologically(a: AdminMatchEvent, b: AdminMatchEvent) {
-  if (a.minute !== b.minute) return a.minute - b.minute
-  const aExtra = a.minute_extra ?? 0
-  const bExtra = b.minute_extra ?? 0
-  if (aExtra !== bExtra) return aExtra - bExtra
-  return (a.event_order ?? Number.MAX_SAFE_INTEGER) - (b.event_order ?? Number.MAX_SAFE_INTEGER)
-}
-
-function formatEventMinute(event: AdminMatchEvent): string {
-  return event.minute_extra && event.minute_extra > 0 ? `${event.minute}+${event.minute_extra}'` : `${event.minute}'`
 }
 
 function buildEnteredPlayers(participants: AdminMatchParticipant[] | undefined, events: AdminMatchEvent[] | undefined, teamId: string | undefined): EnteredPlayer[] {

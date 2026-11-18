@@ -6,6 +6,7 @@ import { Icon, type AppIconName } from '@/components/icons'
 import { compareByPlayerPosition } from '@/app/admin/matches/playerPositionSort'
 import { calculateMatchScore } from '@/app/admin/matches/scoreCalculation'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
+import { compareEventsChronologically, formatEventMinute, hasKnownMinute, UNKNOWN_MINUTE_LABEL } from '@/lib/matches/eventMinute'
 import type {
   AdminMatchDetails,
   AdminMatchEvent,
@@ -64,14 +65,6 @@ function getPlayerPositionLabel(playerPosition: PlayerPosition | null) {
   }
 }
 
-function compareEventsChronologically(a: AdminMatchEvent, b: AdminMatchEvent) {
-  if (a.minute !== b.minute) return a.minute - b.minute
-  const aExtra = a.minute_extra ?? 0
-  const bExtra = b.minute_extra ?? 0
-  if (aExtra !== bExtra) return aExtra - bExtra
-  return (a.event_order ?? Number.MAX_SAFE_INTEGER) - (b.event_order ?? Number.MAX_SAFE_INTEGER)
-}
-
 function getSquadEventIconName(eventType: AdminMatchEvent['event_type']): AppIconName | null {
   if (eventType === 'GOAL') return 'goal'
   if (eventType === 'OWN_GOAL') return 'ownGoal'
@@ -118,9 +111,6 @@ type PlayerEventIcon = { iconName: AppIconName; minute: string | null; minuteLef
 function buildPersonEventIcons(events: AdminMatchEvent[]) {
   const personEventIcons = new Map<string, PlayerEventIcon[]>()
   const orderedEvents = [...events].sort(compareEventsChronologically)
-
-  const formatEventMinute = (ev: AdminMatchEvent): string =>
-    ev.minute_extra && ev.minute_extra > 0 ? `${ev.minute}+${ev.minute_extra}'` : `${ev.minute}'`
 
   const appendIcon = (
     personId: string | null,
@@ -364,20 +354,14 @@ function MatchLineupsSummarySection({
   topPanel?: ReactNode
   lineupGraphic?: ReactNode
 }) {
-  const sortedEvents = [...events].sort((a, b) => {
-    if (a.minute !== b.minute) return b.minute - a.minute
-    const aExtra = a.minute_extra ?? 0
-    const bExtra = b.minute_extra ?? 0
-    if (aExtra !== bExtra) return bExtra - aExtra
-    return (b.event_order ?? Number.MAX_SAFE_INTEGER) - (a.event_order ?? Number.MAX_SAFE_INTEGER)
-  })
+  const knownMinuteEvents = events.filter(hasKnownMinute)
+  const unknownMinuteEvents = [...events].filter((event) => !hasKnownMinute(event)).sort(compareEventsChronologically)
+  const sortedEvents = [...knownMinuteEvents].sort((a, b) => compareEventsChronologically(b, a))
   const chronologicalEvents = [...events].sort(compareEventsChronologically)
   const GOAL_TYPES = new Set<AdminMatchEvent['event_type']>(['GOAL', 'OWN_GOAL', 'PENALTY_GOAL'])
   type ScorerEntry = { id: string; minuteLabel: string; scorerName: string; eventType: AdminMatchEvent['event_type'] }
 
-  function renderMinute(event: AdminMatchEvent): string {
-    return event.minute_extra && event.minute_extra > 0 ? `${event.minute}+${event.minute_extra}'` : `${event.minute}'`
-  }
+  const renderMinute = formatEventMinute
 
   const goalEventsChronological = [...events].filter((event) => GOAL_TYPES.has(event.event_type)).sort(compareEventsChronologically)
   const homeScorers: ScorerEntry[] = []
@@ -482,7 +466,7 @@ function MatchLineupsSummarySection({
 
   const SHOOTOUT_TYPES = new Set<AdminMatchEvent['event_type']>(['PENALTY_SHOOTOUT_SCORED', 'PENALTY_SHOOTOUT_MISSED', 'PENALTY_SHOOTOUT_SAVED'])
   type MatchPhaseKey = 'SHOOTOUT' | 'EXTRA_2' | 'EXTRA_1' | 'HALF_2' | 'HALF_1'
-  function getPhaseKey(event: AdminMatchEvent): MatchPhaseKey {
+  function getPhaseKey(event: AdminMatchEvent & { minute: number }): MatchPhaseKey {
     if (SHOOTOUT_TYPES.has(event.event_type)) return 'SHOOTOUT'
     if (event.minute > 105) return 'EXTRA_2'
     if (event.minute > 90) return 'EXTRA_1'
@@ -531,13 +515,13 @@ function MatchLineupsSummarySection({
     }
   }
 
-  function HalfBlock({ title, halfEvents }: { title: string; halfEvents: AdminMatchEvent[] }) {
+  function HalfBlock({ title, halfEvents, showScore = true }: { title: string; halfEvents: AdminMatchEvent[]; showScore?: boolean }) {
     return (
       <details suppressHydrationWarning open className="group overflow-hidden rounded-lg border border-emerald-800/70 bg-[linear-gradient(165deg,#1f9f4a_0%,#0e8a3a_18%,#087531_40%,#0f8a3d_58%,#0a6f31_78%,#0a5a2a_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),inset_0_-2px_10px_rgba(0,0,0,0.2),0_8px_18px_rgba(0,0,0,0.2)]">
         <summary className="relative flex cursor-pointer list-none items-center justify-between overflow-hidden px-3 py-1.5 text-[11px] font-semibold uppercase tracking-widest text-emerald-100 marker:content-none">
           <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0.03)_30%,rgba(0,0,0,0.12)_100%)]" />
           <span>{title}</span>
-          <span className="inline-flex items-center gap-2"><span>{getHalfScore(halfEvents)}</span><span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/12 bg-emerald-950/40 text-[10px] transition-transform duration-200 group-open:rotate-180">▾</span></span>
+          <span className="inline-flex items-center gap-2">{showScore ? <span>{getHalfScore(halfEvents)}</span> : null}<span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/12 bg-emerald-950/40 text-[10px] transition-transform duration-200 group-open:rotate-180">▾</span></span>
         </summary>
         {halfEvents.length > 0 ? (
           <div className="relative overflow-hidden bg-emerald-950/18">
@@ -557,7 +541,7 @@ function MatchLineupsSummarySection({
                   : undefined
               const isShootoutEvent = SHOOTOUT_TYPES.has(event.event_type)
               const minuteClass = 'inline-flex shrink-0 items-center rounded-md border border-emerald-300/50 bg-emerald-950/85 px-1.5 py-0.5 text-xs font-semibold leading-none text-emerald-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-              const minuteBadge = isShootoutEvent ? null : <span className={minuteClass}>{minuteLabel}</span>
+              const minuteBadge = isShootoutEvent || event.minute === null ? null : <span className={minuteClass}>{minuteLabel}</span>
               
               // Build text and icon separately for flexibility in layout
               const getIcon = () => {
@@ -635,6 +619,7 @@ function MatchLineupsSummarySection({
       {lineupGraphic ? <div className="mt-4">{lineupGraphic}</div> : null}
       <div className="mt-4 space-y-3">
         {phaseSections.map((section) => <HalfBlock key={section.phase} title={section.title} halfEvents={section.events} />)}
+        {unknownMinuteEvents.length > 0 ? <HalfBlock title={UNKNOWN_MINUTE_LABEL} halfEvents={unknownMinuteEvents} showScore={false} /> : null}
       </div>
     </section>
   )

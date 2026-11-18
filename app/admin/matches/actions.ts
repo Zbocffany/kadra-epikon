@@ -214,6 +214,13 @@ function parseOptionalInteger(raw: string): number | null {
   return Number.isNaN(value) ? null : value
 }
 
+// null = minuta nieznana (tylko YELLOW_CARD), undefined = nieprawidłowa.
+function parseEventMinute(raw: string, eventType: string): number | null | undefined {
+  if (raw === '?') return eventType === 'YELLOW_CARD' ? null : undefined
+  const minute = parseOptionalInteger(raw)
+  return minute === null || minute < 0 || minute > 130 ? undefined : minute
+}
+
 function readEnumValueOrRedirect<T extends string>(
   formData: FormData,
   key: string,
@@ -1228,7 +1235,7 @@ async function saveMatchEvents(
     match_id: string
     team_id: string | null
     event_type: MatchEventType
-    minute: number
+    minute: number | null
     minute_extra: number | null
     primary_person_id: string | null
     secondary_person_id: string | null
@@ -1259,8 +1266,8 @@ async function saveMatchEvents(
       continue
     }
 
-    const minute = parseOptionalInteger(minuteRaw)
-    if (minute === null || minute < 0 || minute > 130) {
+    const minute = parseEventMinute(minuteRaw, eventTypeRaw)
+    if (minute === undefined) {
       redirectWithError(redirectPath, `Nieprawidłowa minuta w wierszu ${i + 1}.`) 
     }
 
@@ -1268,7 +1275,7 @@ async function saveMatchEvents(
       redirectWithError(redirectPath, `Nieprawidłowy typ zdarzenia w wierszu ${i + 1}.`)
     }
 
-    const minuteExtra = parseOptionalInteger(minuteExtraRaw)
+    const minuteExtra = minute === null ? null : parseOptionalInteger(minuteExtraRaw)
     if (minuteExtra !== null && (minuteExtra < 0 || minuteExtra > 30)) {
       redirectWithError(redirectPath, `Nieprawidłowy doliczony czas w wierszu ${i + 1}.`)
     }
@@ -1344,7 +1351,7 @@ async function saveMatchEvents(
 type ParsedEventValidationRow = {
   rowNumber: number
   eventType: MatchEventType
-  minute: number
+  minute: number | null
   minuteExtra: number
   eventOrder: number
   teamId: string | null
@@ -1434,9 +1441,11 @@ function parseEventRowsForValidation(
 
     if (!hasAnyValue) continue
 
-    const minute = parseOptionalInteger(minuteRaw)
-    if (minute === null || minute < 0 || minute > 130) {
-      errors.push(`Wiersz ${i + 1}: nieprawidłowa minuta.`)
+    const minute = parseEventMinute(minuteRaw, eventTypeRaw)
+    if (minute === undefined) {
+      errors.push(minuteRaw === '?'
+        ? `Wiersz ${i + 1}: nieznana minuta jest dozwolona tylko dla żółtej kartki.`
+        : `Wiersz ${i + 1}: nieprawidłowa minuta.`)
       continue
     }
 
@@ -1445,7 +1454,7 @@ function parseEventRowsForValidation(
       continue
     }
 
-    const minuteExtra = parseOptionalInteger(minuteExtraRaw)
+    const minuteExtra = minute === null ? null : parseOptionalInteger(minuteExtraRaw)
     if (minuteExtra !== null && (minuteExtra < 0 || minuteExtra > 30)) {
       errors.push(`Wiersz ${i + 1}: nieprawidłowa wartość +Min.`)
       continue
@@ -1510,7 +1519,11 @@ function collectConsistencyValidationErrors(
   errors.push(...parseErrors)
 
   const orderedEvents = [...rows].sort((a, b) => {
-    if (a.minute !== b.minute) return a.minute - b.minute
+    if (a.minute !== b.minute) {
+      if (a.minute === null) return -1
+      if (b.minute === null) return 1
+      return a.minute - b.minute
+    }
     if (a.minuteExtra !== b.minuteExtra) return a.minuteExtra - b.minuteExtra
     return a.eventOrder - b.eventOrder
   })
@@ -1551,6 +1564,9 @@ function collectConsistencyValidationErrors(
     }
 
     if (event.eventType === 'YELLOW_CARD' && event.primaryPersonId) {
+      if (firstYellowByPlayer.has(event.primaryPersonId)) {
+        errors.push(`Wiersz ${event.rowNumber}: zawodnik ma już żółtą kartkę – kolejną wpisz jako „Druga żółta kartka”.`)
+      }
       firstYellowByPlayer.add(event.primaryPersonId)
     }
 

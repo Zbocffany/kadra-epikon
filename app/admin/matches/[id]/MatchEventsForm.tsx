@@ -63,6 +63,8 @@ const NO_SECONDARY_PERSON_TYPES = new Set<MatchEventType>([
 
 const EXTRA_TIME_ALLOWED_MINUTES = new Set(['45', '90', '115', '120'])
 
+const UNKNOWN_MINUTE = '?'
+
 const SHOOTOUT_TYPES = new Set<MatchEventType>([
   'PENALTY_SHOOTOUT_SCORED',
   'PENALTY_SHOOTOUT_MISSED',
@@ -80,7 +82,7 @@ function mapEventToRow(event: AdminMatchEvent): EventRow {
   const group = resolveGroup(event.event_type)
 
   return {
-    minute: String(event.minute),
+    minute: event.minute === null ? UNKNOWN_MINUTE : String(event.minute),
     eventType: event.event_type,
     teamId: event.team_id ?? '',
     primaryPersonId: event.primary_person_id ?? '',
@@ -302,11 +304,15 @@ export default function MatchEventsForm({
     [people]
   )
   const eventCounts = useMemo(() => {
-    const counts = { firstHalf: 0, secondHalf: 0, extraTime: 0, shootout: 0 }
+    const counts = { firstHalf: 0, secondHalf: 0, extraTime: 0, shootout: 0, unknown: 0 }
 
     for (const row of rows) {
       if (SHOOTOUT_TYPES.has(row.eventType)) {
         counts.shootout += 1
+        continue
+      }
+      if (row.minute === UNKNOWN_MINUTE) {
+        counts.unknown += 1
         continue
       }
 
@@ -319,7 +325,7 @@ export default function MatchEventsForm({
 
     return {
       ...counts,
-      total: counts.firstHalf + counts.secondHalf + counts.extraTime + counts.shootout,
+      total: counts.firstHalf + counts.secondHalf + counts.extraTime + counts.shootout + counts.unknown,
     }
   }, [rows])
 
@@ -368,7 +374,7 @@ export default function MatchEventsForm({
         <table className="w-full table-auto">
           <colgroup>
             <col className="w-[36px]" />
-            <col className="w-[64px]" />
+            <col className="w-[96px]" />
             <col className="w-[56px]" />
             <col className="w-[160px]" />
             <col className="w-[150px]" />
@@ -417,6 +423,8 @@ export default function MatchEventsForm({
                 const opposingTeamId = teams.find((t) => t.id !== row.teamId)?.id ?? ''
                 const isPerson2Disabled = NO_SECONDARY_PERSON_TYPES.has(row.eventType)
                 const isShootoutEvent = SHOOTOUT_TYPES.has(row.eventType)
+                const canHaveUnknownMinute = row.eventType === 'YELLOW_CARD'
+                const isMinuteUnknown = row.minute === UNKNOWN_MINUTE
                 const isMinuteExtraDisabled = isShootoutEvent || !EXTRA_TIME_ALLOWED_MINUTES.has(row.minute)
                 const primaryPeopleOptions = row.eventType === 'OWN_GOAL'
                   ? getPeopleOptionsForTeam(opposingTeamId)
@@ -449,25 +457,44 @@ export default function MatchEventsForm({
                   </td>
                   <td className="border-l border-neutral-800 bg-neutral-950 px-2 py-2">
                     {isShootoutEvent && <input type="hidden" name="event_minute" value="121" />}
-                    <input
-                      type="text"
-                      {...(!isShootoutEvent ? { name: 'event_minute' } : {})}
-                      inputMode="numeric"
-                      maxLength={3}
-                      disabled={isShootoutEvent}
-                      value={isShootoutEvent ? '' : row.minute}
-                      onChange={(event) => {
-                        const nextMinute = sanitizeDigits(event.target.value, 3)
-                        const allowExtra = EXTRA_TIME_ALLOWED_MINUTES.has(nextMinute)
-                        updateRow(index, {
-                          minute: nextMinute,
-                          ...(!allowExtra ? { minuteExtra: '' } : {}),
-                        })
-                      }}
-                      className={`w-full rounded-md border border-neutral-700 bg-neutral-900 px-2 py-2 text-sm ${
-                        isShootoutEvent ? 'cursor-not-allowed text-neutral-600 opacity-40' : 'text-neutral-100'
-                      }`}
-                    />
+                    {isMinuteUnknown && <input type="hidden" name="event_minute" value={UNKNOWN_MINUTE} />}
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="text"
+                        {...(!isShootoutEvent && !isMinuteUnknown ? { name: 'event_minute' } : {})}
+                        inputMode="numeric"
+                        maxLength={3}
+                        disabled={isShootoutEvent || isMinuteUnknown}
+                        value={isShootoutEvent ? '' : row.minute}
+                        onChange={(event) => {
+                          const nextMinute = sanitizeDigits(event.target.value, 3)
+                          const allowExtra = EXTRA_TIME_ALLOWED_MINUTES.has(nextMinute)
+                          updateRow(index, {
+                            minute: nextMinute,
+                            ...(!allowExtra ? { minuteExtra: '' } : {}),
+                          })
+                        }}
+                        className={`w-full min-w-0 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-2 text-sm ${
+                          isShootoutEvent ? 'cursor-not-allowed text-neutral-600 opacity-40' : isMinuteUnknown ? 'cursor-not-allowed text-amber-300' : 'text-neutral-100'
+                        }`}
+                      />
+                      {canHaveUnknownMinute ? (
+                        <button
+                          type="button"
+                          onClick={() => updateRow(index, { minute: isMinuteUnknown ? '' : UNKNOWN_MINUTE, minuteExtra: '' })}
+                          aria-pressed={isMinuteUnknown}
+                          className={`inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md border text-sm font-semibold ${
+                            isMinuteUnknown
+                              ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
+                              : 'border-neutral-700 bg-neutral-900 text-neutral-400 hover:bg-neutral-800'
+                          }`}
+                          title={isMinuteUnknown ? 'Wpisz znaną minutę' : 'Minuta nieznana'}
+                          aria-label="Minuta nieznana"
+                        >
+                          ?
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="border-l border-neutral-800 bg-neutral-950 px-2 py-2">
                     <input type="hidden" name="event_minute_extra" value={isMinuteExtraDisabled ? '' : row.minuteExtra} />
@@ -497,6 +524,7 @@ export default function MatchEventsForm({
                         updateRow(index, {
                           eventType: nextType,
                           ...(isNextShootout ? { minute: '121', minuteExtra: '' } : {}),
+                          ...(!isNextShootout && nextType !== 'YELLOW_CARD' && row.minute === UNKNOWN_MINUTE ? { minute: '' } : {}),
                           ...(clearPrimary ? { primaryPersonId: '' } : {}),
                           ...(clearSecondary ? { secondaryPersonId: '' } : {}),
                         })
@@ -629,6 +657,12 @@ export default function MatchEventsForm({
           <>
             <span className="text-neutral-500">, </span>
             <span>rzuty karne: {eventCounts.shootout}</span>
+          </>
+        ) : null}
+        {eventCounts.unknown > 0 ? (
+          <>
+            <span className="text-neutral-500">, </span>
+            <span>minuty nieznane: {eventCounts.unknown}</span>
           </>
         ) : null}
         <span className="text-neutral-500">)</span>
