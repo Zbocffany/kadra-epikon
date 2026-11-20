@@ -35,6 +35,8 @@ type PersonPickerFieldProps = {
   federations: AdminFederation[]
   /** When set, people are fetched from this URL with ?q= instead of filtering `people` client-side. */
   searchUrl?: string
+  /** Picker of match players: new person is auto-marked active when younger than 42. */
+  autoActivateYoungPlayer?: boolean
 }
 
 export default function PersonPickerField({
@@ -51,6 +53,7 @@ export default function PersonPickerField({
   countries,
   federations,
   searchUrl,
+  autoActivateYoungPlayer = false,
 }: PersonPickerFieldProps) {
   const [knownPeople, setKnownPeople] = useState<AdminMatchParticipantPersonOption[]>(initialPeople)
   const [searchResults, setSearchResults] = useState<AdminMatchParticipantPersonOption[]>([])
@@ -305,6 +308,7 @@ export default function PersonPickerField({
         cities={cities}
         countries={countries}
         federations={federations}
+        autoActivateYoungPlayer={autoActivateYoungPlayer}
       />
     </>
   )

@@ -92,7 +92,10 @@ export type PublicPlayerListItem = Pick<
   | 'has_represented_poland'
   | 'has_played_against_poland'
   | 'player_filter_matches'
->
+> & {
+  // Z paczki 062+ (bit 4 w polandBits); wcześniej zawsze false.
+  is_active: boolean
+}
 
 const FLAG_STARTING = 1
 const FLAG_STARTING_NULL = 2
@@ -103,6 +106,7 @@ const FLAG_CAPTAIN = 16
 const ROLE_BITS: [number, AdminPersonRole][] = [[1, 'PLAYER'], [2, 'COACH'], [4, 'REFEREE']]
 const POLAND_REPRESENTED = 1
 const POLAND_PLAYED_AGAINST = 2
+const PERSON_IS_ACTIVE = 4
 
 export function mapCompetitionNameToFilterKey(name: string | null): CoachCompetitionFilterKey {
   if (name === 'Mistrzostwa Świata') return 'WORLD_CUP'
@@ -288,6 +292,7 @@ export function decodePlayersPayload(payload: PlayersPayload): PublicPlayerListI
         ...decodePersonBase(row, payload.countries),
         has_represented_poland: (polandBits & POLAND_REPRESENTED) !== 0,
         has_played_against_poland: (polandBits & POLAND_PLAYED_AGAINST) !== 0,
+        is_active: (polandBits & PERSON_IS_ACTIVE) !== 0,
         player_filter_matches: rowsByPerson[index],
       }
     })

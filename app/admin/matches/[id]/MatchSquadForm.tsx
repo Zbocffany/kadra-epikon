@@ -379,6 +379,7 @@ export default function MatchSquadForm({
           {/* Hidden input z squad_role — parallel array do person_id/position/club_team_id */}
           <input type="hidden" name={`${namePrefix}player_squad_role`} value={row.squadRole} />
           <PersonPickerField
+            autoActivateYoungPlayer
             name={`${namePrefix}player_person_id`}
             value={row.personId}
             people={people}

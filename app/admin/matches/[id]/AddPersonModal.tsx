@@ -14,6 +14,15 @@ import { VOIVODESHIP_OPTIONS } from '@/lib/constants/voivodeships'
 import { formatCityWithFifa } from '@/lib/utils/cityLabel'
 
 const MATCH_CITY_CREATED_EVENT = 'match:city-created'
+
+function isYoungerThan(birthDate: string, years: number): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return false
+  const [y, m, d] = birthDate.split('-').map(Number)
+  const today = new Date()
+  let age = today.getFullYear() - y
+  if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age -= 1
+  return age < years
+}
 const MATCH_COUNTRY_CREATED_EVENT = 'match:country-created'
 
 type AddPersonModalProps = {
@@ -23,6 +32,8 @@ type AddPersonModalProps = {
   cities: AdminPersonBirthCityOption[]
   countries: AdminCountryOption[]
   federations: AdminFederation[]
+  // Formularz otwarty przy dodawaniu piłkarza do meczu: pole „Aktywna osoba” zaznacza się samo, gdy piłkarz ma mniej niż 42 lata.
+  autoActivateYoungPlayer?: boolean
 }
 
 export default function AddPersonModal({
@@ -32,6 +43,7 @@ export default function AddPersonModal({
   cities,
   countries,
   federations,
+  autoActivateYoungPlayer = false,
 }: AddPersonModalProps) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -45,7 +57,13 @@ export default function AddPersonModal({
   const [cityOptions, setCityOptions] = useState<AdminPersonBirthCityOption[]>(cities)
   const [countryOptions, setCountryOptions] = useState<AdminCountryOption[]>(countries)
   const pendingCityCountryIdRef = useRef('')
-  const [isActive, setIsActive] = useState(true)
+  const [isActive, setIsActive] = useState(false)
+  const [isActiveTouched, setIsActiveTouched] = useState(false)
+
+  function applyAutoActive(nextBirthDate: string, nextDeathDate: string) {
+    if (!autoActivateYoungPlayer || isActiveTouched) return
+    setIsActive(isYoungerThan(nextBirthDate, 42) && !nextDeathDate)
+  }
   const [isLoading, setIsLoading] = useState(false)
   // Synchronous guard: state-based `disabled` lags behind a fast double click.
   const submittingRef = useRef(false)
@@ -185,7 +203,8 @@ export default function AddPersonModal({
       setSelectedCountryId('')
       setSelectedRepresentedCountryId('')
       setIsRepresentedCountryTouched(false)
-      setIsActive(true)
+      setIsActive(false)
+      setIsActiveTouched(false)
       setPendingPersonData(null)
       setDuplicates([])
       onSuccess(newPerson)
@@ -322,7 +341,10 @@ export default function AddPersonModal({
               id="birthDate"
               type="date"
               value={birthDate}
-              onChange={(e) => setBirthDate(e.target.value)}
+              onChange={(e) => {
+                setBirthDate(e.target.value)
+                applyAutoActive(e.target.value, deathDate)
+              }}
               className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
               disabled={isLoading}
             />
@@ -336,7 +358,10 @@ export default function AddPersonModal({
               id="deathDate"
               type="date"
               value={deathDate}
-              onChange={(e) => setDeathDate(e.target.value)}
+              onChange={(e) => {
+                setDeathDate(e.target.value)
+                applyAutoActive(birthDate, e.target.value)
+              }}
               className="mt-1 w-full rounded-md border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
               disabled={isLoading}
             />
@@ -719,7 +744,10 @@ export default function AddPersonModal({
               id="isActive"
               type="checkbox"
               checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
+              onChange={(e) => {
+                setIsActive(e.target.checked)
+                setIsActiveTouched(true)
+              }}
               className="h-4 w-4"
               disabled={isLoading}
             />

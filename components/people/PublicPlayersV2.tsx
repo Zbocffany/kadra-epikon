@@ -40,6 +40,7 @@ type UiState = {
   mode: Mode
   tab: Tab
   q: string
+  status: 'all' | 'active'
   comp: CompetitionKey[]
   stage: CoachStageFilterKey[]
   from: string
@@ -97,6 +98,7 @@ function parseUiState(search: string): UiState {
     mode,
     tab,
     q: params.get('q') ?? '',
+    status: params.get('status') === 'active' ? 'active' : 'all',
     comp: parseList(params.get('comp'), COMPETITIONS.map((c) => c.key)),
     stage: parseList(params.get('stage'), STAGES.map((s) => s.key)),
     from: parseYear(params.get('from')),
@@ -118,6 +120,7 @@ function buildSearch(state: UiState): string {
   if (state.mode === 'rivals') params.set('playerMode', 'rivals')
   if (state.mode === 'poland' && state.tab !== 'debuts') params.set('tab', state.tab)
   if (state.q.trim()) params.set('q', state.q.trim())
+  if (state.status === 'active') params.set('status', 'active')
   if (state.comp.length) params.set('comp', state.comp.join(','))
   if (state.stage.length) params.set('stage', state.stage.join(','))
   if (state.from) params.set('from', state.from)
@@ -309,16 +312,17 @@ function ScoreWithFlags({ row }: { row: PlayerFilterMatch }) {
   )
 }
 
-function FilterChip({ active, onClick, children, title }: { active: boolean; onClick: () => void; children: ReactNode; title?: string }) {
+function FilterChip({ active, onClick, children, title, grow = false }: { active: boolean; onClick: () => void; children: ReactNode; title?: string; grow?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
       aria-pressed={active}
-      className={`kv-side-item rounded-md px-2.5 py-1 text-[14px] font-semibold transition-colors ${active ? 'kv-side-item--active' : ''}`}
+      className={`kv-side-item rounded-md px-2 py-0.5 transition-colors ${grow ? 'flex-1' : ''} ${active ? 'kv-side-item--active' : ''}`}
     >
-      {children}
+      {/* Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>. */}
+      <span className="block whitespace-nowrap text-[13px] font-semibold">{children}</span>
     </button>
   )
 }
@@ -326,14 +330,19 @@ function FilterChip({ active, onClick, children, title }: { active: boolean; onC
 function FilterSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-1.5">
-      <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</h3>
+      <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</h3>
       {children}
     </section>
   )
 }
 
-const SELECT_CLASS = 'kv-chip w-full rounded-md px-2 py-1.5 text-[14px] font-semibold outline-none focus:border-[var(--kv-green-bright)] [&>option]:bg-[var(--kv-page)] [&>option]:text-[var(--kv-text)]'
+// Delikatne grupowanie filtrów według dziedzin.
+function FilterGroup({ children }: { children: ReactNode }) {
+  return <div className="space-y-2.5 rounded-xl border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] p-2.5">{children}</div>
+}
 
+// `!` — globalne `select, input { font: inherit }` w globals.css nadpisuje zwykłe klasy tekstu.
+const SELECT_CLASS = 'kv-chip w-full rounded-md px-2 py-1 text-[13px]! font-semibold outline-none focus:border-[var(--kv-green-bright)] [&>option]:bg-[var(--kv-page)] [&>option]:text-[var(--kv-text)]'
 function FilterSelect({
   value,
   onChange,
@@ -582,11 +591,12 @@ export default function PublicPlayersV2({
 
   const searchedPlayers = useMemo(() => {
     const q = normalizeText(ui.q.trim())
-    if (!q) return modePlayers
-    return modePlayers.filter(({ player }) =>
+    const byStatus = ui.status === 'active' ? modePlayers.filter(({ player }) => player.is_active) : modePlayers
+    if (!q) return byStatus
+    return byStatus.filter(({ player }) =>
       normalizeText(getPersonDisplayName(player)).includes(q) || normalizeText(player.nickname ?? '').includes(q)
     )
-  }, [modePlayers, ui.q])
+  }, [modePlayers, ui.q, ui.status])
 
   const entries = useMemo<PlayerEntry[]>(() => {
     return searchedPlayers.map(({ player, modeRows }) => {
@@ -715,10 +725,10 @@ export default function PublicPlayersV2({
   }, [entries])
 
   const activeFilterCount = ui.comp.length + ui.stage.length + (ui.from ? 1 : 0) + (ui.to ? 1 : 0) + ui.venue.length
-    + (ui.vcountry ? 1 : 0) + (ui.vcity ? 1 : 0) + (ui.vstadium ? 1 : 0) + (ui.team ? 1 : 0) + (ui.q.trim() ? 1 : 0)
+    + (ui.vcountry ? 1 : 0) + (ui.vcity ? 1 : 0) + (ui.vstadium ? 1 : 0) + (ui.team ? 1 : 0) + (ui.q.trim() ? 1 : 0) + (ui.status === 'active' ? 1 : 0)
 
   function clearFilters() {
-    update({ q: '', comp: [], stage: [], from: '', to: '', venue: [], vcountry: null, vcity: null, vstadium: null, team: null })
+    update({ q: '', status: 'all', comp: [], stage: [], from: '', to: '', venue: [], vcountry: null, vcity: null, vstadium: null, team: null })
   }
 
   function changeSort(key: StatKey) {
@@ -1016,7 +1026,7 @@ export default function PublicPlayersV2({
         </KvPageHeader>
 
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-          <aside className="kv-panel shrink-0 space-y-4 rounded-2xl p-3 lg:sticky lg:top-4 lg:w-[15rem]">
+          <aside className="kv-panel shrink-0 space-y-3 rounded-2xl p-3 lg:sticky lg:top-4 lg:w-[15rem]">
             <FilterSection title="Szukaj">
               <input
                 type="search"
@@ -1027,69 +1037,86 @@ export default function PublicPlayersV2({
               />
             </FilterSection>
 
-            <FilterSection title={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}>
-              <div className="flex items-center gap-1.5">
-                <select aria-label="Rok od" value={ui.from} onChange={(event) => update({ from: event.target.value })} className={SELECT_CLASS}>
-                  <option value="">od</option>
-                  {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
-                </select>
-                <span className="text-[var(--kv-text-subtle)]">–</span>
-                <select aria-label="Rok do" value={ui.to} onChange={(event) => update({ to: event.target.value })} className={SELECT_CLASS}>
-                  <option value="">do</option>
-                  {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
-                </select>
-              </div>
-            </FilterSection>
+            <button
+              type="button"
+              onClick={clearFilters}
+              disabled={activeFilterCount === 0}
+              className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
+            >
+              <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+            </button>
 
-            <FilterSection title="Rozgrywki">
-              <div className="flex flex-wrap gap-1.5">
-                {COMPETITIONS.map((competition) => (
-                  <FilterChip
-                    key={competition.key}
-                    title={competition.title}
-                    active={ui.comp.includes(competition.key)}
-                    onClick={() => update({ comp: toggleIn(ui.comp, competition.key) })}
-                  >
-                    {competition.label}
-                  </FilterChip>
-                ))}
-              </div>
-            </FilterSection>
-
-            <FilterSection title="Etap">
-              <div className="flex flex-wrap gap-1.5">
-                {STAGES.map((stage) => (
-                  <FilterChip key={stage.key} active={ui.stage.includes(stage.key)} onClick={() => update({ stage: toggleIn(ui.stage, stage.key) })}>
-                    {stage.label}
-                  </FilterChip>
-                ))}
-              </div>
-            </FilterSection>
-
-            <FilterSection title="Miejsce">
-              <div className="flex flex-wrap gap-1.5">
-                {VENUES.map((venue) => (
-                  <FilterChip key={venue.key} active={ui.venue.includes(venue.key)} onClick={() => update({ venue: toggleIn(ui.venue, venue.key) })}>
-                    {venue.label}
-                  </FilterChip>
-                ))}
-              </div>
-              <FilterSelect ariaLabel="Kraj" value={ui.vcountry} onChange={selectVenueCountry} placeholder="Kraj: wszystkie" options={venueOptions.countries} />
-              <FilterSelect ariaLabel="Miasto" value={ui.vcity} onChange={selectVenueCity} placeholder="Miasto: wszystkie" options={venueOptions.cities} />
-              <FilterSelect ariaLabel="Stadion" value={ui.vstadium} onChange={selectVenueStadium} placeholder="Stadion: wszystkie" options={venueOptions.stadiums} />
-            </FilterSection>
-
-            {ui.mode === 'rivals' ? (
-              <FilterSection title="Reprezentacja">
-                <FilterSelect ariaLabel="Reprezentacja" value={ui.team} onChange={(team) => update({ team })} placeholder="Wszystkie" options={venueOptions.teams} />
+            <FilterGroup>
+              <FilterSection title={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}>
+                <div className="flex items-center gap-1.5">
+                  <select aria-label="Rok od" value={ui.from} onChange={(event) => update({ from: event.target.value })} className={SELECT_CLASS}>
+                    <option value="">od</option>
+                    {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
+                  </select>
+                  <span className="text-[var(--kv-text-subtle)]">–</span>
+                  <select aria-label="Rok do" value={ui.to} onChange={(event) => update({ to: event.target.value })} className={SELECT_CLASS}>
+                    <option value="">do</option>
+                    {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
+                  </select>
+                </div>
               </FilterSection>
-            ) : null}
+            </FilterGroup>
 
-            {activeFilterCount > 0 ? (
-              <button type="button" onClick={clearFilters} className="kv-tab w-full rounded-lg px-3 py-1.5 text-[14px] font-semibold">
-                Wyczyść filtry ({activeFilterCount})
-              </button>
-            ) : null}
+            <FilterGroup>
+              <FilterSection title="Status">
+                <div className="flex gap-1.5">
+                  <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Aktywni</FilterChip>
+                  <FilterChip grow active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy</FilterChip>
+                </div>
+              </FilterSection>
+            </FilterGroup>
+
+            <FilterGroup>
+              <FilterSection title="Rozgrywki">
+                <div className="flex gap-1">
+                  {COMPETITIONS.map((competition) => (
+                    <FilterChip
+                      key={competition.key}
+                      grow
+                      title={competition.title}
+                      active={ui.comp.includes(competition.key)}
+                      onClick={() => update({ comp: toggleIn(ui.comp, competition.key) })}
+                    >
+                      {competition.label}
+                    </FilterChip>
+                  ))}
+                </div>
+              </FilterSection>
+              <FilterSection title="Etap">
+                <div className="flex gap-1">
+                  {STAGES.map((stage) => (
+                    <FilterChip key={stage.key} grow active={ui.stage.includes(stage.key)} onClick={() => update({ stage: toggleIn(ui.stage, stage.key) })}>
+                      {stage.label}
+                    </FilterChip>
+                  ))}
+                </div>
+              </FilterSection>
+            </FilterGroup>
+
+            <FilterGroup>
+              <FilterSection title="Miejsce">
+                <div className="flex gap-1">
+                  {VENUES.map((venue) => (
+                    <FilterChip key={venue.key} grow active={ui.venue.includes(venue.key)} onClick={() => update({ venue: toggleIn(ui.venue, venue.key) })}>
+                      {venue.label}
+                    </FilterChip>
+                  ))}
+                </div>
+                <FilterSelect ariaLabel="Kraj" value={ui.vcountry} onChange={selectVenueCountry} placeholder="Kraj: wszystkie" options={venueOptions.countries} />
+                <FilterSelect ariaLabel="Miasto" value={ui.vcity} onChange={selectVenueCity} placeholder="Miasto: wszystkie" options={venueOptions.cities} />
+                <FilterSelect ariaLabel="Stadion" value={ui.vstadium} onChange={selectVenueStadium} placeholder="Stadion: wszystkie" options={venueOptions.stadiums} />
+              </FilterSection>
+              {ui.mode === 'rivals' ? (
+                <FilterSection title="Reprezentacja">
+                  <FilterSelect ariaLabel="Reprezentacja" value={ui.team} onChange={(team) => update({ team })} placeholder="Wszystkie" options={venueOptions.teams} />
+                </FilterSection>
+              ) : null}
+            </FilterGroup>
           </aside>
 
           <div className="min-w-0 flex-1">

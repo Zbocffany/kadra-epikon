@@ -127,7 +127,7 @@ export default function PeopleCreateFormClient({ cities, countries }: Props) {
         </div>
 
         <div className="mt-4 flex items-center gap-2">
-          <input id="is_active" name="is_active" type="checkbox" defaultChecked className="h-4 w-4" />
+          <input id="is_active" name="is_active" type="checkbox" className="h-4 w-4" />
           <label htmlFor="is_active" className="text-sm text-neutral-300">Aktywna osoba</label>
         </div>
 
