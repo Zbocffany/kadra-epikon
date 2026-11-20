@@ -185,9 +185,10 @@ function computeStats(rows: PlayerFilterMatch[]): PlayerStats {
     stats.minutes += row.minute_count
     stats.goals += row.goal_count
     stats.assists += row.assist_count
-    stats.yellow += row.yellow_card_count
-    stats.red += row.red_card_count
     const secondYellow = row.second_yellow_card_count ?? 0
+    // Żółte = wszystkie żółte kartoniki; druga żółta liczy się też jako czerwona.
+    stats.yellow += row.yellow_card_count + secondYellow
+    stats.red += row.red_card_count
     stats.redSecondYellow += secondYellow
     stats.redDirect += Math.max(0, row.red_card_count - secondYellow)
   }

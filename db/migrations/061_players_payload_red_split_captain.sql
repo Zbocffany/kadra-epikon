@@ -12,6 +12,7 @@
 --          16 = is_captain
 --   red = wszystkie czerwone (RED_CARD + SECOND_YELLOW_CARD); bezpośrednie = red - secondYellow.
 --
+-- Na końcu podbijamy wersję public cache, żeby strona od razu wzięła nowy format.
 -- Brak nowych tabel (bez nowych triggerów), brak nowych warunków WHERE/JOIN (bez nowych indeksów).
 BEGIN;
 
@@ -431,5 +432,12 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_public_players_payload() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_players_payload() TO service_role;
+
+-- Wymuszenie odświeżenia cache publicznych danych (klucze getPublicCacheKey zawierają wersję).
+INSERT INTO public."tbl_Public_Cache_Version" ("cache_key", "version", "updated_at")
+VALUES ('global', 1, now())
+ON CONFLICT ("cache_key") DO UPDATE
+  SET "version" = public."tbl_Public_Cache_Version"."version" + 1,
+      "updated_at" = now();
 
 COMMIT;
