@@ -507,7 +507,27 @@ html.theme-light .kadra-v2 .kv-side-item--special {
   color: var(--kv-icon);
 }
 
-/* Wyróżnienie wiersza (np. aktywny zawodnik) — ta sama zieleń co aktywny filtr. */
+/* Wyróżnienie wiersza (np. aktywny zawodnik): zielona ramka z poświatą DO WEWNĄTRZ
+   (filtr ma poświatę na zewnątrz) + lekko przyciemnione tło. */
+.kadra-v2 {
+  --kv-marked-shade: rgba(0, 0, 0, 0.22);
+  --kv-marked-glow: inset 0 0 0 1.5px var(--kv-green-bright), inset 0 0 14px rgba(34, 197, 94, 0.38);
+}
+
+html.theme-light .kadra-v2 {
+  --kv-marked-shade: rgba(15, 23, 42, 0.07);
+  --kv-marked-glow: inset 0 0 0 1.5px var(--kv-green-bright), inset 0 0 12px rgba(22, 163, 74, 0.28);
+}
+
 .kadra-v2 .kv-marked {
-  box-shadow: inset 0 0 0 1.5px var(--kv-green-bright), var(--kv-green-glow);
+  box-shadow: var(--kv-marked-glow);
+}
+
+.kadra-v2 .kv-bar.kv-marked,
+.kadra-v2 .kv-bar.kv-marked:hover {
+  background-image: linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade)), var(--kv-bar-bg);
+}
+
+.kadra-v2 .kv-row.kv-marked {
+  background-image: linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade));
 }
