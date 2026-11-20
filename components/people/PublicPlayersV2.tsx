@@ -890,99 +890,103 @@ export default function PublicPlayersV2({
 
   function renderRanking() {
     const visible = ranking.slice(0, visibleCount)
+    const withAppearance = ranking.filter((entry) => entry.stats.appearances > 0).length
+    const benchOnly = ranking.length - withAppearance
     return (
       <div className="overflow-x-auto">
         <div className="min-w-[44rem]">
-          <div className="grid items-end gap-x-3 px-4 pb-2" style={{ gridTemplateColumns: gridTemplate }}>
-            <span />
-            <span className="text-[13px] font-semibold text-[var(--kv-text-muted)]">
-              {(() => {
-                const withAppearance = ranking.filter((entry) => entry.stats.appearances > 0).length
-                const benchOnly = ranking.length - withAppearance
-                return `${formatNumber(withAppearance)} zawodników${benchOnly > 0 ? ` + ${formatNumber(benchOnly)} bez występu` : ''}`
-              })()}
-            </span>
-            {groups.map((group) => (
-              <div key={group.label} className="flex flex-col items-stretch">
-                <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{group.label}</span>
-                <div className="kv-chip flex rounded-lg">
-                  {group.columns.map((column, index) => {
-                    const isActive = column.key === sortKey
-                    return (
-                      <Fragment key={column.key}>
-                        {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
-                        <button
-                          type="button"
-                          onClick={() => changeSort(column.key)}
-                          title={`${column.title} — sortuj`}
-                          aria-pressed={isActive}
-                          className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-[12px] font-semibold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
-                        >
-                          {column.icon}
-                          <span className="whitespace-nowrap">
-                            {column.label}
-                            {isActive ? (ui.dir === 'asc' ? ' ▲' : ' ▼') : ''}
-                          </span>
-                        </button>
-                      </Fragment>
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-1.5">
-            {visible.map((entry, index) => {
-              const isExpanded = expandedPlayerId === entry.player.id
-              return (
-                <div key={entry.player.id} className="overflow-hidden rounded-xl">
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={isExpanded}
-                    onClick={() => setExpandedPlayerId(isExpanded ? null : entry.player.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        setExpandedPlayerId(isExpanded ? null : entry.player.id)
-                      }
-                    }}
-                    className={`kv-bar grid min-h-[46px] cursor-pointer items-center gap-x-3 rounded-xl px-4 py-1.5 ${isExpanded ? 'rounded-b-none' : ''} ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
-                    style={{ gridTemplateColumns: gridTemplate }}
-                  >
-                    <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
-                    <PlayerName player={entry.player} basePath={basePath} flags={ui.mode === 'rivals' ? entry.teams : undefined} />
-                    {groups.map((group) => (
-                      <div key={group.label} className="flex">
-                        {group.columns.map((column, colIndex) => (
-                          <Fragment key={column.key}>
-                            {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
-                            <span
-                              className={`flex-1 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
-                            >
-                              {formatNumber(entry.stats[column.key])}
+          <div className="overflow-hidden rounded-xl">
+            {/* Górna belka bloku z nagłówkami kolumn — jak rozwinięta belka „Wszyscy” w Debiutach. */}
+            <div className="kv-bar grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: gridTemplate }}>
+              <span />
+              <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]">
+                {`${formatNumber(withAppearance)} zawodników${benchOnly > 0 ? ` + ${formatNumber(benchOnly)} bez występu` : ''}`}
+              </span>
+              {groups.map((group) => (
+                <div key={group.label} className="flex flex-col items-stretch">
+                  <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{group.label}</span>
+                  <div className="kv-chip flex rounded-lg">
+                    {group.columns.map((column, index) => {
+                      const isActive = column.key === sortKey
+                      return (
+                        <Fragment key={column.key}>
+                          {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
+                          <button
+                            type="button"
+                            onClick={() => changeSort(column.key)}
+                            title={`${column.title} — sortuj`}
+                            aria-pressed={isActive}
+                            className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 font-semibold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
+                          >
+                            {column.icon}
+                            <span className="whitespace-nowrap text-[12px]">
+                              {column.label}
+                              {isActive ? (ui.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                             </span>
-                          </Fragment>
-                        ))}
-                      </div>
-                    ))}
+                          </button>
+                        </Fragment>
+                      )
+                    })}
                   </div>
-                  {isExpanded ? (
-                    <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
-                      <PlayerMatchesList rows={[...entry.filteredRows].sort((a, b) => b.match_date.localeCompare(a.match_date))} />
-                    </div>
-                  ) : null}
                 </div>
-              )
-            })}
+              ))}
+            </div>
+
+            <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
+              {visible.map((entry, index) => {
+                const isExpanded = expandedPlayerId === entry.player.id
+                return (
+                  <Fragment key={entry.player.id}>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedPlayerId(isExpanded ? null : entry.player.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          setExpandedPlayerId(isExpanded ? null : entry.player.id)
+                        }
+                      }}
+                      className={`kv-row grid min-h-[42px] cursor-pointer items-center gap-x-3 px-4 py-1.5 ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
+                      style={{ gridTemplateColumns: gridTemplate }}
+                    >
+                      <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
+                      <PlayerName player={entry.player} basePath={basePath} flags={ui.mode === 'rivals' ? entry.teams : undefined} />
+                      {groups.map((group) => (
+                        <div key={group.label} className="flex">
+                          {group.columns.map((column, colIndex) => (
+                            <Fragment key={column.key}>
+                              {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                              <span
+                                className={`flex-1 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+                              >
+                                {formatNumber(entry.stats[column.key])}
+                              </span>
+                            </Fragment>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                    {isExpanded ? (
+                      // Mecze zawodnika: wcięte i lekko ciemniejsze niż wiersze zawodników.
+                      <div
+                        className="border-t border-[var(--kv-row-border)] pl-8 [&_.kv-row]:bg-transparent! [&_.kv-row:hover]:bg-[var(--kv-row-bg-hover)]!"
+                        style={{ backgroundColor: 'var(--kv-row-bg)', backgroundImage: 'linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade))' }}
+                      >
+                        <PlayerMatchesList rows={[...entry.filteredRows].sort((a, b) => b.match_date.localeCompare(a.match_date))} />
+                      </div>
+                    ) : null}
+                  </Fragment>
+                )
+              })}
+            </div>
           </div>
           <ShowMoreButton remaining={ranking.length - visible.length} onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} />
         </div>
       </div>
     )
   }
-
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
