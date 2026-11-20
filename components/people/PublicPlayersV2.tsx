@@ -236,7 +236,7 @@ function ageInDays(birthDate: string | null, date: string): number | null {
 
 // Kolumny wiersza debiutu: numer | data | nazwisko (trener) | wiek | gole | kartki | mecz | dorobek | strzałka.
 // Ostatnia kolumna to miejsce na strzałkę belki, żeby nagłówki i wiersze miały tę samą siatkę.
-const DEBUT_GRID = 'grid grid-cols-[2.25rem_6rem_minmax(11rem,1fr)_6.75rem_3.75rem_3.75rem_8.5rem_6.25rem_1.75rem] items-center gap-2'
+const DEBUT_GRID = 'grid grid-cols-[2.25rem_6rem_minmax(11rem,1fr)_6.75rem_4rem_4rem_8.5rem_6.25rem_1.75rem] items-center gap-2'
 
 
 function formatNumber(value: number): string {
@@ -808,17 +808,23 @@ export default function PublicPlayersV2({
             event.stopPropagation()
             changeDebutSort(key)
           }}
-          className={`rounded-md px-1 py-1 text-center text-[13px] font-bold leading-tight transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${className}`}
+          className={`relative rounded-md px-1 py-0.5 text-center font-bold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${className}`}
         >
-          {label}
-          {isActive ? (debutSortDir === 'asc' ? ' ▲' : ' ▼') : ''}
+          {/* Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>. */}
+          <span className="block text-[13px] leading-tight">{label}</span>
+          {/* Strzałka poza przepływem tekstu, żeby nie zmieniała wysokości belki. */}
+          {isActive ? (
+            <span aria-hidden className="pointer-events-none absolute -right-2 top-1/2 -translate-y-1/2 text-[9px] leading-none">
+              {debutSortDir === 'asc' ? '▲' : '▼'}
+            </span>
+          ) : null}
         </button>
       )
     }
 
     return (
       <div className={`${DEBUT_GRID} w-full`}>
-        {header('number', 'Numer', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-end')}
+        {header('number', 'Nr', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-end')}
         <span />
         <span />
         {header('age', 'Wiek', `Średni wiek debiutanta: ${avgLabel}`)}
