@@ -741,7 +741,11 @@ export default function PublicPlayersV2({
           <div className="grid items-end gap-x-3 px-4 pb-2" style={{ gridTemplateColumns: gridTemplate }}>
             <span />
             <span className="text-[13px] font-semibold text-[var(--kv-text-muted)]">
-              {formatNumber(ranking.length)} zawodników
+              {(() => {
+                const withAppearance = ranking.filter((entry) => entry.stats.appearances > 0).length
+                const benchOnly = ranking.length - withAppearance
+                return `${formatNumber(withAppearance)} zawodników${benchOnly > 0 ? ` + ${formatNumber(benchOnly)} bez występu` : ''}`
+              })()}
             </span>
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col items-stretch">
