@@ -40,7 +40,7 @@ type UiState = {
   mode: Mode
   tab: Tab
   q: string
-  status: 'all' | 'active'
+  status: 'all' | 'mark' | 'active'
   comp: CompetitionKey[]
   stage: CoachStageFilterKey[]
   from: string
@@ -98,7 +98,7 @@ function parseUiState(search: string): UiState {
     mode,
     tab,
     q: params.get('q') ?? '',
-    status: params.get('status') === 'active' ? 'active' : 'all',
+    status: params.get('status') === 'active' ? 'active' : params.get('status') === 'mark' ? 'mark' : 'all',
     comp: parseList(params.get('comp'), COMPETITIONS.map((c) => c.key)),
     stage: parseList(params.get('stage'), STAGES.map((s) => s.key)),
     from: parseYear(params.get('from')),
@@ -120,7 +120,7 @@ function buildSearch(state: UiState): string {
   if (state.mode === 'rivals') params.set('playerMode', 'rivals')
   if (state.mode === 'poland' && state.tab !== 'debuts') params.set('tab', state.tab)
   if (state.q.trim()) params.set('q', state.q.trim())
-  if (state.status === 'active') params.set('status', 'active')
+  if (state.status !== 'all') params.set('status', state.status)
   if (state.comp.length) params.set('comp', state.comp.join(','))
   if (state.stage.length) params.set('stage', state.stage.join(','))
   if (state.from) params.set('from', state.from)
@@ -725,7 +725,7 @@ export default function PublicPlayersV2({
   }, [entries])
 
   const activeFilterCount = ui.comp.length + ui.stage.length + (ui.from ? 1 : 0) + (ui.to ? 1 : 0) + ui.venue.length
-    + (ui.vcountry ? 1 : 0) + (ui.vcity ? 1 : 0) + (ui.vstadium ? 1 : 0) + (ui.team ? 1 : 0) + (ui.q.trim() ? 1 : 0) + (ui.status === 'active' ? 1 : 0)
+    + (ui.vcountry ? 1 : 0) + (ui.vcity ? 1 : 0) + (ui.vstadium ? 1 : 0) + (ui.team ? 1 : 0) + (ui.q.trim() ? 1 : 0) + (ui.status !== 'all' ? 1 : 0)
 
   function clearFilters() {
     update({ q: '', status: 'all', comp: [], stage: [], from: '', to: '', venue: [], vcountry: null, vcity: null, vstadium: null, team: null })
@@ -756,7 +756,7 @@ export default function PublicPlayersV2({
       <SmartPrefetchLink
         key={entry.player.id}
         href={`${basePath}/${entry.player.id}`}
-        className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px]`}
+        className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px] ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
       >
         <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)]" title="Numer debiutanta">{entry.number}.</span>
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match_date)}</span>
@@ -948,7 +948,7 @@ export default function PublicPlayersV2({
                         setExpandedPlayerId(isExpanded ? null : entry.player.id)
                       }
                     }}
-                    className={`kv-bar grid min-h-[46px] cursor-pointer items-center gap-x-3 rounded-xl px-4 py-1.5 ${isExpanded ? 'rounded-b-none' : ''}`}
+                    className={`kv-bar grid min-h-[46px] cursor-pointer items-center gap-x-3 rounded-xl px-4 py-1.5 ${isExpanded ? 'rounded-b-none' : ''} ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
                     style={{ gridTemplateColumns: gridTemplate }}
                   >
                     <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
@@ -1064,9 +1064,12 @@ export default function PublicPlayersV2({
 
             <FilterGroup>
               <FilterSection title="Status">
-                <div className="flex gap-1.5">
-                  <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Aktywni</FilterChip>
-                  <FilterChip grow active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy</FilterChip>
+                <div className="grid grid-cols-[auto_1fr] gap-1">
+                  <FilterChip active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy</FilterChip>
+                  <FilterChip active={ui.status === 'mark'} onClick={() => update({ status: 'mark' })} title="Wyróżnij zieloną ramką osoby oznaczone w bazie jako aktywne">Zaznacz aktywnych</FilterChip>
+                  <span className="col-span-2 flex">
+                    <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Pokaż tylko aktywnych</FilterChip>
+                  </span>
                 </div>
               </FilterSection>
             </FilterGroup>
