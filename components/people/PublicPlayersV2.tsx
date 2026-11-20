@@ -51,7 +51,12 @@ type UiState = {
   team: string | null
   sort: StatKey | null
   dir: SortDir
+  dsort: DebutSortKey | null
+  ddir: SortDir
 }
+
+type DebutSortKey = 'number' | 'age' | 'goals' | 'cards'
+const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'age', 'goals', 'cards']
 
 const COMPETITIONS: Array<{ key: CompetitionKey; label: string; title: string }> = [
   { key: 'WORLD_CUP', label: 'MŚ', title: 'Mistrzostwa Świata' },
@@ -103,6 +108,8 @@ function parseUiState(search: string): UiState {
     team: mode === 'rivals' ? params.get('team') : null,
     sort: rawSort && (STAT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as StatKey) : null,
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
+    dsort: parseList(params.get('dsort'), DEBUT_SORT_KEYS)[0] ?? null,
+    ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
   }
 }
 
@@ -122,6 +129,8 @@ function buildSearch(state: UiState): string {
   if (state.team) params.set('team', state.team)
   if (state.sort) params.set('sort', state.sort)
   if (state.sort && state.dir === 'asc') params.set('dir', 'asc')
+  if (state.dsort) params.set('dsort', state.dsort)
+  if (state.dsort && state.ddir === 'asc') params.set('ddir', 'asc')
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -210,6 +219,25 @@ function formatAge(age: { years: number; days: number }): string {
 function debutantsWord(count: number): string {
   return count === 1 ? 'debiutant' : 'debiutantów'
 }
+
+function pluralPl(count: number, one: string, few: string, many: string): string {
+  if (count === 1) return one
+  const mod10 = count % 10
+  const mod100 = count % 100
+  return mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? few : many
+}
+
+function ageInDays(birthDate: string | null, date: string): number | null {
+  if (!birthDate) return null
+  const [by, bm, bd] = birthDate.split('-').map(Number)
+  const [y, m, d] = date.split('-').map(Number)
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(by, bm - 1, bd)) / 86_400_000)
+}
+
+// Kolumny wiersza debiutu: numer | data | nazwisko (trener) | mecz | wiek | gole | kartki | dorobek | strzałka.
+// Ostatnia kolumna (2rem) to miejsce na strzałkę belki, żeby nagłówki i wiersze miały tę samą siatkę.
+const DEBUT_GRID = 'grid grid-cols-[3rem_6.5rem_minmax(0,1fr)_10rem_7.5rem_5rem_5rem_7rem_2rem] items-center gap-3 max-xl:grid-cols-[3rem_6.5rem_minmax(0,1fr)_7.5rem_5rem_5rem_2rem] max-sm:grid-cols-[3rem_minmax(0,1fr)_7.5rem_2rem]'
+
 
 function formatNumber(value: number): string {
   return value.toLocaleString('pl-PL')
@@ -422,6 +450,11 @@ type DebutEntry = {
   // Kolejny numer debiutanta (chronologicznie, wszyscy reprezentanci, bez filtrów).
   number: number
   age: { years: number; days: number } | null
+  ageDays: number | null
+  debutGoals: number
+  // Żółte = wszystkie żółte kartoniki (z drugą żółtą); czerwone = dowolna czerwona.
+  debutYellow: number
+  debutRed: number
   career: PlayerStats
 }
 
@@ -586,7 +619,16 @@ export default function PublicPlayersV2({
         if (!debut || row.match_date < debut.match_date) debut = row
       }
       if (!debut) continue
-      result.push({ player, debut, age: ageAt(player.birth_date, debut.match_date), career: computeStats(modeRows) })
+      result.push({
+        player,
+        debut,
+        age: ageAt(player.birth_date, debut.match_date),
+        ageDays: ageInDays(player.birth_date, debut.match_date),
+        debutGoals: debut.goal_count,
+        debutYellow: debut.yellow_card_count + (debut.second_yellow_card_count ?? 0),
+        debutRed: debut.red_card_count,
+        career: computeStats(modeRows),
+      })
     }
     result.sort((a, b) =>
       a.debut.match_date.localeCompare(b.debut.match_date)
@@ -603,6 +645,34 @@ export default function PublicPlayersV2({
       .filter((entry) => searchedIds.has(entry.player.id) && rowFilter(entry.debut))
       .sort((a, b) => b.number - a.number)
   }, [allDebuts, searchedPlayers, rowFilter])
+
+  // Sortowanie kolumn działa tylko w belce „Wszyscy”; belki lat zostają od najnowszych.
+  const debutSortKey: DebutSortKey = ui.dsort ?? 'number'
+  const debutSortDir: SortDir = ui.dsort ? ui.ddir : 'desc'
+
+  const sortedAllDebuts = useMemo(() => {
+    const factor = debutSortDir === 'asc' ? 1 : -1
+    const value = (entry: DebutEntry): number | null => {
+      if (debutSortKey === 'age') return entry.ageDays
+      if (debutSortKey === 'goals') return entry.debutGoals
+      // Czerwona waży więcej niż żółta.
+      if (debutSortKey === 'cards') return entry.debutRed * 100 + entry.debutYellow
+      return entry.number
+    }
+    return [...debuts].sort((a, b) => {
+      const va = value(a)
+      const vb = value(b)
+      if (va === null && vb === null) return b.number - a.number
+      if (va === null) return 1
+      if (vb === null) return -1
+      return factor * (va - vb) || b.number - a.number
+    })
+  }, [debuts, debutSortKey, debutSortDir])
+
+  function changeDebutSort(key: DebutSortKey) {
+    if (key === debutSortKey) update({ dsort: key, ddir: debutSortDir === 'desc' ? 'asc' : 'desc' })
+    else update({ dsort: key, ddir: key === 'age' ? 'asc' : 'desc' })
+  }
 
   const debutYears = useMemo(() => {
     const byYear = new Map<string, DebutEntry[]>()
@@ -676,29 +746,89 @@ export default function PublicPlayersV2({
       <SmartPrefetchLink
         key={entry.player.id}
         href={`${basePath}/${entry.player.id}`}
-        className="kv-row grid grid-cols-[3rem_6.5rem_minmax(0,1fr)_10rem_9rem] items-center gap-3 py-2 pl-5 pr-4 text-[15px] max-lg:grid-cols-[3rem_6rem_minmax(0,1fr)]"
+        className={`kv-row ${DEBUT_GRID} py-2 pl-5 pr-4 text-[15px]`}
       >
         <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)]" title="Numer debiutanta">{entry.number}.</span>
-        <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match_date)}</span>
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate font-bold">
-            {getPersonDisplayName(entry.player)}
-            {entry.player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
-            {coach ? <span title="Trener przy debiucie"> ({coach})</span> : null}
-          </span>
-          {entry.age !== null ? <span className="shrink-0 text-[13px] text-[var(--kv-text-muted)]">{formatAge(entry.age)}</span> : null}
+        <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums max-sm:hidden">{formatDate(entry.debut.match_date)}</span>
+        <span className="min-w-0 truncate">
+          <span className="font-bold">{getPersonDisplayName(entry.player)}</span>
+          {entry.player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
+          {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" title="Trener przy debiucie"> ({coach})</span> : null}
         </span>
-        <span className="flex justify-center max-lg:hidden"><ScoreWithFlags row={entry.debut} /></span>
-        <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums max-lg:hidden" title="Dorobek w reprezentacji: mecze / gole">
+        <span className="flex justify-center max-xl:hidden"><ScoreWithFlags row={entry.debut} /></span>
+        <span className="text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]">{entry.age !== null ? formatAge(entry.age) : '–'}</span>
+        <span className="flex items-center justify-center gap-0.5 max-sm:hidden" title={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
+          {Array.from({ length: entry.debutGoals }, (_, i) => <GoalIcon key={i} className="h-4 w-4" />)}
+        </span>
+        <span className="flex items-center justify-center gap-0.5 max-sm:hidden">
+          {Array.from({ length: entry.debutYellow }, (_, i) => <YellowCardIcon key={`y${i}`} className="h-4 w-4" />)}
+          {Array.from({ length: entry.debutRed }, (_, i) => <RedCardIcon key={`r${i}`} className="h-4 w-4" />)}
+        </span>
+        <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums max-xl:hidden" title="Dorobek w reprezentacji: mecze / gole">
           <span className="inline-flex items-center gap-1"><PitchIcon className="h-4 w-4 text-[var(--kv-icon)]" />{entry.career.appearances}</span>
           <span className="inline-flex items-center gap-1"><GoalIcon className="h-4 w-4" />{entry.career.goals}</span>
         </span>
+        <span aria-hidden />
       </SmartPrefetchLink>
     )
   }
 
-  function renderBar(key: string, label: ReactNode, right: ReactNode, body: () => ReactNode, accentAll = false) {
+  function renderDebutHeader(list: DebutEntry[]) {
+    let goals = 0
+    let yellow = 0
+    let red = 0
+    let ageSum = 0
+    let ageCount = 0
+    for (const entry of list) {
+      goals += entry.debutGoals
+      yellow += entry.debutYellow
+      red += entry.debutRed
+      if (entry.ageDays !== null) {
+        ageSum += entry.ageDays
+        ageCount += 1
+      }
+    }
+    const avgDays = ageCount > 0 ? Math.round(ageSum / ageCount) : null
+    const avgLabel = avgDays !== null ? `${Math.floor(avgDays / 365.2425)} l. ${Math.round(avgDays % 365.2425)} dni` : '–'
+
+    const header = (key: DebutSortKey, label: string, title: string, className = '') => {
+      const isActive = debutSortKey === key
+      return (
+        <button
+          type="button"
+          title={title}
+          aria-pressed={isActive}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            changeDebutSort(key)
+          }}
+          className={`rounded-md px-1 py-1 text-center text-[13px] font-bold leading-tight transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${className}`}
+        >
+          {label}
+          {isActive ? (debutSortDir === 'asc' ? ' ▲' : ' ▼') : ''}
+        </button>
+      )
+    }
+
+    return (
+      <div className={`${DEBUT_GRID} w-full`}>
+        {header('number', 'Numer', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-end')}
+        <span className="max-sm:hidden" />
+        <span />
+        <span className="max-xl:hidden" />
+        {header('age', 'Wiek', `Średni wiek debiutanta: ${avgLabel}`)}
+        {header('goals', 'Gole w debiucie', `${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`, 'max-sm:hidden')}
+        {header('cards', 'Kartki w debiucie', `${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`, 'max-sm:hidden')}
+        <span className="max-xl:hidden" />
+        <KvChevronCircle />
+      </div>
+    )
+  }
+
+  function renderBar(key: string, label: ReactNode, right: ReactNode, body: () => ReactNode, accentAll = false, openHeader?: () => ReactNode) {
     const isOpen = openBars.has(key)
+    const showHeader = isOpen && openHeader
     return (
       <details key={key} open={isOpen} className="group overflow-hidden rounded-xl">
         <summary
@@ -706,11 +836,15 @@ export default function PublicPlayersV2({
             event.preventDefault()
             toggleBar(key)
           }}
-          className={`kv-bar ${accentAll ? 'kv-bar--upcoming' : ''} flex min-h-[48px] cursor-pointer list-none items-center gap-4 rounded-xl px-5 py-1.5 marker:content-none group-open:rounded-b-none`}
+          className={`kv-bar ${accentAll ? 'kv-bar--upcoming' : ''} flex min-h-[48px] cursor-pointer list-none items-center gap-4 rounded-xl py-1.5 marker:content-none group-open:rounded-b-none ${showHeader ? 'pl-5 pr-4' : 'px-5'}`}
         >
-          {label}
-          <span className="ml-auto flex items-center gap-5">{right}</span>
-          <KvChevronCircle />
+          {showHeader ? openHeader() : (
+            <>
+              {label}
+              <span className="ml-auto flex items-center gap-5">{right}</span>
+              <KvChevronCircle />
+            </>
+          )}
         </summary>
         {isOpen ? <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{body()}</div> : null}
       </details>
@@ -970,13 +1104,14 @@ export default function PublicPlayersV2({
                       renderDebutBarStats(debuts),
                       () => (
                         <>
-                          {debuts.slice(0, visibleCount).map((entry) => renderDebutRow(entry))}
+                          {sortedAllDebuts.slice(0, visibleCount).map((entry) => renderDebutRow(entry))}
                           <div className="kv-row pb-3">
                             <ShowMoreButton remaining={debuts.length - Math.min(visibleCount, debuts.length)} onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} />
                           </div>
                         </>
                       ),
-                      true
+                      true,
+                      () => renderDebutHeader(debuts)
                     )}
                     {debutYears.map(([year, list]) =>
                       renderBar(
