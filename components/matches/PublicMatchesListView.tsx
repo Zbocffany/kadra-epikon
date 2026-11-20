@@ -2,18 +2,17 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import { GoalIcon as BallIcon } from '@/components/icons'
 import {
   CalendarIcon,
   CaretRightIcon,
-  ChevronDownIcon,
   PersonIcon,
   PitchIcon,
   ShirtIcon,
 } from '@/components/kadra-v2/KadraV2Icons'
+import { KvChevronCircle as ChevronCircle, KvDivider as Divider, KvPageHeader, KvStatsBox, KvTabs, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import {
   formatDate,
   formatInitialsAndSurname,
@@ -50,11 +49,11 @@ type PublicMatchesListViewProps = {
   globalPolandStatsOverride?: PolandGlobalStats
 }
 
-const TABS: Array<{ key: ActiveTab; label: string; icon: (cls: string) => ReactNode }> = [
+const TABS: KvTab<ActiveTab>[] = [
   { key: 'matches', label: 'Mecze', icon: (cls) => <PitchIcon className={cls} /> },
   { key: 'coaches', label: 'Trenerzy', icon: (cls) => <PersonIcon className={cls} /> },
   { key: 'appearances', label: 'Występy', icon: (cls) => <ShirtIcon className={cls} /> },
-  { key: 'goals', label: 'Gole', icon: (cls) => <BallIcon className={cls} /> },
+  { key: 'goals', label: 'Gole', icon: (cls) => <BallIcon className={cls} />, keepIconColors: true },
 ]
 
 function matchesWord(count: number): string {
@@ -63,10 +62,6 @@ function matchesWord(count: number): string {
   const mod100 = count % 100
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'mecze'
   return 'meczów'
-}
-
-function Divider({ className = 'h-8' }: { className?: string }) {
-  return <span aria-hidden className={`${className} w-px shrink-0 bg-[var(--kv-divider)]`} />
 }
 
 function WdlValue({ wins, draws, losses, className = '' }: { wins: number; draws: number; losses: number; className?: string }) {
@@ -81,14 +76,6 @@ function WdlValue({ wins, draws, losses, className = '' }: { wins: number; draws
   )
 }
 
-function ChevronCircle() {
-  return (
-    <span className="kv-chevron inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-open:rotate-180">
-      <ChevronDownIcon className="h-4 w-4" />
-    </span>
-  )
-}
-
 function GlobalStatsBox({ stats }: { stats: PolandGlobalStats }) {
   const items = [
     { value: String(stats.totalMatches), label: 'Mecze', title: 'Liczba meczów' },
@@ -96,20 +83,7 @@ function GlobalStatsBox({ stats }: { stats: PolandGlobalStats }) {
     { value: `${stats.goalsScored}–${stats.goalsConceded}`, label: 'Bramki', title: 'Bramki zdobyte – stracone' },
   ]
 
-  return (
-    <div className="kv-stats-box flex items-center gap-4 rounded-2xl px-5 py-3">
-      <BallIcon className="h-9 w-9 shrink-0" />
-      {items.map((item, index) => (
-        <div key={item.label} className="flex items-center gap-4">
-          {index > 0 ? <Divider /> : null}
-          <div className="flex flex-col items-center leading-tight" title={item.title}>
-            <span className="font-barlow text-[22px] font-bold tabular-nums">{item.value}</span>
-            <span className="text-[13px] font-medium text-[var(--kv-text-muted)]">{item.label}</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
+  return <KvStatsBox icon={<BallIcon className="h-9 w-9 shrink-0" />} items={items} />
 }
 
 function ScoreWithFlags({ match }: { match: AdminMatch }) {
@@ -285,22 +259,9 @@ export default function PublicMatchesListView({
   return (
     <main className="kadra-v2 font-barlow -mb-24 min-h-screen px-4 pb-32 pt-8 sm:px-8">
       <div className={`mx-auto ${maxWidthClass}`}>
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-6">
-          <div className="flex items-center gap-5">
-            <CountryFlag
-              fifaCode="POL"
-              countryName="Polska"
-              glossy={false}
-              className="h-[52px] w-[78px] rounded-md shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
-            />
-            <span aria-hidden className="hidden h-16 w-px bg-[var(--kv-divider)] sm:block" />
-            <div>
-              <h1 className="font-barlow text-3xl font-bold leading-tight sm:text-[2.6rem]">{title}</h1>
-              {subtitle ? <p className="mt-1 text-[17px] text-[var(--kv-text-muted)]">{subtitle}</p> : null}
-            </div>
-          </div>
-          {globalPolandStats.totalMatches > 0 ? <GlobalStatsBox stats={globalPolandStats} /> : null}
-        </header>
+        <KvPageHeader title={title} aside={globalPolandStats.totalMatches > 0 ? <GlobalStatsBox stats={globalPolandStats} /> : null}>
+          {subtitle ? <p className="mt-1 text-[17px] text-[var(--kv-text-muted)]">{subtitle}</p> : null}
+        </KvPageHeader>
 
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
           {leftFilters.length > 0 ? (
@@ -312,25 +273,7 @@ export default function PublicMatchesListView({
           ) : null}
 
           <div className="min-w-0 flex-1">
-            <div role="tablist" className="flex flex-wrap" aria-label="Widok belek">
-              {visibleTabs.map((tab, index) => {
-                const isActive = activeTab === tab.key
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`kv-tab relative inline-flex items-center gap-2 border-b-0 px-5 py-3 text-[17px] font-semibold transition-colors ${index === 0 ? 'rounded-tl-xl' : ''} ${index === visibleTabs.length - 1 ? 'rounded-tr-xl' : ''} ${isActive ? 'kv-tab--active rounded-t-xl' : ''}`}
-                  >
-                    {tab.icon(`h-6 w-6 ${tab.key === 'goals' ? '' : isActive ? 'text-[#fff]' : 'text-[var(--kv-icon)]'}`)}
-                    {tab.label}
-                    {isActive ? <span aria-hidden className="absolute inset-x-6 bottom-1 h-[3px] rounded-full bg-[var(--kv-green-bright)]" /> : null}
-                  </button>
-                )
-              })}
-            </div>
+            <KvTabs tabs={visibleTabs} active={activeTab} onChange={setActiveTab} ariaLabel="Widok belek" />
 
             <section className="kv-panel space-y-2 rounded-2xl rounded-tl-none p-3 sm:p-4">
               {fetchError ? (

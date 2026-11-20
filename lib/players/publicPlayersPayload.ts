@@ -61,8 +61,9 @@ export type PlayersPayloadPerson = [
 // [name, fifa_code]
 export type PlayersPayloadCountry = [string, string | null]
 
-// [personIdx, matchIdx, side, flags, goals, assists, yellow, red, minutes]
-export type PlayersPayloadFact = [number, number, number, number, number, number, number, number, number]
+// [personIdx, matchIdx, side, flags, goals, assists, yellow, red, minutes, secondYellow?]
+// secondYellow od migracji 061; przed nią tablica ma 9 elementów.
+export type PlayersPayloadFact = [number, number, number, number, number, number, number, number, number, number?]
 
 export type PlayersPayload = {
   polandCountryId: string | null
@@ -97,6 +98,7 @@ const FLAG_STARTING = 1
 const FLAG_STARTING_NULL = 2
 const FLAG_PLAYED = 4
 const FLAG_POLAND_PLAYER = 8
+const FLAG_CAPTAIN = 16
 
 const ROLE_BITS: [number, AdminPersonRole][] = [[1, 'PLAYER'], [2, 'COACH'], [4, 'REFEREE']]
 const POLAND_REPRESENTED = 1
@@ -123,7 +125,7 @@ export function teamGoals(match: PlayersPayloadMatch, teamId: string): { goals: 
 }
 
 function buildFilterRow(match: PlayersPayloadMatch, fact: PlayersPayloadFact, polandCountryId: string | null): PlayerFilterMatch {
-  const [, , side, flags, goals, assists, yellow, red, minutes] = fact
+  const [, , side, flags, goals, assists, yellow, red, minutes, secondYellow] = fact
   const polandTeamId = match.poland_team_id
   const polandIsHome = match.home_team_id === polandTeamId
   const playerTeamId = side === 1 ? match.home_team_id : side === 2 ? match.away_team_id : null
@@ -205,6 +207,8 @@ function buildFilterRow(match: PlayersPayloadMatch, fact: PlayersPayloadFact, po
     yellow_card_count: yellow,
     red_card_count: red,
     minute_count: minutes,
+    second_yellow_card_count: secondYellow ?? 0,
+    is_captain: (flags & FLAG_CAPTAIN) !== 0,
   }
 }
 

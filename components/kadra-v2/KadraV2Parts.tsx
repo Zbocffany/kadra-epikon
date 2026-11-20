@@ -1,0 +1,103 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import CountryFlag from '@/components/CountryFlag'
+import { ChevronDownIcon } from '@/components/kadra-v2/KadraV2Icons'
+
+// Wspólne klocki wyglądu „Kadra V2” (paleta: sekcja KADRA V2 w app/globals.css).
+
+export function KvDivider({ className = 'h-8' }: { className?: string }) {
+  return <span aria-hidden className={`${className} w-px shrink-0 bg-[var(--kv-divider)]`} />
+}
+
+// Wymaga rodzica <details className="group">.
+export function KvChevronCircle() {
+  return (
+    <span className="kv-chevron inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-open:rotate-180">
+      <ChevronDownIcon className="h-4 w-4" />
+    </span>
+  )
+}
+
+export type KvStatsItem = { value: string; label: string; title?: string }
+
+export function KvStatsBox({ icon, items }: { icon: ReactNode; items: KvStatsItem[] }) {
+  return (
+    <div className="kv-stats-box flex items-center gap-4 rounded-2xl px-5 py-3">
+      {icon}
+      {items.map((item, index) => (
+        <div key={item.label} className="flex items-center gap-4">
+          {index > 0 ? <KvDivider /> : null}
+          <div className="flex flex-col items-center leading-tight" title={item.title}>
+            <span className="font-barlow text-[22px] font-bold tabular-nums">{item.value}</span>
+            <span className="text-[13px] font-medium text-[var(--kv-text-muted)]">{item.label}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function KvPageHeader({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="mb-8 flex flex-wrap items-center justify-between gap-6">
+      <div className="flex items-center gap-5">
+        <CountryFlag
+          fifaCode="POL"
+          countryName="Polska"
+          glossy={false}
+          className="h-[52px] w-[78px] rounded-md shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+        />
+        <span aria-hidden className="hidden h-16 w-px bg-[var(--kv-divider)] sm:block" />
+        <div>
+          <h1 className="font-barlow text-3xl font-bold leading-tight sm:text-[2.6rem]">{title}</h1>
+          {children}
+        </div>
+      </div>
+      {aside}
+    </header>
+  )
+}
+
+export type KvTab<K extends string> = {
+  key: K
+  label: string
+  icon: (className: string) => ReactNode
+  // Ikony rastrowe/kolorowe (np. piłka, kartka) nie dostają koloru tekstu.
+  keepIconColors?: boolean
+}
+
+export function KvTabs<K extends string>({
+  tabs,
+  active,
+  onChange,
+  ariaLabel,
+}: {
+  tabs: KvTab<K>[]
+  active: K
+  onChange: (key: K) => void
+  ariaLabel: string
+}) {
+  return (
+    <div role="tablist" className="flex flex-wrap" aria-label={ariaLabel}>
+      {tabs.map((tab, index) => {
+        const isActive = active === tab.key
+        const iconColor = tab.keepIconColors ? '' : isActive ? 'text-[#fff]' : 'text-[var(--kv-icon)]'
+        return (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            onClick={() => onChange(tab.key)}
+            className={`kv-tab relative inline-flex items-center gap-2 border-b-0 px-5 py-3 text-[17px] font-semibold transition-colors ${index === 0 ? 'rounded-tl-xl' : ''} ${index === tabs.length - 1 ? 'rounded-tr-xl' : ''} ${isActive ? 'kv-tab--active rounded-t-xl' : ''}`}
+          >
+            {tab.icon(`h-6 w-6 ${iconColor}`)}
+            {tab.label}
+            {isActive ? <span aria-hidden className="absolute inset-x-6 bottom-1 h-[3px] rounded-full bg-[var(--kv-green-bright)]" /> : null}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

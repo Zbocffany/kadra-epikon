@@ -167,6 +167,9 @@ export type PlayerFilterMatch = {
   yellow_card_count: number
   red_card_count: number
   minute_count: number
+  // Z paczki 061+: czerwone za drugą żółtą (zawarte w red_card_count) i flaga kapitana.
+  second_yellow_card_count?: number
+  is_captain?: boolean
 }
 
 const ROLE_ORDER: Record<AdminPersonRole, number> = {
