@@ -234,9 +234,9 @@ function ageInDays(birthDate: string | null, date: string): number | null {
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(by, bm - 1, bd)) / 86_400_000)
 }
 
-// Kolumny wiersza debiutu: numer | data | nazwisko (trener) | mecz | wiek | gole | kartki | dorobek | strzałka.
-// Ostatnia kolumna (2rem) to miejsce na strzałkę belki, żeby nagłówki i wiersze miały tę samą siatkę.
-const DEBUT_GRID = 'grid grid-cols-[3rem_6.5rem_minmax(0,1fr)_10rem_7.5rem_5rem_5rem_7rem_2rem] items-center gap-3 max-xl:grid-cols-[3rem_6.5rem_minmax(0,1fr)_7.5rem_5rem_5rem_2rem] max-sm:grid-cols-[3rem_minmax(0,1fr)_7.5rem_2rem]'
+// Kolumny wiersza debiutu: numer | data | nazwisko (trener) | wiek | gole | kartki | mecz | dorobek | strzałka.
+// Ostatnia kolumna to miejsce na strzałkę belki, żeby nagłówki i wiersze miały tę samą siatkę.
+const DEBUT_GRID = 'grid grid-cols-[2.25rem_6rem_minmax(11rem,1fr)_6.75rem_3.75rem_3.75rem_8.5rem_6.25rem_1.75rem] items-center gap-2'
 
 
 function formatNumber(value: number): string {
@@ -746,25 +746,30 @@ export default function PublicPlayersV2({
       <SmartPrefetchLink
         key={entry.player.id}
         href={`${basePath}/${entry.player.id}`}
-        className={`kv-row ${DEBUT_GRID} py-2 pl-5 pr-4 text-[15px]`}
+        className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px]`}
       >
         <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)]" title="Numer debiutanta">{entry.number}.</span>
-        <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums max-sm:hidden">{formatDate(entry.debut.match_date)}</span>
-        <span className="min-w-0 truncate">
+        <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match_date)}</span>
+        <span className="min-w-0 leading-tight">
           <span className="font-bold">{getPersonDisplayName(entry.player)}</span>
           {entry.player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
           {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" title="Trener przy debiucie"> ({coach})</span> : null}
         </span>
-        <span className="flex justify-center max-xl:hidden"><ScoreWithFlags row={entry.debut} /></span>
-        <span className="text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]">{entry.age !== null ? formatAge(entry.age) : '–'}</span>
-        <span className="flex items-center justify-center gap-0.5 max-sm:hidden" title={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
-          {Array.from({ length: entry.debutGoals }, (_, i) => <GoalIcon key={i} className="h-4 w-4" />)}
+        <span className="whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]">{entry.age !== null ? formatAge(entry.age) : '–'}</span>
+        <span className="flex items-center justify-center gap-0.5" title={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
+          {entry.debutGoals > 2 ? (
+            <>
+              <GoalIcon className="h-4 w-4" />
+              <span className="text-[13px] font-bold">×{entry.debutGoals}</span>
+            </>
+          ) : Array.from({ length: entry.debutGoals }, (_, i) => <GoalIcon key={i} className="h-4 w-4" />)}
         </span>
-        <span className="flex items-center justify-center gap-0.5 max-sm:hidden">
+        <span className="flex items-center justify-center gap-0.5">
           {Array.from({ length: entry.debutYellow }, (_, i) => <YellowCardIcon key={`y${i}`} className="h-4 w-4" />)}
           {Array.from({ length: entry.debutRed }, (_, i) => <RedCardIcon key={`r${i}`} className="h-4 w-4" />)}
         </span>
-        <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums max-xl:hidden" title="Dorobek w reprezentacji: mecze / gole">
+        <span className="flex justify-center"><ScoreWithFlags row={entry.debut} /></span>
+        <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums" title="Dorobek w reprezentacji: mecze / gole">
           <span className="inline-flex items-center gap-1"><PitchIcon className="h-4 w-4 text-[var(--kv-icon)]" />{entry.career.appearances}</span>
           <span className="inline-flex items-center gap-1"><GoalIcon className="h-4 w-4" />{entry.career.goals}</span>
         </span>
@@ -814,13 +819,13 @@ export default function PublicPlayersV2({
     return (
       <div className={`${DEBUT_GRID} w-full`}>
         {header('number', 'Numer', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-end')}
-        <span className="max-sm:hidden" />
         <span />
-        <span className="max-xl:hidden" />
+        <span />
         {header('age', 'Wiek', `Średni wiek debiutanta: ${avgLabel}`)}
-        {header('goals', 'Gole w debiucie', `${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`, 'max-sm:hidden')}
-        {header('cards', 'Kartki w debiucie', `${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`, 'max-sm:hidden')}
-        <span className="max-xl:hidden" />
+        {header('goals', 'Gole w debiucie', `${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
+        {header('cards', 'Kartki w debiucie', `${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`)}
+        <span />
+        <span />
         <KvChevronCircle />
       </div>
     )
@@ -836,7 +841,7 @@ export default function PublicPlayersV2({
             event.preventDefault()
             toggleBar(key)
           }}
-          className={`kv-bar ${accentAll ? 'kv-bar--upcoming' : ''} flex min-h-[48px] cursor-pointer list-none items-center gap-4 rounded-xl py-1.5 marker:content-none group-open:rounded-b-none ${showHeader ? 'pl-5 pr-4' : 'px-5'}`}
+          className={`kv-bar ${accentAll ? 'kv-bar--upcoming' : ''} flex min-h-[48px] cursor-pointer list-none items-center gap-4 rounded-xl py-1.5 marker:content-none group-open:rounded-b-none ${showHeader ? 'pl-1.5 pr-3' : 'px-5'}`}
         >
           {showHeader ? openHeader() : (
             <>
@@ -1097,7 +1102,8 @@ export default function PublicPlayersV2({
                 debuts.length === 0 ? (
                   <div className="px-6 py-12 text-center text-[var(--kv-text-muted)]">Brak debiutów pasujących do filtrów.</div>
                 ) : (
-                  <>
+                  <div className="overflow-x-auto">
+                  <div className="min-w-[52rem] space-y-2">
                     {renderBar(
                       'all',
                       <span className="font-barlow text-[23px] font-bold">Wszyscy</span>,
@@ -1121,7 +1127,8 @@ export default function PublicPlayersV2({
                         () => list.map((entry) => renderDebutRow(entry))
                       )
                     )}
-                  </>
+                  </div>
+                  </div>
                 )
               ) : ranking.length === 0 ? (
                 <div className="px-6 py-12 text-center text-[var(--kv-text-muted)]">Brak zawodników pasujących do filtrów.</div>
