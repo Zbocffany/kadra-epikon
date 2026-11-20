@@ -65,8 +65,8 @@ function matchesWord(count: number): string {
   return 'meczów'
 }
 
-function Divider() {
-  return <span aria-hidden className="h-8 w-px shrink-0 bg-[var(--kv-divider)]" />
+function Divider({ className = 'h-8' }: { className?: string }) {
+  return <span aria-hidden className={`${className} w-px shrink-0 bg-[var(--kv-divider)]`} />
 }
 
 function WdlValue({ wins, draws, losses, className = '' }: { wins: number; draws: number; losses: number; className?: string }) {
@@ -83,7 +83,7 @@ function WdlValue({ wins, draws, losses, className = '' }: { wins: number; draws
 
 function ChevronCircle() {
   return (
-    <span className="kv-chevron inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-open:rotate-180">
+    <span className="kv-chevron inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-open:rotate-180">
       <ChevronDownIcon className="h-4 w-4" />
     </span>
   )
@@ -341,12 +341,12 @@ export default function PublicMatchesListView({
 
               {!fetchError && showUpcomingSection && upcomingMatches.length > 0 ? (
                 <details suppressHydrationWarning className="group overflow-hidden rounded-xl">
-                  <summary className="kv-bar kv-bar--upcoming flex min-h-[64px] cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-5 py-3 marker:content-none">
-                    <span className="font-barlow text-[26px] font-bold">Najbliższe mecze</span>
+                  <summary className="kv-bar kv-bar--upcoming flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-5 py-1.5 marker:content-none">
+                    <span className="font-barlow text-[22px] font-bold">Najbliższe mecze</span>
                     <span className="flex items-center gap-4">
                       <span className="inline-flex items-center gap-2 text-[15px] text-[var(--kv-text-muted)]">
-                        <PitchIcon className="h-6 w-6 text-[var(--kv-icon)]" />
-                        <span className="text-[20px] font-bold tabular-nums text-[var(--kv-text)]">{upcomingMatches.length}</span>
+                        <PitchIcon className="h-5 w-5 text-[var(--kv-icon)]" />
+                        <span className="text-[18px] font-bold tabular-nums text-[var(--kv-text)]">{upcomingMatches.length}</span>
                         {matchesWord(upcomingMatches.length)}
                       </span>
                       <ChevronCircle />
@@ -379,22 +379,22 @@ export default function PublicMatchesListView({
 
                     return (
                       <details key={year} suppressHydrationWarning className="group overflow-hidden rounded-xl">
-                        <summary className="kv-bar flex min-h-[64px] cursor-pointer list-none items-center gap-4 rounded-xl px-5 py-2.5 marker:content-none group-open:rounded-b-none">
-                          <span className="w-[5rem] shrink-0 font-barlow text-[28px] font-bold tabular-nums">{year}</span>
+                        <summary className="kv-bar flex min-h-[48px] cursor-pointer list-none items-center gap-4 rounded-xl px-5 py-1.5 marker:content-none group-open:rounded-b-none">
+                          <span className="w-[4.5rem] shrink-0 font-barlow text-[23px] font-bold tabular-nums">{year}</span>
 
                           {activeTab === 'matches' ? (
                             <span className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-1">
-                              <span className="inline-flex w-[9rem] items-center justify-end gap-2 text-[15px] text-[var(--kv-text-muted)]">
-                                <PitchIcon className="h-7 w-7 text-[var(--kv-icon)]" />
-                                <span className="text-[22px] font-bold tabular-nums text-[var(--kv-text)]">{stats.totalMatches}</span>
+                              <span className="inline-flex w-[8rem] items-center justify-end gap-2 text-[14px] text-[var(--kv-text-muted)]">
+                                <PitchIcon className="h-6 w-6 text-[var(--kv-icon)]" />
+                                <span className="text-[18px] font-bold tabular-nums text-[var(--kv-text)]">{stats.totalMatches}</span>
                                 <span className="w-[3.2rem]">{matchesWord(stats.totalMatches)}</span>
                               </span>
-                              <Divider />
-                              <WdlValue wins={stats.wins} draws={stats.draws} losses={stats.losses} className="w-[6.5rem] text-center text-[22px]" />
-                              <Divider />
-                              <span className="inline-flex w-[7.5rem] items-center gap-2" title="Bramki zdobyte – stracone">
-                                <BallIcon className="h-7 w-7" />
-                                <span className="text-[22px] font-bold tabular-nums">{stats.goalsScored} – {stats.goalsConceded}</span>
+                              <Divider className="h-6" />
+                              <WdlValue wins={stats.wins} draws={stats.draws} losses={stats.losses} className="w-[5.5rem] text-center text-[18px]" />
+                              <Divider className="h-6" />
+                              <span className="inline-flex w-[6.5rem] items-center gap-2" title="Bramki zdobyte – stracone">
+                                <BallIcon className="h-6 w-6" />
+                                <span className="text-[18px] font-bold tabular-nums">{stats.goalsScored} – {stats.goalsConceded}</span>
                               </span>
                             </span>
                           ) : (
