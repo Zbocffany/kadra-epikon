@@ -136,13 +136,6 @@ function playerTeamName(row: PlayerFilterMatch): string | null {
   return null
 }
 
-function opponentInfo(row: PlayerFilterMatch): { name: string; fifa: string | null } {
-  const playerHome = row.player_is_home ?? row.poland_is_home ?? true
-  return playerHome
-    ? { name: row.away_team_name, fifa: row.away_team_fifa_code }
-    : { name: row.home_team_name, fifa: row.home_team_fifa_code }
-}
-
 type RowFilterOptions = { skipCascade?: boolean }
 
 function makeRowFilter(state: UiState) {
@@ -199,13 +192,19 @@ function normalizeText(value: string): string {
   return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 }
 
-function ageAt(birthDate: string | null, date: string): number | null {
+function ageAt(birthDate: string | null, date: string): { years: number; days: number } | null {
   if (!birthDate) return null
   const [by, bm, bd] = birthDate.split('-').map(Number)
   const [y, m, d] = date.split('-').map(Number)
-  let age = y - by
-  if (m < bm || (m === bm && d < bd)) age -= 1
-  return age
+  let years = y - by
+  if (m < bm || (m === bm && d < bd)) years -= 1
+  const lastBirthday = Date.UTC(by + years, bm - 1, bd)
+  const days = Math.round((Date.UTC(y, m - 1, d) - lastBirthday) / 86_400_000)
+  return { years, days }
+}
+
+function formatAge(age: { years: number; days: number }): string {
+  return `${age.years} l. ${age.days} ${age.days === 1 ? 'dzień' : 'dni'}`
 }
 
 function debutantsWord(count: number): string {
@@ -420,16 +419,20 @@ type PlayerEntry = {
 type DebutEntry = {
   player: PublicPlayerListItem
   debut: PlayerFilterMatch
-  age: number | null
+  // Kolejny numer debiutanta (chronologicznie, wszyscy reprezentanci, bez filtrów).
+  number: number
+  age: { years: number; days: number } | null
   career: PlayerStats
 }
 
 export default function PublicPlayersV2({
   players,
+  polandCoachByMatch,
   initialSearch,
   basePath = '/people',
 }: {
   players: PublicPlayerListItem[]
+  polandCoachByMatch: Record<string, string>
   initialSearch: string
   basePath?: string
 }) {
@@ -572,25 +575,34 @@ export default function PublicPlayersV2({
     })
   }, [searchedPlayers, rowFilter, ui.mode])
 
-  // Debiut = pierwszy występ w ogóle (bez filtrów); filtry decydują, czy ten debiut się wyświetla.
-  const debuts = useMemo<DebutEntry[]>(() => {
+  // Debiut = pierwszy występ w ogóle (bez filtrów); numer nadawany chronologicznie wszystkim reprezentantom.
+  const allDebuts = useMemo<DebutEntry[]>(() => {
     if (ui.mode !== 'poland') return []
-    const result: DebutEntry[] = []
-    for (const entry of entries) {
+    const result: Omit<DebutEntry, 'number'>[] = []
+    for (const { player, modeRows } of modePlayers) {
       let debut: PlayerFilterMatch | null = null
-      for (const row of entry.modeRows) {
+      for (const row of modeRows) {
         if (!row.played) continue
         if (!debut || row.match_date < debut.match_date) debut = row
       }
-      if (!debut || !rowFilter(debut)) continue
-      result.push({ player: entry.player, debut, age: ageAt(entry.player.birth_date, debut.match_date), career: computeStats(entry.modeRows) })
+      if (!debut) continue
+      result.push({ player, debut, age: ageAt(player.birth_date, debut.match_date), career: computeStats(modeRows) })
     }
-    return result.sort((a, b) =>
+    result.sort((a, b) =>
       a.debut.match_date.localeCompare(b.debut.match_date)
       || Number(b.debut.is_starting === true) - Number(a.debut.is_starting === true)
       || getPersonDisplayName(a.player).localeCompare(getPersonDisplayName(b.player), 'pl')
     )
-  }, [entries, rowFilter, ui.mode])
+    return result.map((entry, index) => ({ ...entry, number: index + 1 }))
+  }, [modePlayers, ui.mode])
+
+  // Filtry i wyszukiwarka decydują, które debiuty się wyświetlają; kolejność od najnowszych.
+  const debuts = useMemo<DebutEntry[]>(() => {
+    const searchedIds = new Set(searchedPlayers.map(({ player }) => player.id))
+    return allDebuts
+      .filter((entry) => searchedIds.has(entry.player.id) && rowFilter(entry.debut))
+      .sort((a, b) => b.number - a.number)
+  }, [allDebuts, searchedPlayers, rowFilter])
 
   const debutYears = useMemo(() => {
     const byYear = new Map<string, DebutEntry[]>()
@@ -658,23 +670,23 @@ export default function PublicPlayersV2({
   // Render: belka (Debiuty)
   // -------------------------------------------------------------------------
 
-  function renderDebutRow(entry: DebutEntry, index?: number) {
-    const opponent = opponentInfo(entry.debut)
+  function renderDebutRow(entry: DebutEntry) {
+    const coach = polandCoachByMatch[entry.debut.match_id]
     return (
       <SmartPrefetchLink
         key={entry.player.id}
         href={`${basePath}/${entry.player.id}`}
         className="kv-row grid grid-cols-[3rem_6.5rem_minmax(0,1fr)_10rem_9rem] items-center gap-3 py-2 pl-5 pr-4 text-[15px] max-lg:grid-cols-[3rem_6rem_minmax(0,1fr)]"
       >
-        <span className="text-right text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index !== undefined ? index + 1 : ''}</span>
+        <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)]" title="Numer debiutanta">{entry.number}.</span>
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match_date)}</span>
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="truncate font-bold">
             {getPersonDisplayName(entry.player)}
             {entry.player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
+            {coach ? <span title="Trener przy debiucie"> ({coach})</span> : null}
           </span>
-          {entry.age !== null ? <span className="shrink-0 text-[13px] text-[var(--kv-text-muted)]">{entry.age} l.</span> : null}
-          <span className="truncate text-[13px] text-[var(--kv-text-subtle)] max-sm:hidden">vs {opponent.name}</span>
+          {entry.age !== null ? <span className="shrink-0 text-[13px] text-[var(--kv-text-muted)]">{formatAge(entry.age)}</span> : null}
         </span>
         <span className="flex justify-center max-lg:hidden"><ScoreWithFlags row={entry.debut} /></span>
         <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums max-lg:hidden" title="Dorobek w reprezentacji: mecze / gole">
@@ -706,20 +718,12 @@ export default function PublicPlayersV2({
   }
 
   function renderDebutBarStats(list: DebutEntry[]) {
-    const youngest = list.reduce<number | null>((min, entry) => (entry.age !== null && (min === null || entry.age < min) ? entry.age : min), null)
     return (
-      <>
-        <span className="inline-flex w-[10rem] items-center justify-end gap-2 text-[14px] text-[var(--kv-text-muted)]">
-          <ShirtIcon className="h-5 w-5 text-[var(--kv-icon)]" />
-          <span className="text-[18px] font-bold tabular-nums text-[var(--kv-text)]">{list.length}</span>
-          <span className="w-[4.5rem]">{debutantsWord(list.length)}</span>
-        </span>
-        <KvDivider className="h-6" />
-        <span className="inline-flex w-[9rem] items-center gap-1.5 text-[14px] text-[var(--kv-text-muted)] max-sm:hidden">
-          najmłodszy
-          <span className="text-[18px] font-bold tabular-nums text-[var(--kv-text)]">{youngest !== null ? `${youngest} l.` : '–'}</span>
-        </span>
-      </>
+      <span className="inline-flex w-[10rem] items-center justify-end gap-2 text-[14px] text-[var(--kv-text-muted)]">
+        <ShirtIcon className="h-5 w-5 text-[var(--kv-icon)]" />
+        <span className="text-[18px] font-bold tabular-nums text-[var(--kv-text)]">{list.length}</span>
+        <span className="w-[4.5rem]">{debutantsWord(list.length)}</span>
+      </span>
     )
   }
 
@@ -962,7 +966,7 @@ export default function PublicPlayersV2({
                       renderDebutBarStats(debuts),
                       () => (
                         <>
-                          {debuts.slice(0, visibleCount).map((entry, index) => renderDebutRow(entry, index))}
+                          {debuts.slice(0, visibleCount).map((entry) => renderDebutRow(entry))}
                           <div className="kv-row pb-3">
                             <ShowMoreButton remaining={debuts.length - Math.min(visibleCount, debuts.length)} onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} />
                           </div>

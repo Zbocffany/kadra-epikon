@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
+import { getPersonDisplayName } from '@/lib/db/people'
 import type { PlayersPayload } from '@/lib/players/publicPlayersPayload'
 
 const fetchPlayersPayload = cache(async (): Promise<PlayersPayload> => {
@@ -42,4 +43,36 @@ export async function getPublicPlayersPayload(): Promise<PlayersPayload> {
   }
 
   return { polandCountryId: meta.polandCountryId, countries: meta.countries, matches, people, facts }
+}
+
+// [match_id, team_id, nazwa trenera] — trenerzy obu drużyn we wszystkich meczach.
+export type PublicMatchCoachRow = [string, string, string]
+
+// Trenerzy meczów (rola COACH w tbl_Match_Participants). Filtr po role korzysta z indeksu (role, person_id) z 035.
+export async function getPublicMatchCoaches(): Promise<PublicMatchCoachRow[]> {
+  const key = await getPublicCacheKey('public-people', 'match-coaches')
+  return unstable_cache(
+    async () => {
+      const supabase = createServiceRoleClient()
+      const rows: PublicMatchCoachRow[] = []
+      const pageSize = 1000
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase
+          .from('tbl_Match_Participants')
+          .select('match_id, team_id, person:tbl_People(first_name, last_name, nickname)')
+          .eq('role', 'COACH')
+          .order('id', { ascending: true })
+          .range(from, from + pageSize - 1)
+        if (error) throw new Error(`getPublicMatchCoaches: ${error.message}`)
+        for (const row of data ?? []) {
+          const person = Array.isArray(row.person) ? row.person[0] : row.person
+          if (row.match_id && row.team_id && person) rows.push([row.match_id, row.team_id, getPersonDisplayName(person)])
+        }
+        if (!data || data.length < pageSize) break
+      }
+      return rows
+    },
+    key,
+    { revalidate: 3600, tags: ['public-people', 'public-matches'] }
+  )()
 }
