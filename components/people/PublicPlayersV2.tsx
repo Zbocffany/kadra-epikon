@@ -672,13 +672,15 @@ export default function PublicPlayersV2({
       .sort((a, b) => b.number - a.number)
   }, [allDebuts, searchedPlayers, rowFilter])
 
-  // Sortowanie debiutów: bez aktywnego nagłówka — od najnowszych. W widoku grup ten sam nagłówek
-  // sortuje grupy po sumach (Rok, Liczba debiutantów, średni wiek…) i zawodników wewnątrz grup.
+  // Sortowanie debiutów (dwustanowe). Domyślnie: Data debiutu ▼ w liście, Rok ▼ w grupach.
+  // W widoku grup nagłówek sortuje grupy po sumach i zawodników wewnątrz grup.
   // Klucze sensowne tylko w danym widoku: „number” (Data debiutu) w liście, „year”/„count” w grupach.
-  const debutSortKey: DebutSortKey | null = ui.dgroup === 'none'
+  const defaultDebutSortKey: DebutSortKey = ui.dgroup === 'none' ? 'number' : 'year'
+  const requestedDebutSort = ui.dgroup === 'none'
     ? (ui.dsort === 'year' || ui.dsort === 'count' ? null : ui.dsort)
     : (ui.dsort === 'number' ? null : ui.dsort)
-  const debutSortDir: SortDir = ui.ddir
+  const debutSortKey: DebutSortKey = requestedDebutSort ?? defaultDebutSortKey
+  const debutSortDir: SortDir = requestedDebutSort ? ui.ddir : 'desc'
 
   const sortedDebuts = useMemo(() => {
     // Wewnątrz grup: Rok = chronologicznie, Liczba debiutantów = kolejność domyślna.
@@ -747,7 +749,6 @@ export default function PublicPlayersV2({
       return group.entries.length
     }
     return result.sort((a, b) => {
-      if (!debutSortKey) return b.start - a.start
       const va = value(a)
       const vb = value(b)
       if (va === null && vb === null) return b.start - a.start
@@ -757,13 +758,13 @@ export default function PublicPlayersV2({
     })
   }, [sortedDebuts, ui.dgroup, debutSortKey, debutSortDir])
 
-  // Kliknięcia nagłówka: pierwszy kierunek → odwrotny → domyślnie (od najnowszych).
+  // Dwa stany: kliknięcie nowej kolumny = jej pierwszy kierunek, kolejne = odwrócenie.
   function changeDebutSort(key: DebutSortKey) {
-    // Wiek, Data debiutu i Rok zaczynają rosnąco (domyślnie i tak jest od najnowszych).
-    const firstDir: SortDir = key === 'age' || key === 'number' || key === 'year' ? 'asc' : 'desc'
-    if (debutSortKey !== key) update({ dsort: key, ddir: firstDir })
-    else if (ui.ddir === firstDir) update({ ddir: firstDir === 'asc' ? 'desc' : 'asc' })
-    else update({ dsort: null, ddir: 'desc' })
+    const firstDir: SortDir = key === 'age' ? 'asc' : 'desc'
+    const nextDir: SortDir = debutSortKey !== key ? firstDir : debutSortDir === 'desc' ? 'asc' : 'desc'
+    // Stan domyślny (Data debiutu / Rok malejąco) nie trafia do URL.
+    if (key === defaultDebutSortKey && nextDir === 'desc') update({ dsort: null, ddir: 'desc' })
+    else update({ dsort: key, ddir: nextDir })
   }
 
   const activeTab: Tab = ui.mode === 'rivals' ? 'general' : ui.tab
