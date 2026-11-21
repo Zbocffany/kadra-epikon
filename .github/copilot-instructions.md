@@ -78,3 +78,13 @@ Publiczne strony uĹĽywajÄ… zwykĹ‚ego SSR z cache po stronie `lib/db/*`.
 - W kartach V2 nie uĹĽywaÄ‡ `bg/text/border-neutral-*` ani `text-white`
   (nadpisuje je `.public-theme`). Ikony: `components/kadra-v2/KadraV2Icons.tsx`; piłka/gole = `GoalIcon` z `components/icons`. Czcionka karty: `font-barlow` na root.
 - Wzorzec referencyjny: `components/matches/PublicMatchesListView.tsx`.
+
+## 8) Wydajność produkcji (Vercel)
+
+- Funkcje Vercela w regionie `dub1` (`vercel.json`) — baza Supabase jest w `eu-west-1` (Irlandia).
+  Nie zmieniać regionu bez przeniesienia bazy.
+- `SmartPrefetchLink` domyślnie NIE robi prefetchu z widoku (`prefetch={false}`), tylko na hover/focus/touch.
+  Prefetch z widoku na listach generował dziesiątki renderów stron w tle.
+- Duże dane publiczne (np. `/players`) nie są wbudowywane w HTML: strona przekazuje adres API z wersją
+  public cache (`/api/public/players-payload?v=<getPublicCacheVersion()>`), a API zwraca je z
+  długim `s-maxage` tylko dla aktualnej wersji (nowa wersja = nowy adres = świeże dane).

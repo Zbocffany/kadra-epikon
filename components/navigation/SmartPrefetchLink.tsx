@@ -38,7 +38,9 @@ export default function SmartPrefetchLink({
     <Link
       {...props}
       href={href}
-      prefetch={prefetch ?? true}
+      // Bez prefetchu z widoku: w produkcji `true` pobierało pełne strony dla KAŻDEGO widocznego linku
+      // (dziesiątki renderów na listach). Prefetch robimy na hover/focus/touch poniżej.
+      prefetch={prefetch ?? false}
       onMouseEnter={(event) => {
         prefetchHref()
         onMouseEnter?.(event)

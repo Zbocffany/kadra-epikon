@@ -76,3 +76,20 @@ export async function getPublicMatchCoaches(): Promise<PublicMatchCoachRow[]> {
     { revalidate: 3600, tags: ['public-people', 'public-matches'] }
   )()
 }
+
+export type PublicPlayersPageData = {
+  payload: PlayersPayload
+  // Trener (trenerzy) Polski w danym meczu — do informacji o debiucie.
+  polandCoachByMatch: Record<string, string>
+}
+
+export async function getPublicPlayersPageData(): Promise<PublicPlayersPageData> {
+  const [payload, matchCoaches] = await Promise.all([getPublicPlayersPayload(), getPublicMatchCoaches()])
+  const polandTeamByMatch = new Map(payload.matches.map((match) => [match.id, match.poland_team_id]))
+  const polandCoachByMatch: Record<string, string> = {}
+  for (const [matchId, teamId, name] of matchCoaches) {
+    if (polandTeamByMatch.get(matchId) !== teamId) continue
+    polandCoachByMatch[matchId] = polandCoachByMatch[matchId] ? `${polandCoachByMatch[matchId]}, ${name}` : name
+  }
+  return { payload, polandCoachByMatch }
+}

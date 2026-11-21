@@ -48,7 +48,6 @@ export default function PublicTopMenu({ adminRole = null }: PublicTopMenuProps) 
                 <SmartPrefetchLink
                   key={href}
                   href={href}
-                  prefetchOnMount
                   className={`relative inline-flex items-center overflow-hidden rounded-md border px-[10px] py-[5px] text-xs font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_1px_rgba(0,0,0,0.45),0_1px_2px_rgba(0,0,0,0.45),0_4px_8px_rgba(0,0,0,0.24)] transition ${isActive ? 'border-emerald-200/70 bg-emerald-900/70 text-emerald-50 shadow-[0_0_14px_rgba(52,211,153,0.32)]' : 'border-emerald-900/70 bg-emerald-950/55 text-emerald-100 hover:border-emerald-300/45 hover:text-emerald-50'}`}
                 >
                   <span
@@ -67,7 +66,6 @@ export default function PublicTopMenu({ adminRole = null }: PublicTopMenuProps) 
           <ThemeToggle />
           <SmartPrefetchLink
             href="/login"
-            prefetchOnMount
             className="rounded-md border border-emerald-900/70 bg-emerald-950/55 px-3 py-1.5 text-xs font-semibold text-emerald-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:border-emerald-300/45 hover:text-emerald-50"
           >
             Zaloguj
