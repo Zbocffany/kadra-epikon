@@ -59,8 +59,8 @@ type UiState = {
 
 type DebutGrouping = 'none' | 'year' | 'decade'
 
-type DebutSortKey = 'number' | 'age' | 'goals' | 'cards'
-const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'age', 'goals', 'cards']
+type DebutSortKey = 'number' | 'year' | 'count' | 'age' | 'goals' | 'cards'
+const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'year', 'count', 'age', 'goals', 'cards']
 
 const COMPETITIONS: Array<{ key: CompetitionKey; label: string; title: string }> = [
   { key: 'WORLD_CUP', label: 'MŚ', title: 'Mistrzostwa Świata' },
@@ -673,18 +673,23 @@ export default function PublicPlayersV2({
   }, [allDebuts, searchedPlayers, rowFilter])
 
   // Sortowanie debiutów: bez aktywnego nagłówka — od najnowszych. W widoku grup ten sam nagłówek
-  // sortuje grupy po sumach (Nr = liczba debiutantów) i zawodników wewnątrz grup.
-  const debutSortKey: DebutSortKey | null = ui.dsort
+  // sortuje grupy po sumach (Rok, Liczba debiutantów, średni wiek…) i zawodników wewnątrz grup.
+  // Klucze sensowne tylko w danym widoku: „number” (Data debiutu) w liście, „year”/„count” w grupach.
+  const debutSortKey: DebutSortKey | null = ui.dgroup === 'none'
+    ? (ui.dsort === 'year' || ui.dsort === 'count' ? null : ui.dsort)
+    : (ui.dsort === 'number' ? null : ui.dsort)
   const debutSortDir: SortDir = ui.ddir
 
   const sortedDebuts = useMemo(() => {
-    if (!debutSortKey) return debuts
+    // Wewnątrz grup: Rok = chronologicznie, Liczba debiutantów = kolejność domyślna.
+    const playerKey = debutSortKey === 'year' ? 'number' : debutSortKey === 'count' ? null : debutSortKey
+    if (!playerKey) return debuts
     const factor = debutSortDir === 'asc' ? 1 : -1
     const value = (entry: DebutEntry): number | null => {
-      if (debutSortKey === 'age') return entry.ageDays
-      if (debutSortKey === 'goals') return entry.debutGoals
+      if (playerKey === 'age') return entry.ageDays
+      if (playerKey === 'goals') return entry.debutGoals
       // Czerwona waży więcej niż żółta.
-      if (debutSortKey === 'cards') return entry.debutRed * 100 + entry.debutYellow
+      if (playerKey === 'cards') return entry.debutRed * 100 + entry.debutYellow
       return entry.number
     }
     return [...debuts].sort((a, b) => {
@@ -738,6 +743,7 @@ export default function PublicPlayersV2({
       if (debutSortKey === 'age') return group.avgAgeDays
       if (debutSortKey === 'goals') return group.goals
       if (debutSortKey === 'cards') return group.red * 100 + group.yellow
+      if (debutSortKey === 'year') return group.start
       return group.entries.length
     }
     return result.sort((a, b) => {
@@ -753,8 +759,9 @@ export default function PublicPlayersV2({
 
   // Kliknięcia nagłówka: pierwszy kierunek → odwrotny → domyślnie (od najnowszych).
   function changeDebutSort(key: DebutSortKey) {
-    const firstDir: SortDir = key === 'age' ? 'asc' : 'desc'
-    if (ui.dsort !== key) update({ dsort: key, ddir: firstDir })
+    // Wiek, Data debiutu i Rok zaczynają rosnąco (domyślnie i tak jest od najnowszych).
+    const firstDir: SortDir = key === 'age' || key === 'number' || key === 'year' ? 'asc' : 'desc'
+    if (debutSortKey !== key) update({ dsort: key, ddir: firstDir })
     else if (ui.ddir === firstDir) update({ ddir: firstDir === 'asc' ? 'desc' : 'asc' })
     else update({ dsort: null, ddir: 'desc' })
   }
@@ -898,9 +905,17 @@ export default function PublicPlayersV2({
 
     return (
       <div className={`${DEBUT_GRID} w-full`}>
-        {header('number', 'Nr', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-end')}
-        <span />
-        <span />
+        {ui.dgroup === 'none' ? (
+          <>
+            {header('number', 'Data debiutu', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'col-span-2')}
+            <span />
+          </>
+        ) : (
+          <>
+            {header('year', 'Rok', ui.dgroup === 'decade' ? 'Kolejność dekad' : 'Kolejność lat', 'col-span-2')}
+            {header('count', 'Liczba debiutantów', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-start')}
+          </>
+        )}
         {header('age', 'Wiek', `Średni wiek debiutanta: ${avgLabel}`)}
         {header('goals', 'Gole w debiucie', `${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
         {header('cards', 'Kartki w debiucie', `${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`)}
@@ -930,8 +945,8 @@ export default function PublicPlayersV2({
           }}
           className={`kv-bar ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none`}
         >
-          <span className="col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums">{group.label}</span>
-          <span className={`text-[14px] text-[var(--kv-text-muted)] ${activeClass('number')}`}>
+          <span className={`col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums ${activeClass('year')}`}>{group.label}</span>
+          <span className={`text-[14px] text-[var(--kv-text-muted)] ${activeClass('count')}`}>
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
           </span>
           <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)] ${activeClass('age')}`} title="Średni wiek debiutanta">
