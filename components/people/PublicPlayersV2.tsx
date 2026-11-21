@@ -57,7 +57,7 @@ type UiState = {
   dgroup: DebutGrouping
 }
 
-type DebutGrouping = 'none' | 'year' | 'decade'
+type DebutGrouping = 'none' | 'year' | 'decade' | 'match'
 
 type DebutSortKey = 'number' | 'year' | 'count' | 'age' | 'goals' | 'cards'
 const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'year', 'count', 'age', 'goals', 'cards']
@@ -115,7 +115,7 @@ function parseUiState(search: string): UiState {
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     dsort: parseList(params.get('dsort'), DEBUT_SORT_KEYS)[0] ?? null,
     ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
-    dgroup: params.get('dgroup') === 'year' ? 'year' : params.get('dgroup') === 'decade' ? 'decade' : 'none',
+    dgroup: (['year', 'decade', 'match'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
   }
 }
 
@@ -151,6 +151,12 @@ function playerTeamName(row: PlayerFilterMatch): string | null {
   if (row.player_is_home === true) return row.home_team_name
   if (row.player_is_home === false) return row.away_team_name
   return null
+}
+
+// Rywal z perspektywy drużyny zawodnika (dla debiutów: rywal Polski).
+function opponentName(row: PlayerFilterMatch): string {
+  const playerHome = row.player_is_home ?? row.poland_is_home ?? true
+  return playerHome ? row.away_team_name : row.home_team_name
 }
 
 type RowFilterOptions = { skipCascade?: boolean }
@@ -245,6 +251,8 @@ function ageInDays(birthDate: string | null, date: string): number | null {
 // Kolumny wiersza debiutu: numer | data | nazwisko (trener) | wiek | gole | kartki | mecz | dorobek | strzałka.
 // Ostatnia kolumna to miejsce na strzałkę belki, żeby nagłówki i wiersze miały tę samą siatkę.
 const DEBUT_GRID = 'grid grid-cols-[2.25rem_6rem_minmax(11rem,1fr)_6.75rem_4rem_4rem_8.5rem_6.25rem_1.75rem] items-center gap-2'
+// Belka meczu (widok „Wg meczu”): data | rywal (trener) | liczba debiutantów | rozgrywki | wynik | gole debiutantów | strzałka.
+const MATCH_GRID = 'grid grid-cols-[8.25rem_minmax(11rem,1fr)_8rem_7rem_8.5rem_6rem_1.75rem] items-center gap-2'
 
 
 function formatNumber(value: number): string {
@@ -467,6 +475,8 @@ type DebutGroup = {
   yellow: number
   red: number
   avgAgeDays: number | null
+  // Tylko w widoku „Wg meczu”: mecz debiutu (z perspektywy Polski).
+  match: PlayerFilterMatch | null
 }
 
 type DebutEntry = {
@@ -675,10 +685,12 @@ export default function PublicPlayersV2({
   // Sortowanie debiutów (dwustanowe). Domyślnie: Data debiutu ▼ w liście, Rok ▼ w grupach.
   // W widoku grup nagłówek sortuje grupy po sumach i zawodników wewnątrz grup.
   // Klucze sensowne tylko w danym widoku: „number” (Data debiutu) w liście, „year”/„count” w grupach.
-  const defaultDebutSortKey: DebutSortKey = ui.dgroup === 'none' ? 'number' : 'year'
+  const defaultDebutSortKey: DebutSortKey = ui.dgroup === 'none' ? 'number' : ui.dgroup === 'match' ? 'count' : 'year'
   const requestedDebutSort = ui.dgroup === 'none'
     ? (ui.dsort === 'year' || ui.dsort === 'count' ? null : ui.dsort)
-    : (ui.dsort === 'number' ? null : ui.dsort)
+    : ui.dgroup === 'match'
+      ? (ui.dsort === 'count' || ui.dsort === 'goals' ? ui.dsort : null)
+      : (ui.dsort === 'number' ? null : ui.dsort)
   const debutSortKey: DebutSortKey = requestedDebutSort ?? defaultDebutSortKey
   const debutSortDir: SortDir = requestedDebutSort ? ui.ddir : 'desc'
 
@@ -706,15 +718,21 @@ export default function PublicPlayersV2({
 
   const debutGroups = useMemo<DebutGroup[]>(() => {
     if (ui.dgroup === 'none') return []
-    const byStart = new Map<number, DebutEntry[]>()
+    const byKey = new Map<string, { start: number; entries: DebutEntry[] }>()
     for (const entry of sortedDebuts) {
       const year = Number(entry.debut.match_date.slice(0, 4))
-      const start = ui.dgroup === 'decade' ? Math.floor((year - 1) / 10) * 10 + 1 : year
-      const list = byStart.get(start)
-      if (list) list.push(entry)
-      else byStart.set(start, [entry])
+      // Dla meczu „start” = data jako liczba (rozstrzyga remisy: nowsze wyżej).
+      const start = ui.dgroup === 'decade'
+        ? Math.floor((year - 1) / 10) * 10 + 1
+        : ui.dgroup === 'match'
+          ? Number(entry.debut.match_date.replace(/-/g, ''))
+          : year
+      const key = ui.dgroup === 'match' ? entry.debut.match_id : String(start)
+      const group = byKey.get(key)
+      if (group) group.entries.push(entry)
+      else byKey.set(key, { start, entries: [entry] })
     }
-    const result: DebutGroup[] = [...byStart.entries()].map(([start, entries]) => {
+    const result: DebutGroup[] = [...byKey.entries()].map(([groupKey, { start, entries }]) => {
       let goals = 0
       let yellow = 0
       let red = 0
@@ -730,14 +748,15 @@ export default function PublicPlayersV2({
         }
       }
       return {
-        key: `${ui.dgroup}-${start}`,
-        label: ui.dgroup === 'decade' ? `${start}–${start + 9}` : String(start),
+        key: `${ui.dgroup}-${groupKey}`,
+        label: ui.dgroup === 'decade' ? `${start}–${start + 9}` : ui.dgroup === 'match' ? opponentName(entries[0].debut) : String(start),
         start,
         entries,
         goals,
         yellow,
         red,
         avgAgeDays: ageCount > 0 ? Math.round(ageSum / ageCount) : null,
+        match: ui.dgroup === 'match' ? entries[0].debut : null,
       }
     })
     const factor = debutSortDir === 'asc' ? 1 : -1
@@ -906,6 +925,20 @@ export default function PublicPlayersV2({
       )
     }
 
+    if (ui.dgroup === 'match') {
+      return (
+        <div className={`${MATCH_GRID} w-full`}>
+          <span />
+          <span />
+          {header('count', 'Liczba debiutantów', `${formatNumber(list.length)} ${debutantsWord(list.length)}`)}
+          <span />
+          <span />
+          {header('goals', 'Gole debiutantów', `${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
+          <span />
+        </div>
+      )
+    }
+
     return (
       <div className={`${DEBUT_GRID} w-full`}>
         {ui.dgroup === 'none' ? (
@@ -960,6 +993,52 @@ export default function PublicPlayersV2({
           </span>
           <span />
           <span />
+          <KvChevronCircle />
+        </summary>
+        {isOpen ? group.entries.map((entry) => renderDebutRow(entry)) : null}
+      </details>
+    )
+  }
+
+  // Belka meczu (widok „Wg meczu”); po rozwinięciu — debiutanci z tego meczu.
+  function renderMatchGroup(group: DebutGroup) {
+    const match = group.match
+    if (!match) return null
+    const isOpen = openBars.has(group.key)
+    const coach = polandCoachByMatch[match.match_id]
+    const competition = getCompetitionDisplay(match.competition_name)
+    const showLevel = Boolean(match.match_level_name && match.competition_name !== 'Towarzyski' && match.competition_name !== 'Nieoficjalny')
+    return (
+      <details key={group.key} open={isOpen} className="group">
+        <summary
+          onClick={(event) => {
+            event.preventDefault()
+            toggleBar(group.key)
+          }}
+          className={`kv-bar ${MATCH_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none`}
+        >
+          <span className="pl-2">
+            <span className="kv-chip inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.match_date)}</span>
+          </span>
+          <span className="min-w-0 leading-tight">
+            <span className="text-[16px] font-bold">{group.label}</span>
+            {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" title="Trener Polski"> ({coach})</span> : null}
+          </span>
+          <span className="text-center text-[14px] text-[var(--kv-text-muted)]">
+            <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
+          </span>
+          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)]" title={getCompetitionLevelTooltip(match.competition_name, match.match_level_name)}>
+            {competition.label}{showLevel ? ` / ${match.match_level_name}` : ''}
+          </span>
+          <span className="flex justify-center"><ScoreWithFlags row={match} /></span>
+          <span className="flex items-center justify-center gap-0.5" title={`Gole debiutantów: ${group.goals}`}>
+            {group.goals > 3 ? (
+              <>
+                <GoalIcon className="h-4 w-4" />
+                <span className="text-[13px] font-bold">×{group.goals}</span>
+              </>
+            ) : Array.from({ length: group.goals }, (_, i) => <GoalIcon key={i} className="h-4 w-4" />)}
+          </span>
           <KvChevronCircle />
         </summary>
         {isOpen ? group.entries.map((entry) => renderDebutRow(entry)) : null}
@@ -1236,6 +1315,7 @@ export default function PublicPlayersV2({
                           { key: 'none', label: 'Wszyscy' },
                           { key: 'year', label: 'Wg lat' },
                           { key: 'decade', label: 'Wg dekad' },
+                          { key: 'match', label: 'Wg meczu' },
                         ] as const).map((option) => (
                           <FilterChip key={option.key} active={ui.dgroup === option.key} onClick={() => update({ dgroup: option.key })}>
                             {option.label}
@@ -1256,7 +1336,7 @@ export default function PublicPlayersV2({
                               ) : null}
                             </>
                           ) : (
-                            debutGroups.map((group) => renderDebutGroup(group))
+                            debutGroups.map((group) => (ui.dgroup === 'match' ? renderMatchGroup(group) : renderDebutGroup(group)))
                           )}
                         </div>
                       </div>
