@@ -1,5 +1,6 @@
 import { getPublicCacheVersion } from '@/lib/db/publicCache'
 import PublicPlayersTable from '@/components/people/PublicPlayersTable'
+import { playersPayloadUrl } from '@/lib/players/playersDataClient'
 import { toSearchString } from '@/lib/utils/searchString'
 import type { RawSearchParams } from '@/lib/pagination'
 
@@ -9,7 +10,7 @@ export default async function PublicPlayersPage({ searchParams }: { searchParams
 
 	return (
 		<PublicPlayersTable
-			payloadUrl={`/api/public/players-payload?v=${version}`}
+			payloadUrl={playersPayloadUrl(version)}
 			initialSearch={toSearchString(resolvedSearchParams)}
 		/>
 	)

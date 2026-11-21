@@ -1,24 +1,21 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import PublicPlayersV2 from '@/components/people/PublicPlayersV2'
 import { KvPageHeader } from '@/components/kadra-v2/KadraV2Parts'
-import { decodePlayersPayload } from '@/lib/players/publicPlayersPayload'
-import type { PublicPlayersPageData } from '@/lib/db/playersPayload'
+import { loadPlayersData, peekPlayersData, type PlayersClientData } from '@/lib/players/playersDataClient'
 
 export default function PublicPlayersTable({ payloadUrl, initialSearch }: { payloadUrl: string; initialSearch?: string }) {
-  const [data, setData] = useState<PublicPlayersPageData | null>(null)
+  // Dane już pobrane w tej karcie (np. przy poprzedniej wizycie albo z wyprzedzeniem) — od razu, bez ekranu wczytywania.
+  const [data, setData] = useState<PlayersClientData | null>(() => peekPlayersData(payloadUrl))
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (peekPlayersData(payloadUrl)) return
     let cancelled = false
-    fetch(payloadUrl)
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.json() as Promise<PublicPlayersPageData>
-      })
-      .then((json) => {
-        if (!cancelled) setData(json)
+    loadPlayersData(payloadUrl)
+      .then((loaded) => {
+        if (!cancelled) setData(loaded)
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Nieznany błąd')
@@ -28,9 +25,9 @@ export default function PublicPlayersTable({ payloadUrl, initialSearch }: { payl
     }
   }, [payloadUrl])
 
-  const players = useMemo(() => (data ? decodePlayersPayload(data.payload) : null), [data])
+  const current = data ?? peekPlayersData(payloadUrl)
 
-  if (!players || !data) {
+  if (!current) {
     return (
       <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
         <div className="mx-auto max-w-[80rem]">
@@ -43,5 +40,5 @@ export default function PublicPlayersTable({ payloadUrl, initialSearch }: { payl
     )
   }
 
-  return <PublicPlayersV2 players={players} polandCoachByMatch={data.polandCoachByMatch} initialSearch={initialSearch ?? ''} basePath="/people" />
+  return <PublicPlayersV2 players={current.players} polandCoachByMatch={current.polandCoachByMatch} initialSearch={initialSearch ?? ''} basePath="/people" />
 }

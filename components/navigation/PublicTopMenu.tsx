@@ -1,9 +1,11 @@
 'use client'
 
+import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import ThemeToggle from '@/components/ThemeToggle'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import { ViewModeToggle } from '@/components/admin/AdminTopNav'
+import { warmPlayersData } from '@/lib/players/playersDataClient'
 
 const menu = [
   { href: '/', label: 'Home' },
@@ -31,8 +33,21 @@ type PublicTopMenuProps = {
 export default function PublicTopMenu({ adminRole = null }: PublicTopMenuProps) {
   const pathname = usePathname()
   const menuWidthClass = 'max-w-[74rem]'
+  const isPublic = !pathname.startsWith('/admin') && !pathname.startsWith('/login')
 
-  if (pathname.startsWith('/admin') || pathname.startsWith('/login')) {
+  // W wolnej chwili po wejściu na publiczną stronę pobieramy dane listy piłkarzy,
+  // żeby przejście na /players nie pokazywało ekranu wczytywania (pomijamy tryb oszczędzania danych).
+  useEffect(() => {
+    if (!isPublic) return
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (connection?.saveData) return
+    const timer = window.setTimeout(() => {
+      void warmPlayersData()
+    }, 2500)
+    return () => window.clearTimeout(timer)
+  }, [isPublic])
+
+  if (!isPublic) {
     return null
   }
 
@@ -48,6 +63,9 @@ export default function PublicTopMenu({ adminRole = null }: PublicTopMenuProps) 
                 <SmartPrefetchLink
                   key={href}
                   href={href}
+                  // Główne menu: prefetch z widoku (listy w aplikacji go nie mają).
+                  prefetch
+                  onMouseEnter={href === '/players' ? () => void warmPlayersData() : undefined}
                   className={`relative inline-flex items-center overflow-hidden rounded-md border px-[10px] py-[5px] text-xs font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_1px_rgba(0,0,0,0.45),0_1px_2px_rgba(0,0,0,0.45),0_4px_8px_rgba(0,0,0,0.24)] transition ${isActive ? 'border-emerald-200/70 bg-emerald-900/70 text-emerald-50 shadow-[0_0_14px_rgba(52,211,153,0.32)]' : 'border-emerald-900/70 bg-emerald-950/55 text-emerald-100 hover:border-emerald-300/45 hover:text-emerald-50'}`}
                 >
                   <span

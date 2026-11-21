@@ -85,6 +85,9 @@ Publiczne strony uĹĽywajÄ… zwykĹ‚ego SSR z cache po stronie `lib/db/*`.
   Nie zmieniać regionu bez przeniesienia bazy.
 - `SmartPrefetchLink` domyślnie NIE robi prefetchu z widoku (`prefetch={false}`), tylko na hover/focus/touch.
   Prefetch z widoku na listach generował dziesiątki renderów stron w tle.
+  Wyjątek: główne menu publiczne (`PublicTopMenu`) ma `prefetch` z widoku.
+- Dane `/players` są trzymane w pamięci karty (`lib/players/playersDataClient.ts`) i pobierane z wyprzedzeniem
+  (hover na „Piłkarze” + wolna chwila po wejściu na stronę), żeby przejście na listę było natychmiastowe.
 - Duże dane publiczne (np. `/players`) nie są wbudowywane w HTML: strona przekazuje adres API z wersją
   public cache (`/api/public/players-payload?v=<getPublicCacheVersion()>`), a API zwraca je z
   długim `s-maxage` tylko dla aktualnej wersji (nowa wersja = nowy adres = świeże dane).
