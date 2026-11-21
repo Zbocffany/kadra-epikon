@@ -11,10 +11,12 @@ export async function GET(req: NextRequest) {
   const isCurrent = requestedVersion === String(version)
 
   return NextResponse.json(data, {
-    headers: {
-      'Cache-Control': isCurrent
-        ? 'public, max-age=3600, s-maxage=31536000, immutable'
-        : 'no-store',
-    },
+    headers: isCurrent
+      ? {
+          'Cache-Control': 'public, max-age=3600',
+          // Steruje wyłącznie cache CDN Vercela (nie trafia do przeglądarki).
+          'Vercel-CDN-Cache-Control': 'max-age=31536000',
+        }
+      : { 'Cache-Control': 'no-store' },
   })
 }
