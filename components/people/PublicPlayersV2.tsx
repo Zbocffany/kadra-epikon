@@ -54,7 +54,10 @@ type UiState = {
   dir: SortDir
   dsort: DebutSortKey | null
   ddir: SortDir
+  dgroup: DebutGrouping
 }
+
+type DebutGrouping = 'none' | 'year' | 'decade'
 
 type DebutSortKey = 'number' | 'age' | 'goals' | 'cards'
 const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'age', 'goals', 'cards']
@@ -112,6 +115,7 @@ function parseUiState(search: string): UiState {
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     dsort: parseList(params.get('dsort'), DEBUT_SORT_KEYS)[0] ?? null,
     ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
+    dgroup: params.get('dgroup') === 'year' ? 'year' : params.get('dgroup') === 'decade' ? 'decade' : 'none',
   }
 }
 
@@ -134,6 +138,7 @@ function buildSearch(state: UiState): string {
   if (state.sort && state.dir === 'asc') params.set('dir', 'asc')
   if (state.dsort) params.set('dsort', state.dsort)
   if (state.dsort && state.ddir === 'asc') params.set('ddir', 'asc')
+  if (state.mode === 'poland' && state.dgroup !== 'none') params.set('dgroup', state.dgroup)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -453,6 +458,17 @@ type PlayerEntry = {
   teams: Array<{ name: string; fifa: string | null }>
 }
 
+type DebutGroup = {
+  key: string
+  label: string
+  start: number
+  entries: DebutEntry[]
+  goals: number
+  yellow: number
+  red: number
+  avgAgeDays: number | null
+}
+
 type DebutEntry = {
   player: PublicPlayerListItem
   debut: PlayerFilterMatch
@@ -656,11 +672,13 @@ export default function PublicPlayersV2({
       .sort((a, b) => b.number - a.number)
   }, [allDebuts, searchedPlayers, rowFilter])
 
-  // Sortowanie kolumn działa tylko w belce „Wszyscy”; belki lat zostają od najnowszych.
-  const debutSortKey: DebutSortKey = ui.dsort ?? 'number'
-  const debutSortDir: SortDir = ui.dsort ? ui.ddir : 'desc'
+  // Sortowanie debiutów: bez aktywnego nagłówka — od najnowszych. W widoku grup ten sam nagłówek
+  // sortuje grupy po sumach (Nr = liczba debiutantów) i zawodników wewnątrz grup.
+  const debutSortKey: DebutSortKey | null = ui.dsort
+  const debutSortDir: SortDir = ui.ddir
 
-  const sortedAllDebuts = useMemo(() => {
+  const sortedDebuts = useMemo(() => {
+    if (!debutSortKey) return debuts
     const factor = debutSortDir === 'asc' ? 1 : -1
     const value = (entry: DebutEntry): number | null => {
       if (debutSortKey === 'age') return entry.ageDays
@@ -679,21 +697,67 @@ export default function PublicPlayersV2({
     })
   }, [debuts, debutSortKey, debutSortDir])
 
-  function changeDebutSort(key: DebutSortKey) {
-    if (key === debutSortKey) update({ dsort: key, ddir: debutSortDir === 'desc' ? 'asc' : 'desc' })
-    else update({ dsort: key, ddir: key === 'age' ? 'asc' : 'desc' })
-  }
-
-  const debutYears = useMemo(() => {
-    const byYear = new Map<string, DebutEntry[]>()
-    for (const debut of debuts) {
-      const year = debut.debut.match_date.slice(0, 4)
-      const list = byYear.get(year)
-      if (list) list.push(debut)
-      else byYear.set(year, [debut])
+  const debutGroups = useMemo<DebutGroup[]>(() => {
+    if (ui.dgroup === 'none') return []
+    const byStart = new Map<number, DebutEntry[]>()
+    for (const entry of sortedDebuts) {
+      const year = Number(entry.debut.match_date.slice(0, 4))
+      const start = ui.dgroup === 'decade' ? Math.floor((year - 1) / 10) * 10 + 1 : year
+      const list = byStart.get(start)
+      if (list) list.push(entry)
+      else byStart.set(start, [entry])
     }
-    return [...byYear.entries()].sort((a, b) => Number(b[0]) - Number(a[0]))
-  }, [debuts])
+    const result: DebutGroup[] = [...byStart.entries()].map(([start, entries]) => {
+      let goals = 0
+      let yellow = 0
+      let red = 0
+      let ageSum = 0
+      let ageCount = 0
+      for (const entry of entries) {
+        goals += entry.debutGoals
+        yellow += entry.debutYellow
+        red += entry.debutRed
+        if (entry.ageDays !== null) {
+          ageSum += entry.ageDays
+          ageCount += 1
+        }
+      }
+      return {
+        key: `${ui.dgroup}-${start}`,
+        label: ui.dgroup === 'decade' ? `${start}–${start + 9}` : String(start),
+        start,
+        entries,
+        goals,
+        yellow,
+        red,
+        avgAgeDays: ageCount > 0 ? Math.round(ageSum / ageCount) : null,
+      }
+    })
+    const factor = debutSortDir === 'asc' ? 1 : -1
+    const value = (group: DebutGroup): number | null => {
+      if (debutSortKey === 'age') return group.avgAgeDays
+      if (debutSortKey === 'goals') return group.goals
+      if (debutSortKey === 'cards') return group.red * 100 + group.yellow
+      return group.entries.length
+    }
+    return result.sort((a, b) => {
+      if (!debutSortKey) return b.start - a.start
+      const va = value(a)
+      const vb = value(b)
+      if (va === null && vb === null) return b.start - a.start
+      if (va === null) return 1
+      if (vb === null) return -1
+      return factor * (va - vb) || b.start - a.start
+    })
+  }, [sortedDebuts, ui.dgroup, debutSortKey, debutSortDir])
+
+  // Kliknięcia nagłówka: pierwszy kierunek → odwrotny → domyślnie (od najnowszych).
+  function changeDebutSort(key: DebutSortKey) {
+    const firstDir: SortDir = key === 'age' ? 'asc' : 'desc'
+    if (ui.dsort !== key) update({ dsort: key, ddir: firstDir })
+    else if (ui.ddir === firstDir) update({ ddir: firstDir === 'asc' ? 'desc' : 'asc' })
+    else update({ dsort: null, ddir: 'desc' })
+  }
 
   const activeTab: Tab = ui.mode === 'rivals' ? 'general' : ui.tab
   const groups = activeTab === 'cards' ? CARD_GROUPS : GENERAL_GROUPS
@@ -842,43 +906,47 @@ export default function PublicPlayersV2({
         {header('cards', 'Kartki w debiucie', `${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`)}
         <span />
         <span />
-        <KvChevronCircle />
+        <span />
       </div>
     )
   }
 
-  function renderBar(key: string, label: ReactNode, right: ReactNode, body: () => ReactNode, accentAll = false, openHeader?: () => ReactNode) {
-    const isOpen = openBars.has(key)
-    const showHeader = isOpen && openHeader
+  function formatAgeDays(days: number | null): string {
+    if (days === null) return '–'
+    const years = Math.floor(days / 365.2425)
+    return `${years} l. ${Math.round(days - years * 365.2425)} dni`
+  }
+
+  // Belka grupy (rok / dekada) z sumami w tych samych kolumnach co wiersze zawodników.
+  function renderDebutGroup(group: DebutGroup) {
+    const isOpen = openBars.has(group.key)
+    const activeClass = (key: DebutSortKey) => (debutSortKey === key ? 'text-[var(--kv-green-bright)]' : '')
     return (
-      <details key={key} open={isOpen} className="group overflow-hidden rounded-xl">
+      <details key={group.key} open={isOpen} className="group">
         <summary
           onClick={(event) => {
             event.preventDefault()
-            toggleBar(key)
+            toggleBar(group.key)
           }}
-          className={`kv-bar ${accentAll ? 'kv-bar--upcoming' : ''} flex min-h-[48px] cursor-pointer list-none items-center gap-4 rounded-xl py-1.5 marker:content-none group-open:rounded-b-none ${showHeader ? 'pl-1.5 pr-3' : 'px-5'}`}
+          className={`kv-bar ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none`}
         >
-          {showHeader ? openHeader() : (
-            <>
-              {label}
-              <span className="ml-auto flex items-center gap-5">{right}</span>
-              <KvChevronCircle />
-            </>
-          )}
+          <span className="col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums">{group.label}</span>
+          <span className={`text-[14px] text-[var(--kv-text-muted)] ${activeClass('number')}`}>
+            <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
+          </span>
+          <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)] ${activeClass('age')}`} title="Średni wiek debiutanta">
+            {formatAgeDays(group.avgAgeDays)}
+          </span>
+          <span className={`text-center text-[15px] font-bold tabular-nums ${activeClass('goals')}`} title="Gole w debiucie">{group.goals}</span>
+          <span className={`text-center text-[15px] font-bold tabular-nums ${activeClass('cards')}`} title="Kartki w debiucie: żółte / czerwone">
+            {group.yellow} / {group.red}
+          </span>
+          <span />
+          <span />
+          <KvChevronCircle />
         </summary>
-        {isOpen ? <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{body()}</div> : null}
+        {isOpen ? group.entries.map((entry) => renderDebutRow(entry)) : null}
       </details>
-    )
-  }
-
-  function renderDebutBarStats(list: DebutEntry[]) {
-    return (
-      <span className="inline-flex w-[10rem] items-center justify-end gap-2 text-[14px] text-[var(--kv-text-muted)]">
-        <ShirtIcon className="h-5 w-5 text-[var(--kv-icon)]" />
-        <span className="text-[18px] font-bold tabular-nums text-[var(--kv-text)]">{list.length}</span>
-        <span className="w-[4.5rem]">{debutantsWord(list.length)}</span>
-      </span>
     )
   }
 
@@ -1143,31 +1211,39 @@ export default function PublicPlayersV2({
                   <div className="px-6 py-12 text-center text-[var(--kv-text-muted)]">Brak debiutów pasujących do filtrów.</div>
                 ) : (
                   <div className="overflow-x-auto">
-                  <div className="min-w-[52rem] space-y-2">
-                    {renderBar(
-                      'all',
-                      <span className="font-barlow text-[23px] font-bold">Wszyscy</span>,
-                      renderDebutBarStats(debuts),
-                      () => (
-                        <>
-                          {sortedAllDebuts.slice(0, visibleCount).map((entry) => renderDebutRow(entry))}
-                          <div className="kv-row pb-3">
-                            <ShowMoreButton remaining={debuts.length - Math.min(visibleCount, debuts.length)} onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} />
-                          </div>
-                        </>
-                      ),
-                      true,
-                      () => renderDebutHeader(debuts)
-                    )}
-                    {debutYears.map(([year, list]) =>
-                      renderBar(
-                        year,
-                        <span className="w-[4.5rem] shrink-0 font-barlow text-[23px] font-bold tabular-nums">{year}</span>,
-                        renderDebutBarStats(list),
-                        () => list.map((entry) => renderDebutRow(entry))
-                      )
-                    )}
-                  </div>
+                    <div className="min-w-[52rem] space-y-2">
+                      {/* Pasek widoku: sposób ułożenia listy (filtry są w lewym panelu, sortowanie w nagłówkach). */}
+                      <div className="flex items-center gap-2 rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5" role="group" aria-label="Widok listy debiutów">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Widok</span>
+                        {([
+                          { key: 'none', label: 'Wszyscy' },
+                          { key: 'year', label: 'Wg lat' },
+                          { key: 'decade', label: 'Wg dekad' },
+                        ] as const).map((option) => (
+                          <FilterChip key={option.key} active={ui.dgroup === option.key} onClick={() => update({ dgroup: option.key })}>
+                            {option.label}
+                          </FilterChip>
+                        ))}
+                      </div>
+
+                      <div className="overflow-hidden rounded-xl">
+                        <div className="kv-bar min-h-[48px] rounded-t-xl py-1.5 pl-1.5 pr-3">{renderDebutHeader(debuts)}</div>
+                        <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
+                          {ui.dgroup === 'none' ? (
+                            <>
+                              {sortedDebuts.slice(0, visibleCount).map((entry) => renderDebutRow(entry))}
+                              {debuts.length > visibleCount ? (
+                                <div className="kv-row pb-3">
+                                  <ShowMoreButton remaining={debuts.length - visibleCount} onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} />
+                                </div>
+                              ) : null}
+                            </>
+                          ) : (
+                            debutGroups.map((group) => renderDebutGroup(group))
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )
               ) : ranking.length === 0 ? (
