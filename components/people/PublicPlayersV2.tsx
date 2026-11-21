@@ -890,16 +890,18 @@ export default function PublicPlayersV2({
             event.stopPropagation()
             changeDebutSort(key)
           }}
-          className={`relative rounded-md px-1 py-0.5 text-center font-bold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${className}`}
+          className={`rounded-md py-0.5 pl-1 pr-3.5 text-center font-bold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${className.includes('justify-self-') ? '' : 'justify-self-center'} ${className}`}
         >
-          {/* Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>. */}
-          <span className="block text-[13px] leading-tight">{label}</span>
-          {/* Strzałka poza przepływem tekstu, żeby nie zmieniała wysokości belki. */}
-          {isActive ? (
-            <span aria-hidden className="pointer-events-none absolute -right-2 top-1/2 -translate-y-1/2 text-[9px] leading-none">
-              {debutSortDir === 'asc' ? '▲' : '▼'}
-            </span>
-          ) : null}
+          {/* Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>.
+              Przycisk ma szerokość napisu, a strzałka stoi tuż za ostatnim słowem (bez zmiany wysokości belki). */}
+          <span className="relative inline-block text-[13px] leading-tight">
+            {label}
+            {isActive ? (
+              <span aria-hidden className="pointer-events-none absolute bottom-[0.2em] left-full ml-1 text-[9px] leading-none">
+                {debutSortDir === 'asc' ? '▲' : '▼'}
+              </span>
+            ) : null}
+          </span>
         </button>
       )
     }
@@ -913,7 +915,7 @@ export default function PublicPlayersV2({
           </>
         ) : (
           <>
-            {header('year', 'Rok', ui.dgroup === 'decade' ? 'Kolejność dekad' : 'Kolejność lat', 'col-span-2')}
+            {header('year', ui.dgroup === 'decade' ? 'Dekada' : 'Rok', ui.dgroup === 'decade' ? 'Kolejność dekad' : 'Kolejność lat', 'col-span-2')}
             {header('count', 'Liczba debiutantów', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-start')}
           </>
         )}
@@ -936,7 +938,6 @@ export default function PublicPlayersV2({
   // Belka grupy (rok / dekada) z sumami w tych samych kolumnach co wiersze zawodników.
   function renderDebutGroup(group: DebutGroup) {
     const isOpen = openBars.has(group.key)
-    const activeClass = (key: DebutSortKey) => (debutSortKey === key ? 'text-[var(--kv-green-bright)]' : '')
     return (
       <details key={group.key} open={isOpen} className="group">
         <summary
@@ -946,15 +947,15 @@ export default function PublicPlayersV2({
           }}
           className={`kv-bar ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none`}
         >
-          <span className={`col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums ${activeClass('year')}`}>{group.label}</span>
-          <span className={`text-[14px] text-[var(--kv-text-muted)] ${activeClass('count')}`}>
+          <span className="col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums">{group.label}</span>
+          <span className={`text-[14px] text-[var(--kv-text-muted)]`}>
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
           </span>
-          <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)] ${activeClass('age')}`} title="Średni wiek debiutanta">
+          <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]`} title="Średni wiek debiutanta">
             {formatAgeDays(group.avgAgeDays)}
           </span>
-          <span className={`text-center text-[15px] font-bold tabular-nums ${activeClass('goals')}`} title="Gole w debiucie">{group.goals}</span>
-          <span className={`text-center text-[15px] font-bold tabular-nums ${activeClass('cards')}`} title="Kartki w debiucie: żółte / czerwone">
+          <span className={`text-center text-[15px] font-bold tabular-nums`} title="Gole w debiucie">{group.goals}</span>
+          <span className={`text-center text-[15px] font-bold tabular-nums`} title="Kartki w debiucie: żółte / czerwone">
             {group.yellow} / {group.red}
           </span>
           <span />
