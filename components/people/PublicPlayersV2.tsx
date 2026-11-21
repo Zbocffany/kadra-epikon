@@ -1024,7 +1024,15 @@ export default function PublicPlayersV2({
             <span className="text-[16px] font-bold">{group.label}</span>
             {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" title="Trener Polski"> ({coach})</span> : null}
           </span>
-          <span className="text-center text-[14px] text-[var(--kv-text-muted)]">
+          <span
+            className="text-center text-[14px] text-[var(--kv-text-muted)]"
+            title={(() => {
+              const starters = group.entries.filter((entry) => entry.debut.is_starting === true).length
+              const subs = group.entries.filter((entry) => entry.debut.is_starting === false).length
+              const unknown = group.entries.length - starters - subs
+              return `W pierwszym składzie: ${starters}, z ławki: ${subs}${unknown > 0 ? `, brak danych: ${unknown}` : ''}`
+            })()}
+          >
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
           </span>
           <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)]" title={getCompetitionLevelTooltip(match.competition_name, match.match_level_name)}>
