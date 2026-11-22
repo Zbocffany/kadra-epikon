@@ -278,6 +278,41 @@ export function decodePersonBase(row: PlayersPayloadPerson, countries: PlayersPa
   }
 }
 
+export type PlayersPayloadMode = 'poland' | 'rivals'
+
+// Część paczki dla jednego trybu listy (Polska / Rywale): tylko fakty z danej strony,
+// tylko osoby i mecze, do których się odwołują (z przenumerowanymi indeksami).
+export function splitPlayersPayload(payload: PlayersPayload, mode: PlayersPayloadMode): PlayersPayload {
+  const wantPoland = mode === 'poland'
+  const personIndex = new Map<number, number>()
+  const matchIndex = new Map<number, number>()
+  const people: PlayersPayloadPerson[] = []
+  const matches: PlayersPayloadMatch[] = []
+  const facts: PlayersPayloadFact[] = []
+
+  for (const fact of payload.facts) {
+    if (((fact[3] & FLAG_POLAND_PLAYER) !== 0) !== wantPoland) continue
+    let personIdx = personIndex.get(fact[0])
+    if (personIdx === undefined) {
+      personIdx = people.length
+      personIndex.set(fact[0], personIdx)
+      people.push(payload.people[fact[0]])
+    }
+    let matchIdx = matchIndex.get(fact[1])
+    if (matchIdx === undefined) {
+      matchIdx = matches.length
+      matchIndex.set(fact[1], matchIdx)
+      matches.push(payload.matches[fact[1]])
+    }
+    const copy = [...fact] as PlayersPayloadFact
+    copy[0] = personIdx
+    copy[1] = matchIdx
+    facts.push(copy)
+  }
+
+  return { polandCountryId: payload.polandCountryId, countries: payload.countries, matches, people, facts }
+}
+
 export function decodePlayersPayload(payload: PlayersPayload): PublicPlayerListItem[] {
   const rowsByPerson: PlayerFilterMatch[][] = payload.people.map(() => [])
   for (const fact of payload.facts) {

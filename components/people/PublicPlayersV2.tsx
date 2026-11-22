@@ -493,14 +493,22 @@ type DebutEntry = {
   career: PlayerStats
 }
 
+export type PlayersDataStatus = 'loading' | 'ready' | 'error'
+
 export default function PublicPlayersV2({
   players,
   polandCoachByMatch,
+  dataStatus,
+  onModeNeeded,
   initialSearch,
   basePath = '/people',
 }: {
   players: PublicPlayerListItem[]
   polandCoachByMatch: Record<string, string>
+  // Stan osobnych paczek danych (Polska / Rywale); brak = wszystkie dane już są.
+  dataStatus?: Record<Mode, PlayersDataStatus>
+  // Sygnał, że dane danego trybu będą potrzebne (przełączenie lub najechanie na przełącznik).
+  onModeNeeded?: (mode: Mode) => void
   initialSearch: string
   basePath?: string
 }) {
@@ -508,6 +516,12 @@ export default function PublicPlayersV2({
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null)
   const [openBars, setOpenBars] = useState<Set<string>>(() => new Set())
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+
+  useEffect(() => {
+    onModeNeeded?.(ui.mode)
+  }, [ui.mode, onModeNeeded])
+
+  const modeDataStatus: PlayersDataStatus = dataStatus ? dataStatus[ui.mode] : 'ready'
 
   useEffect(() => {
     const onPopState = () => setUi(parseUiState(window.location.search))
@@ -1188,6 +1202,8 @@ export default function PublicPlayersV2({
                 key={option.key}
                 type="button"
                 aria-pressed={ui.mode === option.key}
+                onMouseEnter={() => onModeNeeded?.(option.key)}
+                onFocus={() => onModeNeeded?.(option.key)}
                 onClick={() => {
                   if (ui.mode === option.key) return
                   setExpandedPlayerId(null)
@@ -1310,7 +1326,13 @@ export default function PublicPlayersV2({
             />
 
             <section className="kv-panel space-y-2 rounded-2xl rounded-tl-none p-3 sm:p-4">
-              {activeTab === 'debuts' ? (
+              {modeDataStatus !== 'ready' ? (
+                <div className="px-6 py-12 text-center text-[16px] text-[var(--kv-text-muted)]">
+                  {modeDataStatus === 'error'
+                    ? 'Nie udało się wczytać danych. Odśwież stronę.'
+                    : ui.mode === 'rivals' ? 'Wczytywanie rywali…' : 'Wczytywanie piłkarzy…'}
+                </div>
+              ) : activeTab === 'debuts' ? (
                 debuts.length === 0 ? (
                   <div className="px-6 py-12 text-center text-[var(--kv-text-muted)]">Brak debiutów pasujących do filtrów.</div>
                 ) : (

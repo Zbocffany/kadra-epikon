@@ -2,7 +2,7 @@
 // jest natychmiastowy (bez ponownego pobierania, parsowania i dekodowania ~1,3 MB).
 // Klucz = wersjonowany adres API, więc zmiana danych (nowa wersja) oznacza świeże pobranie.
 
-import { decodePlayersPayload, type PublicPlayerListItem } from '@/lib/players/publicPlayersPayload'
+import { decodePlayersPayload, type PlayersPayloadMode, type PublicPlayerListItem } from '@/lib/players/publicPlayersPayload'
 import type { PublicPlayersPageData } from '@/lib/db/playersPayload'
 
 export type PlayersClientData = {
@@ -11,6 +11,9 @@ export type PlayersClientData = {
 }
 
 const PAYLOAD_PATH = '/api/public/players-payload'
+// Numer formatu odpowiedzi API: zwiększyć przy każdej zmianie jej kształtu, żeby przeglądarki
+// nie użyły starego formatu z cache (wersja `v` zmienia się tylko przy zmianie danych, nie kodu).
+const PAYLOAD_FORMAT = 2
 
 const resolved = new Map<string, PlayersClientData>()
 const pending = new Map<string, Promise<PlayersClientData>>()
@@ -26,8 +29,8 @@ async function fetchPayloadWithRetry(url: string): Promise<PublicPlayersPageData
   }
 }
 
-export function playersPayloadUrl(version: number | string): string {
-  return `${PAYLOAD_PATH}?v=${version}`
+export function playersPayloadUrl(version: number | string, mode: PlayersPayloadMode = 'poland'): string {
+  return `${PAYLOAD_PATH}?v=${version}&mode=${mode}&f=${PAYLOAD_FORMAT}`
 }
 
 export function peekPlayersData(url: string): PlayersClientData | null {
@@ -46,8 +49,11 @@ export function loadPlayersData(url: string): Promise<PlayersClientData> {
         players: decodePlayersPayload(json.payload),
         polandCoachByMatch: json.polandCoachByMatch,
       }
-      // Trzymamy tylko najnowszą wersję, żeby nie zajmować pamięci starymi danymi.
-      resolved.clear()
+      // Trzymamy tylko aktualną wersję danych (Polska i Rywale), starsze wersje usuwamy z pamięci.
+      const version = new URL(url, 'http://local').searchParams.get('v')
+      for (const key of [...resolved.keys()]) {
+        if (new URL(key, 'http://local').searchParams.get('v') !== version) resolved.delete(key)
+      }
       resolved.set(url, data)
       return data
     })
