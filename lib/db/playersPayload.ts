@@ -1,16 +1,27 @@
-import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
 import { getPersonDisplayName } from '@/lib/db/people'
 import type { PlayersPayload } from '@/lib/players/publicPlayersPayload'
 
-const fetchPlayersPayload = cache(async (): Promise<PlayersPayload> => {
-  const supabase = createServiceRoleClient()
-  const { data, error } = await supabase.rpc('get_public_players_payload')
-  if (error) throw new Error(`get_public_players_payload: ${error.message}`)
-  return data as PlayersPayload
-})
+// Jedno trwające wywołanie RPC współdzielone przez wszystkie części cache w tej instancji funkcji.
+// (React `cache()` deduplikuje tylko podczas renderowania strony — w trasie API każda część
+// wywoływała osobne, ciężkie RPC: 4 równoległe zapytania zamiast jednego.)
+let payloadInFlight: Promise<PlayersPayload> | null = null
+
+function fetchPlayersPayload(): Promise<PlayersPayload> {
+  if (!payloadInFlight) {
+    payloadInFlight = (async () => {
+      const supabase = createServiceRoleClient()
+      const { data, error } = await supabase.rpc('get_public_players_payload')
+      if (error) throw new Error(`get_public_players_payload: ${error.message}`)
+      return data as PlayersPayload
+    })().finally(() => {
+      payloadInFlight = null
+    })
+  }
+  return payloadInFlight
+}
 
 // Paczka z jednego wywołania RPC, ale w cache w czterech częściach,
 // żeby każda mieściła się w limicie 2 MB na wpis unstable_cache.

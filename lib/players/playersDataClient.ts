@@ -15,6 +15,17 @@ const PAYLOAD_PATH = '/api/public/players-payload'
 const resolved = new Map<string, PlayersClientData>()
 const pending = new Map<string, Promise<PlayersClientData>>()
 
+// Jedna ponowna próba przy błędzie serwera (np. pierwsze wywołanie po dłuższej przerwie,
+// gdy cache i baza są „zimne”) — zanim pokażemy komunikat o błędzie.
+async function fetchPayloadWithRetry(url: string): Promise<PublicPlayersPageData> {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(url)
+    if (response.ok) return response.json() as Promise<PublicPlayersPageData>
+    if (attempt >= 1 || response.status < 500) throw new Error(`HTTP ${response.status}`)
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+  }
+}
+
 export function playersPayloadUrl(version: number | string): string {
   return `${PAYLOAD_PATH}?v=${version}`
 }
@@ -29,11 +40,7 @@ export function loadPlayersData(url: string): Promise<PlayersClientData> {
   const inFlight = pending.get(url)
   if (inFlight) return inFlight
 
-  const promise = fetch(url)
-    .then((response) => {
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      return response.json() as Promise<PublicPlayersPageData>
-    })
+  const promise = fetchPayloadWithRetry(url)
     .then((json) => {
       const data: PlayersClientData = {
         players: decodePlayersPayload(json.payload),
