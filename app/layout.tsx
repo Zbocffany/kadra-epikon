@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Geist_Mono, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
 import PublicTopMenu from '../components/navigation/PublicTopMenu';
+import FloatingTooltipLayer from '@/components/FloatingTooltipLayer';
 import { getOptionalAdminAccess } from '@/lib/auth/admin';
 
 const geistMono = Geist_Mono({
@@ -52,6 +53,8 @@ export default async function RootLayout({
         {/* Górne menu publiczne */}
         <PublicTopMenu adminRole={adminAccess?.role ?? null} />
         {children}
+        {/* Wspólne dymki (np. nazwa kraju przy fladze) — ponad stroną, bez obcinania przez tabele. */}
+        <FloatingTooltipLayer />
       </body>
     </html>
   );
