@@ -228,8 +228,9 @@ const BALANCE_COLUMNS: StatColumn[] = [
 
 // Wiersz meczu: Lp | Data | Mecz | Wynik | Bramki | Widzowie | (rozwijanie belek)
 const ROW_GRID = '2.5rem 6.5rem minmax(13rem,1fr) 9.5rem auto auto 1.75rem'
-// Belka grupy / nagłówek grup: Rok | Bilans (Mecze, Z, R, P) | odstęp | Bramki | Widzowie | rozwijanie
-const GROUP_GRID = '9rem auto minmax(0,1fr) auto auto 1.75rem'
+// Belka grupy / nagłówek grup: Rok | (wolne miejsce) | Bilans (Mecze, Z, R, P) | odstęp | Bramki | Widzowie | rozwijanie.
+// Bramki i widzowie stoją w tych samych kolumnach co w wierszach meczów (wyrównanie do prawej), bilans tuż obok bramek.
+const GROUP_GRID = '9rem minmax(0,1fr) auto 2rem auto auto 1.75rem'
 
 const TONE_CLASS: Record<Tone, string> = {
   win: 'text-[var(--kv-win)]',
@@ -516,6 +517,7 @@ export default function PublicMatchesV2({
     return (
       <div className="kv-bar grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: GROUP_GRID }}>
         {dateHeaderButton(grouping === 'decade' ? 'Dekada' : 'Rok')}
+        <span />
         {statHeaderGroup('Bilans', BALANCE_COLUMNS)}
         <span />
         {statHeaderGroup('Bramki', GOAL_COLUMNS)}
@@ -581,6 +583,7 @@ export default function PublicMatchesV2({
           style={{ gridTemplateColumns: GROUP_GRID }}
         >
           <span className="whitespace-nowrap pl-1 font-barlow text-[20px] font-bold tabular-nums">{group.label}</span>
+          <span />
           <StatCells
             columns={BALANCE_COLUMNS}
             activeKey={sortKey}
