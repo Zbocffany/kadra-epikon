@@ -23,7 +23,6 @@ import {
   EMPTY_MATCH_FILTERS,
   readMatchFilters,
   teamNameFor,
-  venueTypeFor,
   writeMatchFilters,
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
@@ -37,7 +36,10 @@ import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/publi
 
 type Mode = 'played' | 'upcoming'
 type Grouping = 'none' | 'year' | 'decade'
-type SortKey = 'date' | 'scored' | 'conceded' | 'diff' | 'attendance'
+// Wiersze meczów: data, bramki, widzowie. Belki grup: dodatkowo liczba meczów i Z / R / P.
+type RowSortKey = 'date' | 'scored' | 'conceded' | 'diff' | 'attendance'
+type GroupOnlySortKey = 'matches' | 'wins' | 'draws' | 'losses'
+type SortKey = RowSortKey | GroupOnlySortKey
 type SortDir = 'asc' | 'desc'
 
 type UiState = MatchFilterState & {
@@ -48,9 +50,14 @@ type UiState = MatchFilterState & {
   dir: SortDir
 }
 
-const SORT_KEYS: readonly SortKey[] = ['date', 'scored', 'conceded', 'diff', 'attendance']
+const ROW_SORT_KEYS: readonly RowSortKey[] = ['date', 'scored', 'conceded', 'diff', 'attendance']
+const SORT_KEYS: readonly SortKey[] = [...ROW_SORT_KEYS, 'matches', 'wins', 'draws', 'losses']
 const DEFAULT_SORT: SortKey = 'date'
 const CATALOG = ['match-catalog'] as const
+
+function isRowSortKey(key: SortKey): key is RowSortKey {
+  return (ROW_SORT_KEYS as readonly string[]).includes(key)
+}
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
@@ -91,6 +98,8 @@ function buildSearch(state: UiState): string {
 
 type MatchEntry = {
   match: PublicMatch
+  // Kolejny numer meczu reprezentacji (od pierwszego rozegranego); null = mecz nierozegrany.
+  number: number | null
   // Bramki Polski / rywala (null = brak wyniku albo walkower — poza sortowaniem i sumami).
   scored: number | null
   conceded: number | null
@@ -98,12 +107,25 @@ type MatchEntry = {
   attendance: number | null
 }
 
-function entryOf(match: PublicMatch): MatchEntry {
+function dateValue(match: PublicMatch): number {
+  return Number(`${match.date.replace(/-/g, '')}${(match.time ?? '00:00').slice(0, 5).replace(':', '')}`)
+}
+
+// Numer meczu: chronologicznie wśród rozegranych meczów publicznych (data, godzina, id).
+function buildMatchNumbers(matches: readonly PublicMatch[]): Map<number, number> {
+  const played = matches
+    .filter((match) => match.status === 'FINISHED')
+    .sort((a, b) => dateValue(a) - dateValue(b) || a.id.localeCompare(b.id))
+  return new Map(played.map((match, index) => [match.idx, index + 1]))
+}
+
+function entryOf(match: PublicMatch, numbers: Map<number, number>): MatchEntry {
   const hasScore = Boolean(match.finalScore) && match.resultType !== 'WALKOVER' && match.polandSide !== 0
   const scored = hasScore ? goalsOfSide(match, match.polandSide) : null
   const conceded = hasScore ? goalsOfSide(match, otherSide(match.polandSide)) : null
   return {
     match,
+    number: numbers.get(match.idx) ?? null,
     scored,
     conceded,
     diff: scored !== null && conceded !== null ? scored - conceded : null,
@@ -111,17 +133,13 @@ function entryOf(match: PublicMatch): MatchEntry {
   }
 }
 
-function dateValue(match: PublicMatch): number {
-  return Number(`${match.date.replace(/-/g, '')}${(match.time ?? '00:00').slice(0, 5).replace(':', '')}`)
-}
-
-function entryValue(entry: MatchEntry, key: SortKey): number | null {
+function entryValue(entry: MatchEntry, key: RowSortKey): number | null {
   if (key === 'date') return dateValue(entry.match)
   return entry[key]
 }
 
 // Puste wartości zawsze na końcu; remis rozstrzyga data (najnowsze wyżej).
-function compareEntries(key: SortKey, dir: SortDir) {
+function compareEntries(key: RowSortKey, dir: SortDir) {
   const factor = dir === 'asc' ? 1 : -1
   return (a: MatchEntry, b: MatchEntry): number => {
     const va = entryValue(a, key)
@@ -175,11 +193,68 @@ function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>)
 }
 
 function groupValue(group: MatchGroup, key: SortKey): number | null {
-  if (key === 'date') return group.start
-  if (key === 'scored') return group.scored
-  if (key === 'conceded') return group.conceded
-  if (key === 'diff') return group.scored - group.conceded
-  return group.attendanceAvg
+  switch (key) {
+    case 'date': return group.start
+    case 'matches': return group.entries.length
+    case 'wins': return group.wins
+    case 'draws': return group.draws
+    case 'losses': return group.losses
+    case 'scored': return group.scored
+    case 'conceded': return group.conceded
+    case 'diff': return group.scored - group.conceded
+    case 'attendance': return group.attendanceAvg
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kolumny (stałe szerokości: nagłówek, wiersze i belki mają kreski w tych samych miejscach)
+// ---------------------------------------------------------------------------
+
+type Tone = 'win' | 'draw' | 'loss'
+type StatColumn = { key: SortKey; label: string; title: string; width: string; tone?: Tone }
+
+const GOAL_COLUMNS: StatColumn[] = [
+  { key: 'scored', label: '+', title: 'Bramki zdobyte przez Polskę', width: '2.75rem' },
+  { key: 'conceded', label: '−', title: 'Bramki stracone przez Polskę', width: '2.75rem' },
+  { key: 'diff', label: '+/−', title: 'Różnica bramek (najwyższe zwycięstwa / porażki)', width: '2.75rem' },
+]
+const ATTENDANCE_COLUMNS: StatColumn[] = [{ key: 'attendance', label: 'Widzowie', title: 'Liczba widzów (w grupach: średnia)', width: '5.75rem' }]
+const BALANCE_COLUMNS: StatColumn[] = [
+  { key: 'matches', label: 'Mecze', title: 'Liczba meczów', width: '4rem' },
+  { key: 'wins', label: 'Z', title: 'Zwycięstwa', width: '2.75rem', tone: 'win' },
+  { key: 'draws', label: 'R', title: 'Remisy', width: '2.75rem', tone: 'draw' },
+  { key: 'losses', label: 'P', title: 'Porażki', width: '2.75rem', tone: 'loss' },
+]
+
+// Wiersz meczu: Lp | Data | Mecz | Wynik | Bramki | Widzowie | (rozwijanie belek)
+const ROW_GRID = '2.5rem 6.5rem minmax(13rem,1fr) 9.5rem auto auto 1.75rem'
+// Belka grupy / nagłówek grup: Rok | Bilans (Mecze, Z, R, P) | odstęp | Bramki | Widzowie | rozwijanie
+const GROUP_GRID = '9rem auto minmax(0,1fr) auto auto 1.75rem'
+
+const TONE_CLASS: Record<Tone, string> = {
+  win: 'text-[var(--kv-win)]',
+  draw: 'text-[var(--kv-draw)]',
+  loss: 'text-[var(--kv-loss)]',
+}
+
+// Wartości w kolumnach o stałej szerokości, oddzielone kreskami jak w nagłówku
+// (przezroczysta ramka = ta sama szerokość co obramowana grupa w nagłówku).
+function StatCells({ columns, values, activeKey }: { columns: StatColumn[]; values: ReactNode[]; activeKey: SortKey }) {
+  return (
+    <span className="flex items-center rounded-lg border border-transparent text-[16px] tabular-nums">
+      {columns.map((column, index) => (
+        <Fragment key={column.key}>
+          {index > 0 ? <KvDivider className="h-5" /> : null}
+          <span
+            className={`text-center ${activeKey === column.key ? 'font-bold' : 'font-semibold'} ${column.tone ? TONE_CLASS[column.tone] : activeKey === column.key ? '' : 'text-[var(--kv-text-muted)]'}`}
+            style={{ width: column.width }}
+          >
+            {values[index]}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -200,20 +275,6 @@ function matchesWord(count: number): string {
   const mod100 = count % 100
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'mecze'
   return 'meczów'
-}
-
-const VENUE_LABEL = { HOME: 'Dom', AWAY: 'Wyjazd', NEUTRAL: 'Neutralny' } as const
-
-function WdlValue({ wins, draws, losses }: { wins: number; draws: number; losses: number }) {
-  return (
-    <span className="font-bold tabular-nums" title="Zwycięstwa – Remisy – Porażki">
-      <span className="text-[var(--kv-win)]">{wins}</span>
-      <span className="mx-1 text-[var(--kv-text-subtle)]">–</span>
-      <span className="text-[var(--kv-draw)]">{draws}</span>
-      <span className="mx-1 text-[var(--kv-text-subtle)]">–</span>
-      <span className="text-[var(--kv-loss)]">{losses}</span>
-    </span>
-  )
 }
 
 function ScoreWithFlags({ match }: { match: PublicMatch }) {
@@ -256,30 +317,10 @@ function ScoreWithFlags({ match }: { match: PublicMatch }) {
   )
 }
 
-// Kolumny: Lp | Data | Mecz | Wynik | Bramki (zdobyte, stracone, różnica) | Widzowie | rozwijanie.
-const GRID_TEMPLATE = '2.5rem 6.5rem minmax(13rem,1fr) 9.5rem 14.25rem 6rem 1.75rem'
-
-type StatColumn = { key: Exclude<SortKey, 'date'>; label: string; title: string; firstDir: SortDir }
-const GOAL_COLUMNS: StatColumn[] = [
-  { key: 'scored', label: 'Zdob.', title: 'Bramki zdobyte przez Polskę', firstDir: 'desc' },
-  { key: 'conceded', label: 'Strac.', title: 'Bramki stracone przez Polskę', firstDir: 'desc' },
-  { key: 'diff', label: 'Różnica', title: 'Różnica bramek (najwyższe zwycięstwa / porażki)', firstDir: 'desc' },
-]
-const ATTENDANCE_COLUMN: StatColumn = { key: 'attendance', label: 'Widzowie', title: 'Liczba widzów', firstDir: 'desc' }
-
-function SortLabel({ active, dir, children }: { active: boolean; dir: SortDir; children: ReactNode }) {
-  return (
-    <span className="whitespace-nowrap text-[12px]">
-      {children}
-      {active ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}
-    </span>
-  )
-}
-
-function DiffValue({ value, bold = false }: { value: number | null; bold?: boolean }) {
+function DiffValue({ value }: { value: number | null }) {
   if (value === null) return <span className="text-[var(--kv-text-subtle)]">–</span>
   const color = value > 0 ? 'text-[var(--kv-win)]' : value < 0 ? 'text-[var(--kv-loss)]' : 'text-[var(--kv-text-muted)]'
-  return <span className={`${color} ${bold ? 'font-bold' : 'font-semibold'}`}>{value > 0 ? `+${value}` : value}</span>
+  return <span className={color}>{value > 0 ? `+${value}` : value}</span>
 }
 
 // ---------------------------------------------------------------------------
@@ -301,6 +342,7 @@ export default function PublicMatchesV2({
 
   const { data, error } = usePublicDatasets(CATALOG, version)
   const matches = useMemo(() => (data ? decodeMatchCatalog(data['match-catalog']) : []), [data])
+  const matchNumbers = useMemo(() => buildMatchNumbers(matches), [matches])
 
   useEffect(() => {
     const onPopState = () => setUi(parseUiState(window.location.search))
@@ -350,12 +392,19 @@ export default function PublicMatchesV2({
     return polandGlobalStats(scope)
   }, [filtered, playedMatches, allowed, ui.mode, ui.q])
 
-  const sortKey: SortKey = ui.mode === 'upcoming' ? 'date' : ui.sort ?? DEFAULT_SORT
-  const sortDir: SortDir = ui.mode === 'upcoming' ? 'asc' : ui.sort ? ui.dir : 'desc'
-
-  const entries = useMemo(() => filtered.map(entryOf).sort(compareEntries(sortKey, sortDir)), [filtered, sortKey, sortDir])
-
   const grouping: Grouping = ui.mode === 'upcoming' ? 'none' : ui.group
+  // Klucze Mecze / Z / R / P istnieją tylko w widokach grup — w liście wracamy do daty.
+  const requestedSort = ui.mode === 'upcoming' ? null : ui.sort
+  const sortKey: SortKey = requestedSort && (grouping !== 'none' || isRowSortKey(requestedSort)) ? requestedSort : DEFAULT_SORT
+  const sortDir: SortDir = ui.mode === 'upcoming' ? 'asc' : sortKey === requestedSort ? ui.dir : 'desc'
+  const rowSortKey: RowSortKey = isRowSortKey(sortKey) ? sortKey : 'date'
+  const rowSortDir: SortDir = isRowSortKey(sortKey) ? sortDir : 'desc'
+
+  const entries = useMemo(
+    () => filtered.map((match) => entryOf(match, matchNumbers)).sort(compareEntries(rowSortKey, rowSortDir)),
+    [filtered, matchNumbers, rowSortKey, rowSortDir]
+  )
+
   const groups = useMemo(() => {
     if (grouping === 'none') return []
     const factor = sortDir === 'asc' ? 1 : -1
@@ -369,9 +418,9 @@ export default function PublicMatchesV2({
     })
   }, [entries, grouping, sortKey, sortDir])
 
-  // Dwa stany: nowa kolumna = jej pierwszy kierunek, kolejne kliknięcia = odwrócenie. Domyślnie data ▼ (poza URL).
-  function changeSort(key: SortKey, firstDir: SortDir = 'desc') {
-    const nextDir: SortDir = sortKey !== key ? firstDir : sortDir === 'desc' ? 'asc' : 'desc'
+  // Dwa stany: nowa kolumna = malejąco, kolejne kliknięcia = odwrócenie. Domyślnie data ▼ (poza URL).
+  function changeSort(key: SortKey) {
+    const nextDir: SortDir = sortKey !== key ? 'desc' : sortDir === 'desc' ? 'asc' : 'desc'
     if (key === DEFAULT_SORT && nextDir === 'desc') update({ sort: null, dir: 'desc' })
     else update({ sort: key, dir: nextDir })
   }
@@ -395,28 +444,33 @@ export default function PublicMatchesV2({
   const sortable = ui.mode === 'played'
 
   // -------------------------------------------------------------------------
-  // Render: nagłówek tabeli, wiersz meczu, belka grupy
+  // Render: nagłówki, wiersz meczu, belka grupy
   // -------------------------------------------------------------------------
+
+  function sortArrow(key: SortKey) {
+    return sortable && sortKey === key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''
+  }
 
   function statHeaderGroup(label: string, columns: StatColumn[]) {
     return (
       <div className="flex flex-col items-stretch">
         <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{label}</span>
-        <div className="kv-chip flex rounded-lg">
+        <div className="kv-chip flex items-stretch rounded-lg">
           {columns.map((column, index) => {
-            const isActive = sortKey === column.key
+            const isActive = sortable && sortKey === column.key
             return (
               <Fragment key={column.key}>
                 {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
                 <button
                   type="button"
                   disabled={!sortable}
-                  onClick={() => changeSort(column.key, column.firstDir)}
+                  onClick={() => changeSort(column.key)}
                   title={`${column.title} — sortuj`}
                   aria-pressed={isActive}
-                  className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 font-semibold transition-colors enabled:hover:bg-[var(--kv-row-bg-hover)] ${isActive && sortable ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
+                  style={{ width: column.width }}
+                  className={`rounded-lg py-1 text-center font-semibold transition-colors enabled:hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : column.tone ? TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'}`}
                 >
-                  <SortLabel active={isActive && sortable} dir={sortDir}>{column.label}</SortLabel>
+                  <span className="whitespace-nowrap text-[13px]">{column.label}{sortArrow(column.key)}</span>
                 </button>
               </Fragment>
             )
@@ -426,25 +480,46 @@ export default function PublicMatchesV2({
     )
   }
 
-  function renderHeader(count: number) {
-    const dateActive = sortKey === 'date' && sortable
+  function dateHeaderButton(label: string) {
+    const isActive = sortable && sortKey === 'date'
     return (
-      <div className="kv-bar grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: GRID_TEMPLATE }}>
+      <button
+        type="button"
+        disabled={!sortable}
+        onClick={() => changeSort('date')}
+        title={`${label} — sortuj`}
+        aria-pressed={isActive}
+        className={`self-center justify-self-start rounded-md px-1 py-0.5 font-bold transition-colors enabled:hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
+      >
+        <span className="whitespace-nowrap text-[13px]">{label}{sortArrow('date')}</span>
+      </button>
+    )
+  }
+
+  // Lista meczów: liczba meczów i „Wynik” odnoszą się do kolumn wierszy.
+  function renderListHeader(count: number) {
+    return (
+      <div className="kv-bar grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: ROW_GRID }}>
         <span />
-        <button
-          type="button"
-          disabled={!sortable}
-          onClick={() => changeSort('date', 'desc')}
-          title="Data meczu — sortuj"
-          aria-pressed={dateActive}
-          className={`self-center justify-self-start rounded-md px-1 py-0.5 font-bold transition-colors enabled:hover:bg-[var(--kv-row-bg-hover)] ${dateActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
-        >
-          <SortLabel active={dateActive} dir={sortDir}>{grouping === 'decade' ? 'Dekada' : grouping === 'year' ? 'Rok' : 'Data'}</SortLabel>
-        </button>
+        {dateHeaderButton('Data')}
         <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]">{formatNumber(count)} {matchesWord(count)}</span>
         <span className="self-center text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Wynik</span>
         {statHeaderGroup('Bramki', GOAL_COLUMNS)}
-        {statHeaderGroup('Frekwencja', [ATTENDANCE_COLUMN])}
+        {statHeaderGroup('Frekwencja', ATTENDANCE_COLUMNS)}
+        <span />
+      </div>
+    )
+  }
+
+  // Widoki grup: kolumny belek (bilans, bramki, widzowie) — wszystkie sortowalne.
+  function renderGroupHeader() {
+    return (
+      <div className="kv-bar grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: GROUP_GRID }}>
+        {dateHeaderButton(grouping === 'decade' ? 'Dekada' : 'Rok')}
+        {statHeaderGroup('Bilans', BALANCE_COLUMNS)}
+        <span />
+        {statHeaderGroup('Bramki', GOAL_COLUMNS)}
+        {statHeaderGroup('Frekwencja', ATTENDANCE_COLUMNS)}
         <span />
       </div>
     )
@@ -453,38 +528,41 @@ export default function PublicMatchesV2({
   function renderRow(entry: MatchEntry, index: number) {
     const { match } = entry
     const competition = getCompetitionDisplay(match.competitionName)
-    const venueType = venueTypeFor(match, 'poland')
-    const details = [
-      `${competition.label}${shouldShowMatchLevel(match.competitionName, match.levelName) ? ` / ${match.levelName}` : ''}`,
-      venueType ? VENUE_LABEL[venueType] : null,
-      match.venueCityName,
-      match.polandCoach,
-    ].filter(Boolean).join(' · ')
+    const competitionLabel = `${competition.label}${shouldShowMatchLevel(match.competitionName, match.levelName) ? ` / ${match.levelName}` : ''}`
+    const details = [competitionLabel, match.venueCityName, match.polandCoach].filter(Boolean).join(' · ')
     return (
       <SmartPrefetchLink
         key={match.id}
         href={matchHref(match)}
         aria-label={`Otwórz mecz ${match.homeTeamName} – ${match.awayTeamName}`}
         className={`kv-row grid min-h-[48px] items-center gap-x-3 py-1.5 pl-3 pr-4 ${match.resultType === 'WALKOVER' ? 'opacity-70' : ''}`}
-        style={{ gridTemplateColumns: GRID_TEMPLATE }}
+        style={{ gridTemplateColumns: ROW_GRID }}
       >
-        <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
+        <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]" title="Pozycja na liście">{index + 1}</span>
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.date)}</span>
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-[15px] font-bold">{match.homeTeamName} – {match.awayTeamName}</span>
-          <span className="block truncate text-[12px] text-[var(--kv-text-muted)]" title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>{details}</span>
+          <span className="block truncate text-[12px] text-[var(--kv-text-muted)]" title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
+            {entry.number !== null ? (
+              <span className="font-semibold text-[var(--kv-text)]" title="Numer meczu reprezentacji (od pierwszego w historii)">
+                nr {formatNumber(entry.number)}
+                {details ? ' · ' : ''}
+              </span>
+            ) : null}
+            {details}
+          </span>
         </span>
         <span className="flex justify-center"><ScoreWithFlags match={match} /></span>
-        <span className="flex text-[16px] tabular-nums">
-          <span className={`flex-1 text-center ${sortKey === 'scored' ? 'font-bold' : 'font-semibold text-[var(--kv-text-muted)]'}`}>{entry.scored ?? '–'}</span>
-          <KvDivider className="h-5 self-center" />
-          <span className={`flex-1 text-center ${sortKey === 'conceded' ? 'font-bold' : 'font-semibold text-[var(--kv-text-muted)]'}`}>{entry.conceded ?? '–'}</span>
-          <KvDivider className="h-5 self-center" />
-          <span className="flex-1 text-center"><DiffValue value={entry.diff} bold={sortKey === 'diff'} /></span>
-        </span>
-        <span className={`text-center text-[15px] tabular-nums ${sortKey === 'attendance' ? 'font-bold' : 'font-semibold text-[var(--kv-text-muted)]'}`}>
-          {entry.attendance !== null ? formatNumber(entry.attendance) : '–'}
-        </span>
+        <StatCells
+          columns={GOAL_COLUMNS}
+          activeKey={sortKey}
+          values={[entry.scored ?? '–', entry.conceded ?? '–', <DiffValue key="diff" value={entry.diff} />]}
+        />
+        <StatCells
+          columns={ATTENDANCE_COLUMNS}
+          activeKey={sortKey}
+          values={[entry.attendance !== null ? formatNumber(entry.attendance) : '–']}
+        />
         <span aria-hidden />
       </SmartPrefetchLink>
     )
@@ -500,25 +578,25 @@ export default function PublicMatchesV2({
             toggleGroup(group.key)
           }}
           className="kv-bar grid min-h-[48px] cursor-pointer list-none items-center gap-x-3 rounded-none py-1.5 pl-3 pr-4 marker:content-none"
-          style={{ gridTemplateColumns: GRID_TEMPLATE }}
+          style={{ gridTemplateColumns: GROUP_GRID }}
         >
-          <span className="col-span-2 whitespace-nowrap pl-1 font-barlow text-[20px] font-bold tabular-nums">{group.label}</span>
-          <span className="flex items-center gap-3 text-[14px] text-[var(--kv-text-muted)]">
-            <span><span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {matchesWord(group.entries.length)}</span>
-            <KvDivider className="h-5" />
-            <span className="text-[16px]"><WdlValue wins={group.wins} draws={group.draws} losses={group.losses} /></span>
-          </span>
+          <span className="whitespace-nowrap pl-1 font-barlow text-[20px] font-bold tabular-nums">{group.label}</span>
+          <StatCells
+            columns={BALANCE_COLUMNS}
+            activeKey={sortKey}
+            values={[group.entries.length, group.wins, group.draws, group.losses]}
+          />
           <span />
-          <span className="flex text-[16px] font-bold tabular-nums">
-            <span className="flex-1 text-center">{group.scored}</span>
-            <KvDivider className="h-5 self-center" />
-            <span className="flex-1 text-center">{group.conceded}</span>
-            <KvDivider className="h-5 self-center" />
-            <span className="flex-1 text-center"><DiffValue value={group.scored - group.conceded} bold /></span>
-          </span>
-          <span className="text-center text-[15px] font-bold tabular-nums" title="Średnia liczba widzów">
-            {group.attendanceAvg !== null ? formatNumber(group.attendanceAvg) : '–'}
-          </span>
+          <StatCells
+            columns={GOAL_COLUMNS}
+            activeKey={sortKey}
+            values={[group.scored, group.conceded, <DiffValue key="diff" value={group.scored - group.conceded} />]}
+          />
+          <StatCells
+            columns={ATTENDANCE_COLUMNS}
+            activeKey={sortKey}
+            values={[group.attendanceAvg !== null ? formatNumber(group.attendanceAvg) : '–']}
+          />
           <KvChevronCircle />
         </summary>
         {isOpen ? group.entries.map((entry, index) => renderRow(entry, index)) : null}
@@ -536,9 +614,9 @@ export default function PublicMatchesV2({
     const visible = entries.slice(0, visibleCount)
     return (
       <div className="overflow-x-auto">
-        <div className="min-w-[58rem]">
+        <div className="min-w-[56rem]">
           <div className="overflow-hidden rounded-xl">
-            {renderHeader(entries.length)}
+            {grouping === 'none' ? renderListHeader(entries.length) : renderGroupHeader()}
             <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
               {grouping === 'none' ? visible.map((entry, index) => renderRow(entry, index)) : groups.map((group) => renderGroup(group))}
             </div>
@@ -600,17 +678,19 @@ export default function PublicMatchesV2({
       onTabChange={() => undefined}
       tabsAriaLabel="Widok karty meczów"
     >
-      <KvViewBar
-        ariaLabel="Widok listy meczów"
-        active={grouping}
-        disabled={ui.mode === 'upcoming'}
-        onChange={(group) => update({ group })}
-        options={[
-          { key: 'none', label: 'Wszystkie' },
-          { key: 'year', label: 'Wg lat' },
-          { key: 'decade', label: 'Wg dekad' },
-        ]}
-      />
+      {/* Widok (grupowanie) tylko dla meczów rozegranych — zaplanowanych jest kilka, bez grup. */}
+      {ui.mode === 'played' ? (
+        <KvViewBar
+          ariaLabel="Widok listy meczów"
+          active={grouping}
+          onChange={(group) => update({ group })}
+          options={[
+            { key: 'none', label: 'Wszystkie' },
+            { key: 'year', label: 'Wg lat' },
+            { key: 'decade', label: 'Wg dekad' },
+          ]}
+        />
+      ) : null}
       {renderList()}
     </KvCardLayout>
   )
