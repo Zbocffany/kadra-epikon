@@ -98,7 +98,7 @@ function buildSearch(state: UiState): string {
 
 type MatchEntry = {
   match: PublicMatch
-  // Kolejny numer meczu reprezentacji (od pierwszego rozegranego); null = mecz nierozegrany.
+  // Kolejny numer meczu reprezentacji (od pierwszego rozegranego); null = mecz nierozegrany (zaplanowany, walkower).
   number: number | null
   // Bramki Polski / rywala (null = brak wyniku albo walkower — poza sortowaniem i sumami).
   scored: number | null
@@ -111,10 +111,11 @@ function dateValue(match: PublicMatch): number {
   return Number(`${match.date.replace(/-/g, '')}${(match.time ?? '00:00').slice(0, 5).replace(':', '')}`)
 }
 
-// Numer meczu: chronologicznie wśród rozegranych meczów publicznych (data, godzina, id).
+// Numer meczu: chronologicznie wśród faktycznie rozegranych meczów publicznych (data, godzina, id).
+// Walkower zostaje na liście, ale bez numeru (oznaczenie „W”) — numer ostatniego meczu = liczba meczów w ramce.
 function buildMatchNumbers(matches: readonly PublicMatch[]): Map<number, number> {
   const played = matches
-    .filter((match) => match.status === 'FINISHED')
+    .filter((match) => match.status === 'FINISHED' && match.resultType !== 'WALKOVER')
     .sort((a, b) => dateValue(a) - dateValue(b) || a.id.localeCompare(b.id))
   return new Map(played.map((match, index) => [match.idx, index + 1]))
 }
@@ -549,6 +550,10 @@ export default function PublicMatchesV2({
               <span className="font-semibold text-[var(--kv-text)]" title="Numer meczu reprezentacji (od pierwszego w historii)">
                 nr {formatNumber(entry.number)}
                 {details ? ' · ' : ''}
+              </span>
+            ) : match.resultType === 'WALKOVER' ? (
+              <span className="font-black text-sky-400" data-tooltip="Walkower — mecz nierozegrany, bez numeru">
+                W{details ? <span className="font-normal text-[var(--kv-text-muted)]"> · </span> : null}
               </span>
             ) : null}
             {details}
