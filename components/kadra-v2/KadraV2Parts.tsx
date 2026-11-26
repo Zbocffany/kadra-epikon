@@ -21,14 +21,15 @@ export function KvChevronCircle() {
 
 export type KvStatsItem = { value: string; label: string; title?: string }
 
+// Stała szerokość pozycji: ramka ma ten sam rozmiar i liczby stoją w tych samych miejscach na każdej karcie.
 export function KvStatsBox({ icon, items }: { icon: ReactNode; items: KvStatsItem[] }) {
   return (
     <div className="kv-stats-box flex items-center gap-4 rounded-2xl px-5 py-3">
-      {icon}
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center">{icon}</span>
       {items.map((item, index) => (
         <div key={item.label} className="flex items-center gap-4">
           {index > 0 ? <KvDivider /> : null}
-          <div className="flex flex-col items-center leading-tight" title={item.title}>
+          <div className="flex w-[7.5rem] flex-col items-center leading-tight" title={item.title}>
             <span className="font-barlow text-[22px] font-bold tabular-nums">{item.value}</span>
             <span className="text-[13px] font-medium text-[var(--kv-text-muted)]">{item.label}</span>
           </div>

@@ -8,7 +8,8 @@ import { AssistIcon, GoalIcon, RedCardIcon, SecondYellowCardIcon, YellowCardIcon
 import BenchIcon from '@/components/icons/BenchIcon'
 import ClockIcon from '@/components/icons/ClockIcon'
 import { PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { KvChevronCircle, KvDivider, KvPageHeader, KvStatsBox, KvTabs, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
+import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
+import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { FILTER_SELECT_CLASS, FilterChip, FilterGroup, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
@@ -67,7 +68,6 @@ const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'year', 'count', 'ag
 
 const STAT_KEYS: readonly StatKey[] = ['appearances', 'minutes', 'bench', 'goals', 'assists', 'yellow', 'red', 'redDirect', 'redSecondYellow']
 const DEFAULT_SORT: Record<Exclude<Tab, 'debuts'>, StatKey> = { general: 'appearances', cards: 'yellow' }
-const PAGE_SIZE = 50
 
 function parseList<T extends string>(raw: string | null, allowed: readonly T[]): T[] {
   if (!raw) return []
@@ -330,17 +330,6 @@ function PlayerMatchesList({ rows }: { rows: PlayerRow[] }) {
   )
 }
 
-function ShowMoreButton({ remaining, onClick }: { remaining: number; onClick: () => void }) {
-  if (remaining <= 0) return null
-  return (
-    <div className="flex justify-center pt-3">
-      <button type="button" onClick={onClick} className="kv-tab rounded-lg px-5 py-2 text-[15px] font-semibold">
-        Pokaż więcej ({formatNumber(Math.min(remaining, PAGE_SIZE))} z {formatNumber(remaining)})
-      </button>
-    </div>
-  )
-}
-
 // ---------------------------------------------------------------------------
 // Główny komponent
 // ---------------------------------------------------------------------------
@@ -406,7 +395,7 @@ export default function PublicPlayersV2({
   const [ui, setUi] = useState<UiState>(() => parseUiState(initialSearch))
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null)
   const [openBars, setOpenBars] = useState<Set<string>>(() => new Set())
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [visibleCount, setVisibleCount] = useState(KV_PAGE_SIZE)
 
   useEffect(() => {
     onModeNeeded?.(ui.mode)
@@ -429,7 +418,7 @@ export default function PublicPlayersV2({
     if (push) window.history.pushState(null, '', url)
     else window.history.replaceState(null, '', url)
     setUi(next)
-    setVisibleCount(PAGE_SIZE)
+    setVisibleCount(KV_PAGE_SIZE)
   }
 
   function toggleBar(key: string) {
@@ -667,14 +656,14 @@ export default function PublicPlayersV2({
 
   const summary = useMemo(() => {
     let playersCount = 0
-    let appearances = 0
     let goals = 0
+    const matchIdx = new Set<number>()
     for (const entry of entries) {
       if (entry.stats.appearances > 0) playersCount += 1
-      appearances += entry.stats.appearances
       goals += entry.stats.goals
+      for (const row of entry.filteredRows) matchIdx.add(row.match.idx)
     }
-    return { playersCount, appearances, goals }
+    return { playersCount, matchCount: matchIdx.size, goals }
   }, [entries])
 
   const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0) + (ui.status !== 'all' ? 1 : 0)
@@ -1015,7 +1004,7 @@ export default function PublicPlayersV2({
               })}
             </div>
           </div>
-          <ShowMoreButton remaining={ranking.length - visible.length} onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} />
+          <KvShowMore remaining={ranking.length - visible.length} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
         </div>
       </div>
     )
@@ -1025,157 +1014,133 @@ export default function PublicPlayersV2({
   // -------------------------------------------------------------------------
 
   return (
-    <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
-      <div className="mx-auto max-w-[80rem]">
-        <KvPageHeader
-          title={title}
-          aside={
-            <KvStatsBox
-              icon={<ShirtIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
-              items={[
-                { value: formatNumber(summary.playersCount), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym występem (wg filtrów)' },
-                { value: formatNumber(summary.appearances), label: 'Występy', title: 'Suma występów (wg filtrów)' },
-                { value: formatNumber(summary.goals), label: 'Gole', title: ui.mode === 'poland' ? 'Gole dla Polski (wg filtrów)' : 'Gole przeciw Polsce (wg filtrów)' },
-              ]}
+    <KvCardLayout
+      title={title}
+      modeSwitch={
+        <KvModeSwitch
+          ariaLabel="Polska / Rywale"
+          active={ui.mode}
+          onIntent={(mode) => onModeNeeded?.(mode)}
+          onChange={(mode) => {
+            setExpandedPlayerId(null)
+            update({ mode, team: null, sort: null, dir: 'desc' }, true)
+          }}
+          options={[
+            { key: 'poland', label: 'Polska' },
+            { key: 'rivals', label: 'Rywale' },
+          ]}
+        />
+      }
+      statsIcon={<ShirtIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
+      stats={[
+        { value: formatNumber(summary.playersCount), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym występem (wg filtrów)' },
+        { value: formatNumber(summary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem wybranych zawodników (wg filtrów)' },
+        { value: formatNumber(summary.goals), label: 'Gole', title: ui.mode === 'poland' ? 'Gole dla Polski (wg filtrów)' : 'Gole przeciw Polsce (wg filtrów)' },
+      ]}
+      sidebar={
+        <>
+          <FilterSection title="Szukaj">
+            <input
+              type="search"
+              value={ui.q}
+              onChange={(event) => update({ q: event.target.value })}
+              placeholder="Nazwisko…"
+              className={FILTER_SELECT_CLASS}
             />
-          }
-        >
-          <div className="kv-panel mt-3 inline-flex rounded-xl p-1" role="group" aria-label="Polska / Rywale">
-            {([
-              { key: 'poland', label: 'Polska' },
-              { key: 'rivals', label: 'Rywale' },
-            ] as const).map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                aria-pressed={ui.mode === option.key}
-                onMouseEnter={() => onModeNeeded?.(option.key)}
-                onFocus={() => onModeNeeded?.(option.key)}
-                onClick={() => {
-                  if (ui.mode === option.key) return
-                  setExpandedPlayerId(null)
-                  update({ mode: option.key, team: null, sort: null, dir: 'desc' }, true)
-                }}
-                className={`rounded-lg px-5 py-1.5 text-[16px] font-bold transition-colors ${ui.mode === option.key ? 'kv-tab kv-tab--active' : 'text-[var(--kv-text-muted)] hover:text-[var(--kv-text)]'}`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </KvPageHeader>
+          </FilterSection>
 
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-          <aside className="kv-panel shrink-0 space-y-3 rounded-2xl p-3 lg:sticky lg:top-4 lg:w-[15rem]">
-            <FilterSection title="Szukaj">
-              <input
-                type="search"
-                value={ui.q}
-                onChange={(event) => update({ q: event.target.value })}
-                placeholder="Nazwisko…"
-                className={FILTER_SELECT_CLASS}
-              />
-            </FilterSection>
+          <button
+            type="button"
+            onClick={clearFilters}
+            disabled={activeFilterCount === 0}
+            className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
+          >
+            <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={clearFilters}
-              disabled={activeFilterCount === 0}
-              className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
-            >
-              <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-            </button>
-
-            <MatchFiltersPanel
-              state={filters}
-              options={filterOptions}
-              onChange={(patch) => update(patch)}
-              onVenueSelect={selectVenue}
-              periodTitle={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}
-              showTeam={ui.mode === 'rivals'}
-              afterPeriod={
-                <FilterGroup>
-                  <FilterSection title="Status">
-                    <div className="grid grid-cols-[auto_1fr] gap-1">
-                      <FilterChip active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy</FilterChip>
-                      <FilterChip active={ui.status === 'mark'} onClick={() => update({ status: 'mark' })} title="Wyróżnij zieloną ramką osoby oznaczone w bazie jako aktywne">Zaznacz aktywnych</FilterChip>
-                      <span className="col-span-2 flex">
-                        <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Pokaż tylko aktywnych</FilterChip>
-                      </span>
-                    </div>
-                  </FilterSection>
-                </FilterGroup>
-              }
-            />
-          </aside>
-
-          <div className="min-w-0 flex-1">
-            <KvTabs
-              tabs={tabs}
-              active={activeTab}
-              ariaLabel="Widok listy piłkarzy"
-              onChange={(tab) => {
-                setExpandedPlayerId(null)
-                update({ tab, sort: null, dir: 'desc' }, true)
-              }}
-            />
-
-            <section className="kv-panel space-y-2 rounded-2xl rounded-tl-none p-3 sm:p-4">
-              {modeDataStatus !== 'ready' ? (
-                <div className="px-6 py-12 text-center text-[16px] text-[var(--kv-text-muted)]">
-                  {modeDataStatus === 'error'
-                    ? 'Nie udało się wczytać danych. Odśwież stronę.'
-                    : ui.mode === 'rivals' ? 'Wczytywanie rywali…' : 'Wczytywanie piłkarzy…'}
-                </div>
-              ) : activeTab === 'debuts' ? (
-                debuts.length === 0 ? (
-                  <div className="px-6 py-12 text-center text-[var(--kv-text-muted)]">Brak debiutów pasujących do filtrów.</div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <div className="min-w-[52rem] space-y-2">
-                      {/* Pasek widoku: sposób ułożenia listy (filtry są w lewym panelu, sortowanie w nagłówkach). */}
-                      <div className="flex items-center gap-2 rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5" role="group" aria-label="Widok listy debiutów">
-                        <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Widok</span>
-                        {([
-                          { key: 'none', label: 'Wszyscy' },
-                          { key: 'year', label: 'Wg lat' },
-                          { key: 'decade', label: 'Wg dekad' },
-                          { key: 'match', label: 'Wg meczu' },
-                        ] as const).map((option) => (
-                          <FilterChip key={option.key} active={ui.dgroup === option.key} onClick={() => update({ dgroup: option.key })}>
-                            {option.label}
-                          </FilterChip>
-                        ))}
-                      </div>
-
-                      <div className="overflow-hidden rounded-xl">
-                        <div className="kv-bar min-h-[48px] rounded-t-xl py-1.5 pl-1.5 pr-3">{renderDebutHeader(debuts)}</div>
-                        <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
-                          {ui.dgroup === 'none' ? (
-                            <>
-                              {sortedDebuts.slice(0, visibleCount).map((entry) => renderDebutRow(entry))}
-                              {debuts.length > visibleCount ? (
-                                <div className="kv-row pb-3">
-                                  <ShowMoreButton remaining={debuts.length - visibleCount} onClick={() => setVisibleCount((count) => count + PAGE_SIZE)} />
-                                </div>
-                              ) : null}
-                            </>
-                          ) : (
-                            debutGroups.map((group) => (ui.dgroup === 'match' ? renderMatchGroup(group) : renderDebutGroup(group)))
-                          )}
-                        </div>
-                      </div>
-                    </div>
+          <MatchFiltersPanel
+            state={filters}
+            options={filterOptions}
+            onChange={(patch) => update(patch)}
+            onVenueSelect={selectVenue}
+            periodTitle={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}
+            showTeam={ui.mode === 'rivals'}
+            afterPeriod={
+              <FilterGroup>
+                <FilterSection title="Status">
+                  <div className="grid grid-cols-[auto_1fr] gap-1">
+                    <FilterChip active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy</FilterChip>
+                    <FilterChip active={ui.status === 'mark'} onClick={() => update({ status: 'mark' })} title="Wyróżnij zieloną ramką osoby oznaczone w bazie jako aktywne">Zaznacz aktywnych</FilterChip>
+                    <span className="col-span-2 flex">
+                      <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Pokaż tylko aktywnych</FilterChip>
+                    </span>
                   </div>
-                )
-              ) : ranking.length === 0 ? (
-                <div className="px-6 py-12 text-center text-[var(--kv-text-muted)]">Brak zawodników pasujących do filtrów.</div>
-              ) : (
-                renderRanking()
-              )}
-            </section>
+                </FilterSection>
+              </FilterGroup>
+            }
+          />
+        </>
+      }
+      tabs={tabs}
+      activeTab={activeTab}
+      tabsAriaLabel="Widok listy piłkarzy"
+      onTabChange={(tab) => {
+        setExpandedPlayerId(null)
+        update({ tab, sort: null, dir: 'desc' }, true)
+      }}
+    >
+      {/* Pasek widoku (Debiuty): sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników. */}
+      {activeTab === 'debuts' ? (
+        <KvViewBar
+          ariaLabel="Widok listy debiutów"
+          active={ui.dgroup}
+          onChange={(dgroup) => update({ dgroup })}
+          options={[
+            { key: 'none', label: 'Wszyscy' },
+            { key: 'year', label: 'Wg lat' },
+            { key: 'decade', label: 'Wg dekad' },
+            { key: 'match', label: 'Wg meczu' },
+          ]}
+        />
+      ) : null}
+
+      {modeDataStatus !== 'ready' ? (
+        <KvPanelMessage>
+          {modeDataStatus === 'error'
+            ? 'Nie udało się wczytać danych. Odśwież stronę.'
+            : ui.mode === 'rivals' ? 'Wczytywanie rywali…' : 'Wczytywanie piłkarzy…'}
+        </KvPanelMessage>
+      ) : activeTab === 'debuts' ? (
+        debuts.length === 0 ? (
+          <KvPanelMessage>Brak debiutów pasujących do filtrów.</KvPanelMessage>
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="min-w-[52rem]">
+              <div className="overflow-hidden rounded-xl">
+                <div className="kv-bar min-h-[48px] rounded-t-xl py-1.5 pl-1.5 pr-3">{renderDebutHeader(debuts)}</div>
+                <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
+                  {ui.dgroup === 'none' ? (
+                    <>
+                      {sortedDebuts.slice(0, visibleCount).map((entry) => renderDebutRow(entry))}
+                      {debuts.length > visibleCount ? (
+                        <div className="kv-row pb-3">
+                          <KvShowMore remaining={debuts.length - visibleCount} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
+                        </div>
+                      ) : null}
+                    </>
+                  ) : (
+                    debutGroups.map((group) => (ui.dgroup === 'match' ? renderMatchGroup(group) : renderDebutGroup(group)))
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-    </main>
+        )
+      ) : ranking.length === 0 ? (
+        <KvPanelMessage>Brak zawodników pasujących do filtrów.</KvPanelMessage>
+      ) : (
+        renderRanking()
+      )}
+    </KvCardLayout>
   )
 }

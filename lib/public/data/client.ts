@@ -9,12 +9,10 @@
 import { useEffect, useState } from 'react'
 import { publicDatasetUrl, type PublicDatasetName } from '@/lib/public/data/registry'
 import type { MatchCatalogDataset } from '@/lib/public/matches/catalog'
-import type { MatchYearStatsDataset } from '@/lib/public/matches/yearStats'
 import type { PlayersDataset } from '@/lib/public/players/players'
 
 export type PublicDatasetTypes = {
   'match-catalog': MatchCatalogDataset
-  'match-year-stats': MatchYearStatsDataset
   'players-poland': PlayersDataset
   'players-rivals': PlayersDataset
 }

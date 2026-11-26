@@ -13,7 +13,6 @@ import { createServiceRoleClient } from '@/lib/supabase/server'
 import { getPublicCacheKey, getPublicCacheVersion, invalidatePublicCacheVersion } from '@/lib/db/publicCache'
 import { PUBLIC_DATASETS, type PublicDatasetName } from '@/lib/public/data/registry'
 import type { MatchCatalogDataset } from '@/lib/public/matches/catalog'
-import type { MatchYearStatsDataset } from '@/lib/public/matches/yearStats'
 import type { PlayersDataset } from '@/lib/public/players/players'
 
 // ---------------------------------------------------------------------------
@@ -35,10 +34,6 @@ const SOURCES = {
     rpc: 'get_public_match_catalog',
     split: (raw) => ({ 'match-catalog': raw as MatchCatalogDataset }),
   },
-  yearStats: {
-    rpc: 'get_public_match_year_stats',
-    split: (raw) => ({ 'match-year-stats': raw as MatchYearStatsDataset }),
-  },
   players: {
     rpc: 'get_public_players_data',
     split: (raw) => {
@@ -59,13 +54,12 @@ type SourceName = keyof typeof SOURCES
 // Źródło i tagi cache każdego zbioru (tagi wg konwencji public-<domena>, patrz .github/copilot-instructions.md).
 const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: string[] }> = {
   'match-catalog': { source: 'catalog', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities', 'public-stadiums', 'public-clubs'] },
-  'match-year-stats': { source: 'yearStats', tags: ['public-matches', 'public-people'] },
   'players-poland': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   'players-rivals': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
 }
 
 // Zbiory przeliczane z wyprzedzeniem po zapisie w adminie (warmPublicDatasets).
-const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'match-year-stats', 'players-poland', 'players-rivals']
+const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'players-poland', 'players-rivals']
 
 type BuiltDataset = { json: string; version: number; hash: string }
 

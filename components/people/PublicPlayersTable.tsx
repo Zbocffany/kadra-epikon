@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import PublicPlayersV2, { type PlayersDataStatus, type PlayersModeData } from '@/components/people/PublicPlayersV2'
-import { KvPageHeader } from '@/components/kadra-v2/KadraV2Parts'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import { decodeMatchCatalog } from '@/lib/public/matches/catalog'
 import { decodePlayers, type PlayersMode } from '@/lib/public/players/players'
@@ -39,20 +38,7 @@ export default function PublicPlayersTable({ version, initialSearch }: { version
     return { matches, players: decodePlayers(rivals.data['players-rivals'], matches) }
   }, [rivals.data])
 
-  const initial = initialMode === 'rivals' ? { data: rivalsData, error: rivals.error } : { data: polandData, error: poland.error }
-  if (!initial.data) {
-    return (
-      <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
-        <div className="mx-auto max-w-[80rem]">
-          <KvPageHeader title={initialMode === 'rivals' ? 'Rywale reprezentacji Polski' : 'Piłkarze reprezentacji Polski'} />
-          <div className="kv-panel rounded-2xl px-6 py-16 text-center text-[16px] text-[var(--kv-text-muted)]">
-            {initial.error ? `Nie udało się wczytać danych (${initial.error}). Odśwież stronę.` : 'Wczytywanie piłkarzy…'}
-          </div>
-        </div>
-      </main>
-    )
-  }
-
+  // Szkielet karty od razu (ten sam układ co po wczytaniu) — komunikat „Wczytywanie…” pojawia się w panelu treści.
   return (
     <PublicPlayersV2
       data={{ poland: polandData, rivals: rivalsData }}

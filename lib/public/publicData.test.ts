@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { decodeMatchCatalog, outcomeForSide, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
 import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/public/matches/stats'
-import { buildDecades, matchesForPeriod, normalizePeriod } from '@/lib/public/matches/periods'
+import { decadeStartForYear } from '@/lib/public/matches/periods'
 import {
   allowedMatches,
   buildMatchFilterOptions,
@@ -75,20 +75,12 @@ describe('decodeMatchCatalog', () => {
   })
 })
 
-describe('okresy karty Mecze', () => {
-  const matches = decodeMatchCatalog(catalog)
-
-  it('buduje dekady od najnowszej i domyślnie otwiera najnowszą', () => {
-    const decades = buildDecades(matches)
-    expect(decades.map((d) => d.startYear)).toEqual([2021, 2011, 2001, 1991])
-    expect(normalizePeriod(undefined, decades)).toBe('2021')
-    expect(normalizePeriod('2011', decades)).toBe('2011')
-    expect(normalizePeriod('1800', decades)).toBe('2021')
-  })
-
-  it('filtruje dekadę i zaplanowane, od najnowszych', () => {
-    expect(matchesForPeriod(matches, '2011').map((m) => m.id)).toEqual(['m0', 'm1'])
-    expect(matchesForPeriod(matches, 'upcoming').map((m) => m.id)).toEqual(['m3'])
+describe('dekady', () => {
+  it('liczy dekady jak karta Mecze (2021–2030, 2011–2020)', () => {
+    expect(decadeStartForYear(2030)).toBe(2021)
+    expect(decadeStartForYear(2021)).toBe(2021)
+    expect(decadeStartForYear(2020)).toBe(2011)
+    expect(decadeStartForYear(1991)).toBe(1991)
   })
 })
 

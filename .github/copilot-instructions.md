@@ -90,7 +90,14 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   zielony aktywny #23a85c→#168044 (jasny #4ade80), Z #3ddc5f / R #e8edf2 / P #f2414b.
 - W kartach V2 nie używać `bg/text/border-neutral-*` ani `text-white`
   (nadpisuje je `.public-theme`). Ikony: `components/kadra-v2/KadraV2Icons.tsx`; piłka/gole = `GoalIcon` z `components/icons`. Czcionka karty: `font-barlow` na root.
-- Wzorzec referencyjny: `components/matches/PublicMatchesListView.tsx`.
+- Wzorzec referencyjny: `components/people/PublicPlayersV2.tsx` i `components/matches/PublicMatchesV2.tsx`.
+- Każda karta V2 używa wspólnego szkieletu `KvCardLayout` (`components/kadra-v2/KadraV2Layout.tsx`): te same miejsca
+  na tytuł, przełącznik trybu pod tytułem (`KvModeSwitch`, np. Polska / Rywale, Rozegrane / Najbliższe), ramkę statystyk
+  (zawsze 3 liczby o stałej szerokości), lewy panel filtrów (15rem), zakładki i panel treści — przełączenie karty zmienia
+  tylko treść, nie układ. Wczytywanie danych = ten sam szkielet z komunikatem w panelu (`KvPanelMessage`).
+- Zakładki = inna lista / tabela (co oglądam). Grupowanie listy = pasek „Widok” nad listą (`KvViewBar`: Wszystkie /
+  Wg lat / Wg dekad …). Sortowanie = nagłówki kolumn (dwustanowe). Filtry = lewy panel (`MatchFiltersPanel`).
+  Przełączniki zmieniające tylko podsumowanie nie są zakładkami.
 
 ## 8) Wydajność produkcji (Vercel)
 

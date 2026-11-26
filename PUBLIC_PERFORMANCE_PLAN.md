@@ -266,3 +266,19 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - DONE (2026-11-26): migracja 065 nałożona — funkcje SECURITY DEFINER wywołuje tylko service_role.
 - Strona osoby (`/people/[id]`, kod admina z `isPublic`): pierwsze wejście bez cache ~7 s (lokalnie) — do przebudowy
   na kartę V2 (zbiór danych / cache per osoba zamiast kilkunastu zapytań przy każdym przeliczeniu).
+
+## [2026-11-26] Pomiary produkcji po wdrożeniu warstwy danych (wersja 39813, 431 meczów publicznych)
+
+- Przesył (br): katalog meczów 31 KB, piłkarze Polska 57 KB (wcześniej 109 KB jedną paczką), rywale 222 KB (wcześniej 267 KB),
+  HTML /matches 21 KB (wcześniej 37 KB). Zbiór z CDN ~0,15 s; pierwsze pobranie nowej wersji bez rozgrzania ~2,5 s.
+
+## [2026-11-26] Wspólny układ kart V2 i nowa karta Mecze
+
+- Szkielet `KvCardLayout` (`components/kadra-v2/KadraV2Layout.tsx`): Mecze i Piłkarze mają identyczny układ
+  (tytuł, przełącznik trybu, ramka 3 statystyk o stałej szerokości, lewy panel, zakładki, panel treści).
+- Mecze: przełącznik Rozegrane / Najbliższe, pasek „Widok” (Wszystkie / Wg lat / Wg dekad), tabela z sortowaniem
+  (data, bramki zdobyte / stracone / różnica, widzowie), te same filtry co Piłkarze; usunięte zakładki Trenerzy / Występy /
+  Gole i zbiór `match-year-stats` (funkcja SQL `get_public_match_year_stats` zostaje w bazie nieużywana — do usunięcia
+  w kolejnej migracji). Strona /matches nie wbudowuje już meczów w HTML — tylko szkielet, mecze z katalogu.
+- Piłkarze: w ramce statystyk „Mecze” zamiast „Występy”; wczytywanie w tym samym szkielecie.
+

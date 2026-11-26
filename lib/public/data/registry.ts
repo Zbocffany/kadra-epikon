@@ -7,8 +7,6 @@
 export const PUBLIC_DATASETS = {
   // Wspólny katalog meczów: słowniki + krotki meczów; inne zbiory wskazują mecze jego numerami.
   'match-catalog': { format: 1 },
-  // Statystyki roczne karty Mecze (trenerzy, występy, strzelcy Polski).
-  'match-year-stats': { format: 1 },
   // Piłkarze Polski / rywali: osoby + fakty (występy) z numerami meczów z katalogu.
   'players-poland': { format: 1 },
   'players-rivals': { format: 1 },
@@ -23,7 +21,7 @@ export function isPublicDatasetName(value: string): value is PublicDatasetName {
 // Zbiory potrzebne stronie od razu. Menu pobiera je „na zamiar” (najechanie, fokus, dotyk),
 // a strona — przy wejściu. Rywale piłkarzy są pobierani dopiero po przełączeniu.
 export const PAGE_DATASETS: Record<string, readonly PublicDatasetName[]> = {
-  '/matches': ['match-catalog', 'match-year-stats'],
+  '/matches': ['match-catalog'],
   '/players': ['match-catalog', 'players-poland'],
 }
 
