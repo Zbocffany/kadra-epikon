@@ -98,6 +98,9 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Zakładki = inna lista / tabela (co oglądam). Grupowanie listy = pasek „Widok” nad listą (`KvViewBar`: Wszystkie /
   Wg lat / Wg dekad …). Sortowanie = nagłówki kolumn (dwustanowe). Filtry = lewy panel (`MatchFiltersPanel`).
   Przełączniki zmieniające tylko podsumowanie nie są zakładkami.
+- Dymki po najechaniu: atrybut `data-tooltip="…"` na elemencie (obsługuje go wspólna warstwa
+  `components/FloatingTooltipLayer.tsx` w `app/layout.tsx`). Nie zagnieżdżać dymków `absolute` w elementach list i tabel —
+  pojemniki z `overflow: hidden` je obcinają.
 
 ## 8) Wydajność produkcji (Vercel)
 
