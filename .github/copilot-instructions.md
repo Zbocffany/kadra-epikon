@@ -5,6 +5,8 @@ Naruszenie powoduje, że publiczne widoki "starzeją się" i wymagają ręcznego
 
 ## 1) Każda publiczna funkcja danych w `lib/db/*` musi:
 
+(Karty Kadra V2 nie dodają nowych funkcji w `lib/db/*` — korzystają z rejestru zbiorów danych, patrz sekcja 9.)
+
 - Pobrać klucz przez `getPublicCacheKey('public-<domena>', ...optionalParts)`
   z `lib/db/publicCache.ts`.
 - Być opakowana w `unstable_cache(fn, key, { revalidate: 3600, tags: [...] })`.
@@ -19,8 +21,9 @@ Wzorzec referencyjny: funkcja `getPublicPeople()` w `lib/db/people.ts`.
   argument (`CacheLife` profile) jest WYMAGANY przez sygnaturę typu.
   Standardowy profil dla danych admina = `'max'`.
 - Wywołać `revalidatePath(...)` dla swoich admin URL i powiązanych publicznych URL.
-- Wywołać `invalidatePublicCacheVersion()` z `lib/db/publicCache.ts` —
-  eliminuje 1s okno staleness w pamięci procesu (lokalny cache wersji).
+- Wywołać `publicDataChanged()` z `lib/actions/publicData.ts` — unieważnia lokalną wersję
+  public cache (eliminuje 1s okno staleness) i po wysłaniu odpowiedzi przelicza w tle publiczne
+  zbiory danych dla nowej wersji (pierwszy odwiedzający nie czeka na funkcje SQL).
 
 ## 3) Każda nowa tabela domenowa = trigger `bump_public_cache_version`
    w tej samej migracji, co `CREATE TABLE`. Wzorzec:
@@ -56,7 +59,7 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - [ ] Jeśli funkcja czyta z nowej tabeli → trigger `bump_public_cache_version`.
 - [ ] Filtry frontendowe = query string.
 - [ ] Powiązane admin actions wywołują `revalidateTag` + `revalidatePath` +
-      `invalidatePublicCacheVersion()`.
+      `publicDataChanged()`.
 
 ## Roadmapa optymalizacji (orientacyjnie, zaktualizować po każdym etapie)
 
@@ -65,9 +68,13 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Etap 3: RPC w bazie zamiast klejenia zapytań w TS, filtry w URL.
 - Etap 4: tabele agregacyjne — dopiero po zamrożeniu modelu i filtrów.
 - Etap 5: granularny cache (wersje per domena) — gdy ruch realnie wzrośnie.
-- Na bieżąco (przy dopisywaniu meczów): pilnować rozmiaru paczki `get_public_players_payload`.
-  Każda z 4 części cache (`lib/db/playersPayload.ts`) musi mieścić się w limicie 2 MB na wpis
-  `unstable_cache` — po przekroczeniu cache przestaje działać i każde wejście odpytuje bazę.
+- DONE (2026-11-26, migracje 063–064): wspólna warstwa danych publicznych — rejestr zbiorów,
+  katalog meczów, prefetch na zamiar, przeliczanie po zapisie, reguła widoczności, granica Admin/Public (sekcje 9–11).
+- Na bieżąco (przy dopisywaniu meczów): pilnować rozmiaru zbiorów. Limit 2 MB na wpis `unstable_cache`
+  już nie grozi (zbiory są w cache w kawałkach), ale serwer ostrzega w logu (`[public-data]`), gdy zbiór
+  przekroczy 1,5 MB (ciężki dla przeglądarki) lub 3,5 MB (blisko limitu odpowiedzi Vercela 4,5 MB).
+- Gdy kart przybędzie: wersje cache osobno dla grup danych (mecze / osoby / geografia / kluby);
+  rejestr zna zależności zbiorów, więc wystarczy dodać wersję per grupa i używać jej w adresie zbioru.
 - Etap „wydajność przed publicznym startem / aplikacją mobilną”: ciężkie filtry liczone po stronie
   serwera (hybryda: lekkie listy w przeglądarce, filtry mecz po meczu w bazie), wspólne API JSON dla
   strony i aplikacji mobilnej, prefetch tylko „na zamiar”, testy obciążenia (np. k6).
@@ -92,8 +99,49 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - `SmartPrefetchLink` domyślnie NIE robi prefetchu z widoku (`prefetch={false}`), tylko na hover/focus/touch.
   Prefetch z widoku na listach generował dziesiątki renderów stron w tle.
   Wyjątek: główne menu publiczne (`PublicTopMenu`) ma `prefetch` z widoku.
-- Dane `/players` są trzymane w pamięci karty (`lib/players/playersDataClient.ts`) i pobierane z wyprzedzeniem
-  (hover na „Piłkarze” + wolna chwila po wejściu na stronę), żeby przejście na listę było natychmiastowe.
-- Duże dane publiczne (np. `/players`) nie są wbudowywane w HTML: strona przekazuje adres API z wersją
-  public cache (`/api/public/players-payload?v=<getPublicCacheVersion()>`), a API zwraca je z
-  długim `s-maxage` tylko dla aktualnej wersji (nowa wersja = nowy adres = świeże dane).
+- Dane kart V2 to zbiory z rejestru (sekcja 9): nie są wbudowywane w HTML, leżą w CDN pod adresem
+  z wersją danych i są trzymane w pamięci karty przeglądarki. Menu pobiera je tylko „na zamiar”
+  (najechanie / fokus / dotyk) — bez pobierania „w wolnej chwili” na każdej stronie.
+
+## 9) Publiczne zbiory danych (karty Kadra V2)
+
+- Rejestr: `lib/public/data/registry.ts` (`PUBLIC_DATASETS` + `PAGE_DATASETS`). Serwer: `lib/public/data/server.ts`
+  (źródło = funkcja SQL, cache w kawałkach z wersją w kluczu, rozgrzewanie). Przeglądarka: `lib/public/data/client.ts`
+  (`usePublicDatasets`, pamięć karty, spójność wersji, `warmPublicDatasets`). API: `/api/public/data/<nazwa>?v=&f=`.
+- Wspólny katalog meczów (`match-catalog`, `lib/public/matches/catalog.ts`): słowniki + krotki meczów.
+  Inne zbiory wskazują mecz numerem `idx` z `v_public_matches` (ORDER BY match_date, id) — nigdy nie kopiują opisu meczu.
+- Każda funkcja SQL zbioru zwraca `version` (wersja public cache z tej samej migawki). Zbiory łączone w przeglądarce
+  muszą mieć tę samą wersję — `loadPublicDatasets` sam dociąga brakujące w nowszej wersji.
+- Zmiana kształtu zbioru = podbicie jego `format` w rejestrze (nowy adres, stare odpowiedzi nie trafią do nowego kodu).
+- Filtry meczów: `lib/public/filters/matchFilters.ts` (stan w URL, perspektywa `poland` / `opponent`, filtr liczony
+  raz na mecz) + panel `MatchFiltersPanel` w `components/kadra-v2/KadraV2Filters.tsx`.
+
+### Checklista nowej karty listy (V2)
+
+- [ ] Funkcja SQL `get_public_<karta>_data()` w nowej migracji: fakty z `v_public_matches.idx`, tylko mecze
+      `is_stats_match`, `version` w wyniku, `REVOKE … FROM PUBLIC` + `GRANT EXECUTE … TO service_role`.
+- [ ] Wpis w `PUBLIC_DATASETS` (+ `PAGE_DATASETS` dla strony) i źródło w `lib/public/data/server.ts` (tagi + `WARM_DATASETS`).
+- [ ] Dekoder w `lib/public/<karta>/` (WeakMap — dekodowanie raz na obiekt zbioru) + test w `lib/public/*.test.ts`.
+- [ ] Strona: wersja z `getPublicCacheVersion()` → komponent kliencki z `usePublicDatasets`; filtry z `MatchFiltersPanel`.
+- [ ] Pliki karty dopisane do `PUBLIC_V2_FILES` w `eslint.config.mjs` (granica Admin/Public).
+
+## 10) Granica Admin / Public
+
+- Kod publiczny V2 (`lib/public`, `lib/matches`, `components/kadra-v2`, przebudowane karty) nie importuje kodu admina:
+  `components/admin`, `app/admin`, `lib/actions`, `lib/auth`, `lib/types/admin` ani `lib/db/*` (poza `publicCache`).
+  Pilnuje tego `no-restricted-imports` w `eslint.config.mjs` (`PUBLIC_V2_FILES`).
+- Wspólne, neutralne moduły (bez typów admina): `lib/matches/display.ts` (formatowanie), `lib/matches/visibility.ts`
+  (reguła widoczności), `components/navigation/*`.
+- Admin zawsze czyta świeże dane z bazy (`force-dynamic`, bez CDN i bez publicznych zbiorów). Strona publiczna czyta tylko
+  funkcje `get_public_*`; funkcje `get_admin_*` są wyłącznie dla admina.
+- Admin może wołać kod publiczny tylko po to, by go odświeżyć (`publicDataChanged()`), nigdy odwrotnie.
+
+## 11) Widoczność meczów w części publicznej
+
+- Publicznie widoczne są tylko mecze ze statusem redakcyjnym COMPLETE lub VERIFIED oraz mecze zaplanowane
+  (SCHEDULED, zakładka „Najbliższe”). Do statystyk wchodzą tylko mecze COMPLETE / VERIFIED już rozegrane.
+- Reguła w jednym miejscu: SQL `public.is_public_match` / `public.is_public_stats_match` (063), TypeScript
+  `lib/matches/visibility.ts`. Karta ukrytego meczu = 404.
+- Znane luki do domknięcia przy przebudowie kart: zestawienia na stronie osoby (statystyki roczne, liczone na kodzie
+  admina), Kluby i Miasta (liczniki i listy z `lib/db/clubs.ts` / `citiesPublic.ts`). Statystyki, Kraje, Stadiony
+  i Polska liczą już tylko mecze VERIFIED.

@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
-import { invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { publicDataChanged } from '@/lib/actions/publicData'
 import type { InlineCreateState } from '@/lib/types/admin'
 import { requireAdminAccess } from '@/lib/auth/admin'
 import {
@@ -19,7 +19,7 @@ function revalidateStadiumCaches(stadiumId: string | null = null): void {
   revalidatePath('/admin/stadiums')
   revalidatePath('/stadiums')
   if (stadiumId) revalidatePath(`/admin/stadiums/${stadiumId}`)
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 }
 
 export async function createStadium(formData: FormData): Promise<void> {

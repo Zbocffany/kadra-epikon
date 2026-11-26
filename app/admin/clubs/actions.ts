@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { requireAdminAccess } from '@/lib/auth/admin'
-import { invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { publicDataChanged } from '@/lib/actions/publicData'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { formatClubWithLocation } from '@/lib/utils/clubLabel'
 import type { InlineCreateState } from '@/lib/types/admin'
@@ -26,7 +26,7 @@ function revalidateClubCaches(clubId: string | null = null): void {
     revalidatePath(`/admin/clubs/${clubId}`)
     revalidatePath(`/clubs/${clubId}`)
   }
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 }
 
 async function ensureClubTeamExists(clubId: string): Promise<void> {
@@ -209,7 +209,7 @@ export async function updateClub(formData: FormData): Promise<void> {
   revalidatePath(`/admin/clubs/${id}`)
   revalidateTag('public-clubs', 'max')
   revalidateTag(`public-club:${id}`, 'max')
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 
   redirectWithSaved(`/admin/clubs/${id}`)
 }

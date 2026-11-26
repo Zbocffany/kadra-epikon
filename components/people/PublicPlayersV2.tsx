@@ -9,18 +9,29 @@ import BenchIcon from '@/components/icons/BenchIcon'
 import ClockIcon from '@/components/icons/ClockIcon'
 import { PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, KvDivider, KvPageHeader, KvStatsBox, KvTabs, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
-import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip } from '@/components/matches/MatchesListView'
-import { getPersonDisplayName, type CoachStageFilterKey, type PlayerFilterMatch } from '@/lib/db/people'
-import type { PublicPlayerListItem } from '@/lib/players/publicPlayersPayload'
+import { FILTER_SELECT_CLASS, FilterChip, FilterGroup, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
+import {
+  allowedMatches,
+  buildMatchFilterOptions,
+  cascadeVenueSelection,
+  countActiveMatchFilters,
+  EMPTY_MATCH_FILTERS,
+  readMatchFilters,
+  writeMatchFilters,
+  type MatchFilterState,
+  type Perspective,
+} from '@/lib/public/filters/matchFilters'
+import { teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { displayName as getPersonDisplayName, POLISH_COLLATOR } from '@/lib/public/people'
+import type { PlayerRow, PlayersMode, PublicPlayer } from '@/lib/public/players/players'
 
 // ---------------------------------------------------------------------------
 // Typy i stan w URL
 // ---------------------------------------------------------------------------
 
-type Mode = 'poland' | 'rivals'
+type Mode = PlayersMode
 type Tab = 'debuts' | 'general' | 'cards'
-type CompetitionKey = 'WORLD_CUP' | 'EURO' | 'NATIONS_LEAGUE' | 'FRIENDLY'
-type VenueType = 'HOME' | 'AWAY' | 'NEUTRAL'
 type SortDir = 'asc' | 'desc'
 
 type StatKey =
@@ -36,20 +47,12 @@ type StatKey =
 
 type PlayerStats = Record<StatKey, number> & { rows: number }
 
-type UiState = {
+// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, team) — wspólne dla kart V2.
+type UiState = MatchFilterState & {
   mode: Mode
   tab: Tab
   q: string
   status: 'all' | 'mark' | 'active'
-  comp: CompetitionKey[]
-  stage: CoachStageFilterKey[]
-  from: string
-  to: string
-  venue: VenueType[]
-  vcountry: string | null
-  vcity: string | null
-  vstadium: string | null
-  team: string | null
   sort: StatKey | null
   dir: SortDir
   dsort: DebutSortKey | null
@@ -62,22 +65,6 @@ type DebutGrouping = 'none' | 'year' | 'decade' | 'match'
 type DebutSortKey = 'number' | 'year' | 'count' | 'age' | 'goals' | 'cards'
 const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'year', 'count', 'age', 'goals', 'cards']
 
-const COMPETITIONS: Array<{ key: CompetitionKey; label: string; title: string }> = [
-  { key: 'WORLD_CUP', label: 'MŚ', title: 'Mistrzostwa Świata' },
-  { key: 'EURO', label: 'ME', title: 'Mistrzostwa Europy' },
-  { key: 'NATIONS_LEAGUE', label: 'LN', title: 'Liga Narodów' },
-  { key: 'FRIENDLY', label: 'Towarzyskie', title: 'Mecze towarzyskie' },
-]
-const STAGES: Array<{ key: CoachStageFilterKey; label: string }> = [
-  { key: 'TOURNAMENT', label: 'Turniej' },
-  { key: 'QUALIFIERS', label: 'Eliminacje' },
-  { key: 'PLAYOFFS', label: 'Baraże' },
-]
-const VENUES: Array<{ key: VenueType; label: string }> = [
-  { key: 'HOME', label: 'Dom' },
-  { key: 'AWAY', label: 'Wyjazd' },
-  { key: 'NEUTRAL', label: 'Neutralny' },
-]
 const STAT_KEYS: readonly StatKey[] = ['appearances', 'minutes', 'bench', 'goals', 'assists', 'yellow', 'red', 'redDirect', 'redSecondYellow']
 const DEFAULT_SORT: Record<Exclude<Tab, 'debuts'>, StatKey> = { general: 'appearances', cards: 'yellow' }
 const PAGE_SIZE = 50
@@ -87,10 +74,6 @@ function parseList<T extends string>(raw: string | null, allowed: readonly T[]):
   return raw.split(',').filter((v): v is T => (allowed as readonly string[]).includes(v))
 }
 
-function parseYear(raw: string | null): string {
-  return raw && /^\d{4}$/.test(raw) ? raw : ''
-}
-
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
   const mode: Mode = params.get('playerMode') === 'rivals' ? 'rivals' : 'poland'
@@ -98,19 +81,11 @@ function parseUiState(search: string): UiState {
   const tab: Tab = mode === 'rivals' ? 'general' : rawTab === 'general' || rawTab === 'cards' ? rawTab : 'debuts'
   const rawSort = params.get('sort')
   return {
+    ...readMatchFilters(params, { allowTeam: mode === 'rivals' }),
     mode,
     tab,
     q: params.get('q') ?? '',
     status: params.get('status') === 'active' ? 'active' : params.get('status') === 'mark' ? 'mark' : 'all',
-    comp: parseList(params.get('comp'), COMPETITIONS.map((c) => c.key)),
-    stage: parseList(params.get('stage'), STAGES.map((s) => s.key)),
-    from: parseYear(params.get('from')),
-    to: parseYear(params.get('to')),
-    venue: parseList(params.get('venue'), VENUES.map((v) => v.key)),
-    vcountry: params.get('vcountry'),
-    vcity: params.get('vcity'),
-    vstadium: params.get('vstadium'),
-    team: mode === 'rivals' ? params.get('team') : null,
     sort: rawSort && (STAT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as StatKey) : null,
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     dsort: parseList(params.get('dsort'), DEBUT_SORT_KEYS)[0] ?? null,
@@ -125,15 +100,7 @@ function buildSearch(state: UiState): string {
   if (state.mode === 'poland' && state.tab !== 'debuts') params.set('tab', state.tab)
   if (state.q.trim()) params.set('q', state.q.trim())
   if (state.status !== 'all') params.set('status', state.status)
-  if (state.comp.length) params.set('comp', state.comp.join(','))
-  if (state.stage.length) params.set('stage', state.stage.join(','))
-  if (state.from) params.set('from', state.from)
-  if (state.to) params.set('to', state.to)
-  if (state.venue.length) params.set('venue', state.venue.join(','))
-  if (state.vcountry) params.set('vcountry', state.vcountry)
-  if (state.vcity) params.set('vcity', state.vcity)
-  if (state.vstadium) params.set('vstadium', state.vstadium)
-  if (state.team) params.set('team', state.team)
+  writeMatchFilters(params, state)
   if (state.sort) params.set('sort', state.sort)
   if (state.sort && state.dir === 'asc') params.set('dir', 'asc')
   if (state.dsort) params.set('dsort', state.dsort)
@@ -147,66 +114,39 @@ function buildSearch(state: UiState): string {
 // Logika filtrów (zgodna z dotychczasową listą piłkarzy)
 // ---------------------------------------------------------------------------
 
-function playerTeamName(row: PlayerFilterMatch): string | null {
-  if (row.player_is_home === true) return row.home_team_name
-  if (row.player_is_home === false) return row.away_team_name
-  return null
+// Perspektywa filtrów meczów: piłkarze Polski = Polska, rywale = przeciwnik Polski.
+function perspectiveOf(mode: Mode): Perspective {
+  return mode === 'poland' ? 'poland' : 'opponent'
+}
+
+function playerTeamName(row: PlayerRow): string | null {
+  return teamNameOfSide(row.match, row.side)
 }
 
 // Rywal z perspektywy drużyny zawodnika (dla debiutów: rywal Polski).
-function opponentName(row: PlayerFilterMatch): string {
-  const playerHome = row.player_is_home ?? row.poland_is_home ?? true
-  return playerHome ? row.away_team_name : row.home_team_name
-}
-
-type RowFilterOptions = { skipCascade?: boolean }
-
-function makeRowFilter(state: UiState) {
-  const compSet = new Set<string>(state.comp)
-  const stageSet = new Set<string>(state.stage)
-  const fromYear = state.from ? Number(state.from) : null
-  const toYear = state.to ? Number(state.to) : null
-
-  return (row: PlayerFilterMatch, options: RowFilterOptions = {}): boolean => {
-    if (compSet.size > 0 && !compSet.has(row.competition_key)) return false
-    if (stageSet.size > 0) {
-      // Towarzyskie i LN nie mają etapów — przy aktywnym filtrze etapu odpadają.
-      const phaseless = row.competition_key === 'FRIENDLY' || row.competition_key === 'NATIONS_LEAGUE'
-      if (phaseless || !stageSet.has(row.stage_key)) return false
-    }
-    const year = Number(row.match_date.slice(0, 4))
-    if (fromYear !== null && year < fromYear) return false
-    if (toYear !== null && year > toYear) return false
-    if (state.venue.length > 0 && (!row.venue_type || !state.venue.includes(row.venue_type))) return false
-    if (state.team && playerTeamName(row) !== state.team) return false
-    if (!options.skipCascade) {
-      if (state.vcountry && row.venue_country_id !== state.vcountry) return false
-      if (state.vcity && row.venue_city_id !== state.vcity) return false
-      if (state.vstadium && row.venue_stadium_id !== state.vstadium) return false
-    }
-    return true
-  }
+function opponentName(row: PlayerRow): string {
+  const playerHome = row.side === 1 ? true : row.side === 2 ? false : row.match.polandSide !== 2
+  return playerHome ? row.match.awayTeamName : row.match.homeTeamName
 }
 
 function emptyStats(): PlayerStats {
   return { rows: 0, appearances: 0, minutes: 0, bench: 0, goals: 0, assists: 0, yellow: 0, red: 0, redDirect: 0, redSecondYellow: 0 }
 }
 
-function computeStats(rows: PlayerFilterMatch[]): PlayerStats {
+function computeStats(rows: readonly PlayerRow[]): PlayerStats {
   const stats = emptyStats()
   for (const row of rows) {
     stats.rows += 1
     if (row.played) stats.appearances += 1
     if (row.bench) stats.bench += 1
-    stats.minutes += row.minute_count
-    stats.goals += row.goal_count
-    stats.assists += row.assist_count
-    const secondYellow = row.second_yellow_card_count ?? 0
+    stats.minutes += row.minutes
+    stats.goals += row.goals
+    stats.assists += row.assists
     // Żółte = wszystkie żółte kartoniki; druga żółta liczy się też jako czerwona.
-    stats.yellow += row.yellow_card_count + secondYellow
-    stats.red += row.red_card_count
-    stats.redSecondYellow += secondYellow
-    stats.redDirect += Math.max(0, row.red_card_count - secondYellow)
+    stats.yellow += row.yellow + row.secondYellow
+    stats.red += row.red
+    stats.redSecondYellow += row.secondYellow
+    stats.redDirect += Math.max(0, row.red - row.secondYellow)
   }
   return stats
 }
@@ -306,80 +246,27 @@ const COL_WIDTH_REM = 4.75
 // Drobne komponenty
 // ---------------------------------------------------------------------------
 
-function ScoreWithFlags({ row }: { row: PlayerFilterMatch }) {
-  const label = row.final_score ?? '–'
+function ScoreWithFlags({ row }: { row: PlayerRow }) {
+  const { match } = row
+  const label = match.finalScore ?? '–'
   const borderColor = row.outcome === 'W' ? 'var(--kv-win)' : row.outcome === 'L' ? 'var(--kv-loss)' : 'var(--kv-chip-border)'
   const flagClass = 'h-[18px] w-[27px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)]'
   return (
     <span className="inline-flex items-center gap-3">
-      <CountryFlag fifaCode={row.home_team_fifa_code} countryName={row.home_team_name} glossy className={flagClass} />
+      <CountryFlag fifaCode={match.homeFifa} countryName={match.homeTeamName} glossy className={flagClass} />
       <span
         className="inline-flex min-w-[3rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-2 py-0.5 text-[14px] font-bold tabular-nums"
         style={{ borderColor }}
-        title={row.shootout_score ? `Karne ${row.shootout_score}` : undefined}
+        title={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
       >
         {label}
       </span>
-      <CountryFlag fifaCode={row.away_team_fifa_code} countryName={row.away_team_name} glossy className={flagClass} />
+      <CountryFlag fifaCode={match.awayFifa} countryName={match.awayTeamName} glossy className={flagClass} />
     </span>
   )
 }
 
-function FilterChip({ active, onClick, children, title, grow = false }: { active: boolean; onClick: () => void; children: ReactNode; title?: string; grow?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-pressed={active}
-      className={`kv-side-item rounded-md px-2 py-0.5 transition-colors ${grow ? 'flex-1' : ''} ${active ? 'kv-side-item--active' : ''}`}
-    >
-      {/* Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>. */}
-      <span className="block whitespace-nowrap text-[13px] font-semibold">{children}</span>
-    </button>
-  )
-}
-
-function FilterSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-1.5">
-      <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
-// Delikatne grupowanie filtrów według dziedzin.
-function FilterGroup({ children }: { children: ReactNode }) {
-  return <div className="space-y-2.5 rounded-xl border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] p-2.5">{children}</div>
-}
-
-// `!` — globalne `select, input { font: inherit }` w globals.css nadpisuje zwykłe klasy tekstu.
-const SELECT_CLASS = 'kv-chip w-full rounded-md px-2 py-1 text-[13px]! font-semibold outline-none focus:border-[var(--kv-green-bright)] [&>option]:bg-[var(--kv-page)] [&>option]:text-[var(--kv-text)]'
-function FilterSelect({
-  value,
-  onChange,
-  placeholder,
-  options,
-  ariaLabel,
-}: {
-  value: string | null
-  onChange: (value: string | null) => void
-  placeholder: string
-  options: Array<{ id: string; name: string }>
-  ariaLabel: string
-}) {
-  return (
-    <select aria-label={ariaLabel} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} className={SELECT_CLASS}>
-      <option value="">{placeholder}</option>
-      {options.map((option) => (
-        <option key={option.id} value={option.id}>{option.name}</option>
-      ))}
-    </select>
-  )
-}
-
-function PlayerName({ player, basePath, flags }: { player: PublicPlayerListItem; basePath: string; flags?: Array<{ name: string; fifa: string | null }> }) {
+function PlayerName({ player, basePath, flags }: { player: PublicPlayer; basePath: string; flags?: Array<{ name: string; fifa: string | null }> }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <SmartPrefetchLink
@@ -397,44 +284,44 @@ function PlayerName({ player, basePath, flags }: { player: PublicPlayerListItem;
   )
 }
 
-function PlayerMatchesList({ rows }: { rows: PlayerFilterMatch[] }) {
+function PlayerMatchesList({ rows }: { rows: PlayerRow[] }) {
   if (rows.length === 0) {
     return <div className="kv-row px-6 py-4 text-[14px] text-[var(--kv-text-muted)]">Brak meczów pasujących do filtrów.</div>
   }
   return (
     <>
       {rows.map((row) => {
-        const competition = getCompetitionDisplay(row.competition_name)
-        const showLevel = Boolean(row.match_level_name && row.competition_name !== 'Towarzyski' && row.competition_name !== 'Nieoficjalny')
-        const secondYellow = row.second_yellow_card_count ?? 0
+        const { match } = row
+        const competition = getCompetitionDisplay(match.competitionName)
+        const showLevel = shouldShowMatchLevel(match.competitionName, match.levelName)
         return (
           <SmartPrefetchLink
-            key={row.match_id}
-            href={`/matches/${row.match_id}`}
+            key={match.id}
+            href={`/matches/${match.id}`}
             className="kv-row grid grid-cols-[6.5rem_minmax(0,1fr)_10rem_minmax(0,9rem)_minmax(0,11rem)] items-center gap-3 py-2 pl-6 pr-4 text-[14px] max-lg:grid-cols-[6rem_minmax(0,1fr)_10rem]"
           >
-            <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(row.match_date)}</span>
-            <span className="truncate font-semibold">{row.home_team_name} – {row.away_team_name}</span>
+            <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.date)}</span>
+            <span className="truncate font-semibold">{match.homeTeamName} – {match.awayTeamName}</span>
             <span className="flex justify-center"><ScoreWithFlags row={row} /></span>
             <span
               className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden"
-              title={getCompetitionLevelTooltip(row.competition_name, row.match_level_name)}
+              title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}
             >
-              {competition.label}{showLevel ? ` / ${row.match_level_name}` : ''}
+              {competition.label}{showLevel ? ` / ${match.levelName}` : ''}
             </span>
             <span className="flex items-center justify-end gap-2 text-[13px] font-semibold tabular-nums max-lg:hidden">
               {row.played ? (
-                <span className="text-[var(--kv-text-muted)]" title={row.is_starting === false ? 'Wszedł z ławki' : 'Pierwszy skład'}>
-                  {row.minute_count}&apos;{row.is_starting === false ? ' ↑' : ''}
+                <span className="text-[var(--kv-text-muted)]" title={row.isStarting === false ? 'Wszedł z ławki' : 'Pierwszy skład'}>
+                  {row.minutes}&apos;{row.isStarting === false ? ' ↑' : ''}
                 </span>
               ) : (
                 <BenchIcon className="h-4 w-4 text-[var(--kv-text-subtle)]" aria-label="Ławka" />
               )}
-              {row.goal_count > 0 ? <span className="inline-flex items-center gap-0.5"><GoalIcon className="h-4 w-4" />{row.goal_count > 1 ? row.goal_count : null}</span> : null}
-              {row.assist_count > 0 ? <span className="inline-flex items-center gap-0.5"><AssistIcon className="h-4 w-4" />{row.assist_count > 1 ? row.assist_count : null}</span> : null}
-              {row.yellow_card_count > 0 ? <YellowCardIcon className="h-4 w-4" /> : null}
-              {secondYellow > 0 ? <SecondYellowCardIcon className="h-4 w-4" /> : null}
-              {row.red_card_count - secondYellow > 0 ? <RedCardIcon className="h-4 w-4" /> : null}
+              {row.goals > 0 ? <span className="inline-flex items-center gap-0.5"><GoalIcon className="h-4 w-4" />{row.goals > 1 ? row.goals : null}</span> : null}
+              {row.assists > 0 ? <span className="inline-flex items-center gap-0.5"><AssistIcon className="h-4 w-4" />{row.assists > 1 ? row.assists : null}</span> : null}
+              {row.yellow > 0 ? <YellowCardIcon className="h-4 w-4" /> : null}
+              {row.secondYellow > 0 ? <SecondYellowCardIcon className="h-4 w-4" /> : null}
+              {row.red - row.secondYellow > 0 ? <RedCardIcon className="h-4 w-4" /> : null}
             </span>
           </SmartPrefetchLink>
         )
@@ -459,9 +346,9 @@ function ShowMoreButton({ remaining, onClick }: { remaining: number; onClick: ()
 // ---------------------------------------------------------------------------
 
 type PlayerEntry = {
-  player: PublicPlayerListItem
-  modeRows: PlayerFilterMatch[]
-  filteredRows: PlayerFilterMatch[]
+  player: PublicPlayer
+  modeRows: PlayerRow[]
+  filteredRows: PlayerRow[]
   stats: PlayerStats
   teams: Array<{ name: string; fifa: string | null }>
 }
@@ -476,12 +363,12 @@ type DebutGroup = {
   red: number
   avgAgeDays: number | null
   // Tylko w widoku „Wg meczu”: mecz debiutu (z perspektywy Polski).
-  match: PlayerFilterMatch | null
+  match: PlayerRow | null
 }
 
 type DebutEntry = {
-  player: PublicPlayerListItem
-  debut: PlayerFilterMatch
+  player: PublicPlayer
+  debut: PlayerRow
   // Kolejny numer debiutanta (chronologicznie, wszyscy reprezentanci, bez filtrów).
   number: number
   age: { years: number; days: number } | null
@@ -495,18 +382,22 @@ type DebutEntry = {
 
 export type PlayersDataStatus = 'loading' | 'ready' | 'error'
 
+// Dane jednego trybu: zawodnicy + katalog meczów z tej samej wersji danych.
+export type PlayersModeData = { players: readonly PublicPlayer[]; matches: readonly PublicMatch[] }
+
+const NO_PLAYERS: readonly PublicPlayer[] = []
+const NO_MATCHES: readonly PublicMatch[] = []
+
 export default function PublicPlayersV2({
-  players,
-  polandCoachByMatch,
+  data,
   dataStatus,
   onModeNeeded,
   initialSearch,
   basePath = '/people',
 }: {
-  players: PublicPlayerListItem[]
-  polandCoachByMatch: Record<string, string>
-  // Stan osobnych paczek danych (Polska / Rywale); brak = wszystkie dane już są.
-  dataStatus?: Record<Mode, PlayersDataStatus>
+  // Osobne zbiory Polski i Rywali (null = jeszcze nie wczytane).
+  data: Record<Mode, PlayersModeData | null>
+  dataStatus: Record<Mode, PlayersDataStatus>
   // Sygnał, że dane danego trybu będą potrzebne (przełączenie lub najechanie na przełącznik).
   onModeNeeded?: (mode: Mode) => void
   initialSearch: string
@@ -521,7 +412,10 @@ export default function PublicPlayersV2({
     onModeNeeded?.(ui.mode)
   }, [ui.mode, onModeNeeded])
 
-  const modeDataStatus: PlayersDataStatus = dataStatus ? dataStatus[ui.mode] : 'ready'
+  const modeDataStatus: PlayersDataStatus = dataStatus[ui.mode]
+  const players = data[ui.mode]?.players ?? NO_PLAYERS
+  const catalog = data[ui.mode]?.matches ?? NO_MATCHES
+  const perspective = perspectiveOf(ui.mode)
 
   useEffect(() => {
     const onPopState = () => setUi(parseUiState(window.location.search))
@@ -538,10 +432,6 @@ export default function PublicPlayersV2({
     setVisibleCount(PAGE_SIZE)
   }
 
-  function toggleIn<T>(list: T[], value: T): T[] {
-    return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
-  }
-
   function toggleBar(key: string) {
     setOpenBars((prev) => {
       const next = new Set(prev)
@@ -551,82 +441,40 @@ export default function PublicPlayersV2({
     })
   }
 
-  const rowFilter = useMemo(() => makeRowFilter(ui), [ui])
+  // Filtry meczów ze stanu strony (stabilny obiekt, dopóki filtry się nie zmienią).
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, team } = ui
+  const filters = useMemo<MatchFilterState>(
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, team }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, team]
+  )
 
   // Zawodnicy danego trybu z wierszami meczów tylko po „swojej” stronie.
   const modePlayers = useMemo(() => {
     const isPoland = ui.mode === 'poland'
-    const result: Array<{ player: PublicPlayerListItem; modeRows: PlayerFilterMatch[] }> = []
+    const result: Array<{ player: PublicPlayer; modeRows: PlayerRow[] }> = []
     for (const player of players) {
       if (!player.roles.includes('PLAYER')) continue
       if (isPoland ? !player.has_represented_poland : !player.has_played_against_poland) continue
-      const modeRows = (player.player_filter_matches ?? []).filter((row) => row.is_poland_player === isPoland)
+      const modeRows = player.rows.filter((row) => row.isPolandPlayer === isPoland)
       if (modeRows.length > 0) result.push({ player, modeRows })
     }
     return result
   }, [players, ui.mode])
 
-  const yearOptions = useMemo(() => {
-    let min = 9999
-    let max = 0
-    for (const { modeRows } of modePlayers) {
-      for (const row of modeRows) {
-        const year = Number(row.match_date.slice(0, 4))
-        if (year < min) min = year
-        if (year > max) max = year
-      }
-    }
-    const years: string[] = []
-    for (let year = max; year >= min && max > 0; year -= 1) years.push(String(year))
-    return years
+  // Mecze, w których zawodnicy trybu mają wiersze — z nich powstają listy wyboru filtrów.
+  const modeMatches = useMemo(() => {
+    const byIdx = new Map<number, PublicMatch>()
+    for (const { modeRows } of modePlayers) for (const row of modeRows) byIdx.set(row.match.idx, row.match)
+    return [...byIdx.values()]
   }, [modePlayers])
 
-  const venueOptions = useMemo(() => {
-    const countries = new Map<string, string>()
-    const cities = new Map<string, string>()
-    const stadiums = new Map<string, string>()
-    const teams = new Map<string, string>()
-    for (const { modeRows } of modePlayers) {
-      for (const row of modeRows) {
-        const team = playerTeamName(row)
-        if (team) teams.set(team, team)
-        if (!rowFilter(row, { skipCascade: true })) continue
-        if (row.venue_country_id && row.venue_country_name) countries.set(row.venue_country_id, row.venue_country_name)
-        if (ui.vcountry && row.venue_country_id !== ui.vcountry) continue
-        if (row.venue_city_id && row.venue_city_name) cities.set(row.venue_city_id, row.venue_city_name)
-        if (ui.vcity && row.venue_city_id !== ui.vcity) continue
-        if (row.venue_stadium_id && row.venue_stadium_name) stadiums.set(row.venue_stadium_id, row.venue_stadium_name)
-      }
-    }
-    const toOptions = (map: Map<string, string>) =>
-      [...map.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'pl'))
-    return { countries: toOptions(countries), cities: toOptions(cities), stadiums: toOptions(stadiums), teams: toOptions(teams) }
-  }, [modePlayers, rowFilter, ui.vcountry, ui.vcity])
+  const filterOptions = useMemo(() => buildMatchFilterOptions(modeMatches, filters, perspective), [modeMatches, filters, perspective])
 
-  function findVenueRow(predicate: (row: PlayerFilterMatch) => boolean): PlayerFilterMatch | null {
-    for (const { modeRows } of modePlayers) {
-      const found = modeRows.find(predicate)
-      if (found) return found
-    }
-    return null
-  }
+  // Filtry liczone raz na mecz; wiersz zawodnika sprawdza tylko numer swojego meczu.
+  const allowed = useMemo(() => allowedMatches(catalog, filters, perspective), [catalog, filters, perspective])
 
-  function selectVenueCountry(id: string | null) {
-    update({ vcountry: id, vcity: null, vstadium: null })
-  }
-
-  function selectVenueCity(id: string | null) {
-    const row = id ? findVenueRow((r) => r.venue_city_id === id) : null
-    update({ vcity: id, vstadium: null, ...(row?.venue_country_id ? { vcountry: row.venue_country_id } : {}) })
-  }
-
-  function selectVenueStadium(id: string | null) {
-    const row = id ? findVenueRow((r) => r.venue_stadium_id === id) : null
-    update({
-      vstadium: id,
-      ...(row?.venue_city_id ? { vcity: row.venue_city_id } : {}),
-      ...(row?.venue_country_id ? { vcountry: row.venue_country_id } : {}),
-    })
+  function selectVenue(level: VenueLevel, id: string | null) {
+    update(cascadeVenueSelection(modeMatches, level, id))
   }
 
   const searchedPlayers = useMemo(() => {
@@ -640,12 +488,12 @@ export default function PublicPlayersV2({
 
   const entries = useMemo<PlayerEntry[]>(() => {
     return searchedPlayers.map(({ player, modeRows }) => {
-      const filteredRows = modeRows.filter((row) => rowFilter(row))
+      const filteredRows = modeRows.filter((row) => allowed[row.match.idx] === 1)
       const teams = new Map<string, string | null>()
       if (ui.mode === 'rivals') {
         for (const row of modeRows) {
           const name = playerTeamName(row)
-          if (name && !teams.has(name)) teams.set(name, row.player_team_fifa_code)
+          if (name && !teams.has(name)) teams.set(name, teamFifaOfSide(row.match, row.side))
         }
       }
       return {
@@ -656,34 +504,34 @@ export default function PublicPlayersV2({
         teams: [...teams.entries()].map(([name, fifa]) => ({ name, fifa })),
       }
     })
-  }, [searchedPlayers, rowFilter, ui.mode])
+  }, [searchedPlayers, allowed, ui.mode])
 
   // Debiut = pierwszy występ w ogóle (bez filtrów); numer nadawany chronologicznie wszystkim reprezentantom.
   const allDebuts = useMemo<DebutEntry[]>(() => {
     if (ui.mode !== 'poland') return []
     const result: Omit<DebutEntry, 'number'>[] = []
     for (const { player, modeRows } of modePlayers) {
-      let debut: PlayerFilterMatch | null = null
+      let debut: PlayerRow | null = null
       for (const row of modeRows) {
         if (!row.played) continue
-        if (!debut || row.match_date < debut.match_date) debut = row
+        if (!debut || row.match.date < debut.match.date) debut = row
       }
       if (!debut) continue
       result.push({
         player,
         debut,
-        age: ageAt(player.birth_date, debut.match_date),
-        ageDays: ageInDays(player.birth_date, debut.match_date),
-        debutGoals: debut.goal_count,
-        debutYellow: debut.yellow_card_count + (debut.second_yellow_card_count ?? 0),
-        debutRed: debut.red_card_count,
+        age: ageAt(player.birth_date, debut.match.date),
+        ageDays: ageInDays(player.birth_date, debut.match.date),
+        debutGoals: debut.goals,
+        debutYellow: debut.yellow + debut.secondYellow,
+        debutRed: debut.red,
         career: computeStats(modeRows),
       })
     }
     result.sort((a, b) =>
-      a.debut.match_date.localeCompare(b.debut.match_date)
-      || Number(b.debut.is_starting === true) - Number(a.debut.is_starting === true)
-      || getPersonDisplayName(a.player).localeCompare(getPersonDisplayName(b.player), 'pl')
+      a.debut.match.date.localeCompare(b.debut.match.date)
+      || Number(b.debut.isStarting === true) - Number(a.debut.isStarting === true)
+      || POLISH_COLLATOR.compare(getPersonDisplayName(a.player), getPersonDisplayName(b.player))
     )
     return result.map((entry, index) => ({ ...entry, number: index + 1 }))
   }, [modePlayers, ui.mode])
@@ -692,9 +540,9 @@ export default function PublicPlayersV2({
   const debuts = useMemo<DebutEntry[]>(() => {
     const searchedIds = new Set(searchedPlayers.map(({ player }) => player.id))
     return allDebuts
-      .filter((entry) => searchedIds.has(entry.player.id) && rowFilter(entry.debut))
+      .filter((entry) => searchedIds.has(entry.player.id) && allowed[entry.debut.match.idx] === 1)
       .sort((a, b) => b.number - a.number)
-  }, [allDebuts, searchedPlayers, rowFilter])
+  }, [allDebuts, searchedPlayers, allowed])
 
   // Sortowanie debiutów (dwustanowe). Domyślnie: Data debiutu ▼ w liście, Rok ▼ w grupach.
   // W widoku grup nagłówek sortuje grupy po sumach i zawodników wewnątrz grup.
@@ -734,14 +582,14 @@ export default function PublicPlayersV2({
     if (ui.dgroup === 'none') return []
     const byKey = new Map<string, { start: number; entries: DebutEntry[] }>()
     for (const entry of sortedDebuts) {
-      const year = Number(entry.debut.match_date.slice(0, 4))
+      const year = entry.debut.match.year
       // Dla meczu „start” = data jako liczba (rozstrzyga remisy: nowsze wyżej).
       const start = ui.dgroup === 'decade'
         ? Math.floor((year - 1) / 10) * 10 + 1
         : ui.dgroup === 'match'
-          ? Number(entry.debut.match_date.replace(/-/g, ''))
+          ? Number(entry.debut.match.date.replace(/-/g, ''))
           : year
-      const key = ui.dgroup === 'match' ? entry.debut.match_id : String(start)
+      const key = ui.dgroup === 'match' ? entry.debut.match.id : String(start)
       const group = byKey.get(key)
       if (group) group.entries.push(entry)
       else byKey.set(key, { start, entries: [entry] })
@@ -829,11 +677,10 @@ export default function PublicPlayersV2({
     return { playersCount, appearances, goals }
   }, [entries])
 
-  const activeFilterCount = ui.comp.length + ui.stage.length + (ui.from ? 1 : 0) + (ui.to ? 1 : 0) + ui.venue.length
-    + (ui.vcountry ? 1 : 0) + (ui.vcity ? 1 : 0) + (ui.vstadium ? 1 : 0) + (ui.team ? 1 : 0) + (ui.q.trim() ? 1 : 0) + (ui.status !== 'all' ? 1 : 0)
+  const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0) + (ui.status !== 'all' ? 1 : 0)
 
   function clearFilters() {
-    update({ q: '', status: 'all', comp: [], stage: [], from: '', to: '', venue: [], vcountry: null, vcity: null, vstadium: null, team: null })
+    update({ ...EMPTY_MATCH_FILTERS, q: '', status: 'all' })
   }
 
   function changeSort(key: StatKey) {
@@ -856,7 +703,7 @@ export default function PublicPlayersV2({
   // -------------------------------------------------------------------------
 
   function renderDebutRow(entry: DebutEntry) {
-    const coach = polandCoachByMatch[entry.debut.match_id]
+    const coach = entry.debut.match.polandCoach
     return (
       <SmartPrefetchLink
         key={entry.player.id}
@@ -864,7 +711,7 @@ export default function PublicPlayersV2({
         className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px] ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
       >
         <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)]" title="Numer debiutanta">{entry.number}.</span>
-        <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match_date)}</span>
+        <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match.date)}</span>
         <span className="min-w-0 leading-tight">
           <span className="font-bold">{getPersonDisplayName(entry.player)}</span>
           {entry.player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
@@ -1019,9 +866,9 @@ export default function PublicPlayersV2({
     const match = group.match
     if (!match) return null
     const isOpen = openBars.has(group.key)
-    const coach = polandCoachByMatch[match.match_id]
-    const competition = getCompetitionDisplay(match.competition_name)
-    const showLevel = Boolean(match.match_level_name && match.competition_name !== 'Towarzyski' && match.competition_name !== 'Nieoficjalny')
+    const coach = match.match.polandCoach
+    const competition = getCompetitionDisplay(match.match.competitionName)
+    const showLevel = shouldShowMatchLevel(match.match.competitionName, match.match.levelName)
     return (
       <details key={group.key} open={isOpen} className="group">
         <summary
@@ -1032,7 +879,7 @@ export default function PublicPlayersV2({
           className={`kv-bar ${MATCH_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none`}
         >
           <span className="pl-2">
-            <span className="kv-chip inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.match_date)}</span>
+            <span className="kv-chip inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.match.date)}</span>
           </span>
           <span className="min-w-0 leading-tight">
             <span className="text-[16px] font-bold">{group.label}</span>
@@ -1041,16 +888,16 @@ export default function PublicPlayersV2({
           <span
             className="text-center text-[14px] text-[var(--kv-text-muted)]"
             title={(() => {
-              const starters = group.entries.filter((entry) => entry.debut.is_starting === true).length
-              const subs = group.entries.filter((entry) => entry.debut.is_starting === false).length
+              const starters = group.entries.filter((entry) => entry.debut.isStarting === true).length
+              const subs = group.entries.filter((entry) => entry.debut.isStarting === false).length
               const unknown = group.entries.length - starters - subs
               return `W pierwszym składzie: ${starters}, z ławki: ${subs}${unknown > 0 ? `, brak danych: ${unknown}` : ''}`
             })()}
           >
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
           </span>
-          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)]" title={getCompetitionLevelTooltip(match.competition_name, match.match_level_name)}>
-            {competition.label}{showLevel ? ` / ${match.match_level_name}` : ''}
+          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)]" title={getCompetitionLevelTooltip(match.match.competitionName, match.match.levelName)}>
+            {competition.label}{showLevel ? ` / ${match.match.levelName}` : ''}
           </span>
           <span className="flex justify-center"><ScoreWithFlags row={match} /></span>
           <span className="flex items-center justify-center gap-0.5" title={`Gole debiutantów: ${group.goals}`}>
@@ -1160,7 +1007,7 @@ export default function PublicPlayersV2({
                         className="border-t border-[var(--kv-row-border)] pl-8 [&_.kv-row]:bg-transparent! [&_.kv-row:hover]:bg-[var(--kv-row-bg-hover)]!"
                         style={{ backgroundColor: 'var(--kv-row-bg)', backgroundImage: 'linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade))' }}
                       >
-                        <PlayerMatchesList rows={[...entry.filteredRows].sort((a, b) => b.match_date.localeCompare(a.match_date))} />
+                        <PlayerMatchesList rows={[...entry.filteredRows].sort((a, b) => b.match.date.localeCompare(a.match.date))} />
                       </div>
                     ) : null}
                   </Fragment>
@@ -1225,7 +1072,7 @@ export default function PublicPlayersV2({
                 value={ui.q}
                 onChange={(event) => update({ q: event.target.value })}
                 placeholder="Nazwisko…"
-                className={SELECT_CLASS}
+                className={FILTER_SELECT_CLASS}
               />
             </FilterSection>
 
@@ -1238,80 +1085,27 @@ export default function PublicPlayersV2({
               <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
             </button>
 
-            <FilterGroup>
-              <FilterSection title={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}>
-                <div className="flex items-center gap-1.5">
-                  <select aria-label="Rok od" value={ui.from} onChange={(event) => update({ from: event.target.value })} className={SELECT_CLASS}>
-                    <option value="">od</option>
-                    {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
-                  </select>
-                  <span className="text-[var(--kv-text-subtle)]">–</span>
-                  <select aria-label="Rok do" value={ui.to} onChange={(event) => update({ to: event.target.value })} className={SELECT_CLASS}>
-                    <option value="">do</option>
-                    {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
-                  </select>
-                </div>
-              </FilterSection>
-            </FilterGroup>
-
-            <FilterGroup>
-              <FilterSection title="Status">
-                <div className="grid grid-cols-[auto_1fr] gap-1">
-                  <FilterChip active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy</FilterChip>
-                  <FilterChip active={ui.status === 'mark'} onClick={() => update({ status: 'mark' })} title="Wyróżnij zieloną ramką osoby oznaczone w bazie jako aktywne">Zaznacz aktywnych</FilterChip>
-                  <span className="col-span-2 flex">
-                    <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Pokaż tylko aktywnych</FilterChip>
-                  </span>
-                </div>
-              </FilterSection>
-            </FilterGroup>
-
-            <FilterGroup>
-              <FilterSection title="Rozgrywki">
-                <div className="flex gap-1">
-                  {COMPETITIONS.map((competition) => (
-                    <FilterChip
-                      key={competition.key}
-                      grow
-                      title={competition.title}
-                      active={ui.comp.includes(competition.key)}
-                      onClick={() => update({ comp: toggleIn(ui.comp, competition.key) })}
-                    >
-                      {competition.label}
-                    </FilterChip>
-                  ))}
-                </div>
-              </FilterSection>
-              <FilterSection title="Etap">
-                <div className="flex gap-1">
-                  {STAGES.map((stage) => (
-                    <FilterChip key={stage.key} grow active={ui.stage.includes(stage.key)} onClick={() => update({ stage: toggleIn(ui.stage, stage.key) })}>
-                      {stage.label}
-                    </FilterChip>
-                  ))}
-                </div>
-              </FilterSection>
-            </FilterGroup>
-
-            <FilterGroup>
-              <FilterSection title="Miejsce">
-                <div className="flex gap-1">
-                  {VENUES.map((venue) => (
-                    <FilterChip key={venue.key} grow active={ui.venue.includes(venue.key)} onClick={() => update({ venue: toggleIn(ui.venue, venue.key) })}>
-                      {venue.label}
-                    </FilterChip>
-                  ))}
-                </div>
-                <FilterSelect ariaLabel="Kraj" value={ui.vcountry} onChange={selectVenueCountry} placeholder="Kraj: wszystkie" options={venueOptions.countries} />
-                <FilterSelect ariaLabel="Miasto" value={ui.vcity} onChange={selectVenueCity} placeholder="Miasto: wszystkie" options={venueOptions.cities} />
-                <FilterSelect ariaLabel="Stadion" value={ui.vstadium} onChange={selectVenueStadium} placeholder="Stadion: wszystkie" options={venueOptions.stadiums} />
-              </FilterSection>
-              {ui.mode === 'rivals' ? (
-                <FilterSection title="Reprezentacja">
-                  <FilterSelect ariaLabel="Reprezentacja" value={ui.team} onChange={(team) => update({ team })} placeholder="Wszystkie" options={venueOptions.teams} />
-                </FilterSection>
-              ) : null}
-            </FilterGroup>
+            <MatchFiltersPanel
+              state={filters}
+              options={filterOptions}
+              onChange={(patch) => update(patch)}
+              onVenueSelect={selectVenue}
+              periodTitle={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}
+              showTeam={ui.mode === 'rivals'}
+              afterPeriod={
+                <FilterGroup>
+                  <FilterSection title="Status">
+                    <div className="grid grid-cols-[auto_1fr] gap-1">
+                      <FilterChip active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy</FilterChip>
+                      <FilterChip active={ui.status === 'mark'} onClick={() => update({ status: 'mark' })} title="Wyróżnij zieloną ramką osoby oznaczone w bazie jako aktywne">Zaznacz aktywnych</FilterChip>
+                      <span className="col-span-2 flex">
+                        <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Pokaż tylko aktywnych</FilterChip>
+                      </span>
+                    </div>
+                  </FilterSection>
+                </FilterGroup>
+              }
+            />
           </aside>
 
           <div className="min-w-0 flex-1">

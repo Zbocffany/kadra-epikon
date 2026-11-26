@@ -1,0 +1,39 @@
+// Rejestr publicznych zbiorów danych (Kadra V2) — jedno miejsce, które opisuje, jakie dane
+// przeglądarka może pobrać i która strona ich potrzebuje. Bez zależności serwerowych:
+// używany przez API (serwer), stronę (serwer) i przeglądarkę (pobieranie, pamięć, prefetch).
+//
+// Nowa karta publiczna = nowy wpis tutaj (+ źródło w server.ts i funkcja SQL), a nie nowy mechanizm.
+
+export const PUBLIC_DATASETS = {
+  // Wspólny katalog meczów: słowniki + krotki meczów; inne zbiory wskazują mecze jego numerami.
+  'match-catalog': { format: 1 },
+  // Statystyki roczne karty Mecze (trenerzy, występy, strzelcy Polski).
+  'match-year-stats': { format: 1 },
+  // Piłkarze Polski / rywali: osoby + fakty (występy) z numerami meczów z katalogu.
+  'players-poland': { format: 1 },
+  'players-rivals': { format: 1 },
+} as const satisfies Record<string, { format: number }>
+
+export type PublicDatasetName = keyof typeof PUBLIC_DATASETS
+
+export function isPublicDatasetName(value: string): value is PublicDatasetName {
+  return Object.prototype.hasOwnProperty.call(PUBLIC_DATASETS, value)
+}
+
+// Zbiory potrzebne stronie od razu. Menu pobiera je „na zamiar” (najechanie, fokus, dotyk),
+// a strona — przy wejściu. Rywale piłkarzy są pobierani dopiero po przełączeniu.
+export const PAGE_DATASETS: Record<string, readonly PublicDatasetName[]> = {
+  '/matches': ['match-catalog', 'match-year-stats'],
+  '/players': ['match-catalog', 'players-poland'],
+}
+
+export function datasetsForPath(href: string): readonly PublicDatasetName[] {
+  const path = href.split('?')[0].split('#')[0]
+  return PAGE_DATASETS[path] ?? []
+}
+
+// Adres zawiera wersję danych (v) i numer formatu (f): nowa wersja albo nowy format = nowy adres,
+// więc odpowiedź dla aktualnego adresu może długo leżeć w CDN i w przeglądarce.
+export function publicDatasetUrl(name: PublicDatasetName, version: number | string): string {
+  return `/api/public/data/${name}?v=${version}&f=${PUBLIC_DATASETS[name].format}`
+}

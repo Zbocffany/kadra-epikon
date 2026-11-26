@@ -41,6 +41,9 @@ scripts/import_matches/output/*
 # vercel
 .vercel
 
+# supabase CLI (lokalny stan linku)
+supabase/.temp
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

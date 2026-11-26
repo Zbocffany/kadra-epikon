@@ -1,0 +1,231 @@
+// Wspólny silnik filtrów meczów dla publicznych kart (Kadra V2).
+//
+// Prawie każda statystyka to „fakty z pewnych meczów”, więc filtry działają na poziomie meczu:
+// karta liczy raz, które mecze przechodzą (allowedMatches), a potem bierze tylko fakty z tych meczów.
+// Stan filtrów żyje w adresie strony (te same nazwy parametrów na każdej karcie).
+//
+// Perspektywa decyduje, czyja to drużyna: 'poland' (Polska, np. piłkarze i trenerzy Polski)
+// albo 'opponent' (rywal Polski, np. piłkarze rywali) — od niej zależy dom / wyjazd i nazwa reprezentacji.
+
+import { POLISH_COLLATOR } from '@/lib/public/people'
+import { otherSide, teamNameOfSide, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
+import type { CompetitionKey, StageKey } from '@/lib/public/matches/competition'
+
+export type Perspective = 'poland' | 'opponent'
+export type FilterCompetitionKey = Exclude<CompetitionKey, 'OTHER'>
+
+export type MatchFilterState = {
+  comp: FilterCompetitionKey[]
+  stage: StageKey[]
+  from: string
+  to: string
+  venue: VenueType[]
+  vcountry: string | null
+  vcity: string | null
+  vstadium: string | null
+  // Reprezentacja (tylko perspektywa rywala — np. „Niemcy”).
+  team: string | null
+}
+
+export const EMPTY_MATCH_FILTERS: MatchFilterState = {
+  comp: [],
+  stage: [],
+  from: '',
+  to: '',
+  venue: [],
+  vcountry: null,
+  vcity: null,
+  vstadium: null,
+  team: null,
+}
+
+export const COMPETITION_OPTIONS: Array<{ key: FilterCompetitionKey; label: string; title: string }> = [
+  { key: 'WORLD_CUP', label: 'MŚ', title: 'Mistrzostwa Świata' },
+  { key: 'EURO', label: 'ME', title: 'Mistrzostwa Europy' },
+  { key: 'NATIONS_LEAGUE', label: 'LN', title: 'Liga Narodów' },
+  { key: 'FRIENDLY', label: 'Towarzyskie', title: 'Mecze towarzyskie' },
+]
+export const STAGE_OPTIONS: Array<{ key: StageKey; label: string }> = [
+  { key: 'TOURNAMENT', label: 'Turniej' },
+  { key: 'QUALIFIERS', label: 'Eliminacje' },
+  { key: 'PLAYOFFS', label: 'Baraże' },
+]
+export const VENUE_OPTIONS: Array<{ key: VenueType; label: string }> = [
+  { key: 'HOME', label: 'Dom' },
+  { key: 'AWAY', label: 'Wyjazd' },
+  { key: 'NEUTRAL', label: 'Neutralny' },
+]
+
+// ---------------------------------------------------------------------------
+// Adres strony
+// ---------------------------------------------------------------------------
+
+function parseList<T extends string>(raw: string | null, allowed: readonly T[]): T[] {
+  if (!raw) return []
+  return raw.split(',').filter((value): value is T => (allowed as readonly string[]).includes(value))
+}
+
+function parseYear(raw: string | null): string {
+  return raw && /^\d{4}$/.test(raw) ? raw : ''
+}
+
+export function readMatchFilters(params: URLSearchParams, options: { allowTeam: boolean }): MatchFilterState {
+  return {
+    comp: parseList(params.get('comp'), COMPETITION_OPTIONS.map((c) => c.key)),
+    stage: parseList(params.get('stage'), STAGE_OPTIONS.map((s) => s.key)),
+    from: parseYear(params.get('from')),
+    to: parseYear(params.get('to')),
+    venue: parseList(params.get('venue'), VENUE_OPTIONS.map((v) => v.key)),
+    vcountry: params.get('vcountry'),
+    vcity: params.get('vcity'),
+    vstadium: params.get('vstadium'),
+    team: options.allowTeam ? params.get('team') : null,
+  }
+}
+
+export function writeMatchFilters(params: URLSearchParams, state: MatchFilterState): void {
+  if (state.comp.length) params.set('comp', state.comp.join(','))
+  if (state.stage.length) params.set('stage', state.stage.join(','))
+  if (state.from) params.set('from', state.from)
+  if (state.to) params.set('to', state.to)
+  if (state.venue.length) params.set('venue', state.venue.join(','))
+  if (state.vcountry) params.set('vcountry', state.vcountry)
+  if (state.vcity) params.set('vcity', state.vcity)
+  if (state.vstadium) params.set('vstadium', state.vstadium)
+  if (state.team) params.set('team', state.team)
+}
+
+export function countActiveMatchFilters(state: MatchFilterState): number {
+  return state.comp.length + state.stage.length + (state.from ? 1 : 0) + (state.to ? 1 : 0) + state.venue.length
+    + (state.vcountry ? 1 : 0) + (state.vcity ? 1 : 0) + (state.vstadium ? 1 : 0) + (state.team ? 1 : 0)
+}
+
+// ---------------------------------------------------------------------------
+// Perspektywa
+// ---------------------------------------------------------------------------
+
+const FLIPPED_VENUE: Record<VenueType, VenueType> = { HOME: 'AWAY', AWAY: 'HOME', NEUTRAL: 'NEUTRAL' }
+
+// Dom / wyjazd / neutralny z perspektywy drużyny (Polski albo jej rywala).
+export function venueTypeFor(match: PublicMatch, perspective: Perspective): VenueType | null {
+  if (!match.polandVenue) return null
+  return perspective === 'poland' ? match.polandVenue : FLIPPED_VENUE[match.polandVenue]
+}
+
+// Nazwa drużyny z danej perspektywy (dla rywala: przeciwnik Polski).
+export function teamNameFor(match: PublicMatch, perspective: Perspective): string | null {
+  if (match.polandSide === 0) return null
+  return teamNameOfSide(match, perspective === 'poland' ? match.polandSide : otherSide(match.polandSide))
+}
+
+// ---------------------------------------------------------------------------
+// Filtrowanie
+// ---------------------------------------------------------------------------
+
+export type MatchPredicate = (match: PublicMatch) => boolean
+
+// skipCascade: bez filtrów kraj / miasto / stadion — do budowania list wyboru kaskady.
+export function makeMatchPredicate(state: MatchFilterState, perspective: Perspective, options: { skipCascade?: boolean } = {}): MatchPredicate {
+  const compSet = new Set<string>(state.comp)
+  const stageSet = new Set<string>(state.stage)
+  const fromYear = state.from ? Number(state.from) : null
+  const toYear = state.to ? Number(state.to) : null
+  const venueSet = new Set<string>(state.venue)
+
+  return (match) => {
+    if (compSet.size > 0 && !compSet.has(match.competitionKey)) return false
+    if (stageSet.size > 0) {
+      // Towarzyskie i LN nie mają etapów — przy aktywnym filtrze etapu odpadają.
+      const phaseless = match.competitionKey === 'FRIENDLY' || match.competitionKey === 'NATIONS_LEAGUE'
+      if (phaseless || !stageSet.has(match.stageKey)) return false
+    }
+    if (fromYear !== null && match.year < fromYear) return false
+    if (toYear !== null && match.year > toYear) return false
+    if (venueSet.size > 0) {
+      const venue = venueTypeFor(match, perspective)
+      if (!venue || !venueSet.has(venue)) return false
+    }
+    if (state.team && teamNameFor(match, perspective) !== state.team) return false
+    if (!options.skipCascade) {
+      if (state.vcountry && match.venueCountryId !== state.vcountry) return false
+      if (state.vcity && match.venueCityId !== state.vcity) return false
+      if (state.vstadium && match.venueStadiumId !== state.vstadium) return false
+    }
+    return true
+  }
+}
+
+// Które mecze przechodzą filtry: tablica po numerze meczu (idx) — sprawdzenie faktu to jeden odczyt.
+export function allowedMatches(matches: readonly PublicMatch[], state: MatchFilterState, perspective: Perspective): Uint8Array {
+  const allowed = new Uint8Array(matches.length)
+  const predicate = makeMatchPredicate(state, perspective)
+  for (const match of matches) if (predicate(match)) allowed[match.idx] = 1
+  return allowed
+}
+
+export type FilterOption = { id: string; name: string }
+
+export type MatchFilterOptions = {
+  // Lata od najnowszego do najstarszego.
+  years: string[]
+  countries: FilterOption[]
+  cities: FilterOption[]
+  stadiums: FilterOption[]
+  // Reprezentacje z danej perspektywy (lista nie zależy od filtrów).
+  teams: FilterOption[]
+}
+
+const byName = (a: FilterOption, b: FilterOption) => POLISH_COLLATOR.compare(a.name, b.name)
+const toOptions = (map: Map<string, string>) => [...map.entries()].map(([id, name]) => ({ id, name })).sort(byName)
+
+// Listy wyboru z meczów, które mają fakty na danej karcie (np. mecze z występami w trybie).
+// Kraj → miasto → stadion zawężają się kaskadowo; pozostałe filtry zawężają wszystkie trzy listy.
+export function buildMatchFilterOptions(matches: Iterable<PublicMatch>, state: MatchFilterState, perspective: Perspective): MatchFilterOptions {
+  const predicate = makeMatchPredicate(state, perspective, { skipCascade: true })
+  const countries = new Map<string, string>()
+  const cities = new Map<string, string>()
+  const stadiums = new Map<string, string>()
+  const teams = new Map<string, string>()
+  let minYear = Infinity
+  let maxYear = -Infinity
+  for (const match of matches) {
+    if (match.year < minYear) minYear = match.year
+    if (match.year > maxYear) maxYear = match.year
+    const team = teamNameFor(match, perspective)
+    if (team) teams.set(team, team)
+    if (!predicate(match)) continue
+    if (match.venueCountryId && match.venueCountryName) countries.set(match.venueCountryId, match.venueCountryName)
+    if (state.vcountry && match.venueCountryId !== state.vcountry) continue
+    if (match.venueCityId && match.venueCityName) cities.set(match.venueCityId, match.venueCityName)
+    if (state.vcity && match.venueCityId !== state.vcity) continue
+    if (match.venueStadiumId && match.venueStadiumName) stadiums.set(match.venueStadiumId, match.venueStadiumName)
+  }
+  const years: string[] = []
+  for (let year = maxYear; Number.isFinite(year) && year >= minYear; year -= 1) years.push(String(year))
+  return { years, countries: toOptions(countries), cities: toOptions(cities), stadiums: toOptions(stadiums), teams: toOptions(teams) }
+}
+
+// Wybór miasta / stadionu ustawia też wyższe poziomy kaskady (kraj, miasto).
+export function cascadeVenueSelection(
+  matches: Iterable<PublicMatch>,
+  level: 'country' | 'city' | 'stadium',
+  id: string | null
+): Partial<Pick<MatchFilterState, 'vcountry' | 'vcity' | 'vstadium'>> {
+  if (level === 'country') return { vcountry: id, vcity: null, vstadium: null }
+  if (!id) return level === 'city' ? { vcity: null, vstadium: null } : { vstadium: null }
+  let found: PublicMatch | null = null
+  for (const match of matches) {
+    if (level === 'city' ? match.venueCityId === id : match.venueStadiumId === id) {
+      found = match
+      break
+    }
+  }
+  if (level === 'city') {
+    return { vcity: id, vstadium: null, ...(found?.venueCountryId ? { vcountry: found.venueCountryId } : {}) }
+  }
+  return {
+    vstadium: id,
+    ...(found?.venueCityId ? { vcity: found.venueCityId } : {}),
+    ...(found?.venueCountryId ? { vcountry: found.venueCountryId } : {}),
+  }
+}

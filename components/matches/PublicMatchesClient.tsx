@@ -2,50 +2,27 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import PublicMatchesListView from '@/components/matches/PublicMatchesListView'
-import type { AdminMatch, MatchYearStatsData } from '@/lib/db/matches'
+import { usePublicDatasets } from '@/lib/public/data/client'
+import { decodeMatchCatalog, type PublicMatch } from '@/lib/public/matches/catalog'
+import { buildDecades, matchesForPeriod, normalizePeriod, UPCOMING_PERIOD, type DecadeFilter } from '@/lib/public/matches/periods'
+import { polandGlobalStats, type PolandResultStats } from '@/lib/public/matches/stats'
+import { decodeMatchYearStats, type PublicMatchYearStats } from '@/lib/public/matches/yearStats'
 
-type DecadeFilter = {
-  startYear: number
-  endYear: number
-}
+// Te same zbiory co PAGE_DATASETS['/matches'] w rejestrze (menu pobiera je z wyprzedzeniem).
+const MATCH_DATASETS = ['match-catalog', 'match-year-stats'] as const
 
-type PublicMatchesClientProps = {
+export type PublicMatchesClientProps = {
   title: string
   basePath: string
   detailBasePath: string
   maxWidthClass: string
-  matches: AdminMatch[]
-  initialPeriod?: string
-  yearStats?: MatchYearStatsData
-  globalPolandStats?: {
-    totalMatches: number
-    wins: number
-    draws: number
-    losses: number
-    goalsScored: number
-    goalsConceded: number
-  }
-}
-
-function decadeStartForYear(year: number): number {
-  return Math.floor((year - 1) / 10) * 10 + 1
-}
-
-function buildDecades(matches: AdminMatch[]): DecadeFilter[] {
-  const years = matches.map((match) => Number(match.match_date.slice(0, 4))).filter(Number.isFinite)
-  if (!years.length) return []
-  const decades: DecadeFilter[] = []
-  for (let start = decadeStartForYear(Math.max(...years)); start >= decadeStartForYear(Math.min(...years)); start -= 10) {
-    decades.push({ startYear: start, endYear: start + 9 })
-  }
-  return decades
-}
-
-// Bez parametru (lub z nieznanym) otwiera się najnowsza dekada.
-function normalizePeriod(period: string | null | undefined, decades: DecadeFilter[]): string {
-  if (period === 'upcoming') return 'upcoming'
-  if (period && decades.some((decade) => String(decade.startYear) === period)) return period
-  return decades[0] ? String(decades[0].startYear) : 'upcoming'
+  // Wersja danych, z której serwer zbudował pierwszy widok.
+  version: number
+  decades: DecadeFilter[]
+  initialPeriod: string
+  initialMatches: PublicMatch[]
+  initialYearStats: PublicMatchYearStats
+  globalPolandStats: PolandResultStats
 }
 
 export default function PublicMatchesClient({
@@ -53,21 +30,29 @@ export default function PublicMatchesClient({
   basePath,
   detailBasePath,
   maxWidthClass,
-  matches,
+  version,
+  decades: serverDecades,
   initialPeriod,
-  yearStats,
-  globalPolandStats,
+  initialMatches,
+  initialYearStats,
+  globalPolandStats: serverGlobalStats,
 }: PublicMatchesClientProps) {
-  const decadeFilters = useMemo(() => buildDecades(matches), [matches])
-  const [selectedPeriod, setSelectedPeriod] = useState(() => normalizePeriod(initialPeriod, decadeFilters))
+  // Pełny katalog i statystyki roczne: przełączanie dekad bez serwera, dane wspólne z innymi kartami.
+  const { data } = usePublicDatasets(MATCH_DATASETS, version)
+  const allMatches = useMemo(() => (data ? decodeMatchCatalog(data['match-catalog']) : null), [data])
+  const yearStats = useMemo(() => (data ? decodeMatchYearStats(data['match-year-stats']) : initialYearStats), [data, initialYearStats])
+  const decades = useMemo(() => (allMatches ? buildDecades(allMatches) : serverDecades), [allMatches, serverDecades])
+  const globalStats = useMemo(() => (allMatches ? polandGlobalStats(allMatches) : serverGlobalStats), [allMatches, serverGlobalStats])
+
+  const [selectedPeriod, setSelectedPeriod] = useState(initialPeriod)
 
   useEffect(() => {
     const onPopState = () => {
-      setSelectedPeriod(normalizePeriod(new URLSearchParams(window.location.search).get('period'), decadeFilters))
+      setSelectedPeriod(normalizePeriod(new URLSearchParams(window.location.search).get('period'), decades))
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [decadeFilters])
+  }, [decades])
 
   function switchPeriod(period: string) {
     if (period === selectedPeriod) return
@@ -75,14 +60,11 @@ export default function PublicMatchesClient({
     window.history.pushState(null, '', `${basePath}?period=${period}`)
   }
 
+  // Zanim przyjdzie pełny katalog, dostępny jest tylko okres wyrenderowany na serwerze.
   const visibleMatches = useMemo(() => {
-    if (selectedPeriod === 'upcoming') return matches.filter((match) => match.match_status === 'SCHEDULED')
-    const decade = decadeFilters.find((d) => String(d.startYear) === selectedPeriod)
-    if (!decade) return []
-    const from = `${decade.startYear}-01-01`
-    const to = `${decade.endYear}-12-31`
-    return matches.filter((match) => match.match_date >= from && match.match_date <= to)
-  }, [matches, decadeFilters, selectedPeriod])
+    if (allMatches) return matchesForPeriod(allMatches, selectedPeriod)
+    return selectedPeriod === initialPeriod ? initialMatches : null
+  }, [allMatches, selectedPeriod, initialPeriod, initialMatches])
 
   const currentListHref = `${basePath}?period=${selectedPeriod}`
 
@@ -94,25 +76,25 @@ export default function PublicMatchesClient({
         fetchError={null}
         detailBasePath={detailBasePath}
         maxWidthClass={maxWidthClass}
-        displayMode={selectedPeriod === 'upcoming' ? 'upcoming' : 'history'}
+        displayMode={selectedPeriod === UPCOMING_PERIOD ? 'upcoming' : 'history'}
         buildMatchHref={(match) => `${detailBasePath}/${match.id}?from=${encodeURIComponent(currentListHref)}`}
         yearStats={yearStats}
-        globalPolandStatsOverride={globalPolandStats}
+        globalPolandStatsOverride={globalStats}
         leftFilters={[
-        {
-          key: 'upcoming',
-          label: 'Najbliższe',
-          isActive: selectedPeriod === 'upcoming',
-          onClick: () => switchPeriod('upcoming'),
-        },
-        ...decadeFilters.map((decade) => ({
-          key: String(decade.startYear),
-          label: `${decade.startYear} – ${decade.endYear}`,
-          isActive: selectedPeriod === String(decade.startYear),
-          onClick: () => switchPeriod(String(decade.startYear)),
-        })),
-      ]}
-    />
+          {
+            key: UPCOMING_PERIOD,
+            label: 'Najbliższe',
+            isActive: selectedPeriod === UPCOMING_PERIOD,
+            onClick: () => switchPeriod(UPCOMING_PERIOD),
+          },
+          ...decades.map((decade) => ({
+            key: String(decade.startYear),
+            label: `${decade.startYear} – ${decade.endYear}`,
+            isActive: selectedPeriod === String(decade.startYear),
+            onClick: () => switchPeriod(String(decade.startYear)),
+          })),
+        ]}
+      />
     </div>
   )
 }

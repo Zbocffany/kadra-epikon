@@ -11,7 +11,7 @@ const fetchStaffPayload = cache(async (): Promise<StaffPayload> => {
   return data as StaffPayload
 })
 
-// Jak getPublicPlayersPayload: jedno wywołanie RPC, cache w częściach (limit 2 MB na wpis).
+// Jedno wywołanie RPC, cache w częściach (limit 2 MB na wpis). Do zastąpienia rejestrem lib/public/data przy przebudowie kart Trenerzy / Sędziowie.
 export async function getPublicStaffPayload(): Promise<StaffPayload> {
   const keyBase = await getPublicCacheKey('public-people', 'staff-payload')
   const options = {

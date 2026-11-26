@@ -1,0 +1,208 @@
+// Wspólny katalog meczów (get_public_match_catalog, migracja 063) i jego dekodowanie.
+// Jeden obiekt PublicMatch na mecz; inne zbiory (np. występy piłkarzy) wskazują mecz numerem (idx),
+// więc opis meczu jest pobierany i trzymany w pamięci tylko raz dla wszystkich kart.
+
+import { mapCompetitionNameToFilterKey, mapLevelNameToStageKey, type CompetitionKey, type StageKey } from '@/lib/public/matches/competition'
+
+export type PublicMatchStatus = 'SCHEDULED' | 'FINISHED' | 'ABANDONED' | 'CANCELLED'
+export type PublicResultType = 'REGULAR_TIME' | 'EXTRA_TIME' | 'PENALTIES' | 'EXTRA_TIME_AND_PENALTIES' | 'GOLDEN_GOAL' | 'WALKOVER'
+export type PublicEditorialStatus = 'DRAFT' | 'PARTIAL' | 'COMPLETE' | 'VERIFIED'
+export type Side = 0 | 1 | 2
+export type VenueType = 'HOME' | 'AWAY' | 'NEUTRAL'
+
+// [id, date, time, match_status, result_type, editorial_status, competitionIdx, levelIdx, homeTeamIdx, awayTeamIdx,
+//  polandSide, home_goals, away_goals, home_shootout_goals, away_shootout_goals, walkoverWinnerSide,
+//  cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoachNames, isStatsMatch]
+export type MatchCatalogTuple = [
+  string,
+  string,
+  string | null,
+  string,
+  string | null,
+  string,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number,
+  number | null,
+  number | null,
+  number | null,
+  number,
+  number | null,
+  string | null,
+  boolean,
+]
+
+export type MatchCatalogDataset = {
+  version: number
+  countries: Array<[string, string]>
+  cities: Array<[string, string]>
+  stadiums: Array<[string, string]>
+  teams: Array<[string, string | null]>
+  competitions: string[]
+  levels: string[]
+  matches: MatchCatalogTuple[]
+}
+
+export type PublicMatch = {
+  idx: number
+  id: string
+  date: string
+  year: number
+  time: string | null
+  status: PublicMatchStatus
+  resultType: PublicResultType | null
+  editorialStatus: PublicEditorialStatus
+  competitionName: string
+  competitionKey: CompetitionKey
+  levelName: string | null
+  stageKey: StageKey
+  homeTeamName: string
+  awayTeamName: string
+  homeFifa: string | null
+  awayFifa: string | null
+  // Strona Polski: 1 = gospodarz, 2 = gość, 0 = mecz bez Polski.
+  polandSide: Side
+  homeGoals: number | null
+  awayGoals: number | null
+  homeShootoutGoals: number | null
+  awayShootoutGoals: number | null
+  walkoverWinnerSide: Side
+  // Jak dotychczasowe final_score / shootout_score z listy meczów.
+  finalScore: string | null
+  shootoutScore: string | null
+  venueCountryId: string | null
+  venueCountryName: string | null
+  venueCityId: string | null
+  venueCityName: string | null
+  venueStadiumId: string | null
+  venueStadiumName: string | null
+  // Miejsce z perspektywy Polski (dla rywali odwrotnie — patrz venueTypeFor w filtrach).
+  polandVenue: VenueType | null
+  attendance: number | null
+  polandCoach: string | null
+  // Mecz liczony do statystyk (COMPLETE/VERIFIED i już nie zaplanowany).
+  isStatsMatch: boolean
+}
+
+const POLAND_VENUE: Array<VenueType | null> = [null, 'HOME', 'AWAY', 'NEUTRAL']
+
+function asSide(value: number): Side {
+  return value === 1 || value === 2 ? value : 0
+}
+
+function joinScore(a: number | null, b: number | null): string | null {
+  return a === null || b === null ? null : `${a}:${b}`
+}
+
+function finalScoreOf(status: string, resultType: string | null, walkoverWinnerSide: Side, homeGoals: number | null, awayGoals: number | null): string | null {
+  // Jak final_score w get_admin_matches_list (055): walkower ze zwycięzcą = 3:0 / 0:3, potem wynik meczu zakończonego.
+  if (resultType === 'WALKOVER' && walkoverWinnerSide === 1) return '3:0'
+  if (resultType === 'WALKOVER' && walkoverWinnerSide === 2) return '0:3'
+  return status === 'FINISHED' ? joinScore(homeGoals, awayGoals) : null
+}
+
+const decodedCatalogs = new WeakMap<MatchCatalogDataset, PublicMatch[]>()
+
+// Dekodowanie jest zapamiętane per obiekt zbioru — powrót na kartę nie dekoduje drugi raz.
+export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] {
+  const cached = decodedCatalogs.get(catalog)
+  if (cached) return cached
+
+  const at = <T,>(list: T[], idx: number | null): T | null => (idx === null ? null : list[idx] ?? null)
+  const matches = catalog.matches.map((row, idx): PublicMatch => {
+    const [
+      id, date, time, status, resultType, editorialStatus, competitionIdx, levelIdx, homeTeamIdx, awayTeamIdx,
+      polandSide, homeGoals, awayGoals, homeShootoutGoals, awayShootoutGoals, walkoverWinnerSide,
+      cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoach, isStatsMatch,
+    ] = row
+    const competitionName = at(catalog.competitions, competitionIdx) ?? ''
+    const levelName = at(catalog.levels, levelIdx)
+    const home = at(catalog.teams, homeTeamIdx)
+    const away = at(catalog.teams, awayTeamIdx)
+    const city = at(catalog.cities, cityIdx)
+    const stadium = at(catalog.stadiums, stadiumIdx)
+    const venueCountry = at(catalog.countries, venueCountryIdx)
+    const winnerSide = asSide(walkoverWinnerSide)
+    return {
+      idx,
+      id,
+      date,
+      year: Number(date.slice(0, 4)),
+      time,
+      status: status as PublicMatchStatus,
+      resultType: resultType as PublicResultType | null,
+      editorialStatus: editorialStatus as PublicEditorialStatus,
+      competitionName,
+      competitionKey: mapCompetitionNameToFilterKey(competitionName || null),
+      levelName,
+      stageKey: mapLevelNameToStageKey(levelName),
+      homeTeamName: home?.[0] ?? '—',
+      awayTeamName: away?.[0] ?? '—',
+      homeFifa: home?.[1] ?? null,
+      awayFifa: away?.[1] ?? null,
+      polandSide: asSide(polandSide),
+      homeGoals,
+      awayGoals,
+      homeShootoutGoals,
+      awayShootoutGoals,
+      walkoverWinnerSide: winnerSide,
+      finalScore: finalScoreOf(status, resultType, winnerSide, homeGoals, awayGoals),
+      shootoutScore: resultType === 'PENALTIES' || resultType === 'EXTRA_TIME_AND_PENALTIES'
+        ? joinScore(homeShootoutGoals, awayShootoutGoals)
+        : null,
+      venueCountryId: venueCountry?.[0] ?? null,
+      venueCountryName: venueCountry?.[1] ?? null,
+      venueCityId: city?.[0] ?? null,
+      venueCityName: city?.[1] ?? null,
+      venueStadiumId: stadium?.[0] ?? null,
+      venueStadiumName: stadium?.[1] ?? null,
+      polandVenue: POLAND_VENUE[polandVenue] ?? null,
+      attendance,
+      polandCoach,
+      isStatsMatch,
+    }
+  })
+  decodedCatalogs.set(catalog, matches)
+  return matches
+}
+
+// Gole drużyny z danej strony (1 = gospodarz, 2 = gość).
+export function goalsOfSide(match: PublicMatch, side: Side): number {
+  if (side === 1) return match.homeGoals ?? 0
+  if (side === 2) return match.awayGoals ?? 0
+  return 0
+}
+
+export function otherSide(side: Side): Side {
+  return side === 1 ? 2 : side === 2 ? 1 : 0
+}
+
+// Wynik z perspektywy drużyny po stronie `side` (karne liczone jako remis — jak dotychczas).
+export function outcomeForSide(match: PublicMatch, side: Side): 'W' | 'D' | 'L' | null {
+  if (match.status !== 'FINISHED' || side === 0) return null
+  if (match.resultType === 'PENALTIES' || match.resultType === 'EXTRA_TIME_AND_PENALTIES') return 'D'
+  const goalsFor = goalsOfSide(match, side)
+  const goalsAgainst = goalsOfSide(match, otherSide(side))
+  if (goalsFor > goalsAgainst) return 'W'
+  if (goalsFor < goalsAgainst) return 'L'
+  return 'D'
+}
+
+export function teamNameOfSide(match: PublicMatch, side: Side): string | null {
+  if (side === 1) return match.homeTeamName
+  if (side === 2) return match.awayTeamName
+  return null
+}
+
+export function teamFifaOfSide(match: PublicMatch, side: Side): string | null {
+  if (side === 1) return match.homeFifa
+  if (side === 2) return match.awayFifa
+  return null
+}

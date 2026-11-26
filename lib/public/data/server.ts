@@ -1,0 +1,227 @@
+// Serwerowa część publicznych zbiorów danych: źródła (funkcje SQL), cache i rozgrzewanie.
+// Tylko dla serwera (route handler / server component / akcje admina) — używa klucza service_role.
+//
+// Cache:
+//   * klucz = nazwa zbioru + format + wersja public cache (getPublicCacheKey) — zmiana danych = nowy klucz;
+//   * zbiór jest zapisywany w kawałkach (≤ CHUNK_CHARS znaków), więc limit 2 MB na wpis unstable_cache
+//     nie ogranicza rozmiaru zbioru; kawałki mają w kluczu skrót treści, więc nie mieszają się między przeliczeniami;
+//   * przekroczenie progów rozmiaru zapisuje ostrzeżenie w logu (raz na wersję zbioru).
+
+import { createHash } from 'node:crypto'
+import { unstable_cache } from 'next/cache'
+import { createServiceRoleClient } from '@/lib/supabase/server'
+import { getPublicCacheKey, getPublicCacheVersion, invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { PUBLIC_DATASETS, type PublicDatasetName } from '@/lib/public/data/registry'
+import type { MatchCatalogDataset } from '@/lib/public/matches/catalog'
+import type { MatchYearStatsDataset } from '@/lib/public/matches/yearStats'
+import type { PlayersDataset } from '@/lib/public/players/players'
+
+// ---------------------------------------------------------------------------
+// Źródła: jedna funkcja SQL może zasilać kilka zbiorów (piłkarze Polski i rywali).
+// ---------------------------------------------------------------------------
+
+type PlayersSourceData = Omit<PlayersDataset, 'people' | 'facts'> & {
+  poland: Pick<PlayersDataset, 'people' | 'facts'>
+  rivals: Pick<PlayersDataset, 'people' | 'facts'>
+}
+
+type SourceDef = {
+  rpc: string
+  split: (raw: unknown) => Partial<Record<PublicDatasetName, { version: number }>>
+}
+
+const SOURCES = {
+  catalog: {
+    rpc: 'get_public_match_catalog',
+    split: (raw) => ({ 'match-catalog': raw as MatchCatalogDataset }),
+  },
+  yearStats: {
+    rpc: 'get_public_match_year_stats',
+    split: (raw) => ({ 'match-year-stats': raw as MatchYearStatsDataset }),
+  },
+  players: {
+    rpc: 'get_public_players_data',
+    split: (raw) => {
+      const data = raw as PlayersSourceData
+      const part = (key: 'poland' | 'rivals'): PlayersDataset => ({
+        version: data.version,
+        countries: data.countries,
+        people: data[key].people,
+        facts: data[key].facts,
+      })
+      return { 'players-poland': part('poland'), 'players-rivals': part('rivals') }
+    },
+  },
+} satisfies Record<string, SourceDef>
+
+type SourceName = keyof typeof SOURCES
+
+// Źródło i tagi cache każdego zbioru (tagi wg konwencji public-<domena>, patrz .github/copilot-instructions.md).
+const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: string[] }> = {
+  'match-catalog': { source: 'catalog', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities', 'public-stadiums', 'public-clubs'] },
+  'match-year-stats': { source: 'yearStats', tags: ['public-matches', 'public-people'] },
+  'players-poland': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
+  'players-rivals': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
+}
+
+// Zbiory przeliczane z wyprzedzeniem po zapisie w adminie (warmPublicDatasets).
+const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'match-year-stats', 'players-poland', 'players-rivals']
+
+type BuiltDataset = { json: string; version: number; hash: string }
+
+const sourceInFlight = new Map<SourceName, Promise<Map<PublicDatasetName, BuiltDataset>>>()
+
+function hashOf(json: string): string {
+  return createHash('sha1').update(json).digest('base64url').slice(0, 16)
+}
+
+// Jedno trwające wywołanie funkcji SQL na źródło w tej instancji (np. Polska i Rywale naraz = jedno RPC).
+function buildSource(source: SourceName): Promise<Map<PublicDatasetName, BuiltDataset>> {
+  const running = sourceInFlight.get(source)
+  if (running) return running
+  const promise = (async () => {
+    const def: SourceDef = SOURCES[source]
+    const supabase = createServiceRoleClient()
+    const { data, error } = await supabase.rpc(def.rpc)
+    if (error) throw new Error(`${def.rpc}: ${error.message}`)
+    const result = new Map<PublicDatasetName, BuiltDataset>()
+    for (const [name, value] of Object.entries(def.split(data)) as Array<[PublicDatasetName, { version: number }]>) {
+      const json = JSON.stringify(value)
+      result.set(name, { json, version: Number(value.version), hash: hashOf(json) })
+    }
+    return result
+  })().finally(() => {
+    sourceInFlight.delete(source)
+  })
+  sourceInFlight.set(source, promise)
+  return promise
+}
+
+async function buildDataset(name: PublicDatasetName): Promise<BuiltDataset> {
+  const built = (await buildSource(DATASET_SOURCES[name].source)).get(name)
+  if (!built) throw new Error(`Źródło ${DATASET_SOURCES[name].source} nie zwróciło zbioru ${name}`)
+  return built
+}
+
+// ---------------------------------------------------------------------------
+// Rozmiar
+// ---------------------------------------------------------------------------
+
+// Kawałek cache: JSON tekstu w JSON-ie dokłada znaki ucieczki, polskie litery to 2 bajty —
+// 600 tys. znaków zostawia duży zapas do limitu 2 MB na wpis.
+const CHUNK_CHARS = 600_000
+// Powyżej tego rozmiaru zbiór robi się ciężki dla przeglądarki (zwłaszcza na telefonie) — czas go podzielić.
+const WARN_CLIENT_CHARS = 1_500_000
+// Limit odpowiedzi funkcji Vercela to 4,5 MB — ostrzegamy wcześniej.
+const WARN_RESPONSE_CHARS = 3_500_000
+
+const warnedVersions = new Set<string>()
+
+function warnAboutSize(name: PublicDatasetName, version: number, length: number): void {
+  if (length < WARN_CLIENT_CHARS) return
+  const key = `${name}@${version}`
+  if (warnedVersions.has(key)) return
+  warnedVersions.add(key)
+  const mb = (length / 1_000_000).toFixed(2)
+  if (length >= WARN_RESPONSE_CHARS) {
+    console.warn(`[public-data] Zbiór ${name} ma ${mb} MB — blisko limitu odpowiedzi Vercela (4,5 MB). Podziel go na mniejsze zbiory.`)
+  } else {
+    console.warn(`[public-data] Zbiór ${name} ma ${mb} MB — ciężki dla przeglądarki. Rozważ podział albo pobieranie na żądanie.`)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Cache
+// ---------------------------------------------------------------------------
+
+class StaleChunkError extends Error {}
+
+export type PublicDatasetPayload = {
+  json: string
+  version: number
+}
+
+export async function getPublicDataset(name: PublicDatasetName): Promise<PublicDatasetPayload> {
+  const { tags } = DATASET_SOURCES[name]
+  const keyBase = await getPublicCacheKey('public-data', name, `f${PUBLIC_DATASETS[name].format}`)
+  const options = { revalidate: 3600, tags: ['public-data', `public-data:${name}`, ...tags] }
+
+  let builtHere: Promise<BuiltDataset> | null = null
+  const build = () => (builtHere ??= buildDataset(name))
+
+  const meta = await unstable_cache(
+    async () => {
+      const built = await build()
+      return {
+        version: built.version,
+        hash: built.hash,
+        length: built.json.length,
+        chunks: Math.max(1, Math.ceil(built.json.length / CHUNK_CHARS)),
+      }
+    },
+    [...keyBase, 'meta'],
+    options
+  )()
+
+  try {
+    const chunks = await Promise.all(
+      Array.from({ length: meta.chunks }, (_, index) =>
+        unstable_cache(
+          async () => {
+            const built = await build()
+            // Kawałka nie ma w cache, a przeliczenie dało inną treść niż opis — nie składamy mieszanki.
+            if (built.hash !== meta.hash) throw new StaleChunkError()
+            return built.json.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS)
+          },
+          [...keyBase, 'chunk', meta.hash, String(index)],
+          options
+        )()
+      )
+    )
+    warnAboutSize(name, meta.version, meta.length)
+    return { json: chunks.join(''), version: meta.version }
+  } catch (error) {
+    if (!(error instanceof StaleChunkError)) throw error
+    // Rzadki przypadek: zwracamy świeże przeliczenie bez zapisu (następna wersja danych naprawi cache).
+    const built = await build()
+    return { json: built.json, version: built.version }
+  }
+}
+
+// Zbiór jako obiekt — dla stron renderowanych na serwerze (np. pierwsza dekada na karcie Mecze).
+export async function getPublicDatasetValue<T>(name: PublicDatasetName): Promise<T> {
+  const { json } = await getPublicDataset(name)
+  return JSON.parse(json) as T
+}
+
+// ---------------------------------------------------------------------------
+// Rozgrzewanie po zapisie w adminie
+// ---------------------------------------------------------------------------
+
+let warming = false
+let warmAgain = false
+
+// Przelicza zbiory dla nowej wersji danych, żeby pierwszy odwiedzający nie czekał na funkcje SQL.
+// Kolejne wywołania w trakcie trwającego przeliczenia są łączone w jedno dodatkowe przejście.
+export async function warmPublicDatasets(): Promise<void> {
+  if (warming) {
+    warmAgain = true
+    return
+  }
+  warming = true
+  try {
+    do {
+      warmAgain = false
+      invalidatePublicCacheVersion()
+      await getPublicCacheVersion()
+      const results = await Promise.allSettled(WARM_DATASETS.map((name) => getPublicDataset(name)))
+      for (const [index, result] of results.entries()) {
+        if (result.status === 'rejected') {
+          console.warn(`[public-data] Rozgrzewanie ${WARM_DATASETS[index]} nie powiodło się: ${String(result.reason)}`)
+        }
+      }
+    } while (warmAgain)
+  } finally {
+    warming = false
+  }
+}

@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
-import { invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { publicDataChanged } from '@/lib/actions/publicData'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { requireAdminAccess } from '@/lib/auth/admin'
 import {
@@ -101,7 +101,7 @@ function revalidateMatchParticipantCaches(matchId: string): void {
   revalidatePath('/players')
   revalidatePath('/coaches')
   revalidatePath('/referees')
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 }
 
 /**
@@ -172,7 +172,7 @@ async function ensureRepresentedCountriesFromTeams(
     revalidateTag(`public-person:${personId}`, 'max')
   }
   revalidateTag('public-people', 'max')
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 }
 
 const EVENT_TYPE_LABEL_PL: Record<MatchEventType, string> = {
@@ -1836,7 +1836,7 @@ export async function saveMatchFull(formData: FormData): Promise<void> {
     revalidateTag(`public-person:${personId}`, 'max')
   }
 
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 
   redirectWithSaved(`/admin/matches/${id}`)
 }
@@ -1972,7 +1972,7 @@ export async function createMatch(formData: FormData): Promise<void> {
   revalidateTag('public-statistics', 'max')
   revalidateTag('public-stadiums', 'max')
   revalidateTag('public-people', 'max')
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 
   redirectWithAdded('/admin/matches', `Dodano mecz z datą ${input.matchDate}`)
 }
@@ -2064,7 +2064,7 @@ export async function updateMatch(formData: FormData): Promise<void> {
     revalidateTag(`public-person:${personId}`, 'max')
   }
 
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 
   redirectWithSaved(redirectPath)
 }
@@ -2129,7 +2129,7 @@ export async function deleteMatch(formData: FormData): Promise<void> {
   revalidateTag('public-statistics', 'max')
   revalidateTag('public-stadiums', 'max')
   revalidateTag('public-people', 'max')
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 
   const label = match?.match_date ?? id
   redirectWithAdded('/admin/matches', `Usunięto mecz: ${label}`)
@@ -2221,7 +2221,7 @@ export async function addPerson(
   revalidatePath('/players')
   revalidatePath('/coaches')
   revalidatePath('/referees')
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 
   return {
     id: personId,

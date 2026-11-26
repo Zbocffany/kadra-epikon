@@ -1,58 +1,45 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import PublicPlayersV2, { type PlayersDataStatus } from '@/components/people/PublicPlayersV2'
+import { useCallback, useMemo, useState } from 'react'
+import PublicPlayersV2, { type PlayersDataStatus, type PlayersModeData } from '@/components/people/PublicPlayersV2'
 import { KvPageHeader } from '@/components/kadra-v2/KadraV2Parts'
-import { loadPlayersData, peekPlayersData, playersPayloadUrl, type PlayersClientData } from '@/lib/players/playersDataClient'
-import type { PlayersPayloadMode } from '@/lib/players/publicPlayersPayload'
+import { usePublicDatasets } from '@/lib/public/data/client'
+import { decodeMatchCatalog } from '@/lib/public/matches/catalog'
+import { decodePlayers, type PlayersMode } from '@/lib/public/players/players'
 
-type DatasetState = { data: PlayersClientData | null; error: string | null }
+// Zbiory z rejestru (lib/public/data/registry.ts): katalog meczów + piłkarze danego trybu.
+// Polska jest pobierana od razu, Rywale dopiero po przełączeniu (albo najechaniu na przełącznik).
+const POLAND_DATASETS = ['match-catalog', 'players-poland'] as const
+const RIVALS_DATASETS = ['match-catalog', 'players-rivals'] as const
 
-// Dane Polski i Rywali są osobnymi paczkami: domyślnie pobieramy tylko Polskę,
-// Rywali dopiero, gdy użytkownik przełączy (albo najedzie na przełącznik).
-function useDataset(url: string, enabled: boolean): DatasetState {
-  const [state, setState] = useState<DatasetState>(() => ({ data: peekPlayersData(url), error: null }))
-
-  useEffect(() => {
-    if (!enabled || peekPlayersData(url)) return
-    let cancelled = false
-    loadPlayersData(url)
-      .then((data) => {
-        if (!cancelled) setState({ data, error: null })
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setState({ data: null, error: err instanceof Error ? err.message : 'Nieznany błąd' })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [url, enabled])
-
-  return { data: state.data ?? peekPlayersData(url), error: state.error }
-}
-
-function statusOf(state: DatasetState): PlayersDataStatus {
-  return state.data ? 'ready' : state.error ? 'error' : 'loading'
+function statusOf(data: unknown, error: string | null): PlayersDataStatus {
+  return data ? 'ready' : error ? 'error' : 'loading'
 }
 
 export default function PublicPlayersTable({ version, initialSearch }: { version: number; initialSearch?: string }) {
-  const initialMode: PlayersPayloadMode = new URLSearchParams(initialSearch ?? '').get('playerMode') === 'rivals' ? 'rivals' : 'poland'
+  const initialMode: PlayersMode = new URLSearchParams(initialSearch ?? '').get('playerMode') === 'rivals' ? 'rivals' : 'poland'
   const [rivalsRequested, setRivalsRequested] = useState(initialMode === 'rivals')
 
-  const poland = useDataset(playersPayloadUrl(version, 'poland'), true)
-  const rivals = useDataset(playersPayloadUrl(version, 'rivals'), rivalsRequested)
+  const poland = usePublicDatasets(POLAND_DATASETS, version)
+  const rivals = usePublicDatasets(RIVALS_DATASETS, version, rivalsRequested)
 
-  const requestMode = useCallback((mode: PlayersPayloadMode) => {
+  const requestMode = useCallback((mode: PlayersMode) => {
     if (mode === 'rivals') setRivalsRequested(true)
   }, [])
 
-  // Osoby z obu paczek w jednej liście: widok i tak bierze tylko wiersze z wybranej strony.
-  const players = useMemo(
-    () => [...(poland.data?.players ?? []), ...(rivals.data?.players ?? [])],
-    [poland.data, rivals.data]
-  )
+  const polandData = useMemo<PlayersModeData | null>(() => {
+    if (!poland.data) return null
+    const matches = decodeMatchCatalog(poland.data['match-catalog'])
+    return { matches, players: decodePlayers(poland.data['players-poland'], matches) }
+  }, [poland.data])
 
-  const initial = initialMode === 'rivals' ? rivals : poland
+  const rivalsData = useMemo<PlayersModeData | null>(() => {
+    if (!rivals.data) return null
+    const matches = decodeMatchCatalog(rivals.data['match-catalog'])
+    return { matches, players: decodePlayers(rivals.data['players-rivals'], matches) }
+  }, [rivals.data])
+
+  const initial = initialMode === 'rivals' ? { data: rivalsData, error: rivals.error } : { data: polandData, error: poland.error }
   if (!initial.data) {
     return (
       <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
@@ -68,9 +55,11 @@ export default function PublicPlayersTable({ version, initialSearch }: { version
 
   return (
     <PublicPlayersV2
-      players={players}
-      polandCoachByMatch={poland.data?.polandCoachByMatch ?? {}}
-      dataStatus={{ poland: statusOf(poland), rivals: rivalsRequested ? statusOf(rivals) : 'loading' }}
+      data={{ poland: polandData, rivals: rivalsData }}
+      dataStatus={{
+        poland: statusOf(polandData, poland.error),
+        rivals: rivalsRequested ? statusOf(rivalsData, rivals.error) : 'loading',
+      }}
       onModeNeeded={requestMode}
       initialSearch={initialSearch ?? ''}
       basePath="/people"

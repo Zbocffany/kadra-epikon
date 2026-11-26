@@ -18,12 +18,12 @@ import {
   formatInitialsAndSurname,
   getCompetitionDisplay,
   getCompetitionLevelTooltip,
-  getPolandMatchOutcome,
-  getPolandResultStats,
-  getScheduledCountdownLabel,
-  type PolandGlobalStats,
-} from '@/components/matches/MatchesListView'
-import type { AdminMatch, MatchYearStatsData } from '@/lib/db/matches'
+  scheduledCountdownLabel,
+  shouldShowMatchLevel,
+} from '@/lib/matches/display'
+import type { PublicMatch } from '@/lib/public/matches/catalog'
+import { polandOutcome, polandResultStats, type PolandResultStats } from '@/lib/public/matches/stats'
+import type { PublicMatchYearStats } from '@/lib/public/matches/yearStats'
 
 type ActiveTab = 'matches' | 'coaches' | 'appearances' | 'goals'
 
@@ -38,15 +38,16 @@ type LeftFilter = {
 type PublicMatchesListViewProps = {
   title?: string
   subtitle?: string
-  matches: AdminMatch[]
+  // null = mecze wybranego okresu jeszcze się wczytują.
+  matches: PublicMatch[] | null
   fetchError: string | null
   detailBasePath: string
   maxWidthClass?: string
   displayMode?: 'all' | 'upcoming' | 'history'
   leftFilters?: LeftFilter[]
-  buildMatchHref?: (match: AdminMatch) => string
-  yearStats?: MatchYearStatsData
-  globalPolandStatsOverride?: PolandGlobalStats
+  buildMatchHref?: (match: PublicMatch) => string
+  yearStats?: PublicMatchYearStats
+  globalPolandStatsOverride?: PolandResultStats
 }
 
 const TABS: KvTab<ActiveTab>[] = [
@@ -76,7 +77,7 @@ function WdlValue({ wins, draws, losses, className = '' }: { wins: number; draws
   )
 }
 
-function GlobalStatsBox({ stats }: { stats: PolandGlobalStats }) {
+function GlobalStatsBox({ stats }: { stats: PolandResultStats }) {
   const items = [
     { value: String(stats.totalMatches), label: 'Mecze', title: 'Liczba meczów' },
     { value: `${stats.wins}-${stats.draws}-${stats.losses}`, label: 'Z-R-P', title: 'Zwycięstwa-Remisy-Porażki' },
@@ -86,13 +87,13 @@ function GlobalStatsBox({ stats }: { stats: PolandGlobalStats }) {
   return <KvStatsBox icon={<BallIcon className="h-9 w-9 shrink-0" />} items={items} />
 }
 
-function ScoreWithFlags({ match }: { match: AdminMatch }) {
-  const label = match.final_score ?? getScheduledCountdownLabel(match)
+function ScoreWithFlags({ match }: { match: PublicMatch }) {
+  const label = match.finalScore ?? (match.status === 'SCHEDULED' ? scheduledCountdownLabel(match.date) : null)
   if (!label) return null
 
-  const isWalkover = match.result_type === 'WALKOVER'
-  const outcome = match.final_score ? getPolandMatchOutcome(match) : null
-  const borderColor = !match.final_score
+  const isWalkover = match.resultType === 'WALKOVER'
+  const outcome = match.finalScore ? polandOutcome(match) : null
+  const borderColor = !match.finalScore
     ? 'var(--kv-upcoming)'
     : outcome === 'WIN'
       ? 'var(--kv-win)'
@@ -102,7 +103,7 @@ function ScoreWithFlags({ match }: { match: AdminMatch }) {
 
   let homeShootoutWin = false
   let awayShootoutWin = false
-  const shootout = match.shootout_score
+  const shootout = match.shootoutScore
   if (shootout) {
     const m = shootout.match(/(\d+):(\d+)/)
     if (m) {
@@ -126,14 +127,14 @@ function ScoreWithFlags({ match }: { match: AdminMatch }) {
 
   return (
     <span className="inline-flex items-center gap-4">
-      <CountryFlag fifaCode={match.home_team_fifa_code} countryName={match.home_team_name} glossy className={flagClass} />
+      <CountryFlag fifaCode={match.homeFifa} countryName={match.homeTeamName} glossy className={flagClass} />
       <span className="group/score relative">
         {homeShootoutWin && <span className={`${markerClass} -left-3 text-[17px] text-amber-400`}>★</span>}
         {awayShootoutWin && <span className={`${markerClass} -right-3 text-[17px] text-amber-400`}>★</span>}
         {homeWalkoverWin && <span className={`${markerClass} -left-3 text-[13px] font-black text-sky-400`}>W</span>}
         {awayWalkoverWin && <span className={`${markerClass} -right-3 text-[13px] font-black text-sky-400`}>W</span>}
         <span
-          className={`inline-flex min-w-[3.25rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-2 py-0.5 text-[14px] font-bold tabular-nums ${match.final_score ? 'text-[var(--kv-text)]' : 'text-[var(--kv-upcoming)]'}`}
+          className={`inline-flex min-w-[3.25rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-2 py-0.5 text-[14px] font-bold tabular-nums ${match.finalScore ? 'text-[var(--kv-text)]' : 'text-[var(--kv-upcoming)]'}`}
           style={{ borderColor }}
         >
           {label}
@@ -144,44 +145,40 @@ function ScoreWithFlags({ match }: { match: AdminMatch }) {
           </span>
         )}
       </span>
-      <CountryFlag fifaCode={match.away_team_fifa_code} countryName={match.away_team_name} glossy className={flagClass} />
+      <CountryFlag fifaCode={match.awayFifa} countryName={match.awayTeamName} glossy className={flagClass} />
     </span>
   )
 }
 
-function MatchRow({ match, href }: { match: AdminMatch; href: string }) {
-  const competition = getCompetitionDisplay(match.competition_name)
-  const showLevel = Boolean(
-    match.match_level_name
-    && match.competition_name !== 'Towarzyski'
-    && match.competition_name !== 'Nieoficjalny'
-  )
+function MatchRow({ match, href }: { match: PublicMatch; href: string }) {
+  const competition = getCompetitionDisplay(match.competitionName)
+  const showLevel = shouldShowMatchLevel(match.competitionName, match.levelName)
 
   return (
     <SmartPrefetchLink
       href={href}
-      aria-label={`Otwórz mecz ${match.home_team_name} - ${match.away_team_name}`}
-      className={`kv-row grid grid-cols-[6.5rem_minmax(0,1fr)_11rem_minmax(0,12rem)] items-center gap-3 py-2.5 pl-6 pr-4 text-[14px] max-md:grid-cols-[6rem_minmax(0,1fr)] max-md:gap-y-2 ${match.result_type === 'WALKOVER' ? 'opacity-70' : ''}`}
+      aria-label={`Otwórz mecz ${match.homeTeamName} - ${match.awayTeamName}`}
+      className={`kv-row grid grid-cols-[6.5rem_minmax(0,1fr)_11rem_minmax(0,12rem)] items-center gap-3 py-2.5 pl-6 pr-4 text-[14px] max-md:grid-cols-[6rem_minmax(0,1fr)] max-md:gap-y-2 ${match.resultType === 'WALKOVER' ? 'opacity-70' : ''}`}
     >
       <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">
-        {formatDate(match.match_date)}
+        {formatDate(match.date)}
       </span>
       <span className="truncate font-semibold">
-        {match.home_team_name} – {match.away_team_name}
+        {match.homeTeamName} – {match.awayTeamName}
       </span>
       <span className="flex justify-center max-md:justify-start">
         <ScoreWithFlags match={match} />
       </span>
       <span className="flex justify-end max-md:justify-start">
         <span
-          title={getCompetitionLevelTooltip(match.competition_name, match.match_level_name)}
+          title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}
           className="inline-flex max-w-full items-center gap-1.5 truncate text-[12px] font-semibold text-[var(--kv-text-muted)]"
         >
           <span className="truncate">{competition.label}</span>
           {showLevel ? (
             <>
               <span className="text-[var(--kv-text-subtle)]">/</span>
-              <span className="truncate">{match.match_level_name}</span>
+              <span className="truncate">{match.levelName}</span>
             </>
           ) : null}
         </span>
@@ -239,22 +236,23 @@ export default function PublicMatchesListView({
 }: PublicMatchesListViewProps) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('matches')
 
-  const upcomingMatches = [...matches]
-    .filter((match) => match.match_status === 'SCHEDULED')
-    .sort((a, b) => a.match_date.localeCompare(b.match_date))
-  const completedAndOtherMatches = matches.filter((match) => match.match_status !== 'SCHEDULED')
-  const matchesByYear = completedAndOtherMatches.reduce<Record<string, AdminMatch[]>>((acc, match) => {
-    const year = match.match_date.slice(0, 4)
+  const loadedMatches = matches ?? []
+  const upcomingMatches = loadedMatches
+    .filter((match) => match.status === 'SCHEDULED')
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const completedAndOtherMatches = loadedMatches.filter((match) => match.status !== 'SCHEDULED')
+  const matchesByYear = completedAndOtherMatches.reduce<Record<string, PublicMatch[]>>((acc, match) => {
+    const year = match.date.slice(0, 4)
     if (!acc[year]) acc[year] = []
     acc[year].push(match)
     return acc
   }, {})
   const years = Object.keys(matchesByYear).sort((a, b) => Number(b) - Number(a))
-  const globalPolandStats = globalPolandStatsOverride ?? getPolandResultStats(completedAndOtherMatches)
+  const globalPolandStats = globalPolandStatsOverride ?? polandResultStats(completedAndOtherMatches)
   const showUpcomingSection = displayMode !== 'history'
   const showHistorySection = displayMode !== 'upcoming'
   const visibleTabs = yearStats ? TABS : TABS.filter((tab) => tab.key === 'matches')
-  const hrefFor = (match: AdminMatch) => (buildMatchHref ? buildMatchHref(match) : `${detailBasePath}/${match.id}`)
+  const hrefFor = (match: PublicMatch) => (buildMatchHref ? buildMatchHref(match) : `${detailBasePath}/${match.id}`)
 
   return (
     <main className="kadra-v2 font-barlow -mb-24 min-h-screen px-4 pb-32 pt-8 sm:px-8">
@@ -301,23 +299,27 @@ export default function PublicMatchesListView({
                 </details>
               ) : null}
 
-              {!fetchError && matches.length === 0 && displayMode !== 'upcoming' ? (
+              {!fetchError && matches === null ? (
+                <div className="px-6 py-16 text-center text-[var(--kv-text-muted)]">Wczytywanie meczów…</div>
+              ) : null}
+
+              {!fetchError && matches !== null && matches.length === 0 && displayMode !== 'upcoming' ? (
                 <div className="px-6 py-16 text-center text-[var(--kv-text-muted)]">Brak meczów w bazie danych.</div>
               ) : null}
 
-              {matches.length > 0 && showHistorySection ? (
+              {loadedMatches.length > 0 && showHistorySection ? (
                 <>
                   {years.length === 0 ? (
                     <div className="px-4 py-5 text-sm text-[var(--kv-text-muted)]">Brak meczów poza zaplanowanymi na tej stronie.</div>
                   ) : null}
                   {years.map((year) => {
-                    const stats = getPolandResultStats(matchesByYear[year])
+                    const stats = polandResultStats(matchesByYear[year])
                     const panelItems = activeTab === 'coaches'
-                      ? yearStats?.coaches[year]?.map((c) => ({ id: c.personId, name: c.name, value: c.matchCount }))
+                      ? yearStats?.coaches[year]
                       : activeTab === 'appearances'
-                        ? yearStats?.topAppearances[year]?.map((p) => ({ id: p.personId, name: p.name, value: p.matchCount }))
+                        ? yearStats?.appearances[year]
                         : activeTab === 'goals'
-                          ? yearStats?.topScorers[year]?.map((p) => ({ id: p.personId, name: p.name, value: p.goalCount }))
+                          ? yearStats?.scorers[year]
                           : undefined
 
                     return (
@@ -342,7 +344,7 @@ export default function PublicMatchesListView({
                             </span>
                           ) : (
                             <span className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1.5 pr-12">
-                              {panelItems?.map((item) => <PanelChip key={`${year}-${activeTab}-${item.id}`} name={item.name} value={item.value} />)}
+                              {panelItems?.map((item) => <PanelChip key={`${year}-${activeTab}-${item.personId}`} name={item.name} value={item.value} />)}
                             </span>
                           )}
 

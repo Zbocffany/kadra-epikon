@@ -2,6 +2,7 @@ import { unstable_cache, unstable_noStore as noStore } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
+import { isPublicMatch, onlyPublicMatches } from '@/lib/matches/visibility'
 import { formatClubWithLocation } from '@/lib/utils/clubLabel'
 import { compareEventsChronologically, formatEventMinute } from '@/lib/matches/eventMinute'
 
@@ -592,7 +593,7 @@ export async function getCachedPublicMatches(options?: AdminMatchFilterOptions):
   const key = options ? JSON.stringify(options) : 'all'
   const cacheKey = await getPublicCacheKey('public-matches', key)
   return unstable_cache(
-    () => getAdminMatches(options),
+    async () => onlyPublicMatches(await getAdminMatches(options)),
     cacheKey,
     { revalidate: 1800 }
   )()
@@ -632,15 +633,6 @@ export async function getAdminMatchesList(): Promise<{ matches: AdminMatch[]; ye
       topScorers: mapEntries(groupByYear(payload.topScorers, 3), (r) => ({ personId: r.personId, name: r.name, goalCount: r.count })),
     },
   }
-}
-
-export async function getPublicMatchesList(): Promise<{ matches: AdminMatch[]; yearStats: MatchYearStatsData }> {
-  const cacheKey = await getPublicCacheKey('public-matches', 'list')
-  return unstable_cache(
-    () => getAdminMatchesList(),
-    cacheKey,
-    { revalidate: 3600, tags: ['public-matches'] }
-  )()
 }
 
 export async function getAdminMatchesForPlayer(personId: string): Promise<AdminPlayerMatch[]> {
@@ -714,7 +706,7 @@ export async function getAdminMatchesForPlayer(personId: string): Promise<AdminP
 export async function getPublicMatchesForPlayer(personId: string): Promise<AdminPlayerMatch[]> {
   const cacheKey = await getPublicCacheKey('public-player-matches', personId)
   return unstable_cache(
-    async () => getAdminMatchesForPlayer(personId),
+    async () => onlyPublicMatches(await getAdminMatchesForPlayer(personId)),
     cacheKey,
     {
       revalidate: 3600,
@@ -804,7 +796,7 @@ export async function getAdminMatchesForCoach(personId: string): Promise<AdminCo
 export async function getPublicMatchesForCoach(personId: string): Promise<AdminCoachMatch[]> {
   const cacheKey = await getPublicCacheKey('public-coach-matches', personId)
   return unstable_cache(
-    async () => getAdminMatchesForCoach(personId),
+    async () => onlyPublicMatches(await getAdminMatchesForCoach(personId)),
     cacheKey,
     {
       revalidate: 3600,
@@ -864,7 +856,7 @@ export async function getAdminMatchesForReferee(personId: string): Promise<Admin
 export async function getPublicMatchesForReferee(personId: string): Promise<AdminRefereeMatch[]> {
   const cacheKey = await getPublicCacheKey('public-referee-matches', personId)
   return unstable_cache(
-    async () => getAdminMatchesForReferee(personId),
+    async () => onlyPublicMatches(await getAdminMatchesForReferee(personId)),
     cacheKey,
     {
       revalidate: 3600,
@@ -1693,7 +1685,10 @@ export async function getAdminMatchDetails(id: string): Promise<AdminMatchDetail
 export async function getPublicMatchDetails(id: string): Promise<AdminMatchDetails | null> {
   const cacheKey = await getPublicCacheKey('public-match-details', id)
   return unstable_cache(
-    async () => getAdminMatchDetails(id),
+    async () => {
+      const details = await getAdminMatchDetails(id)
+      return details && isPublicMatch(details.editorial_status, details.match_status) ? details : null
+    },
     cacheKey,
     {
       revalidate: 86400,

@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
-import { invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { publicDataChanged } from '@/lib/actions/publicData'
 import type { InlineCreateState } from '@/lib/types/admin'
 import { requireAdminAccess } from '@/lib/auth/admin'
 import {
@@ -28,7 +28,7 @@ function revalidateCountryCaches(countryId: string | null = null): void {
     revalidatePath(`/admin/countries/${countryId}`)
     revalidatePath(`/countries/${countryId}`)
   }
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 }
 
 function normalizeFifaCode(raw: FormDataEntryValue | null): string | null {

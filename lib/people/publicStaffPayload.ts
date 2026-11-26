@@ -2,17 +2,54 @@
 // używanego przez publiczne listy trenerów i sędziów. Bez zależności serwerowych.
 
 import type { AdminPersonListItem, CoachPolandFilterMatch, RefereeFilterMatch } from '@/lib/db/people'
+import { mapCompetitionNameToFilterKey, mapLevelNameToStageKey } from '@/lib/public/matches/competition'
 import {
   decodePersonBase,
   displayName,
-  mapCompetitionNameToFilterKey,
-  mapLevelNameToStageKey,
-  teamGoals,
-  type DecodedPersonBase,
-  type PlayersPayloadCountry,
-  type PlayersPayloadMatch,
-  type PlayersPayloadPerson,
-} from '@/lib/players/publicPlayersPayload'
+  POLISH_COLLATOR,
+  type PublicCountryTuple as PlayersPayloadCountry,
+  type PublicPersonBase as DecodedPersonBase,
+  type PublicPersonTuple as PlayersPayloadPerson,
+} from '@/lib/public/people'
+
+// Mecz w paczce 059 (pełny opis w każdej paczce). Karty Trenerzy / Sędziowie przejdą
+// na wspólny katalog meczów (lib/public/matches/catalog.ts) przy przebudowie na Kadra V2.
+export type PlayersPayloadMatch = {
+  id: string
+  match_date: string
+  match_time: string | null
+  match_status: string | null
+  result_type: string | null
+  walkover_winner_team_id: string | null
+  editorial_status: string
+  competition_name: string
+  match_level_name: string | null
+  home_team_id: string
+  away_team_id: string
+  home_country_id: string | null
+  away_country_id: string | null
+  home_team_name: string
+  away_team_name: string
+  home_team_fifa_code: string | null
+  away_team_fifa_code: string | null
+  poland_team_id: string
+  home_goals: number
+  away_goals: number
+  home_shootout_goals: number
+  away_shootout_goals: number
+  venue_city_id: string | null
+  venue_city_name: string | null
+  venue_country_id: string | null
+  venue_country_name: string | null
+  venue_stadium_id: string | null
+  venue_stadium_name: string | null
+}
+
+function teamGoals(match: PlayersPayloadMatch, teamId: string): { goals: number; shootoutGoals: number } {
+  if (teamId === match.home_team_id) return { goals: match.home_goals, shootoutGoals: match.home_shootout_goals }
+  if (teamId === match.away_team_id) return { goals: match.away_goals, shootoutGoals: match.away_shootout_goals }
+  return { goals: 0, shootoutGoals: 0 }
+}
 
 export type StaffPayload = {
   polandCountryId: string | null
@@ -201,7 +238,7 @@ export function decodeCoachesPayload(payload: StaffPayload): PublicCoachListItem
         coach_against_poland_points_per_match: rivals.ppm,
       }
     })
-    .sort((a, b) => displayName(a).localeCompare(displayName(b), 'pl'))
+    .sort((a, b) => POLISH_COLLATOR.compare(displayName(a), displayName(b)))
 }
 
 export function decodeRefereesPayload(payload: StaffPayload): PublicRefereeListItem[] {
@@ -213,5 +250,5 @@ export function decodeRefereesPayload(payload: StaffPayload): PublicRefereeListI
       ...decodePersonBase(row, payload.countries),
       referee_filter_matches: refereeRows[index],
     }))
-    .sort((a, b) => displayName(a).localeCompare(displayName(b), 'pl'))
+    .sort((a, b) => POLISH_COLLATOR.compare(displayName(a), displayName(b)))
 }

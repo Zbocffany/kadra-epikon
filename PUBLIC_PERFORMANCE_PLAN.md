@@ -230,3 +230,27 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
    - Upewnienie się, że cache/tag invalidation działa dla osób/piłkarzy.
    - Aktualizacja planu i repozytorium.
 
+## [2026-11-26] Wspólna warstwa danych publicznych (przed przebudową kolejnych kart)
+
+- Zakres: punkty A–D z przeglądu wydajności kart Mecze i Piłkarze + reguła widoczności + granica Admin/Public.
+- Co zrobiono:
+  - A. Rejestr zbiorów danych (`lib/public/data/*`, API `/api/public/data/[name]`): jeden mechanizm pobierania, CDN,
+    pamięci karty i prefetchu dla wszystkich kart. Prefetch tylko „na zamiar” z menu (usunięte pobieranie danych
+    piłkarzy w wolnej chwili na każdej stronie).
+  - B. Wspólny katalog meczów (`get_public_match_catalog`, widok `v_public_matches`, migracja 063). Piłkarze
+    (`get_public_players_data`) wskazują mecze numerem z katalogu zamiast kopiować opis. Karta Mecze: pierwsza dekada
+    renderowana na serwerze, reszta z katalogu (HTML nie rośnie z liczbą meczów).
+  - C. Wspólny silnik filtrów meczów (`lib/public/filters/matchFilters.ts`) i panel `MatchFiltersPanel`,
+    wyciągnięte z `PublicPlayersV2`; filtry liczone raz na mecz.
+  - D. `publicDataChanged()` w akcjach admina: przeliczanie zbiorów w tle po zapisie; zbiory w cache w kawałkach
+    (koniec limitu 2 MB na wpis); ostrzeżenia o rozmiarze w logu.
+  - Widoczność: mecze inne niż COMPLETE/VERIFIED (poza zaplanowanymi) ukryte publicznie (063–064 + `lib/matches/visibility.ts`).
+  - Granica Admin/Public: reguła `no-restricted-imports` w `eslint.config.mjs`.
+- Efekt (pomiary z bazy produkcyjnej, 430 meczów):
+  - opis meczów: 437 KB w każdej paczce piłkarzy (i drugi raz w paczce rywali) → wspólny katalog 106 KB pobierany raz;
+  - funkcja SQL piłkarzy: ~2 s (pierwsza wersja zapytania 61 s przez złe szacunki planera — przebudowana na
+    MATERIALIZED + złączenia po indeksach);
+  - katalog ~0,9 s, statystyki roczne ~1 s.
+- Co dalej: Trenerzy i Sędziowie na rejestrze i katalogu (zastąpienie `get_public_staff_payload`), potem Kluby,
+  Miasta, Stadiony, Kraje (listy = zbiory, karty szczegółowe = cache per obiekt), Statystyki (mapa jako stały plik).
+

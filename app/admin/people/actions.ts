@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
-import { invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { publicDataChanged } from '@/lib/actions/publicData'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { requireAdminAccess } from '@/lib/auth/admin'
 import { getTrimmedNullable, getTrimmedString, redirectWithAdded, redirectWithError, redirectWithSaved } from '@/lib/actions/admin'
@@ -19,7 +19,7 @@ function revalidatePeopleCaches(personId: string | null = null): void {
     revalidatePath(`/admin/people/${personId}`)
     revalidatePath(`/people/${personId}`)
   }
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 }
 
 export async function checkDuplicatePeople(

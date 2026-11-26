@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
-import { invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { publicDataChanged } from '@/lib/actions/publicData'
 import type { InlineCreateState } from '@/lib/types/admin'
 import { requireAdminAccess } from '@/lib/auth/admin'
 import {
@@ -25,7 +25,7 @@ function revalidateCityCaches(cityId: string): void {
   revalidatePath('/cities')
   revalidatePath('/stadiums')
   revalidatePath(`/cities/${cityId}`)
-  invalidatePublicCacheVersion()
+  publicDataChanged()
 }
 
 async function isPolandCountryId(countryId: string): Promise<boolean> {

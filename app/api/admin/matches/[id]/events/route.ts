@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { getOptionalAdminAccess } from '@/lib/auth/admin'
 import { getAdminMatchDetails, getAdminMatchParticipants, getAdminMatchEvents } from '@/lib/db/matches'
-import { invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { publicDataChanged } from '@/lib/actions/publicData'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { UUID, validateEvents } from './events'
 
@@ -61,7 +61,7 @@ export async function POST(request: Request, context: Context) {
       for (const path of ['/', '/admin/matches', `/admin/matches/${id}`, '/matches', `/matches/${id}`, '/countries', '/statistics', '/stadiums', '/players', '/coaches', '/referees']) revalidatePath(path)
       for (const tag of ['public-matches', `public-match:${id}`, 'public-countries', 'public-statistics', 'public-stadiums', 'public-people']) revalidateTag(tag, 'max')
       for (const p of data.players) revalidateTag(`public-person:${p.person_id}`, 'max')
-      invalidatePublicCacheVersion()
+      publicDataChanged()
     } catch {
       return json({ saved: true, count: inserted?.length ?? events.length, warning: 'Events saved; cache refresh failed. Read GET before retrying.' }, 201)
     }

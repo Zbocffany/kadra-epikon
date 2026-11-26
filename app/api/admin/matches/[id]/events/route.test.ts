@@ -8,7 +8,7 @@ vi.mock('@/lib/auth/admin', () => ({ getOptionalAdminAccess: m.auth }))
 vi.mock('@/lib/db/matches', () => ({ getAdminMatchDetails: m.details, getAdminMatchParticipants: m.participants, getAdminMatchEvents: m.events }))
 vi.mock('@/lib/supabase/server', () => ({ createServiceRoleClient: () => ({ from: m.from }) }))
 vi.mock('next/cache', () => ({ revalidatePath: m.path, revalidateTag: m.tag }))
-vi.mock('@/lib/db/publicCache', () => ({ invalidatePublicCacheVersion: m.invalidate }))
+vi.mock('@/lib/actions/publicData', () => ({ publicDataChanged: m.invalidate }))
 import { GET, POST } from './route'
 
 const id = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'

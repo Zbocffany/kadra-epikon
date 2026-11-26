@@ -7,6 +7,7 @@ import GlossyDisclosureCircle from '@/components/admin/GlossyDisclosureCircle'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import type { AdminMatch, EditorialStatus, MatchYearStatsData } from '@/lib/db/matches'
+import { formatDate, formatInitialsAndSurname, getCompetitionDisplay, getCompetitionLevelTooltip } from '@/lib/matches/display'
 
 function EditorialStatusBadge({ status }: { status: EditorialStatus }) {
   const styles: Record<string, string> = {
@@ -21,41 +22,6 @@ function EditorialStatusBadge({ status }: { status: EditorialStatus }) {
       {status}
     </span>
   )
-}
-
-export function formatDate(dateStr: string) {
-  const [year, month, day] = dateStr.split('-')
-  return `${day}.${month}.${year}`
-}
-
-export function getCompetitionDisplay(name: string): { label: string; fullName: string; isCompact: boolean } {
-  const normalized = name.trim()
-
-  if (normalized === 'Mistrzostwa Świata') {
-    return { label: 'MŚ', fullName: normalized, isCompact: false }
-  }
-  if (normalized === 'Mistrzostwa Europy') {
-    return { label: 'ME', fullName: normalized, isCompact: false }
-  }
-  if (normalized === 'Liga Narodów') {
-    return { label: 'LN', fullName: normalized, isCompact: false }
-  }
-  if (normalized === 'Nieoficjalny') {
-    return { label: 'NO', fullName: normalized, isCompact: false }
-  }
-  if (normalized === 'Towarzyski') {
-    return { label: normalized, fullName: normalized, isCompact: false }
-  }
-
-  return { label: normalized, fullName: normalized, isCompact: false }
-}
-
-export function getCompetitionLevelTooltip(competitionName: string, matchLevelName: string | null): string {
-  if (!matchLevelName || competitionName === 'Towarzyski' || competitionName === 'Nieoficjalny') {
-    return competitionName
-  }
-
-  return `${competitionName} - ${matchLevelName}`
 }
 
 export function getScheduledCountdownLabel(match: AdminMatch): string | null {
@@ -108,15 +74,6 @@ function getScoreBadgeClass(match: AdminMatch): string {
   if (outcome === 'DRAW') return 'border-neutral-500'
 
   return 'border-neutral-400'
-}
-
-export function formatInitialsAndSurname(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean)
-  if (parts.length <= 1) return parts[0] ?? fullName
-
-  const surname = parts[parts.length - 1]
-  const initials = parts.slice(0, -1).map((part) => `${part[0]?.toUpperCase() ?? ''}.`).join('')
-  return `${initials} ${surname}`.trim()
 }
 
 function GlossySelectorBadge({
