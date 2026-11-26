@@ -2,6 +2,7 @@ import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
+import { PUBLIC_MATCH_POSTGREST_FILTER, PUBLIC_VISIBILITY_CACHE_PART } from '@/lib/matches/visibility'
 import {
   loadCityCountryPeriodsMap,
   loadCountryInfoMap,
@@ -164,19 +165,25 @@ async function getAdminCityProfile(id: string): Promise<PublicCityProfile | null
   // Role z tbl_Match_Participants (analogicznie do getRolesByPersonId).
   const rolesByPersonId = new Map<string, Set<PublicCityPersonRole>>()
   if (peopleIds.length) {
+    // Mecze widoczne publicznie (widok v_public_matches, migracja 063) — udziały w pozostałych pomijamy.
+    const publicMatchRows = await fetchAllRows<{ id: string }>((from, to) =>
+      supabase.from('v_public_matches').select('id').order('id', { ascending: true }).range(from, to)
+    )
+    const publicMatchIds = new Set(publicMatchRows.map((row) => row.id))
     const CHUNK = 100
     for (let i = 0; i < peopleIds.length; i += CHUNK) {
       const chunkIds = peopleIds.slice(i, i + CHUNK)
       // Wewnątrz chunka też paginujemy — 100 osób × ~30 udziałów/os = ~3000 wierszy, > 1000.
-      const roleRows = await fetchAllRows<{ person_id: string; role: string }>((from, to) =>
+      const roleRows = await fetchAllRows<{ person_id: string; role: string; match_id: string }>((from, to) =>
         supabase
           .from('tbl_Match_Participants')
-          .select('person_id, role')
+          .select('person_id, role, match_id')
           .in('person_id', chunkIds)
           .order('id', { ascending: true })
           .range(from, to)
       )
       for (const r of roleRows) {
+        if (!publicMatchIds.has(r.match_id)) continue
         if (r.role !== 'PLAYER' && r.role !== 'COACH' && r.role !== 'REFEREE') continue
         const set = rolesByPersonId.get(r.person_id) ?? new Set<PublicCityPersonRole>()
         set.add(r.role as PublicCityPersonRole)
@@ -254,6 +261,7 @@ async function getAdminCityProfile(id: string): Promise<PublicCityProfile | null
     .from('tbl_Matches')
     .select('id, match_date, home_team_id, away_team_id, match_city_id, match_stadium_id')
     .eq('match_city_id', id)
+    .or(PUBLIC_MATCH_POSTGREST_FILTER)
   if (matchesCityErr) throw new Error(`tbl_Matches (city): ${matchesCityErr.message}`)
   for (const m of (matchesByCity ?? []) as MatchRow[]) matchRowMap.set(m.id, m)
 
@@ -263,6 +271,7 @@ async function getAdminCityProfile(id: string): Promise<PublicCityProfile | null
       .from('tbl_Matches')
       .select('id, match_date, home_team_id, away_team_id, match_city_id, match_stadium_id')
       .in('match_stadium_id', stadiumIds)
+      .or(PUBLIC_MATCH_POSTGREST_FILTER)
     if (matchesStadiumErr) throw new Error(`tbl_Matches (stadium): ${matchesStadiumErr.message}`)
     for (const m of (matchesByStadium ?? []) as MatchRow[]) matchRowMap.set(m.id, m)
   }
@@ -356,7 +365,7 @@ async function getAdminCityProfile(id: string): Promise<PublicCityProfile | null
 }
 
 export async function getPublicCityProfile(id: string): Promise<PublicCityProfile | null> {
-  const cacheKey = await getPublicCacheKey('public-city-profile', id)
+  const cacheKey = await getPublicCacheKey('public-city-profile', id, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(async () => getAdminCityProfile(id), cacheKey, {
     revalidate: 3600,
     tags: ['public-cities', `public-city:${id}`],
@@ -413,6 +422,7 @@ async function getAdminPublicCityList(): Promise<PublicCityListItem[]> {
       .from('tbl_Matches')
       .select('match_city_id')
       .in('match_city_id', chunk)
+      .or(PUBLIC_MATCH_POSTGREST_FILTER)
     for (const r of (m1 ?? []) as Array<{ match_city_id: string }>) {
       matchCount.set(r.match_city_id, (matchCount.get(r.match_city_id) ?? 0) + 1)
     }
@@ -434,6 +444,7 @@ async function getAdminPublicCityList(): Promise<PublicCityListItem[]> {
       .from('tbl_Matches')
       .select('match_stadium_id, match_city_id')
       .in('match_stadium_id', chunk)
+      .or(PUBLIC_MATCH_POSTGREST_FILTER)
     for (const r of (m2 ?? []) as Array<{ match_stadium_id: string; match_city_id: string | null }>) {
       // Nie podwajaj jeśli match już ma match_city_id w tym samym mieście.
       if (r.match_city_id) continue
@@ -466,7 +477,7 @@ async function getAdminPublicCityList(): Promise<PublicCityListItem[]> {
 }
 
 export async function getPublicCityList(): Promise<PublicCityListItem[]> {
-  const cacheKey = await getPublicCacheKey('public-cities-list')
+  const cacheKey = await getPublicCacheKey('public-cities-list', PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(async () => getAdminPublicCityList(), cacheKey, {
     revalidate: 3600,
     tags: ['public-cities'],

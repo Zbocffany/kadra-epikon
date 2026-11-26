@@ -2,6 +2,7 @@
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows, getPageRange, type PaginatedDbResult } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
+import { isInMatchScope, PUBLIC_VISIBILITY_CACHE_PART, type MatchScope } from '@/lib/matches/visibility'
 import {
   loadCityCountryPeriodsMap,
   loadCountryInfoMap,
@@ -52,7 +53,8 @@ const EMPTY_CLUB_STATS: ClubStatsBreakdown = {
 
 async function getNonWalkoverMatchIdSet(
   supabase: ReturnType<typeof createServiceRoleClient>,
-  matchIds: string[]
+  matchIds: string[],
+  scope: MatchScope = {}
 ): Promise<Set<string>> {
   if (!matchIds.length) return new Set()
 
@@ -62,13 +64,13 @@ async function getNonWalkoverMatchIdSet(
   for (let i = 0; i < matchIds.length; i += CHUNK_SIZE) {
     const { data, error } = await supabase
       .from('tbl_Matches')
-      .select('id, result_type')
+      .select('id, result_type, editorial_status, match_status')
       .in('id', matchIds.slice(i, i + CHUNK_SIZE))
 
     if (error) throw new Error(`tbl_Matches (walkover filter): ${error.message}`)
 
-    for (const row of (data ?? []) as Array<{ id: string; result_type: string | null }>) {
-      if (row.result_type !== 'WALKOVER') {
+    for (const row of (data ?? []) as Array<{ id: string; result_type: string | null; editorial_status: string | null; match_status: string | null }>) {
+      if (row.result_type !== 'WALKOVER' && isInMatchScope(scope, row.editorial_status, row.match_status)) {
         allowedMatchIds.add(row.id)
       }
     }
@@ -79,7 +81,8 @@ async function getNonWalkoverMatchIdSet(
 
 async function getClubStats(
   supabase: ReturnType<typeof createServiceRoleClient>,
-  clubIds: string[]
+  clubIds: string[],
+  scope: MatchScope = {}
 ): Promise<Map<string, ClubStatsBreakdown>> {
   if (!clubIds.length) return new Map()
 
@@ -178,7 +181,7 @@ async function getClubStats(
   if (!allParticipants.length) return new Map()
 
   const allMatchIds = [...new Set(allParticipants.map((p) => p.match_id))]
-  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds)
+  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds, scope)
   const filteredParticipants = allParticipants.filter((p) => nonWalkoverMatchIds.has(p.match_id))
   if (!filteredParticipants.length) return new Map()
   const filteredMatchIds = [...new Set(filteredParticipants.map((p) => p.match_id))]
@@ -476,7 +479,7 @@ async function loadClubCityRowsByIds(
   return out
 }
 
-export async function getAdminClubs(): Promise<AdminClub[]> {
+export async function getAdminClubs(scope: MatchScope = {}): Promise<AdminClub[]> {
   const supabase = createServiceRoleClient()
 
   type ClubRow = { id: string; name: string; club_city_id: string | null }
@@ -496,7 +499,7 @@ export async function getAdminClubs(): Promise<AdminClub[]> {
 
   if (!cityIds.length) {
     const [stats, foundedDateByClubId] = await Promise.all([
-      getClubStats(supabase, clubs.map((c) => c.id)),
+      getClubStats(supabase, clubs.map((c) => c.id), scope),
       getEarliestFoundedDatesByClubIds(supabase, clubs.map((c) => c.id)),
     ])
     return clubs.map((c) => {
@@ -541,7 +544,7 @@ export async function getAdminClubs(): Promise<AdminClub[]> {
   for (const cid of cityCurrentCountryMap.values()) if (cid) allCountryIds.add(cid)
   const countryInfoMap = await loadCountryInfoMap(supabase, [...allCountryIds])
 
-  const stats = await getClubStats(supabase, clubs.map((c) => c.id))
+  const stats = await getClubStats(supabase, clubs.map((c) => c.id), scope)
 
   return clubs.map((c) => {
     const s = stats.get(c.id) ?? EMPTY_CLUB_STATS
@@ -592,9 +595,9 @@ export async function getAdminClubsList(): Promise<AdminClubListRow[]> {
 }
 
 export async function getPublicClubs(): Promise<AdminClub[]> {
-  const cacheKey = await getPublicCacheKey('public-clubs')
+  const cacheKey = await getPublicCacheKey('public-clubs', PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminClubs(),
+    async () => getAdminClubs({ publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -867,9 +870,9 @@ export async function getPublicClubDetailStats(clubId: string): Promise<{
   assist_count: number
   minute_count: number
 }> {
-  const cacheKey = await getPublicCacheKey('public-club-stats', clubId)
+  const cacheKey = await getPublicCacheKey('public-club-stats', clubId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminClubDetailStats(clubId),
+    async () => getAdminClubDetailStats(clubId, { publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -878,7 +881,7 @@ export async function getPublicClubDetailStats(clubId: string): Promise<{
   )()
 }
 
-export async function getAdminClubDetailStats(clubId: string): Promise<{
+export async function getAdminClubDetailStats(clubId: string, scope: MatchScope = {}): Promise<{
   player_count: number
   appearance_count: number
   goal_count: number
@@ -924,7 +927,7 @@ export async function getAdminClubDetailStats(clubId: string): Promise<{
   if (!allParticipants.length) return zero
 
   const allMatchIds = [...new Set(allParticipants.map((p) => p.match_id))]
-  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds)
+  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds, scope)
   const filteredParticipants = allParticipants.filter((p) => nonWalkoverMatchIds.has(p.match_id))
   if (!filteredParticipants.length) return zero
   const filteredMatchIds = [...new Set(filteredParticipants.map((p) => p.match_id))]
@@ -1058,9 +1061,9 @@ export async function getAdminClubDetailStats(clubId: string): Promise<{
 }
 
 export async function getPublicClubPlayerStats(clubId: string): Promise<AdminClubPlayerStat[]> {
-  const cacheKey = await getPublicCacheKey('public-club-player-stats', clubId)
+  const cacheKey = await getPublicCacheKey('public-club-player-stats', clubId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminClubPlayerStats(clubId),
+    async () => getAdminClubPlayerStats(clubId, { publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -1069,7 +1072,7 @@ export async function getPublicClubPlayerStats(clubId: string): Promise<AdminClu
   )()
 }
 
-export async function getAdminClubPlayerStats(clubId: string): Promise<AdminClubPlayerStat[]> {
+export async function getAdminClubPlayerStats(clubId: string, scope: MatchScope = {}): Promise<AdminClubPlayerStat[]> {
   const supabase = createServiceRoleClient()
   const CHUNK_SIZE = 80
 
@@ -1127,7 +1130,7 @@ export async function getAdminClubPlayerStats(clubId: string): Promise<AdminClub
   if (!allParticipants.length) return []
 
   const allMatchIds = [...new Set(allParticipants.map((p) => p.match_id))]
-  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds)
+  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds, scope)
   const filteredParticipants = allParticipants.filter((p) => nonWalkoverMatchIds.has(p.match_id))
   if (!filteredParticipants.length) return []
   const filteredMatchIds = [...new Set(filteredParticipants.map((p) => p.match_id))]
@@ -1341,9 +1344,9 @@ export async function getAdminClubPlayerStats(clubId: string): Promise<AdminClub
 // reprezentowane kraje (z tbl_Teams.country_id) do flag w UI.
 // =====================================================================
 export async function getPublicClubRivalPlayerStats(clubId: string): Promise<AdminClubRivalPlayerStat[]> {
-  const cacheKey = await getPublicCacheKey('public-club-rival-player-stats', clubId)
+  const cacheKey = await getPublicCacheKey('public-club-rival-player-stats', clubId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminClubRivalPlayerStats(clubId),
+    async () => getAdminClubRivalPlayerStats(clubId, { publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -1352,7 +1355,7 @@ export async function getPublicClubRivalPlayerStats(clubId: string): Promise<Adm
   )()
 }
 
-export async function getAdminClubRivalPlayerStats(clubId: string): Promise<AdminClubRivalPlayerStat[]> {
+export async function getAdminClubRivalPlayerStats(clubId: string, scope: MatchScope = {}): Promise<AdminClubRivalPlayerStat[]> {
   const supabase = createServiceRoleClient()
   const CHUNK_SIZE = 80
   const PAGE_SIZE = 1000
@@ -1435,7 +1438,7 @@ export async function getAdminClubRivalPlayerStats(clubId: string): Promise<Admi
   if (!allParticipants.length) return []
 
   const allMatchIds = [...new Set(allParticipants.map((p) => p.match_id))]
-  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds)
+  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds, scope)
   const filteredParticipants = allParticipants.filter((p) => nonWalkoverMatchIds.has(p.match_id))
   if (!filteredParticipants.length) return []
   const filteredMatchIds = [...new Set(filteredParticipants.map((p) => p.match_id))]

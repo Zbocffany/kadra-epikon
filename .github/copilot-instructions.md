@@ -146,13 +146,11 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Reguła w jednym miejscu: SQL `public.is_public_match` / `public.is_public_stats_match` (063), TypeScript
   `lib/matches/visibility.ts`. Karta ukrytego meczu = 404.
 - Statystyki, Kraje, Stadiony i Polska liczą tylko mecze VERIFIED (surowiej niż reguła — COMPLETE też pomijają).
-- OTWARTE (niezależnie od terminu przebudowy kart): ukryte mecze nadal wchodzą do zestawień, choć same mecze
-  i linki do nich są ukryte:
-  - strona osoby `/people/[id]` (renderuje stronę admina z `isPublic`): statystyki roczne i gole wg lat —
-    `getPublicPlayerYearStats`, `getPublicPlayerGoalsByYear`, `getPublicCoachYearStats`, `getPublicRefereeYearStats`,
-    `getPublicPlayerMatchEventsByMatch` w `lib/db/matches.ts` (liczone funkcjami admina na wszystkich meczach);
-  - karta meczu: `getPublicPolandPlayerMiniStats` (liczba występów / goli przed meczem, debiut) liczy też ukryte mecze;
-  - Kluby: `lib/db/clubs.ts` (`getPublicClubs` przez `get_admin_clubs_list`, statystyki i listy zawodników klubu);
-  - Miasta: `lib/db/citiesPublic.ts` (mecze w mieście, liczniki).
-  Przy domykaniu: filtrować przez `lib/matches/visibility.ts` (TS) albo `is_public_match` / `v_public_matches` (SQL),
-  nie zmieniając wyników panelu admina.
+- Stare karty liczone na kodzie admina (strona osoby, karta meczu, Kluby, Miasta) filtrują ukryte mecze tylko
+  w wersjach publicznych funkcji: wspólne funkcje dostają `scope: MatchScope = {}` (domyślnie wszystkie mecze — admin),
+  a publiczne opakowania przekazują `{ publicOnly: true }` (`isInMatchScope`). Zapytania tylko publiczne filtrują
+  przez `.or(PUBLIC_MATCH_POSTGREST_FILTER)` albo widok `v_public_matches`.
+- Publiczne funkcje filtrujące ukryte mecze mają w kluczu cache `PUBLIC_VISIBILITY_CACHE_PART` — zmiana reguły
+  widoczności = podbicie tej stałej (stare wpisy cache nie zostaną użyte).
+- Nowa publiczna funkcja czytająca mecze: od razu z regułą widoczności (sprawdzić także liczniki i statystyki,
+  nie tylko listy meczów).

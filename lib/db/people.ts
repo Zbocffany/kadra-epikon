@@ -2,6 +2,7 @@ import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
+import { isInMatchScope, PUBLIC_VISIBILITY_CACHE_PART, type MatchScope } from '@/lib/matches/visibility'
 import {
   loadCityCountryPeriodsMap,
   loadCountryInfoMap,
@@ -935,7 +936,8 @@ function getCoachPointsPerMatch(input: {
 
 async function getNonWalkoverMatchIdSet(
   supabase: ReturnType<typeof createServiceRoleClient>,
-  matchIds: string[]
+  matchIds: string[],
+  scope: MatchScope = {}
 ): Promise<Set<string>> {
   if (!matchIds.length) return new Set()
 
@@ -945,13 +947,13 @@ async function getNonWalkoverMatchIdSet(
   for (let i = 0; i < matchIds.length; i += CHUNK_SIZE) {
     const { data, error } = await supabase
       .from('tbl_Matches')
-      .select('id, result_type')
+      .select('id, result_type, editorial_status, match_status')
       .in('id', matchIds.slice(i, i + CHUNK_SIZE))
 
     if (error) throw new Error(`tbl_Matches (walkover filter): ${error.message}`)
 
-    for (const row of (data ?? []) as Array<{ id: string; result_type: string | null }>) {
-      if (row.result_type !== 'WALKOVER') {
+    for (const row of (data ?? []) as Array<{ id: string; result_type: string | null; editorial_status: string | null; match_status: string | null }>) {
+      if (row.result_type !== 'WALKOVER' && isInMatchScope(scope, row.editorial_status, row.match_status)) {
         allowedMatchIds.add(row.id)
       }
     }
@@ -962,7 +964,8 @@ async function getNonWalkoverMatchIdSet(
 
 async function getRoleMatchCountsByPersonId(
   supabase: ReturnType<typeof createServiceRoleClient>,
-  personIds: string[]
+  personIds: string[],
+  scope: MatchScope = {}
 ): Promise<Map<string, PersonRoleMatchCounts>> {
   if (!personIds.length) return new Map()
 
@@ -991,7 +994,7 @@ async function getRoleMatchCountsByPersonId(
   }
 
   const allMatchIds = [...new Set(allParticipants.map((row) => row.match_id))]
-  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds)
+  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds, scope)
   const filteredParticipants = allParticipants.filter((row) => nonWalkoverMatchIds.has(row.match_id))
 
   const buckets = new Map<string, { PLAYER: Set<string>; COACH: Set<string>; REFEREE: Set<string> }>()
@@ -1023,7 +1026,8 @@ async function getRoleMatchCountsByPersonId(
 
 async function getCoachResultStatsByPersonId(
   supabase: ReturnType<typeof createServiceRoleClient>,
-  personIds: string[]
+  personIds: string[],
+  scope: MatchScope = {}
 ): Promise<Map<string, CoachResultStats>> {
   if (!personIds.length) return new Map()
 
@@ -1055,7 +1059,7 @@ async function getCoachResultStatsByPersonId(
 
   // 2. Get match data for all coach matches
   const allMatchIds = [...new Set(participations.map((p) => p.match_id))]
-  const nonWalkoverMatchIdsSet = await getNonWalkoverMatchIdSet(supabase, allMatchIds)
+  const nonWalkoverMatchIdsSet = await getNonWalkoverMatchIdSet(supabase, allMatchIds, scope)
   const filteredParticipations = participations.filter((p) => nonWalkoverMatchIdsSet.has(p.match_id))
   if (!filteredParticipations.length) return new Map()
 
@@ -1168,7 +1172,8 @@ async function getCoachResultStatsByPersonId(
 
 async function getPersonStats(
   supabase: ReturnType<typeof createServiceRoleClient>,
-  personIds: string[]
+  personIds: string[],
+  scope: MatchScope = {}
 ): Promise<Map<string, PersonStatRow>> {
   if (!personIds.length) return new Map()
 
@@ -1198,7 +1203,7 @@ async function getPersonStats(
   if (!allParticipants.length) return new Map()
 
   const allMatchIds = [...new Set(allParticipants.map((p) => p.match_id))]
-  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds)
+  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds, scope)
   // Wyklucz CALLED_UP z liczenia bench_count — powołani nie siedzą na ławce
   const filteredParticipants = allParticipants.filter((p) => nonWalkoverMatchIds.has(p.match_id) && p.squad_role !== 'CALLED_UP')
   if (!filteredParticipants.length) return new Map()
@@ -1422,7 +1427,8 @@ async function getPersonStats(
  */
 async function getPlayerMinutes(
   supabase: ReturnType<typeof createServiceRoleClient>,
-  personId: string
+  personId: string,
+  scope: MatchScope = {}
 ): Promise<number> {
   const { data: participations, error: partError } = await supabase
     .from('tbl_Match_Participants')
@@ -1433,7 +1439,7 @@ async function getPlayerMinutes(
   if (!participations?.length) return 0
 
   const allMatchIds = [...new Set(participations.map((p) => p.match_id as string))]
-  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds)
+  const nonWalkoverMatchIds = await getNonWalkoverMatchIdSet(supabase, allMatchIds, scope)
   const filteredParticipations = participations.filter((p) => nonWalkoverMatchIds.has(p.match_id as string))
   if (!filteredParticipations.length) return 0
 
@@ -1574,9 +1580,9 @@ export async function getAdminPeopleList(): Promise<AdminPeopleListRow[]> {
 }
 
 export async function getPublicPersonDetails(id: string): Promise<AdminPersonDetails | null> {
-  const cacheKey = await getPublicCacheKey('public-person-details', id)
+  const cacheKey = await getPublicCacheKey('public-person-details', id, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminPersonDetails(id),
+    async () => getAdminPersonDetails(id, { publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -1585,7 +1591,7 @@ export async function getPublicPersonDetails(id: string): Promise<AdminPersonDet
   )()
 }
 
-export async function getAdminPersonDetails(id: string): Promise<AdminPersonDetails | null> {
+export async function getAdminPersonDetails(id: string, scope: MatchScope = {}): Promise<AdminPersonDetails | null> {
   const supabase = createServiceRoleClient()
 
   const { data: person, error: personError } = await supabase
@@ -1621,7 +1627,7 @@ export async function getAdminPersonDetails(id: string): Promise<AdminPersonDeta
   const representedCountryIdsByPersonId = await getExplicitRepresentedCountryIdsByPersonId(supabase, [person.id])
   const coachedCountryDataByPersonId = await getCoachedCountryDataByPersonId(supabase, [person.id])
   const rolesByPersonId = await getRolesByPersonId(supabase, [person.id])
-  const roleMatchCountsByPersonId = await getRoleMatchCountsByPersonId(supabase, [person.id])
+  const roleMatchCountsByPersonId = await getRoleMatchCountsByPersonId(supabase, [person.id], scope)
   const explicitRepresentedData = representedCountryDataByPersonId.get(person.id) ?? []
   const explicitRepresentedIds = representedCountryIdsByPersonId.get(person.id) ?? []
   const coachedData = coachedCountryDataByPersonId.get(person.id) ?? { names: [], fifaCodes: [] }
@@ -1638,9 +1644,9 @@ export async function getAdminPersonDetails(id: string): Promise<AdminPersonDeta
   const isPlayer = roles.includes('PLAYER')
   const isCoach = roles.includes('COACH')
   const [statsMap, minuteCount, coachResultStatsByPersonId] = await Promise.all([
-    isPlayer ? getPersonStats(supabase, [person.id]) : Promise.resolve(new Map()),
-    isPlayer ? getPlayerMinutes(supabase, person.id) : Promise.resolve(0),
-    isCoach ? getCoachResultStatsByPersonId(supabase, [person.id]) : Promise.resolve(new Map<string, CoachResultStats>()),
+    isPlayer ? getPersonStats(supabase, [person.id], scope) : Promise.resolve(new Map()),
+    isPlayer ? getPlayerMinutes(supabase, person.id, scope) : Promise.resolve(0),
+    isCoach ? getCoachResultStatsByPersonId(supabase, [person.id], scope) : Promise.resolve(new Map<string, CoachResultStats>()),
   ])
   const stats = statsMap.get(person.id)
   const roleMatchCounts = roleMatchCountsByPersonId.get(person.id)

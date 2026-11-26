@@ -260,6 +260,9 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 
 ## Otwarte zadania (do zrobienia niezależnie od przebudowy kart)
 
-- Ukryte mecze (DRAFT / PARTIAL) w zestawieniach starych stron: strona osoby (statystyki roczne), mini-statystyki
-  na karcie meczu, Kluby, Miasta — szczegóły i lista funkcji w `.github/copilot-instructions.md`, sekcja 11.
-- Migracja 065: odebranie roli anon / authenticated prawa wywoływania funkcji SECURITY DEFINER (do nałożenia w bazie).
+- DONE (2026-11-26): ukryte mecze (DRAFT / PARTIAL) usunięte z zestawień starych stron — strona osoby (nagłówek,
+  statystyki roczne, gole wg lat), mini-statystyki na karcie meczu, Kluby (lista, statystyki, zawodnicy, rywale),
+  Miasta (lista, profil) — zasady w `.github/copilot-instructions.md`, sekcja 11.
+- DONE (2026-11-26): migracja 065 nałożona — funkcje SECURITY DEFINER wywołuje tylko service_role.
+- Strona osoby (`/people/[id]`, kod admina z `isPublic`): pierwsze wejście bez cache ~7 s (lokalnie) — do przebudowy
+  na kartę V2 (zbiór danych / cache per osoba zamiast kilkunastu zapytań przy każdym przeliczeniu).

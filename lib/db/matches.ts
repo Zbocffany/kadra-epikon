@@ -2,7 +2,7 @@ import { unstable_cache, unstable_noStore as noStore } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
-import { isPublicMatch, onlyPublicMatches } from '@/lib/matches/visibility'
+import { isInMatchScope, isPublicMatch, isPublicStatsMatch, onlyPublicMatches, PUBLIC_VISIBILITY_CACHE_PART, type MatchScope } from '@/lib/matches/visibility'
 import { formatClubWithLocation } from '@/lib/utils/clubLabel'
 import { compareEventsChronologically, formatEventMinute } from '@/lib/matches/eventMinute'
 
@@ -591,7 +591,7 @@ export async function getAdminMatches(options?: AdminMatchFilterOptions): Promis
  */
 export async function getCachedPublicMatches(options?: AdminMatchFilterOptions): Promise<AdminMatch[]> {
   const key = options ? JSON.stringify(options) : 'all'
-  const cacheKey = await getPublicCacheKey('public-matches', key)
+  const cacheKey = await getPublicCacheKey('public-matches', key, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
     async () => onlyPublicMatches(await getAdminMatches(options)),
     cacheKey,
@@ -704,7 +704,7 @@ export async function getAdminMatchesForPlayer(personId: string): Promise<AdminP
 }
 
 export async function getPublicMatchesForPlayer(personId: string): Promise<AdminPlayerMatch[]> {
-  const cacheKey = await getPublicCacheKey('public-player-matches', personId)
+  const cacheKey = await getPublicCacheKey('public-player-matches', personId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
     async () => onlyPublicMatches(await getAdminMatchesForPlayer(personId)),
     cacheKey,
@@ -794,7 +794,7 @@ export async function getAdminMatchesForCoach(personId: string): Promise<AdminCo
 }
 
 export async function getPublicMatchesForCoach(personId: string): Promise<AdminCoachMatch[]> {
-  const cacheKey = await getPublicCacheKey('public-coach-matches', personId)
+  const cacheKey = await getPublicCacheKey('public-coach-matches', personId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
     async () => onlyPublicMatches(await getAdminMatchesForCoach(personId)),
     cacheKey,
@@ -854,7 +854,7 @@ export async function getAdminMatchesForReferee(personId: string): Promise<Admin
 }
 
 export async function getPublicMatchesForReferee(personId: string): Promise<AdminRefereeMatch[]> {
-  const cacheKey = await getPublicCacheKey('public-referee-matches', personId)
+  const cacheKey = await getPublicCacheKey('public-referee-matches', personId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
     async () => onlyPublicMatches(await getAdminMatchesForReferee(personId)),
     cacheKey,
@@ -877,8 +877,9 @@ function parseGoalsFromFinalScore(finalScore: string | null): { homeGoals: numbe
   }
 }
 
-export async function getAdminCoachYearStats(personId: string): Promise<Record<string, AdminCoachYearStats>> {
-  const coachMatches = await getAdminMatchesForCoach(personId)
+export async function getAdminCoachYearStats(personId: string, scope: MatchScope = {}): Promise<Record<string, AdminCoachYearStats>> {
+  const coachMatches = (await getAdminMatchesForCoach(personId))
+    .filter((match) => isInMatchScope(scope, match.editorial_status, match.match_status))
   if (!coachMatches.length) return {}
 
   const result: Record<string, AdminCoachYearStats> = {}
@@ -936,9 +937,9 @@ export async function getAdminCoachYearStats(personId: string): Promise<Record<s
 }
 
 export async function getPublicCoachYearStats(personId: string): Promise<Record<string, AdminCoachYearStats>> {
-  const cacheKey = await getPublicCacheKey('public-coach-year-stats', personId)
+  const cacheKey = await getPublicCacheKey('public-coach-year-stats', personId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminCoachYearStats(personId),
+    async () => getAdminCoachYearStats(personId, { publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -947,8 +948,9 @@ export async function getPublicCoachYearStats(personId: string): Promise<Record<
   )()
 }
 
-export async function getAdminRefereeYearStats(personId: string): Promise<Record<string, AdminCoachYearStats>> {
-  const refereeMatches = await getAdminMatchesForReferee(personId)
+export async function getAdminRefereeYearStats(personId: string, scope: MatchScope = {}): Promise<Record<string, AdminCoachYearStats>> {
+  const refereeMatches = (await getAdminMatchesForReferee(personId))
+    .filter((match) => isInMatchScope(scope, match.editorial_status, match.match_status))
   if (!refereeMatches.length) return {}
 
   const result: Record<string, AdminCoachYearStats> = {}
@@ -1009,9 +1011,9 @@ export async function getAdminRefereeYearStats(personId: string): Promise<Record
 }
 
 export async function getPublicRefereeYearStats(personId: string): Promise<Record<string, AdminCoachYearStats>> {
-  const cacheKey = await getPublicCacheKey('public-referee-year-stats', personId)
+  const cacheKey = await getPublicCacheKey('public-referee-year-stats', personId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminRefereeYearStats(personId),
+    async () => getAdminRefereeYearStats(personId, { publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -1021,9 +1023,9 @@ export async function getPublicRefereeYearStats(personId: string): Promise<Recor
 }
 
 export async function getPublicPlayerGoalsByYear(personId: string): Promise<Record<string, number>> {
-  const cacheKey = await getPublicCacheKey('public-player-goals-year', personId)
+  const cacheKey = await getPublicCacheKey('public-player-goals-year', personId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminPlayerGoalsByYear(personId),
+    async () => getAdminPlayerGoalsByYear(personId, { publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -1032,7 +1034,7 @@ export async function getPublicPlayerGoalsByYear(personId: string): Promise<Reco
   )()
 }
 
-export async function getAdminPlayerGoalsByYear(personId: string): Promise<Record<string, number>> {
+export async function getAdminPlayerGoalsByYear(personId: string, scope: MatchScope = {}): Promise<Record<string, number>> {
   const supabase = createServiceRoleClient()
 
   const { data: goalEvents, error: goalEventsError } = await supabase
@@ -1062,7 +1064,7 @@ export async function getAdminPlayerGoalsByYear(personId: string): Promise<Recor
     const batch = matchIds.slice(i, i + CHUNK_SIZE)
     const { data: matches, error: matchesError } = await supabase
       .from('tbl_Matches')
-      .select('id, match_date')
+      .select('id, match_date, editorial_status, match_status')
       .in('id', batch)
 
     if (matchesError) {
@@ -1070,6 +1072,7 @@ export async function getAdminPlayerGoalsByYear(personId: string): Promise<Recor
     }
 
     for (const match of matches ?? []) {
+      if (!isInMatchScope(scope, match.editorial_status as string | null, match.match_status as string | null)) continue
       const matchId = match.id as string
       const year = (match.match_date as string).slice(0, 4)
       const goalsInMatch = goalsPerMatchId.get(matchId) ?? 0
@@ -1300,9 +1303,9 @@ export async function getAdminPlayerMatchEventsByMatch(
 }
 
 export async function getPublicPlayerYearStats(personId: string): Promise<Record<string, AdminPlayerYearStats>> {
-  const cacheKey = await getPublicCacheKey('public-player-year-stats', personId)
+  const cacheKey = await getPublicCacheKey('public-player-year-stats', personId, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
-    async () => getAdminPlayerYearStats(personId),
+    async () => getAdminPlayerYearStats(personId, { publicOnly: true }),
     cacheKey,
     {
       revalidate: 3600,
@@ -1311,7 +1314,7 @@ export async function getPublicPlayerYearStats(personId: string): Promise<Record
   )()
 }
 
-export async function getAdminPlayerYearStats(personId: string): Promise<Record<string, AdminPlayerYearStats>> {
+export async function getAdminPlayerYearStats(personId: string, scope: MatchScope = {}): Promise<Record<string, AdminPlayerYearStats>> {
   const supabase = createServiceRoleClient()
 
   type ParticipationStatsRow = { match_id: string; is_starting: boolean | null }
@@ -1335,12 +1338,12 @@ export async function getAdminPlayerYearStats(personId: string): Promise<Record<
     const batch = matchIds.slice(i, i + CHUNK_SIZE)
     const { data: matchRows, error: matchRowsError } = await supabase
       .from('tbl_Matches')
-      .select('id, result_type')
+      .select('id, result_type, editorial_status, match_status')
       .in('id', batch)
 
     if (matchRowsError) throw new Error(`tbl_Matches (year stats walkover filter): ${matchRowsError.message}`)
-    for (const row of (matchRows ?? []) as Array<{ id: string; result_type: string | null }>) {
-      if (row.result_type !== 'WALKOVER') {
+    for (const row of (matchRows ?? []) as Array<{ id: string; result_type: string | null; editorial_status: string | null; match_status: string | null }>) {
+      if (row.result_type !== 'WALKOVER' && isInMatchScope(scope, row.editorial_status, row.match_status)) {
         nonWalkoverMatchIds.add(row.id)
       }
     }
@@ -1683,7 +1686,7 @@ export async function getAdminMatchDetails(id: string): Promise<AdminMatchDetail
 }
 
 export async function getPublicMatchDetails(id: string): Promise<AdminMatchDetails | null> {
-  const cacheKey = await getPublicCacheKey('public-match-details', id)
+  const cacheKey = await getPublicCacheKey('public-match-details', id, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
     async () => {
       const details = await getAdminMatchDetails(id)
@@ -1901,7 +1904,7 @@ export async function getPublicMatchEvents(matchId: string): Promise<AdminMatchE
 }
 
 export async function getPublicPolandPlayerMiniStats(match: Pick<AdminMatchDetails, 'id' | 'match_date' | 'home_team_id' | 'away_team_id'>): Promise<Record<string, PublicPolandPlayerMiniStats>> {
-  const cacheKey = await getPublicCacheKey('public-match-poland-mini-stats', match.id)
+  const cacheKey = await getPublicCacheKey('public-match-poland-mini-stats', match.id, PUBLIC_VISIBILITY_CACHE_PART)
   return unstable_cache(
     async () => {
       const supabase = createServiceRoleClient()
@@ -1978,24 +1981,30 @@ export async function getPublicPolandPlayerMiniStats(match: Pick<AdminMatchDetai
       )
       const participationMatchIds = [...new Set(participations.map((row) => row.match_id))]
 
-      const matchMetaById = new Map<string, { match_date: string; result_type: ResultType | null }>()
+      const matchMetaById = new Map<string, { match_date: string; result_type: ResultType | null; is_public_stats: boolean }>()
       for (let i = 0; i < participationMatchIds.length; i += CHUNK_SIZE) {
         const batch = participationMatchIds.slice(i, i + CHUNK_SIZE)
         const { data: matches, error: matchesError } = await supabase
           .from('tbl_Matches')
-          .select('id, match_date, result_type')
+          .select('id, match_date, result_type, editorial_status, match_status')
           .in('id', batch)
 
         if (matchesError) throw new Error(`tbl_Matches (Poland history): ${matchesError.message}`)
 
-        for (const row of (matches ?? []) as Array<{ id: string; match_date: string; result_type: ResultType | null }>) {
-          matchMetaById.set(row.id, { match_date: row.match_date, result_type: row.result_type })
+        for (const row of (matches ?? []) as Array<{ id: string; match_date: string; result_type: ResultType | null; editorial_status: string | null; match_status: string | null }>) {
+          matchMetaById.set(row.id, {
+            match_date: row.match_date,
+            result_type: row.result_type,
+            is_public_stats: isPublicStatsMatch(row.editorial_status, row.match_status),
+          })
         }
       }
 
       const validPreviousMatchIds = new Set<string>()
       for (const [matchId, meta] of matchMetaById.entries()) {
         if (meta.result_type === 'WALKOVER') continue
+        // Ukryte mecze (DRAFT / PARTIAL) nie liczą się do występów i goli przed meczem.
+        if (!meta.is_public_stats) continue
         if (meta.match_date >= match.match_date) continue
         validPreviousMatchIds.add(matchId)
       }

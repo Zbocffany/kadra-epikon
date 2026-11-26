@@ -17,3 +17,18 @@ export function isPublicStatsMatch(editorialStatus: string | null | undefined, m
 export function onlyPublicMatches<T extends { editorial_status: string | null; match_status: string | null }>(matches: T[]): T[] {
   return matches.filter((match) => isPublicMatch(match.editorial_status, match.match_status))
 }
+
+// Ta sama reguła jako filtr PostgREST dla zapytań supabase-js na tbl_Matches: `.or(PUBLIC_MATCH_POSTGREST_FILTER)`.
+export const PUBLIC_MATCH_POSTGREST_FILTER = 'editorial_status.in.(COMPLETE,VERIFIED),match_status.eq.SCHEDULED'
+
+// Zakres meczów dla funkcji wspólnych z panelem admina: domyślnie wszystkie (admin),
+// `publicOnly` = tylko mecze liczone do statystyk publicznych (wersje publiczne tych funkcji).
+export type MatchScope = { publicOnly?: boolean }
+
+export function isInMatchScope(scope: MatchScope, editorialStatus: string | null | undefined, matchStatus: string | null | undefined): boolean {
+  return !scope.publicOnly || isPublicStatsMatch(editorialStatus, matchStatus)
+}
+
+// Dopisywany do kluczy cache publicznych funkcji, które filtrują ukryte mecze — wpisy policzone
+// przed wprowadzeniem reguły widoczności (stary kod, ta sama wersja danych) nie zostaną użyte.
+export const PUBLIC_VISIBILITY_CACHE_PART = 'visibility-1'
