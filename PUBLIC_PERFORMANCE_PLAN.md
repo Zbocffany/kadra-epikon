@@ -253,4 +253,13 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   - katalog ~0,9 s, statystyki roczne ~1 s.
 - Co dalej: Trenerzy i Sędziowie na rejestrze i katalogu (zastąpienie `get_public_staff_payload`), potem Kluby,
   Miasta, Stadiony, Kraje (listy = zbiory, karty szczegółowe = cache per obiekt), Statystyki (mapa jako stały plik).
+- Weryfikacja po migracjach 063–064 (lokalnie, na bazie produkcyjnej, wersja 39813): wszystkie 4 935 osób
+  (485 Polska, 4 450 rywale) mają identyczne występy, gole, minuty, kartki i mecze jak w starej paczce;
+  przesył karty Piłkarze (br) 27 KB katalog + 45 KB piłkarze (wcześniej 80 KB jedną paczką), rywale 182 KB (wcześniej 214 KB);
+  HTML /matches 15 KB br (wcześniej 37 KB) — tylko mecze bieżącej dekady zamiast wszystkich; ukryty mecz = 404.
 
+## Otwarte zadania (do zrobienia niezależnie od przebudowy kart)
+
+- Ukryte mecze (DRAFT / PARTIAL) w zestawieniach starych stron: strona osoby (statystyki roczne), mini-statystyki
+  na karcie meczu, Kluby, Miasta — szczegóły i lista funkcji w `.github/copilot-instructions.md`, sekcja 11.
+- Migracja 065: odebranie roli anon / authenticated prawa wywoływania funkcji SECURITY DEFINER (do nałożenia w bazie).

@@ -119,7 +119,7 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 ### Checklista nowej karty listy (V2)
 
 - [ ] Funkcja SQL `get_public_<karta>_data()` w nowej migracji: fakty z `v_public_matches.idx`, tylko mecze
-      `is_stats_match`, `version` w wyniku, `REVOKE … FROM PUBLIC` + `GRANT EXECUTE … TO service_role`.
+      `is_stats_match`, `version` w wyniku, `REVOKE ALL … FROM PUBLIC, anon, authenticated` + `GRANT EXECUTE … TO service_role`.
 - [ ] Wpis w `PUBLIC_DATASETS` (+ `PAGE_DATASETS` dla strony) i źródło w `lib/public/data/server.ts` (tagi + `WARM_DATASETS`).
 - [ ] Dekoder w `lib/public/<karta>/` (WeakMap — dekodowanie raz na obiekt zbioru) + test w `lib/public/*.test.ts`.
 - [ ] Strona: wersja z `getPublicCacheVersion()` → komponent kliencki z `usePublicDatasets`; filtry z `MatchFiltersPanel`.
@@ -135,6 +135,9 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Admin zawsze czyta świeże dane z bazy (`force-dynamic`, bez CDN i bez publicznych zbiorów). Strona publiczna czyta tylko
   funkcje `get_public_*`; funkcje `get_admin_*` są wyłącznie dla admina.
 - Admin może wołać kod publiczny tylko po to, by go odświeżyć (`publicDataChanged()`), nigdy odwrotnie.
+- Funkcje SQL `SECURITY DEFINER` wywołuje wyłącznie serwer (klucz service_role). Każda nowa funkcja:
+  `REVOKE ALL ON FUNCTION … FROM PUBLIC, anon, authenticated;` + `GRANT EXECUTE ON FUNCTION … TO service_role;`
+  (samo `FROM PUBLIC` nie wystarcza — Supabase nadaje anon / authenticated jawne uprawnienia; naprawione zbiorczo w 065).
 
 ## 11) Widoczność meczów w części publicznej
 
@@ -142,6 +145,14 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   (SCHEDULED, zakładka „Najbliższe”). Do statystyk wchodzą tylko mecze COMPLETE / VERIFIED już rozegrane.
 - Reguła w jednym miejscu: SQL `public.is_public_match` / `public.is_public_stats_match` (063), TypeScript
   `lib/matches/visibility.ts`. Karta ukrytego meczu = 404.
-- Znane luki do domknięcia przy przebudowie kart: zestawienia na stronie osoby (statystyki roczne, liczone na kodzie
-  admina), Kluby i Miasta (liczniki i listy z `lib/db/clubs.ts` / `citiesPublic.ts`). Statystyki, Kraje, Stadiony
-  i Polska liczą już tylko mecze VERIFIED.
+- Statystyki, Kraje, Stadiony i Polska liczą tylko mecze VERIFIED (surowiej niż reguła — COMPLETE też pomijają).
+- OTWARTE (niezależnie od terminu przebudowy kart): ukryte mecze nadal wchodzą do zestawień, choć same mecze
+  i linki do nich są ukryte:
+  - strona osoby `/people/[id]` (renderuje stronę admina z `isPublic`): statystyki roczne i gole wg lat —
+    `getPublicPlayerYearStats`, `getPublicPlayerGoalsByYear`, `getPublicCoachYearStats`, `getPublicRefereeYearStats`,
+    `getPublicPlayerMatchEventsByMatch` w `lib/db/matches.ts` (liczone funkcjami admina na wszystkich meczach);
+  - karta meczu: `getPublicPolandPlayerMiniStats` (liczba występów / goli przed meczem, debiut) liczy też ukryte mecze;
+  - Kluby: `lib/db/clubs.ts` (`getPublicClubs` przez `get_admin_clubs_list`, statystyki i listy zawodników klubu);
+  - Miasta: `lib/db/citiesPublic.ts` (mecze w mieście, liczniki).
+  Przy domykaniu: filtrować przez `lib/matches/visibility.ts` (TS) albo `is_public_match` / `v_public_matches` (SQL),
+  nie zmieniając wyników panelu admina.
