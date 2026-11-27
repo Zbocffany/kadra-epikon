@@ -83,6 +83,11 @@ export function ageOn(birthDate: string | null, date: string): PersonAge | null 
   return { years, days, totalDays }
 }
 
+// Wiek w pełnym zapisie: „52 l. 117 dni” (jak w Debiutach Piłkarzy).
+export function formatAge(age: PersonAge): string {
+  return `${age.years} l. ${age.days} ${age.days === 1 ? 'dzień' : 'dni'}`
+}
+
 export function decodePersonBase(row: PublicPersonTuple, countries: PublicCountryTuple[]): PublicPersonBase {
   const [id, firstName, lastName, nickname, birthDate, deathDate, birthIdx, currentIdx, representedIdx, coachedIdx, rolesBits] = row
   const country = (idx: number | null) => (idx === null ? null : countries[idx] ?? null)

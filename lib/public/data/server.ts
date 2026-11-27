@@ -15,6 +15,7 @@ import { PUBLIC_DATASETS, type PublicDatasetName } from '@/lib/public/data/regis
 import type { CoachesDataset } from '@/lib/public/coaches/coaches'
 import type { MatchCatalogDataset } from '@/lib/public/matches/catalog'
 import type { PlayersDataset } from '@/lib/public/players/players'
+import type { RefereesDataset } from '@/lib/public/referees/referees'
 
 // ---------------------------------------------------------------------------
 // Źródła: jedna funkcja SQL może zasilać kilka zbiorów (piłkarze Polski i rywali).
@@ -52,6 +53,10 @@ const SOURCES = {
     rpc: 'get_public_coaches_data',
     split: (raw) => ({ coaches: raw as CoachesDataset }),
   },
+  referees: {
+    rpc: 'get_public_referees_data',
+    split: (raw) => ({ referees: raw as RefereesDataset }),
+  },
 } satisfies Record<string, SourceDef>
 
 type SourceName = keyof typeof SOURCES
@@ -62,10 +67,11 @@ const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: str
   'players-poland': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   'players-rivals': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   coaches: { source: 'coaches', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
+  referees: { source: 'referees', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
 }
 
 // Zbiory przeliczane z wyprzedzeniem po zapisie w adminie (warmPublicDatasets).
-const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'players-poland', 'players-rivals', 'coaches']
+const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'players-poland', 'players-rivals', 'coaches', 'referees']
 
 type BuiltDataset = { json: string; version: number; hash: string }
 

@@ -90,8 +90,11 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   zielony aktywny #23a85c→#168044 (jasny #4ade80), Z #3ddc5f / R #e8edf2 / P #f2414b.
 - W kartach V2 nie używać `bg/text/border-neutral-*` ani `text-white`
   (nadpisuje je `.public-theme`). Ikony: `components/kadra-v2/KadraV2Icons.tsx`; piłka/gole = `GoalIcon` z `components/icons`. Czcionka karty: `font-barlow` na root.
-- Wzorzec referencyjny: `components/people/PublicPlayersV2.tsx`, `components/matches/PublicMatchesV2.tsx`
-  i `components/people/PublicCoachesV2.tsx`.
+- Wzorzec referencyjny: `components/people/PublicPlayersV2.tsx`, `components/matches/PublicMatchesV2.tsx`,
+  `components/people/PublicCoachesV2.tsx` i `components/people/PublicRefereesV2.tsx`.
+- Tabele list osób: wspólne elementy w `components/kadra-v2/KadraV2Table.tsx` (kolumny o stałej szerokości `KvStatCells`,
+  nagłówki z sortowaniem `KvSortHeaderGroup` / `KvSortButton`, `KV_BALANCE_COLUMNS`, `KV_GOAL_COLUMNS`, wynik z flagami
+  `KvScoreWithFlags`, ramka `KvTable`, rozwinięte wiersze `KvExpandedRows`) — nowa karta korzysta z nich, nie kopiuje.
 - Każda karta V2 używa wspólnego szkieletu `KvCardLayout` (`components/kadra-v2/KadraV2Layout.tsx`): te same miejsca
   na tytuł, przełącznik trybu pod tytułem (`KvModeSwitch`, np. Polska / Rywale, Rozegrane / Najbliższe), ramkę statystyk
   (zawsze 3 liczby o stałej szerokości), lewy panel filtrów (15rem), zakładki i panel treści — przełączenie karty zmienia

@@ -11,8 +11,23 @@ import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import ClockIcon from '@/components/icons/ClockIcon'
 import { CalendarIcon, PeopleIcon, PersonIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
-import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
+import { type KvTab } from '@/components/kadra-v2/KadraV2Parts'
+import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage } from '@/components/kadra-v2/KadraV2Layout'
+import {
+  KV_BALANCE_COLUMNS,
+  KV_GOAL_COLUMNS,
+  KvBadge,
+  KvDiffValue,
+  KvExpandedRows,
+  KvPosition,
+  KvScoreWithFlags,
+  KvSortButton,
+  KvSortHeaderGroup,
+  KvStatCells,
+  KvStaticHeader,
+  KvTable,
+  type KvColumn,
+} from '@/components/kadra-v2/KadraV2Table'
 import { FILTER_SELECT_CLASS, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
@@ -38,7 +53,7 @@ import {
   type PublicCoach,
 } from '@/lib/public/coaches/coaches'
 import { buildPolandTenures, numberPolandCoaches, substitutedCoachByMatch, type CoachTenure } from '@/lib/public/coaches/tenures'
-import { ageOn, displayName, POLISH_COLLATOR, type PersonAge } from '@/lib/public/people'
+import { ageOn, displayName, formatAge, POLISH_COLLATOR, type PersonAge } from '@/lib/public/people'
 import { formatNumber, normalizeText, pluralPl } from '@/lib/public/format'
 
 // ---------------------------------------------------------------------------
@@ -129,10 +144,6 @@ function buildSearch(state: UiState): string {
 // Formatowanie
 // ---------------------------------------------------------------------------
 
-function formatAge(age: PersonAge): string {
-  return `${age.years} l. ${age.days} ${age.days === 1 ? 'dzień' : 'dni'}`
-}
-
 function formatPointsPerMatch(value: number | null): string {
   return value === null ? '–' : value.toFixed(2).replace('.', ',')
 }
@@ -161,70 +172,25 @@ function uniqueNames(partners: Array<CoachPartner | undefined>): string[] {
 // Kolumny (stałe szerokości: kreski w nagłówku i w wierszach stoją w tych samych miejscach)
 // ---------------------------------------------------------------------------
 
-type Tone = 'win' | 'draw' | 'loss'
-type Column = { key: string; label: string; title: string; width: string; tone?: Tone; sortable?: boolean }
-
-const TONE_CLASS: Record<Tone, string> = {
-  win: 'text-[var(--kv-win)]',
-  draw: 'text-[var(--kv-draw)]',
-  loss: 'text-[var(--kv-loss)]',
-}
-
-const BALANCE_COLUMNS: Column[] = [
-  { key: 'matches', label: 'Mecze', title: 'Liczba meczów', width: '4rem' },
-  { key: 'wins', label: 'Z', title: 'Zwycięstwa', width: '2.75rem', tone: 'win' },
-  { key: 'draws', label: 'R', title: 'Remisy (także mecze rozstrzygnięte w karnych)', width: '2.75rem', tone: 'draw' },
-  { key: 'losses', label: 'P', title: 'Porażki', width: '2.75rem', tone: 'loss' },
-]
-const GOAL_COLUMNS: Column[] = [
-  { key: 'scored', label: '+', title: 'Bramki zdobyte', width: '2.75rem' },
-  { key: 'conceded', label: '−', title: 'Bramki stracone', width: '2.75rem' },
-  { key: 'diff', label: '+/−', title: 'Różnica bramek', width: '2.75rem' },
-]
-const POINTS_COLUMNS: Column[] = [
+const POINTS_COLUMNS: KvColumn[] = [
   { key: 'ppm', label: 'na mecz', title: 'Średnia punktów na mecz (3 za zwycięstwo, 1 za remis)', width: '4.25rem' },
 ]
 // Chronologia: bilans kadencji bez sortowania (węższy).
-const TENURE_BALANCE_COLUMNS: Column[] = [
+const TENURE_BALANCE_COLUMNS: KvColumn[] = [
   { key: 'm', label: 'M', title: 'Mecze kadencji', width: '3rem', sortable: false },
   { key: 'w', label: 'Z', title: 'Zwycięstwa', width: '2.25rem', tone: 'win', sortable: false },
   { key: 'd', label: 'R', title: 'Remisy', width: '2.25rem', tone: 'draw', sortable: false },
   { key: 'l', label: 'P', title: 'Porażki', width: '2.25rem', tone: 'loss', sortable: false },
 ]
 // Wiek (wg filtrów): Polska — debiut i koniec, Rywale — pierwszy i ostatni mecz przeciw Polsce.
-const AGE_COLUMNS_POLAND: Column[] = [
+const AGE_COLUMNS_POLAND: KvColumn[] = [
   { key: 'ageFirst', label: 'Debiut', title: 'Wiek w pierwszym meczu z Polską (wg filtrów)', width: '7.5rem' },
   { key: 'ageLast', label: 'Koniec', title: 'Wiek w ostatnim meczu z Polską (wg filtrów)', width: '7.5rem' },
 ]
-const AGE_COLUMNS_RIVALS: Column[] = [
+const AGE_COLUMNS_RIVALS: KvColumn[] = [
   { key: 'ageFirst', label: 'Pierwszy mecz', title: 'Wiek w pierwszym meczu przeciw Polsce (wg filtrów)', width: '7.5rem' },
   { key: 'ageLast', label: 'Ostatni mecz', title: 'Wiek w ostatnim meczu przeciw Polsce (wg filtrów)', width: '7.5rem' },
 ]
-
-// Wartości w kolumnach o stałej szerokości, oddzielone kreskami jak w nagłówku
-// (przezroczysta ramka = ta sama szerokość co obramowana grupa w nagłówku).
-function StatCells({ columns, values, activeKey }: { columns: Column[]; values: ReactNode[]; activeKey: string | null }) {
-  return (
-    <span className="flex items-center rounded-lg border border-transparent text-[16px] tabular-nums">
-      {columns.map((column, index) => (
-        <Fragment key={column.key}>
-          {index > 0 ? <KvDivider className="h-5" /> : null}
-          <span
-            className={`text-center ${activeKey === column.key ? 'font-bold' : 'font-semibold'} ${column.tone ? TONE_CLASS[column.tone] : activeKey === column.key ? '' : 'text-[var(--kv-text-muted)]'}`}
-            style={{ width: column.width }}
-          >
-            {values[index]}
-          </span>
-        </Fragment>
-      ))}
-    </span>
-  )
-}
-
-function DiffValue({ value }: { value: number }) {
-  const color = value > 0 ? 'text-[var(--kv-win)]' : value < 0 ? 'text-[var(--kv-loss)]' : 'text-[var(--kv-text-muted)]'
-  return <span className={color}>{value > 0 ? `+${value}` : value}</span>
-}
 
 function AgeValue({ age, row }: { age: PersonAge | null; row: CoachRow }) {
   if (!age) return <span data-tooltip="Brak daty urodzenia">–</span>
@@ -234,36 +200,6 @@ function AgeValue({ age, row }: { age: PersonAge | null; row: CoachRow }) {
 // ---------------------------------------------------------------------------
 // Drobne komponenty
 // ---------------------------------------------------------------------------
-
-const FLAG_CLASS = 'h-[18px] w-[27px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)]'
-
-// Wynik z flagami; ramka: zwycięstwo / porażka z perspektywy drużyny trenera.
-function ScoreWithFlags({ row }: { row: CoachRow }) {
-  const { match } = row
-  const borderColor = row.outcome === 'W' ? 'var(--kv-win)' : row.outcome === 'L' ? 'var(--kv-loss)' : 'var(--kv-chip-border)'
-  return (
-    <span className="inline-flex items-center gap-3">
-      <CountryFlag fifaCode={match.homeFifa} countryName={match.homeTeamName} glossy className={FLAG_CLASS} />
-      <span
-        className="inline-flex min-w-[3rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-2 py-0.5 text-[14px] font-bold tabular-nums"
-        style={{ borderColor }}
-        title={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
-      >
-        {match.finalScore ?? '–'}
-      </span>
-      <CountryFlag fifaCode={match.awayFifa} countryName={match.awayTeamName} glossy className={FLAG_CLASS} />
-    </span>
-  )
-}
-
-// Zwarty znaczek przy nazwisku (szczegóły w dymku) — nie zabiera miejsca nazwisku w wąskich kolumnach.
-function Badge({ children, tooltip, className = 'text-[var(--kv-text-muted)]' }: { children: ReactNode; tooltip: string; className?: string }) {
-  return (
-    <span data-tooltip={tooltip} className={`kv-chip inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded px-1 text-[11px] font-black leading-none ${className}`}>
-      {children}
-    </span>
-  )
-}
 
 function substitutePhrase(names: readonly string[]): string {
   return names.length > 0 ? ` za: ${names.join(', ')}` : ''
@@ -285,15 +221,15 @@ function CoachBadges({
   return (
     <>
       {substituteTenure ? (
-        <Badge className="text-sky-400" tooltip={`W zastępstwie${substitutePhrase(substitutedFor)} — mecze liczą się temu trenerowi, ale nie przerywają kadencji zastępowanego`}>Z</Badge>
+        <KvBadge className="text-sky-400" tooltip={`W zastępstwie${substitutePhrase(substitutedFor)} — mecze liczą się temu trenerowi, ale nie przerywają kadencji zastępowanego`}>Z</KvBadge>
       ) : null}
       {joint.length > 0 ? (
-        <Badge tooltip={`${matchesPhrase(joint.length)} wspólnie z: ${partnersOf(joint).map((partner) => partner.name).join(', ')} (każdy z trenerów ma cały mecz w bilansie)`}>
+        <KvBadge tooltip={`${matchesPhrase(joint.length)} wspólnie z: ${partnersOf(joint).map((partner) => partner.name).join(', ')} (każdy z trenerów ma cały mecz w bilansie)`}>
           <PeopleIcon className="h-3.5 w-3.5" />
-        </Badge>
+        </KvBadge>
       ) : null}
       {substitute > 0 ? (
-        <Badge className="text-sky-400" tooltip={`W tym ${matchesPhrase(substitute)} w zastępstwie${substitutePhrase(substitutedFor)} (nie przerywają kadencji zastępowanego trenera)`}>Z</Badge>
+        <KvBadge className="text-sky-400" tooltip={`W tym ${matchesPhrase(substitute)} w zastępstwie${substitutePhrase(substitutedFor)} (nie przerywają kadencji zastępowanego trenera)`}>Z</KvBadge>
       ) : null}
     </>
   )
@@ -352,7 +288,7 @@ function CoachMatchesList({ rows, substitutedByMatch }: { rows: readonly CoachRo
           >
             <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.date)}</span>
             <span className="truncate font-semibold">{match.homeTeamName} – {match.awayTeamName}</span>
-            <span className="flex justify-center"><ScoreWithFlags row={row} /></span>
+            <span className="flex justify-center"><KvScoreWithFlags match={row.match} outcome={row.outcome} /></span>
             <span
               className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden"
               title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}
@@ -367,15 +303,12 @@ function CoachMatchesList({ rows, substitutedByMatch }: { rows: readonly CoachRo
   )
 }
 
-// Rozwinięta lista meczów: wcięta i lekko ciemniejsza niż wiersze trenerów (jak na karcie Piłkarze).
+// Rozwinięta lista meczów trenera (wspólna ramka KvExpandedRows).
 function ExpandedMatches({ rows, substitutedByMatch }: { rows: readonly CoachRow[]; substitutedByMatch: ReadonlyMap<number, CoachPartner> }) {
   return (
-    <div
-      className="border-t border-[var(--kv-row-border)] pl-8 [&_.kv-row]:bg-transparent! [&_.kv-row:hover]:bg-[var(--kv-row-bg-hover)]!"
-      style={{ backgroundColor: 'var(--kv-row-bg)', backgroundImage: 'linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade))' }}
-    >
+    <KvExpandedRows>
       <CoachMatchesList rows={rows} substitutedByMatch={substitutedByMatch} />
-    </div>
+    </KvExpandedRows>
   )
 }
 
@@ -630,65 +563,16 @@ export default function PublicCoachesV2({
   // Render: nagłówki i wspólne fragmenty
   // -------------------------------------------------------------------------
 
-  function arrow(key: SortKey) {
-    return sortKey === key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''
-  }
-
-  function headerGroup(label: string, columns: Column[]) {
-    return (
-      <div className="flex flex-col items-stretch">
-        <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{label}</span>
-        <div className="kv-chip flex items-stretch rounded-lg">
-          {columns.map((column, index) => {
-            const isActive = sortKey === column.key
-            return (
-              <Fragment key={column.key}>
-                {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
-                {column.sortable === false ? (
-                  <span title={column.title} style={{ width: column.width }} className={`py-1 text-center font-semibold ${column.tone ? TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'}`}>
-                    <span className="whitespace-nowrap text-[13px]">{column.label}</span>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => changeSort(column.key as SortKey)}
-                    title={`${column.title} — sortuj`}
-                    aria-pressed={isActive}
-                    style={{ width: column.width }}
-                    className={`rounded-lg py-1 text-center font-semibold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : column.tone ? TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'}`}
-                  >
-                    <span className="whitespace-nowrap text-[13px]">{column.label}{arrow(column.key as SortKey)}</span>
-                  </button>
-                )}
-              </Fragment>
-            )
-          })}
-        </div>
-      </div>
-    )
+  function headerGroup(label: string, columns: KvColumn[]) {
+    return <KvSortHeaderGroup label={label} columns={columns} activeKey={sortKey} dir={sortDir} onSort={(key) => changeSort(key as SortKey)} />
   }
 
   function textSortButton(key: SortKey, label: string, title: string, className = '') {
-    const isActive = sortKey === key
-    return (
-      <button
-        type="button"
-        onClick={() => changeSort(key)}
-        title={`${title} — sortuj`}
-        aria-pressed={isActive}
-        className={`self-center rounded-md px-1 py-0.5 font-bold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${className}`}
-      >
-        <span className="whitespace-nowrap text-[13px]">{label}{arrow(key)}</span>
-      </button>
-    )
+    return <KvSortButton label={label} title={title} active={sortKey === key} dir={sortDir} onClick={() => changeSort(key)} className={className} />
   }
 
   function staticHeader(label: string, title: string, className = 'text-center') {
-    return (
-      <span className={`self-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] ${className}`} title={title}>
-        {label}
-      </span>
-    )
+    return <KvStaticHeader label={label} title={title} className={className} />
   }
 
   function countLabel(count: number) {
@@ -740,17 +624,9 @@ export default function PublicCoachesV2({
 
   function renderTable(gridTemplate: string, minWidth: string, header: ReactNode, rows: ReactNode, remaining: number) {
     return (
-      <div className="overflow-x-auto">
-        <div style={{ minWidth }}>
-          <div className="overflow-hidden rounded-xl">
-            <div className="kv-bar grid min-h-[72px] items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: gridTemplate }}>
-              {header}
-            </div>
-            <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{rows}</div>
-          </div>
-          <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
-        </div>
-      </div>
+      <KvTable gridTemplate={gridTemplate} minWidth={minWidth} header={header} remaining={remaining} onShowMore={() => setVisibleCount((count) => count + KV_PAGE_SIZE)}>
+        {rows}
+      </KvTable>
     )
   }
 
@@ -765,9 +641,7 @@ export default function PublicCoachesV2({
     )
   }
 
-  const positionCell = (index: number) => (
-    <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]" title="Pozycja na liście">{index + 1}</span>
-  )
+  const positionCell = (index: number) => <KvPosition index={index} />
 
   // -------------------------------------------------------------------------
   // Render: Ogólne
@@ -786,8 +660,8 @@ export default function PublicCoachesV2({
         {isPoland ? textSortButton('number', 'Nr', 'Numer trenera (od aktualnego)', 'justify-self-center') : null}
         {countLabel(entries.length)}
         {isPoland ? null : staticHeader('Okres', 'Lata pierwszego i ostatniego meczu przeciw Polsce (wg filtrów)')}
-        {headerGroup('Bilans', BALANCE_COLUMNS)}
-        {headerGroup('Bramki', GOAL_COLUMNS)}
+        {headerGroup('Bilans', KV_BALANCE_COLUMNS)}
+        {headerGroup('Bramki', KV_GOAL_COLUMNS)}
         {headerGroup('Punkty', POINTS_COLUMNS)}
       </>
     )
@@ -808,9 +682,9 @@ export default function PublicCoachesV2({
               {yearsLabel(entry.first.match.year, entry.last.match.year)}
             </span>
           )}
-          <StatCells columns={BALANCE_COLUMNS} activeKey={sortKey} values={[stats.matches, stats.wins, stats.draws, stats.losses]} />
-          <StatCells columns={GOAL_COLUMNS} activeKey={sortKey} values={[stats.scored, stats.conceded, <DiffValue key="diff" value={stats.scored - stats.conceded} />]} />
-          <StatCells columns={POINTS_COLUMNS} activeKey={sortKey} values={[formatPointsPerMatch(stats.pointsPerMatch)]} />
+          <KvStatCells columns={KV_BALANCE_COLUMNS} activeKey={sortKey} values={[stats.matches, stats.wins, stats.draws, stats.losses]} />
+          <KvStatCells columns={KV_GOAL_COLUMNS} activeKey={sortKey} values={[stats.scored, stats.conceded, <KvDiffValue key="diff" value={stats.scored - stats.conceded} />]} />
+          <KvStatCells columns={POINTS_COLUMNS} activeKey={sortKey} values={[formatPointsPerMatch(stats.pointsPerMatch)]} />
         </>,
         entry.filteredRows
       )
@@ -852,7 +726,7 @@ export default function PublicCoachesV2({
               <span className="text-[var(--kv-text-subtle)]">–</span>
             )}
           </span>
-          <StatCells
+          <KvStatCells
             columns={ageColumns}
             activeKey={sortKey}
             values={[<AgeValue key="first" age={entry.ageFirst} row={entry.first} />, <AgeValue key="last" age={entry.ageLast} row={entry.last} />]}
@@ -918,10 +792,10 @@ export default function PublicCoachesV2({
             >
               {formatNumber(entry.days)}
             </span>
-            <StatCells columns={TENURE_BALANCE_COLUMNS} activeKey={null} values={[stats.matches, stats.wins, stats.draws, stats.losses]} />
+            <KvStatCells columns={TENURE_BALANCE_COLUMNS} activeKey={null} values={[stats.matches, stats.wins, stats.draws, stats.losses]} />
             <span className="flex items-center justify-between gap-2">
               <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.first.match.date)}</span>
-              <ScoreWithFlags row={entry.first} />
+              <KvScoreWithFlags match={entry.first.match} outcome={entry.first.outcome} />
             </span>
           </div>
           {expandedKey === key ? <ExpandedMatches rows={entry.rows} substitutedByMatch={substitutedByMatch} /> : null}

@@ -293,3 +293,13 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   i zastępstwa) i Wiek; Rywale — Ogólne (z okresem meczów przeciw Polsce) i Wiek. Ramka statystyk: Trenerzy | Polacy | Zagraniczni.
 - Nowa kolumna `tbl_Match_Participants.is_substitute_coach` (trener w zastępstwie) + pole wyboru w adminie.
 - Usunięta nieużywana funkcja `get_public_match_year_stats`.
+
+## [2026-11-27] Karta Sędziowie na warstwie danych V2 (migracje 067–068)
+
+- Zbiór `referees` (`get_public_referees_data`, 067): osoby + fakty „sędzia w meczu” z numerami meczów z katalogu.
+  Pomiar na bazie produkcyjnej (odczyt): 326 sędziów, 431 faktów, 44 KB JSON (przed kompresją), zapytanie ~1,2 s.
+- Karta na `KvCardLayout`: Ogólne (bilans i bramki Polski w meczach sędziego, wiek dziś, filtr kraju sędziego)
+  i Wiek (każdy mecz osobno: sędzia, kraj, mecz, wiek w dniu meczu). Ramka statystyk: Sędziowie | Kraje | Mecze.
+- Wspólne elementy tabel list osób przeniesione do `components/kadra-v2/KadraV2Table.tsx` (Trenerzy i Sędziowie).
+- Usunięty stary kod list trenerów i sędziów (`PublicPeopleSearchTable`, `PublicStaffTable`, paczka
+  `get_public_staff_payload` w kodzie); funkcję SQL usuwa migracja 068 — nałożyć po wdrożeniu kodu.

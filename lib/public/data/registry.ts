@@ -12,6 +12,8 @@ export const PUBLIC_DATASETS = {
   'players-rivals': { format: 1 },
   // Trenerzy Polski i rywali (jeden mały zbiór): osoby + fakty „trener w meczu” z numerami meczów z katalogu.
   coaches: { format: 1 },
+  // Sędziowie meczów Polski: osoby + fakty „sędzia w meczu” z numerami meczów z katalogu.
+  referees: { format: 1 },
 } as const satisfies Record<string, { format: number }>
 
 export type PublicDatasetName = keyof typeof PUBLIC_DATASETS
@@ -26,6 +28,7 @@ export const PAGE_DATASETS: Record<string, readonly PublicDatasetName[]> = {
   '/matches': ['match-catalog'],
   '/players': ['match-catalog', 'players-poland'],
   '/coaches': ['match-catalog', 'coaches'],
+  '/referees': ['match-catalog', 'referees'],
 }
 
 export function datasetsForPath(href: string): readonly PublicDatasetName[] {
