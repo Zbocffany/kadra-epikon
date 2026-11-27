@@ -299,6 +299,7 @@ function MatchTeamParticipantsView({ title, participants, events }: { title: str
               <li key={coach.id} className="inline-flex w-fit items-center rounded-md border border-white/12 bg-transparent px-1.5 py-0.5 text-sm font-semibold text-emerald-50 shadow-[0_4px_10px_rgba(0,0,0,0.35)]">
                 {coach.person_name}
                 {coach.country_code ? <span className="font-normal text-emerald-100/70">{'\u00A0'}({coach.country_code})</span> : null}
+                {coach.is_substitute_coach ? <span className="font-normal text-emerald-100/70">{'\u00A0'}\u2014 w zast\u0119pstwie</span> : null}
               </li>
             ))}
           </ul>

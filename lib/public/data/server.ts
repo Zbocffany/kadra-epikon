@@ -12,6 +12,7 @@ import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { getPublicCacheKey, getPublicCacheVersion, invalidatePublicCacheVersion } from '@/lib/db/publicCache'
 import { PUBLIC_DATASETS, type PublicDatasetName } from '@/lib/public/data/registry'
+import type { CoachesDataset } from '@/lib/public/coaches/coaches'
 import type { MatchCatalogDataset } from '@/lib/public/matches/catalog'
 import type { PlayersDataset } from '@/lib/public/players/players'
 
@@ -47,6 +48,10 @@ const SOURCES = {
       return { 'players-poland': part('poland'), 'players-rivals': part('rivals') }
     },
   },
+  coaches: {
+    rpc: 'get_public_coaches_data',
+    split: (raw) => ({ coaches: raw as CoachesDataset }),
+  },
 } satisfies Record<string, SourceDef>
 
 type SourceName = keyof typeof SOURCES
@@ -56,10 +61,11 @@ const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: str
   'match-catalog': { source: 'catalog', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities', 'public-stadiums', 'public-clubs'] },
   'players-poland': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   'players-rivals': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
+  coaches: { source: 'coaches', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
 }
 
 // Zbiory przeliczane z wyprzedzeniem po zapisie w adminie (warmPublicDatasets).
-const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'players-poland', 'players-rivals']
+const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'players-poland', 'players-rivals', 'coaches']
 
 type BuiltDataset = { json: string; version: number; hash: string }
 

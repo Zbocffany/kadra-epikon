@@ -90,7 +90,8 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   zielony aktywny #23a85c→#168044 (jasny #4ade80), Z #3ddc5f / R #e8edf2 / P #f2414b.
 - W kartach V2 nie używać `bg/text/border-neutral-*` ani `text-white`
   (nadpisuje je `.public-theme`). Ikony: `components/kadra-v2/KadraV2Icons.tsx`; piłka/gole = `GoalIcon` z `components/icons`. Czcionka karty: `font-barlow` na root.
-- Wzorzec referencyjny: `components/people/PublicPlayersV2.tsx` i `components/matches/PublicMatchesV2.tsx`.
+- Wzorzec referencyjny: `components/people/PublicPlayersV2.tsx`, `components/matches/PublicMatchesV2.tsx`
+  i `components/people/PublicCoachesV2.tsx`.
 - Każda karta V2 używa wspólnego szkieletu `KvCardLayout` (`components/kadra-v2/KadraV2Layout.tsx`): te same miejsca
   na tytuł, przełącznik trybu pod tytułem (`KvModeSwitch`, np. Polska / Rywale, Rozegrane / Najbliższe), ramkę statystyk
   (zawsze 3 liczby o stałej szerokości), lewy panel filtrów (15rem), zakładki i panel treści — przełączenie karty zmienia
@@ -164,3 +165,18 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   widoczności = podbicie tej stałej (stare wpisy cache nie zostaną użyte).
 - Nowa publiczna funkcja czytająca mecze: od razu z regułą widoczności (sprawdzić także liczniki i statystyki,
   nie tylko listy meczów).
+
+## 12) Trenerzy — zasady liczenia (karta V2, migracja 066)
+
+- Zbiór `coaches` (`get_public_coaches_data`), logika w `lib/public/coaches/` (`coaches.ts` — bilans, `tenures.ts` —
+  kadencje i numer trenera), karta `components/people/PublicCoachesV2.tsx`.
+- Dwóch trenerów jednej drużyny w meczu: każdy dostaje cały mecz w bilansie (nigdy dzielenie), wiersz ma znaczek „wspólnie”.
+  Ramka statystyk liczy osoby, a mecze liczone razem nie dublują się w sumach.
+- Trener „w zastępstwie” (`tbl_Match_Participants.is_substitute_coach`, pole wyboru w edycji sztabu): mecz liczy się temu,
+  kto go poprowadził (jak PZPN), ale nie przerywa kadencji zastępowanego. Zastępstwo to osobny wiersz chronologii.
+  Za kogo — wyliczane: trener, w którego kadencji (pierwszy–ostatni mecz) zastępstwo się mieści (bez osobnego pola w bazie).
+- Kadencja = kolejne mecze Polski z daną osobą; przerywa ją mecz, w którym Polskę prowadził ktoś inny (nie w zastępstwie).
+  Mecz bez wpisanego trenera nie przerywa kadencji. Dni = od pierwszego do ostatniego meczu, z oboma dniami.
+- Numer trenera Polski: kolejność pierwszej własnej kadencji; wspólny debiut = wspólny numer, a następny pomija zajęte
+  miejsca (1, 1, 3 — jak ex aequo; najwyższy numer = liczba trenerów); tylko zastępstwa = brak numeru („Z”). Numer i kadencje liczone bez filtrów karty; bilans (Ogólne) i wiek (zakładka Wiek) — według filtrów.
+- Polak / zagraniczny: według krajów reprezentowanych (`tbl_Person_Countries` + reprezentacje z występów), nie kraju urodzenia.

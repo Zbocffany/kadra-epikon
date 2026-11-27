@@ -7,13 +7,15 @@ import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
 import PersonPickerField, { MATCH_PERSON_CREATED_EVENT } from './PersonPickerField'
 
-function buildInitialRows(coaches: AdminMatchParticipant[]): string[] {
+type CoachRow = { personId: string; substitute: boolean }
+
+function buildInitialRows(coaches: AdminMatchParticipant[]): CoachRow[] {
   const rows = coaches
     .filter((participant) => participant.role === 'COACH')
-    .map((participant) => participant.person_id)
+    .map((participant) => ({ personId: participant.person_id, substitute: participant.is_substitute_coach }))
 
   if (rows.length === 0) {
-    rows.push('')
+    rows.push({ personId: '', substitute: false })
   }
 
   return rows
@@ -34,7 +36,7 @@ export default function MatchCoachesForm({
   countries: AdminCountryOption[]
   federations: AdminFederation[]
 }) {
-  const [rows, setRows] = useState<string[]>(() => buildInitialRows(coaches))
+  const [rows, setRows] = useState<CoachRow[]>(() => buildInitialRows(coaches))
   const [people, setPeople] = useState<AdminMatchParticipantPersonOption[]>(initialPeople)
 
   function handlePeopleUpdate(newPerson: AdminMatchParticipantPersonOption) {
@@ -60,12 +62,12 @@ export default function MatchCoachesForm({
     return () => window.removeEventListener(MATCH_PERSON_CREATED_EVENT, handlePersonCreated)
   }, [])
 
-  function updateRow(index: number, value: string) {
-    setRows((prev) => prev.map((row, rowIndex) => (rowIndex === index ? value : row)))
+  function updateRow(index: number, patch: Partial<CoachRow>) {
+    setRows((prev) => prev.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)))
   }
 
   function addRow() {
-    setRows((prev) => [...prev, ''])
+    setRows((prev) => [...prev, { personId: '', substitute: false }])
   }
 
   function removeLastRow() {
@@ -77,23 +79,40 @@ export default function MatchCoachesForm({
 
   return (
     <div className="space-y-3 rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
-      {rows.map((value, index) => (
-        <PersonPickerField
-          key={`coach-row-${index}`}
-          name={`${namePrefix}coach_person_id`}
-          value={value}
-          people={people}
-          searchUrl="/api/admin/people/search"
-          placeholder={`Trener ${index + 1}`}
-          onChange={(personId) => updateRow(index, personId)}
-          onPeopleUpdate={handlePeopleUpdate}
-          usedPersonIds={rows.filter((_, i) => i !== index).filter(Boolean)}
-          duplicateMessage="Ten pracownik jest już przypisany do roli w sztabie."
-          addButtonTitle="Dodaj nowego pracownika"
-          cities={cities}
-          countries={countries}
-          federations={federations}
-        />
+      {rows.map((row, index) => (
+        <div key={`coach-row-${index}`} className="space-y-1.5">
+          <PersonPickerField
+            name={`${namePrefix}coach_person_id`}
+            value={row.personId}
+            people={people}
+            searchUrl="/api/admin/people/search"
+            placeholder={`Trener ${index + 1}`}
+            onChange={(personId) => updateRow(index, { personId })}
+            onPeopleUpdate={handlePeopleUpdate}
+            usedPersonIds={rows.filter((_, i) => i !== index).map((other) => other.personId).filter(Boolean)}
+            duplicateMessage="Ten pracownik jest już przypisany do roli w sztabie."
+            addButtonTitle="Dodaj nowego pracownika"
+            cities={cities}
+            countries={countries}
+            federations={federations}
+          />
+          {/* Mecz liczy się temu trenerowi, ale nie przerywa kadencji trenera, którego zastępował (karta Trenerzy). */}
+          <label
+            className={`inline-flex items-center gap-2 text-sm ${row.personId ? 'cursor-pointer text-neutral-300' : 'cursor-not-allowed text-neutral-600'}`}
+            title="Trener poprowadził drużynę w zastępstwie: mecz liczy się jemu, ale nie przerywa kadencji trenera, którego zastępował"
+          >
+            <input
+              type="checkbox"
+              name={`${namePrefix}coach_substitute_person_id`}
+              value={row.personId}
+              checked={row.substitute && Boolean(row.personId)}
+              disabled={!row.personId}
+              onChange={(event) => updateRow(index, { substitute: event.target.checked })}
+              className="h-4 w-4 accent-emerald-500"
+            />
+            w zastępstwie
+          </label>
+        </div>
       ))}
 
       <div className="flex gap-2">

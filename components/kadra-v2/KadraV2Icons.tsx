@@ -18,6 +18,18 @@ export function PersonIcon({ className }: IconProps) {
   )
 }
 
+// Dwie osoby — np. drużyna prowadzona wspólnie przez dwóch trenerów.
+export function PeopleIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...base}>
+      <circle cx="9" cy="8.5" r="3.2" />
+      <path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5z" />
+      <circle cx="16.5" cy="7.5" r="2.7" />
+      <path d="M15.5 13.2c.3-.1.7-.1 1-.1 2.5 0 4.6 1.5 5.1 4.4h-3.9" />
+    </svg>
+  )
+}
+
 export function ShirtIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} {...base}>

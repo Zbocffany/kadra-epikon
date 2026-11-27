@@ -91,6 +91,16 @@ function parseSquadRole(raw: string | null | undefined): SquadRole | null {
   return SQUAD_ROLES.includes(raw as SquadRole) ? raw as SquadRole : null
 }
 
+// Trenerzy zaznaczeni „w zastępstwie” (pole wyboru w MatchCoachesForm, wartość = id osoby).
+function readSubstituteCoachIds(formData: FormData, prefix: string): Set<string> {
+  return new Set(
+    formData
+      .getAll(`${prefix}coach_substitute_person_id`)
+      .map((value) => (typeof value === 'string' ? value.trim() : ''))
+      .filter(Boolean)
+  )
+}
+
 function revalidateMatchParticipantCaches(matchId: string): void {
   revalidateTag('public-people', 'max')
   revalidateTag('public-matches', 'max')
@@ -824,6 +834,7 @@ export async function saveMatchTeamCoaches(formData: FormData): Promise<void> {
   if (uniqueCoachIds.length !== coachPersonIds.length) {
     redirectWithError(redirectPath, 'Ten sam trener nie może wystąpić dwa razy w sztabie.')
   }
+  const substituteCoachIds = readSubstituteCoachIds(formData, '')
 
   if (uniqueCoachIds.length > 0) {
     const { data: existingPeople, error: peopleError } = await supabase
@@ -862,6 +873,7 @@ export async function saveMatchTeamCoaches(formData: FormData): Promise<void> {
     team_id: string
     person_id: string
     role: 'COACH'
+    is_substitute_coach: boolean
     player_position: null
     club_team_id: string | null
   }>
@@ -881,6 +893,7 @@ export async function saveMatchTeamCoaches(formData: FormData): Promise<void> {
       team_id: teamId,
       person_id: personId,
       role: 'COACH',
+      is_substitute_coach: substituteCoachIds.has(personId),
       player_position: null,
       club_team_id: clubTeamId,
     })
@@ -1080,6 +1093,7 @@ async function saveCoachesForTeam(
   if (uniqueCoachIds.length !== coachPersonIds.length) {
     redirectWithError(redirectPath, 'Ten sam trener nie może wystąpić dwa razy w sztabie.')
   }
+  const substituteCoachIds = readSubstituteCoachIds(formData, prefix)
 
   if (uniqueCoachIds.length > 0) {
     const { data: existingPeople, error: peopleError } = await supabase
@@ -1109,6 +1123,7 @@ async function saveCoachesForTeam(
     team_id: string
     person_id: string
     role: 'COACH'
+    is_substitute_coach: boolean
     player_position: null
     club_team_id: string | null
   }> = []
@@ -1128,6 +1143,7 @@ async function saveCoachesForTeam(
       team_id: teamId,
       person_id: personId,
       role: 'COACH',
+      is_substitute_coach: substituteCoachIds.has(personId),
       player_position: null,
       club_team_id: clubTeamId,
     })

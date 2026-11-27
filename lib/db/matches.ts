@@ -191,6 +191,8 @@ export type AdminMatchParticipant = {
   is_starting: boolean | null
   squad_role: SquadRole | null
   is_captain: boolean
+  // Trener w zastępstwie (066): mecz liczy się jemu, ale nie przerywa kadencji zastępowanego.
+  is_substitute_coach: boolean
   player_position: PlayerPosition | null
   club_team_id: string | null
   club_team_name: string | null
@@ -300,6 +302,7 @@ type MatchParticipantRow = {
   is_starting: boolean | null
   squad_role: SquadRole | null
   is_captain: boolean | null
+  is_substitute_coach: boolean | null
   player_position: PlayerPosition | null
   club_team_id: string | null
 }
@@ -1713,7 +1716,7 @@ export async function getPublicMatchParticipants(match: Pick<AdminMatchDetails, 
 
   const { data: participants, error: participantsError } = await supabase
     .from('tbl_Match_Participants')
-    .select('id, team_id, person_id, role, is_starting, squad_role, is_captain, player_position, club_team_id')
+    .select('id, team_id, person_id, role, is_starting, squad_role, is_captain, is_substitute_coach, player_position, club_team_id')
     .eq('match_id', match.id)
 
   if (participantsError) throw new Error(`tbl_Match_Participants: ${participantsError.message}`)
@@ -1848,6 +1851,7 @@ export async function getPublicMatchParticipants(match: Pick<AdminMatchDetails, 
       is_starting: participant.is_starting,
       squad_role: participant.squad_role,
       is_captain: participant.is_captain === true,
+      is_substitute_coach: participant.is_substitute_coach === true,
       player_position: participant.player_position,
       club_team_id: participant.club_team_id,
       club_team_name: participant.club_team_id
@@ -2105,7 +2109,7 @@ export async function getAdminMatchParticipants(match: Pick<AdminMatchDetails, '
 
   const { data: participants, error: participantsError } = await supabase
     .from('tbl_Match_Participants')
-    .select('id, team_id, person_id, role, is_starting, squad_role, is_captain, player_position, club_team_id')
+    .select('id, team_id, person_id, role, is_starting, squad_role, is_captain, is_substitute_coach, player_position, club_team_id')
     .eq('match_id', match.id)
 
   if (participantsError) throw new Error(`tbl_Match_Participants: ${participantsError.message}`)
@@ -2241,6 +2245,7 @@ export async function getAdminMatchParticipants(match: Pick<AdminMatchDetails, '
       is_starting: participant.is_starting,
       squad_role: participant.squad_role,
       is_captain: participant.is_captain === true,
+      is_substitute_coach: participant.is_substitute_coach === true,
       player_position: participant.player_position,
       club_team_id: participant.club_team_id,
       club_team_name: participant.club_team_id

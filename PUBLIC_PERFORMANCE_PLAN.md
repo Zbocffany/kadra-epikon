@@ -282,3 +282,14 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   w kolejnej migracji). Strona /matches nie wbudowuje już meczów w HTML — tylko szkielet, mecze z katalogu.
 - Piłkarze: w ramce statystyk „Mecze” zamiast „Występy”; wczytywanie w tym samym szkielecie.
 
+
+## [2026-11-27] Karta Trenerzy na warstwie danych V2 (migracja 066)
+
+- Zbiór `coaches` (`get_public_coaches_data`): osoby + fakty „trener w meczu” z numerami meczów z katalogu
+  (Polska i rywale w jednym zbiorze). Pomiar na bazie produkcyjnej przed migracją (odczyt): 288 trenerów,
+  868 faktów, 51 KB JSON (przed kompresją), zapytanie ~2 s razem z połączeniem. Stara paczka trenerów
+  (`get_public_staff_payload`) zostaje tylko dla Sędziów.
+- Karta na `KvCardLayout`: Polska — Ogólne (numer trenera, bilans, bramki, punkty), Chronologia (kadencje
+  i zastępstwa) i Wiek; Rywale — Ogólne (z okresem meczów przeciw Polsce) i Wiek. Ramka statystyk: Trenerzy | Polacy | Zagraniczni.
+- Nowa kolumna `tbl_Match_Participants.is_substitute_coach` (trener w zastępstwie) + pole wyboru w adminie.
+- Usunięta nieużywana funkcja `get_public_match_year_stats`.

@@ -61,6 +61,28 @@ function uniqueSortedByName<T extends { name: string }>(items: T[]): T[] {
 // Jeden obiekt porównujący zamiast localeCompare(…, 'pl') przy każdym porównaniu (szybciej przy tysiącach osób).
 export const POLISH_COLLATOR = new Intl.Collator('pl')
 
+export type PersonAge = {
+  // Pełne lata i dni od ostatnich urodzin (do wyświetlania).
+  years: number
+  days: number
+  // Wiek w dniach (do sortowania: dwóch 52-latków ustawia się według dni).
+  totalDays: number
+}
+
+// Wiek w dniu `date` (daty YYYY-MM-DD, liczone w UTC — bez przesunięć strefy czasowej).
+export function ageOn(birthDate: string | null, date: string): PersonAge | null {
+  if (!birthDate) return null
+  const [by, bm, bd] = birthDate.split('-').map(Number)
+  const [y, m, d] = date.split('-').map(Number)
+  if (!by || !bm || !bd || !y || !m || !d) return null
+  let years = y - by
+  if (m < bm || (m === bm && d < bd)) years -= 1
+  const day = Date.UTC(y, m - 1, d)
+  const days = Math.round((day - Date.UTC(by + years, bm - 1, bd)) / 86_400_000)
+  const totalDays = Math.round((day - Date.UTC(by, bm - 1, bd)) / 86_400_000)
+  return { years, days, totalDays }
+}
+
 export function decodePersonBase(row: PublicPersonTuple, countries: PublicCountryTuple[]): PublicPersonBase {
   const [id, firstName, lastName, nickname, birthDate, deathDate, birthIdx, currentIdx, representedIdx, coachedIdx, rolesBits] = row
   const country = (idx: number | null) => (idx === null ? null : countries[idx] ?? null)
