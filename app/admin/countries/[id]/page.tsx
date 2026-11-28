@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
+  addCountryFederationPeriod,
   createCountryInline,
   createFederationInline,
   deleteCountry,
+  deleteCountryFederationPeriod,
   deleteCountryHistoryEvent,
   saveCountryHistoryEvent,
   updateCountry,
@@ -14,6 +16,7 @@ import {
   getAdminFederations,
   getCountrySuccessions,
   getCountryHistory,
+  getCountryFederationPeriods,
   COUNTRY_HISTORY_EVENT_TYPES,
 } from '@/lib/db/countries'
 import AdminSelectField from '@/components/admin/AdminSelectField'
@@ -36,6 +39,12 @@ function formatEventYear(date: string | null): string {
   return date.slice(0, 4)
 }
 
+// 2005-12-31 → 31.12.2005
+function formatDayDate(date: string): string {
+  const [year, month, day] = date.split('-')
+  return `${day}.${month}.${year}`
+}
+
 export default async function AdminCountryDetailsPage({
   params,
   searchParams,
@@ -47,12 +56,13 @@ export default async function AdminCountryDetailsPage({
   const { mode, saved, error, history } =
     (await searchParams) as Awaited<SearchParams> & { history?: string }
 
-  const [country, federations, allCountries, historyEvents, successions] = await Promise.all([
+  const [country, federations, allCountries, historyEvents, successions, federationPeriods] = await Promise.all([
     getAdminCountryDetails(id),
     getAdminFederations(),
     getAdminCountries(),
     getCountryHistory(id),
     getCountrySuccessions(id),
+    getCountryFederationPeriods(id),
   ])
 
   if (!country) {
@@ -60,6 +70,9 @@ export default async function AdminCountryDetailsPage({
   }
 
   const isEdit = mode === 'edit'
+  // FIFA nie jest konfederacją kontynentalną — nie ma jej w wyborze okresów.
+  const confederations = federations.filter((federation) => federation.short_name !== 'FIFA')
+  const federationNameById = new Map(federations.map((federation) => [federation.id, federation.short_name]))
   const otherCountries = allCountries.filter((c) => c.id !== id)
   const selectedHistoryEvent = history && history !== 'new'
     ? historyEvents.find((event) => event.id === history) ?? null
@@ -313,6 +326,93 @@ export default async function AdminCountryDetailsPage({
             ) : (
               <p className="mb-1 text-sm text-neutral-500">Brak wpisów w historii.</p>
             )}
+          </div>
+        </details>
+      </div>
+
+      <div className="mt-6 rounded-xl border border-neutral-800 bg-neutral-950 p-6">
+        <details open={federationPeriods.length > 0} className="overflow-hidden rounded-lg border border-neutral-800 group/fed">
+          <summary className="flex cursor-pointer list-none items-center justify-between bg-neutral-900 px-3 py-2 text-xs font-semibold uppercase tracking-widest text-neutral-500 marker:content-none">
+            <span>Wcześniejsze konfederacje</span>
+            <GlossyDisclosureCircle rotateClassName="group-open/fed:rotate-180" />
+          </summary>
+
+          <div className="space-y-4 p-3">
+            <p className="text-xs leading-relaxed text-neutral-500">
+              Obecna konfederacja to pole „Federacja” powyżej ({country.federation_short_name ?? '—'}). Tu wpisz tylko okresy,
+              w których kraj należał do innej konfederacji albo do żadnej — mecze z tych dni liczą się do wpisanej konfederacji
+              (karta Kraje, filtr „Konfederacja rywala”). Obie daty włącznie; puste „od” = od początku.
+            </p>
+
+            {federationPeriods.length > 0 ? (
+              <ul className="flex flex-col gap-1.5">
+                {federationPeriods.map((period) => (
+                  <li key={period.id} className="flex items-center justify-between gap-3 rounded-md border border-neutral-800 bg-neutral-900/70 px-3 py-1.5">
+                    <span className="text-sm text-neutral-200">
+                      <span className="font-semibold">
+                        {period.federation_id ? federationNameById.get(period.federation_id) ?? '—' : 'Poza konfederacjami'}
+                      </span>
+                      <span className="ml-2 font-mono text-xs text-neutral-400">
+                        {period.valid_from ? formatDayDate(period.valid_from) : 'od początku'} – {formatDayDate(period.valid_to)}
+                      </span>
+                    </span>
+                    <form action={deleteCountryFederationPeriod}>
+                      <input type="hidden" name="country_id" value={id} />
+                      <input type="hidden" name="period_id" value={period.id} />
+                      <ConfirmSubmitButton
+                        type="submit"
+                        confirmMessage="Czy na pewno chcesz usunąć ten okres konfederacji?"
+                        className="rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-xs font-semibold text-neutral-200 hover:bg-neutral-800"
+                      >
+                        Usuń
+                      </ConfirmSubmitButton>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-neutral-500">Brak — wszystkie mecze liczą się do obecnej konfederacji.</p>
+            )}
+
+            <form action={addCountryFederationPeriod} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+              <input type="hidden" name="country_id" value={id} />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="federation_period_federation" className="text-xs text-neutral-400">Konfederacja</label>
+                <select
+                  id="federation_period_federation"
+                  name="federation_id"
+                  defaultValue=""
+                  className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none"
+                >
+                  <option value="">Poza konfederacjami</option>
+                  {confederations.map((federation) => (
+                    <option key={federation.id} value={federation.id}>{federation.short_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="federation_period_from" className="text-xs text-neutral-400">Od (puste = od początku)</label>
+                <input
+                  id="federation_period_from"
+                  name="valid_from"
+                  type="date"
+                  className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="federation_period_to" className="text-xs text-neutral-400">Do (ostatni dzień) <span className="text-red-400">*</span></label>
+                <input
+                  id="federation_period_to"
+                  name="valid_to"
+                  type="date"
+                  required
+                  className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none"
+                />
+              </div>
+              <button type="submit" className="rounded-md bg-neutral-100 px-3 py-2 text-xs font-semibold text-neutral-900 hover:bg-white">
+                Dodaj okres
+              </button>
+            </form>
           </div>
         </details>
       </div>

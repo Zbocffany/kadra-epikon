@@ -419,10 +419,10 @@ export default function PublicMatchesV2({
     setVisibleCount(KV_PAGE_SIZE)
   }
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
   )
 
   const playedMatches = useMemo(() => matches.filter((match) => match.status !== 'SCHEDULED'), [matches])

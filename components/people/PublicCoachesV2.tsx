@@ -14,8 +14,10 @@ import { CalendarIcon, PeopleIcon, PersonIcon, PitchIcon } from '@/components/ka
 import { type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage } from '@/components/kadra-v2/KadraV2Layout'
 import {
+  formatPointsPerMatch,
   KV_BALANCE_COLUMNS,
   KV_GOAL_COLUMNS,
+  KV_POINTS_COLUMNS,
   KvBadge,
   KvDiffValue,
   KvExpandedRows,
@@ -99,7 +101,7 @@ function firstDirOf(key: SortKey): SortDir {
   return key === 'age' ? 'asc' : 'desc'
 }
 
-// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, team) — wspólne dla kart V2.
+// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team) — wspólne dla kart V2.
 type UiState = MatchFilterState & {
   mode: Mode
   tab: Tab
@@ -148,10 +150,6 @@ function buildSearch(state: UiState): string {
 // Formatowanie
 // ---------------------------------------------------------------------------
 
-function formatPointsPerMatch(value: number | null): string {
-  return value === null ? '–' : value.toFixed(2).replace('.', ',')
-}
-
 function datesLabel(first: CoachRow, last: CoachRow): string {
   return first.match.idx === last.match.idx ? formatDate(first.match.date) : `${formatDate(first.match.date)} – ${formatDate(last.match.date)}`
 }
@@ -172,9 +170,6 @@ function uniqueNames(partners: Array<CoachPartner | undefined>): string[] {
 // Kolumny (stałe szerokości: kreski w nagłówku i w wierszach stoją w tych samych miejscach)
 // ---------------------------------------------------------------------------
 
-const POINTS_COLUMNS: KvColumn[] = [
-  { key: 'ppm', label: 'na mecz', title: 'Średnia punktów na mecz (3 za zwycięstwo, 1 za remis)', width: '4.25rem', filters: 'applied' },
-]
 // Chronologia: bilans kadencji bez sortowania (węższy).
 const TENURE_BALANCE_COLUMNS: KvColumn[] = [
   { key: 'm', label: 'M', title: 'Mecze kadencji', width: '3rem', sortable: false, filters: 'ignored' },
@@ -474,10 +469,10 @@ export default function PublicCoachesV2({
   const perspective: Perspective = isPoland ? 'poland' : 'opponent'
   const activeTab: Tab = !isPoland && ui.tab === 'chronology' ? 'general' : ui.tab
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
   )
 
   // Trenerzy trybu z meczami tylko po „swojej” stronie.
@@ -700,7 +695,7 @@ export default function PublicCoachesV2({
         {isPoland ? null : staticHeader('Okres', 'Lata pierwszego i ostatniego meczu przeciw Polsce', 'text-center', 'applied')}
         {headerGroup('Bilans', KV_BALANCE_COLUMNS)}
         {headerGroup('Bramki', KV_GOAL_COLUMNS)}
-        {headerGroup('Punkty', POINTS_COLUMNS)}
+        {headerGroup('Punkty', KV_POINTS_COLUMNS)}
       </>
     )
     const rows = visible.map((entry, index) => {
@@ -722,7 +717,7 @@ export default function PublicCoachesV2({
           )}
           <KvStatCells columns={KV_BALANCE_COLUMNS} activeKey={sortKey} values={[stats.matches, stats.wins, stats.draws, stats.losses]} />
           <KvStatCells columns={KV_GOAL_COLUMNS} activeKey={sortKey} values={[stats.scored, stats.conceded, <KvDiffValue key="diff" value={stats.scored - stats.conceded} />]} />
-          <KvStatCells columns={POINTS_COLUMNS} activeKey={sortKey} values={[formatPointsPerMatch(stats.pointsPerMatch)]} />
+          <KvStatCells columns={KV_POINTS_COLUMNS} activeKey={sortKey} values={[formatPointsPerMatch(stats.pointsPerMatch)]} />
         </>,
         entry.filteredRows
       )

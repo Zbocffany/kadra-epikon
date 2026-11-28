@@ -258,10 +258,10 @@ export default function PublicRefereesV2({
   const referees = data?.referees ?? NO_REFEREES
   const catalog = data?.matches ?? NO_MATCHES
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
   )
 
   const refereeMatches = useMemo(() => {

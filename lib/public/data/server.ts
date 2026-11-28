@@ -1,4 +1,4 @@
-// Serwerowa część publicznych zbiorów danych: źródła (funkcje SQL), cache i rozgrzewanie.
+// Serwerowa część publicznych zbiorów danych: źródła (funkcje SQL) i cache.
 // Tylko dla serwera (route handler / server component / akcje admina) — używa klucza service_role.
 //
 // Cache:
@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto'
 import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
-import { getPublicCacheKey, getPublicCacheVersion, invalidatePublicCacheVersion } from '@/lib/db/publicCache'
+import { getPublicCacheKey } from '@/lib/db/publicCache'
 import { PUBLIC_DATASETS, type PublicDatasetName } from '@/lib/public/data/registry'
 import type { CoachesDataset } from '@/lib/public/coaches/coaches'
 import type { MatchCatalogDataset } from '@/lib/public/matches/catalog'
@@ -35,7 +35,15 @@ type SourceDef = {
 const SOURCES = {
   catalog: {
     rpc: 'get_public_match_catalog',
-    split: (raw) => ({ 'match-catalog': raw as MatchCatalogDataset }),
+    split: (raw) => {
+      const catalog = raw as MatchCatalogDataset
+      // Format 3 wymaga migracji 070. Bez niej błąd zamiast zapisania w cache zbioru bez nowych pól
+      // (cache trzyma go do zmiany wersji danych, a sama migracja wersji nie zmienia).
+      if (!Array.isArray(catalog.federations)) {
+        throw new Error('get_public_match_catalog zwraca katalog bez konfederacji — nałóż migrację 070')
+      }
+      return { 'match-catalog': catalog }
+    },
   },
   players: {
     rpc: 'get_public_players_data',
@@ -75,10 +83,6 @@ const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: str
   referees: { source: 'referees', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   'player-birthplaces': { source: 'birthplaces', tags: ['public-matches', 'public-people', 'public-cities'] },
 }
-
-// Zbiory przeliczane z wyprzedzeniem po zapisie w adminie (warmPublicDatasets).
-// Miasta urodzenia — mały i rzadko oglądany zbiór, liczony przy pierwszym wejściu na zakładkę Urodzeni.
-const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'players-poland', 'players-rivals', 'coaches', 'referees']
 
 type BuiltDataset = { json: string; version: number; hash: string }
 
@@ -205,36 +209,4 @@ export async function getPublicDataset(name: PublicDatasetName): Promise<PublicD
 export async function getPublicDatasetValue<T>(name: PublicDatasetName): Promise<T> {
   const { json } = await getPublicDataset(name)
   return JSON.parse(json) as T
-}
-
-// ---------------------------------------------------------------------------
-// Rozgrzewanie po zapisie w adminie
-// ---------------------------------------------------------------------------
-
-let warming = false
-let warmAgain = false
-
-// Przelicza zbiory dla nowej wersji danych, żeby pierwszy odwiedzający nie czekał na funkcje SQL.
-// Kolejne wywołania w trakcie trwającego przeliczenia są łączone w jedno dodatkowe przejście.
-export async function warmPublicDatasets(): Promise<void> {
-  if (warming) {
-    warmAgain = true
-    return
-  }
-  warming = true
-  try {
-    do {
-      warmAgain = false
-      invalidatePublicCacheVersion()
-      await getPublicCacheVersion()
-      const results = await Promise.allSettled(WARM_DATASETS.map((name) => getPublicDataset(name)))
-      for (const [index, result] of results.entries()) {
-        if (result.status === 'rejected') {
-          console.warn(`[public-data] Rozgrzewanie ${WARM_DATASETS[index]} nie powiodło się: ${String(result.reason)}`)
-        }
-      }
-    } while (warmAgain)
-  } finally {
-    warming = false
-  }
 }

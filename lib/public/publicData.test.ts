@@ -173,7 +173,7 @@ describe('loadPublicDatasets — spójność wersji', () => {
     expect(data['match-catalog'].version).toBe(8)
     expect(data['players-poland'].version).toBe(8)
     expect(requested).toEqual([
-      '/api/public/data/match-catalog?v=7&f=2',
+      '/api/public/data/match-catalog?v=7&f=3',
       '/api/public/data/players-poland?v=7&f=1',
       '/api/public/data/players-poland?v=8&f=1',
     ])

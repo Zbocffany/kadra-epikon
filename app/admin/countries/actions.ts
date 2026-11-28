@@ -461,6 +461,56 @@ export async function saveCountryHistoryEvent(formData: FormData): Promise<void>
   redirectWithSaved(`/admin/countries/${countryId}`)
 }
 
+// 070: okres, w którym kraj należał do innej konfederacji (albo do żadnej) — mecze z tych dni liczą się do niej.
+export async function addCountryFederationPeriod(formData: FormData): Promise<void> {
+  await requireAdminAccess()
+  const countryId = getTrimmedString(formData, 'country_id')
+  const federationId = getTrimmedNullable(formData, 'federation_id')
+  const validFrom = getTrimmedNullable(formData, 'valid_from')
+  const validTo = getTrimmedNullable(formData, 'valid_to')
+
+  if (!countryId) redirectWithError('/admin/countries', 'Brak ID kraju.')
+  const back = `/admin/countries/${countryId}`
+  if (!validTo) redirectWithError(back, 'Podaj datę „do” (ostatni dzień w tej konfederacji).')
+  if (validFrom && validFrom > validTo) redirectWithError(back, 'Data „od” nie może być późniejsza niż „do”.')
+
+  const supabase = createServiceRoleClient()
+  const { error } = await supabase.from('tbl_Country_Federation_Periods').insert({
+    country_id: countryId,
+    federation_id: federationId,
+    valid_from: validFrom,
+    valid_to: validTo,
+  })
+
+  if (error) {
+    if (error.code === '23P01') redirectWithError(back, 'Ten okres nachodzi na inny wpisany okres tego kraju.')
+    redirectWithError(back, 'Wystąpił błąd bazy danych. Spróbuj ponownie.')
+  }
+
+  revalidateCountryCaches(countryId)
+  redirectWithSaved(back)
+}
+
+export async function deleteCountryFederationPeriod(formData: FormData): Promise<void> {
+  await requireAdminAccess()
+  const countryId = getTrimmedString(formData, 'country_id')
+  const periodId = getTrimmedString(formData, 'period_id')
+
+  if (!countryId || !periodId) redirectWithError('/admin/countries', 'Brak danych.')
+
+  const supabase = createServiceRoleClient()
+  const { error } = await supabase
+    .from('tbl_Country_Federation_Periods')
+    .delete()
+    .eq('id', periodId)
+    .eq('country_id', countryId)
+
+  if (error) redirectWithError(`/admin/countries/${countryId}`, 'Wystąpił błąd bazy danych. Spróbuj ponownie.')
+
+  revalidateCountryCaches(countryId)
+  redirectWithSaved(`/admin/countries/${countryId}`)
+}
+
 export async function deleteCountryHistoryEvent(formData: FormData): Promise<void> {
   await requireAdminAccess()
   const countryId = getTrimmedString(formData, 'country_id')

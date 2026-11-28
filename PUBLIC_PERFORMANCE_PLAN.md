@@ -315,3 +315,17 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   `getPublicStadiums`). Strony pojedynczych miast (`/cities/[id]`) zostają do przebudowy.
 - 2026-11-28: awaria bazy (instancja NANO na granicy pamięci + ciężkie zapytanie testowe przez `v_player_match_facts`).
   Zasada: nowe zapytania na produkcji najpierw przez EXPLAIN; podgląd lokalny na zbiorach z CDN / jednorazowych odczytach.
+- 2026-11-28: koniec przeliczania zbiorów po każdym zapisie w adminie (`publicDataChanged()` tylko unieważnia wersję).
+  Powód: mail Supabase o wyczerpanym budżecie Disk IO; jedna sesja wpisywania meczu (nowe kluby, osoby, składy,
+  zdarzenia) dawała dziesiątki pełnych przeliczeń pięciu zbiorów, których nikt nie oglądał. Teraz zbiór liczy się
+  przy pierwszym wejściu na kartę po zmianie (raz na wersję, dalej z cache / CDN). Koszt: pierwszy odwiedzający
+  po zmianie czeka na funkcję SQL (~1–3 s). Admin czyta bez cache, więc zawsze widzi najnowsze dane.
+
+## [2026-11-28] Karta Kraje na warstwie danych V2 (migracja 070)
+
+- Zakładka Mecze bez nowego zbioru: liczona w przeglądarce z katalogu meczów (81 rywali, 431 meczów). Katalog w formacie 3:
+  w każdym meczu kraj rywala, jego następca i konfederacja rywala z dnia meczu (3 liczby na mecz) + słownik konfederacji.
+- Nowa tabela `tbl_Country_Federation_Periods` (wcześniejsze konfederacje) i funkcje `football_successor_of`,
+  `federation_of_country_on`; dotychczasowe funkcje statystyk krajów korzystają z tej samej definicji następstwa.
+- Filtr „Konfederacja rywala” na wszystkich kartach V2. Usunięta stara lista krajów (`app/countries/CountriesSearchTable.tsx`);
+  liczby różnią się od starej listy, bo karta liczy mecze COMPLETE i VERIFIED (jak pozostałe karty), a stara tylko VERIFIED.

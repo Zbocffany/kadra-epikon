@@ -22,8 +22,9 @@ Wzorzec referencyjny: funkcja `getPublicPeople()` w `lib/db/people.ts`.
   Standardowy profil dla danych admina = `'max'`.
 - Wywołać `revalidatePath(...)` dla swoich admin URL i powiązanych publicznych URL.
 - Wywołać `publicDataChanged()` z `lib/actions/publicData.ts` — unieważnia lokalną wersję
-  public cache (eliminuje 1s okno staleness) i po wysłaniu odpowiedzi przelicza w tle publiczne
-  zbiory danych dla nowej wersji (pierwszy odwiedzający nie czeka na funkcje SQL).
+  public cache (eliminuje 1s okno staleness). Zbiorów NIE przelicza z wyprzedzeniem: zbiór liczy się
+  przy pierwszym wejściu na kartę po zmianie danych, raz na wersję (od 2026-11-28 — przeliczanie po
+  każdym zapisie wyczerpywało budżet operacji dyskowych bazy). Nie dodawać przeliczeń w tle do akcji admina.
 
 ## 3) Każda nowa tabela domenowa = trigger `bump_public_cache_version`
    w tej samej migracji, co `CREATE TABLE`. Wzorzec:
@@ -107,8 +108,8 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   kolumnę), nawet jeśli dubluje funkcję dostępną inaczej (np. widoki Dogrywki / Walkowery, przycisk „O stawkę”).
   Warunki: obie drogi dają ten sam wynik (jedna definicja w kodzie) i skrót nie łamie stałego układu karty.
 - Sekcja filtrów nazywa wprost to, czego dotyczy: „Miejsce rozegrania meczu” = tylko miejsce meczu (dom / wyjazd /
-  neutralny, kraj, miasto, stadion); inne cechy mają własne sekcje (np. „Kraj sędziego”, „Kraj klubu”,
-  „Miejsce urodzenia”).
+  neutralny, kraj, miasto, stadion); inne cechy mają własne sekcje (np. „Konfederacja rywala”, „Kraj sędziego”,
+  „Kraj klubu”, „Miejsce urodzenia”).
 - Dymki po najechaniu — dwa rodzaje, oba przez wspólną warstwę `components/FloatingTooltipLayer.tsx` (w `app/layout.tsx`);
   nie używać `title` przeglądarki ani dymków `absolute` w listach (pojemniki z `overflow: hidden` je obcinają):
   * z danymi: `data-tooltip="…"` (zwięzły, ciemny; „\n” = nowa linia), np. flaga kraju, mecz, „Kraj urodzenia: X”;
@@ -131,24 +132,30 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 ## 9) Publiczne zbiory danych (karty Kadra V2)
 
 - Rejestr: `lib/public/data/registry.ts` (`PUBLIC_DATASETS` + `PAGE_DATASETS`). Serwer: `lib/public/data/server.ts`
-  (źródło = funkcja SQL, cache w kawałkach z wersją w kluczu, rozgrzewanie). Przeglądarka: `lib/public/data/client.ts`
-  (`usePublicDatasets`, pamięć karty, spójność wersji, `warmPublicDatasets`). API: `/api/public/data/<nazwa>?v=&f=`.
+  (źródło = funkcja SQL, cache w kawałkach z wersją w kluczu, przeliczenie przy pierwszym odczycie nowej wersji). Przeglądarka: `lib/public/data/client.ts`
+  (`usePublicDatasets`, pamięć karty, spójność wersji, `warmPublicDatasets` — pobranie „na zamiar” z menu). API: `/api/public/data/<nazwa>?v=&f=`.
 - Wspólny katalog meczów (`match-catalog`, `lib/public/matches/catalog.ts`): słowniki + krotki meczów.
   Inne zbiory wskazują mecz numerem `idx` z `v_public_matches` (ORDER BY match_date, id) — nigdy nie kopiują opisu meczu.
 - Każda funkcja SQL zbioru zwraca `version` (wersja public cache z tej samej migawki). Zbiory łączone w przeglądarce
   muszą mieć tę samą wersję — `loadPublicDatasets` sam dociąga brakujące w nowszej wersji.
 - Zmiana kształtu zbioru = podbicie jego `format` w rejestrze (nowy adres, stare odpowiedzi nie trafią do nowego kodu).
+  Jeśli nowy format wymaga migracji, `split` źródła w `server.ts` sprawdza nowe pole i rzuca błąd, gdy go brak —
+  inaczej kod uruchomiony przed migracją zapisze w cache zbiór bez nowych pól aż do zmiany wersji danych
+  (migracja wersji nie zmienia). Tak było z katalogiem formatu 3 przed nałożeniem 070.
 - Filtry meczów: `lib/public/filters/matchFilters.ts` (stan w URL, perspektywa `poland` / `opponent`, filtr liczony
   raz na mecz) + panel `MatchFiltersPanel` w `components/kadra-v2/KadraV2Filters.tsx`.
 - Rozgrywki mają dwa poziomy: „O stawkę” (`comp=COMPETITIVE` — wszystko poza towarzyskimi, także rozgrywki bez
   własnego przycisku) z zawężeniem MŚ / ME / LN oraz „Towarzyskie”. Nowe rozgrywki nie potrzebują przycisku, żeby
   trafić do „O stawkę”; przycisk w drugim rzędzie to tylko zawężenie (`COMPETITIVE_OPTIONS`).
+- „Konfederacja rywala” (`conf=UEFA,CAF`, sekcja w grupie z „Reprezentacja”): konfederacja rywala Polski z dnia meczu
+  (katalog od formatu 3). Mecze z okresów „poza konfederacjami” nie pasują do żadnego przycisku. Ta sama definicja
+  co widok „Wg konfederacji” na karcie Kraje.
 
 ### Checklista nowej karty listy (V2)
 
 - [ ] Funkcja SQL `get_public_<karta>_data()` w nowej migracji: fakty z `v_public_matches.idx`, tylko mecze
       `is_stats_match`, `version` w wyniku, `REVOKE ALL … FROM PUBLIC, anon, authenticated` + `GRANT EXECUTE … TO service_role`.
-- [ ] Wpis w `PUBLIC_DATASETS` (+ `PAGE_DATASETS` dla strony) i źródło w `lib/public/data/server.ts` (tagi + `WARM_DATASETS`).
+- [ ] Wpis w `PUBLIC_DATASETS` (+ `PAGE_DATASETS` dla strony) i źródło w `lib/public/data/server.ts` (`SOURCES` + tagi w `DATASET_SOURCES`).
 - [ ] Dekoder w `lib/public/<karta>/` (WeakMap — dekodowanie raz na obiekt zbioru) + test w `lib/public/*.test.ts`.
 - [ ] Strona: wersja z `getPublicCacheVersion()` → komponent kliencki z `usePublicDatasets`; filtry z `MatchFiltersPanel`.
 - [ ] Pliki karty dopisane do `PUBLIC_V2_FILES` w `eslint.config.mjs` (granica Admin/Public).
@@ -217,3 +224,19 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Zakładka Urodzeni (tylko Miasta): zbiór `player-birthplaces` + piłkarze Polski, pobierane dopiero po wejściu na zakładkę;
   kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
 - Widok: Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).
+
+## 14) Kraje (karta V2, migracja 070)
+
+- Karta `/countries` (`components/countries/PublicCountriesV2.tsx`, logika `lib/public/countries/`), liczona z samego
+  katalogu meczów (rozegrane, statystyczne, bez walkowerów). Zakładka Mecze: Bilans Polski, Bramki Polski, Punkty na mecz
+  (`KV_POINTS_COLUMNS` — ta sama kolumna co u Trenerów). Ramka statystyk: Kraje | Konfederacje | Mecze.
+- Poprzednicy doliczani do następcy wg `tbl_Successions` (ZSRR → Rosja, RFN → Niemcy, Czechosłowacja → Czechy,
+  Jugosławia → Serbia i Czarnogóra → Serbia). Jedna definicja w SQL: `football_successor_of(kraj, dzień)` — używają jej
+  katalog meczów, `get_poland_country_statistics` i `get_poland_match_ids_for_football_country` (strona kraju, mapa).
+  Wiersz następcy pokazuje „w tym …”; po rozwinięciu części (kolejne okresy kraju z dnia meczu) z bilansami i meczami.
+- Konfederacje: obecna = `tbl_Countries.federation_id` (pole „Federacja” w adminie); wcześniejsze przynależności
+  (także „poza konfederacjami”) w `tbl_Country_Federation_Periods` (sekcja „Wcześniejsze konfederacje” na stronie kraju
+  w adminie; obie daty włącznie, puste „od” = od początku, okresy nie mogą nachodzić). Konfederacja meczu =
+  `federation_of_country_on(kraj rywala, dzień meczu)`. FIFA nie jest konfederacją (nie ma jej w wyborze okresów).
+- Widok: Wszystkie / Wg konfederacji (kraj, który zmienił konfederację, jest w obu grupach — każda ze swoimi meczami).
+- Strony pojedynczych krajów (`/countries/[id]`) zostają do przebudowy; liczą jeszcze tylko mecze VERIFIED.

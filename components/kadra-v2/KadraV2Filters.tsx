@@ -8,10 +8,12 @@ import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import {
   COMPETITIVE_OPTIONS,
   competitiveGroupState,
+  FEDERATION_OPTIONS,
   isCompetitionSelected,
   STAGE_OPTIONS,
   toggleCompetition,
   toggleCompetitiveGroup,
+  toggleFederation,
   VENUE_OPTIONS,
   type MatchFilterOptions,
   type MatchFilterState,
@@ -92,6 +94,9 @@ function toggleIn<T>(list: readonly T[], value: T): T[] {
 }
 
 export type VenueLevel = 'country' | 'city' | 'stadium'
+
+// Konfederacje w dwóch rzędach po trzy (pełne nazwy w dymkach).
+const FEDERATION_ROWS = [FEDERATION_OPTIONS.slice(0, 3), FEDERATION_OPTIONS.slice(3)]
 
 // Standardowe grupy filtrów meczów. Karta dokłada swoje grupy w `afterPeriod`
 // (np. status zawodników) i decyduje, czy pokazać wybór reprezentacji (`showTeam`).
@@ -192,6 +197,27 @@ export function MatchFiltersPanel({
           <FilterSelect ariaLabel="Kraj" value={state.vcountry} onChange={(id) => onVenueSelect('country', id)} placeholder="Kraj: wszystkie" options={options.countries} />
           <FilterSelect ariaLabel="Miasto" value={state.vcity} onChange={(id) => onVenueSelect('city', id)} placeholder="Miasto: wszystkie" options={options.cities} />
           <FilterSelect ariaLabel="Stadion" value={state.vstadium} onChange={(id) => onVenueSelect('stadium', id)} placeholder="Stadion: wszystkie" options={options.stadiums} />
+        </FilterSection>
+      </FilterGroup>
+
+      <FilterGroup>
+        {/* Rywal Polski: konfederacja z dnia meczu (np. Australia do 2005 w OFC). */}
+        <FilterSection title="Konfederacja rywala">
+          {FEDERATION_ROWS.map((row) => (
+            <div key={row[0].key} className="flex gap-1">
+              {row.map((federation) => (
+                <FilterChip
+                  key={federation.key}
+                  grow
+                  title={`${federation.title} (${federation.region}) — przynależność rywala w dniu meczu`}
+                  active={state.conf.includes(federation.key)}
+                  onClick={() => onChange({ conf: toggleFederation(state.conf, federation.key) })}
+                >
+                  {federation.key}
+                </FilterChip>
+              ))}
+            </div>
+          ))}
         </FilterSection>
         {showTeam ? (
           <FilterSection title="Reprezentacja">

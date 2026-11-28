@@ -49,7 +49,7 @@ type StatKey =
 
 type PlayerStats = Record<StatKey, number> & { rows: number }
 
-// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, team) — wspólne dla kart V2.
+// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team) — wspólne dla kart V2.
 type UiState = MatchFilterState & {
   mode: Mode
   tab: Tab
@@ -432,10 +432,10 @@ export default function PublicPlayersV2({
   }
 
   // Filtry meczów ze stanu strony (stabilny obiekt, dopóki filtry się nie zmienią).
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
   )
 
   // Zawodnicy danego trybu z wierszami meczów tylko po „swojej” stronie.

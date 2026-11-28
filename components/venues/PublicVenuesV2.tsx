@@ -302,10 +302,10 @@ export default function PublicVenuesV2({
   const catalog = data?.matches ?? NO_MATCHES
   const venueMatches = useMemo(() => catalog.filter(isVenueStatsMatch), [catalog])
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
   )
   const filterOptions = useMemo(() => buildMatchFilterOptions(venueMatches, filters, 'poland'), [venueMatches, filters])
   const allowed = useMemo(() => allowedMatches(catalog, filters, 'poland'), [catalog, filters])

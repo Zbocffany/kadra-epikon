@@ -6,8 +6,8 @@
 
 export const PUBLIC_DATASETS = {
   // Wspólny katalog meczów: słowniki + krotki meczów; inne zbiory wskazują mecze jego numerami.
-  // Format 2 (069): kraje rozegrania z kodem FIFA.
-  'match-catalog': { format: 2 },
+  // Format 2 (069): kraje rozegrania z kodem FIFA. Format 3 (070): kraj rywala, jego następca i konfederacja rywala.
+  'match-catalog': { format: 3 },
   // Piłkarze Polski / rywali: osoby + fakty (występy) z numerami meczów z katalogu.
   'players-poland': { format: 1 },
   'players-rivals': { format: 1 },
@@ -35,6 +35,8 @@ export const PAGE_DATASETS: Record<string, readonly PublicDatasetName[]> = {
   // Miasta i stadiony: zakładka Mecze z samego katalogu; Urodzeni dociąga piłkarzy dopiero po otwarciu.
   '/cities': ['match-catalog'],
   '/stadiums': ['match-catalog'],
+  // Kraje: zakładka Mecze liczona z samego katalogu.
+  '/countries': ['match-catalog'],
 }
 
 export function datasetsForPath(href: string): readonly PublicDatasetName[] {

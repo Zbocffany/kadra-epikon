@@ -1,17 +1,15 @@
-import { after } from 'next/server'
 import { invalidatePublicCacheVersion } from '@/lib/db/publicCache'
-import { warmPublicDatasets } from '@/lib/public/data/server'
 
 /**
  * Wołane przez każdą akcję admina (i adminowe API) po zapisie, obok revalidateTag / revalidatePath.
  *
- * 1. Unieważnia lokalną wersję public cache — następny odczyt pobierze nową wersję z bazy
- *    (samą wersję w bazie podbijają triggery bump_public_cache_version).
- * 2. Po wysłaniu odpowiedzi przelicza w tle publiczne zbiory danych (rejestr lib/public/data)
- *    dla nowej wersji, żeby pierwszy odwiedzający nie czekał na funkcje SQL.
- *    Seria zapisów w trakcie przeliczania kończy się jednym dodatkowym przejściem.
+ * Unieważnia lokalną wersję public cache — następny odczyt pobierze nową wersję z bazy
+ * (samą wersję w bazie podbijają triggery bump_public_cache_version), więc zmiana jest widoczna od razu.
+ *
+ * Zbiorów danych NIE przeliczamy tu z wyprzedzeniem (od 2026-11-28): przeliczenie po każdym zapisie
+ * dawało dziesiątki ciężkich zapytań w czasie jednej sesji wpisywania meczu i wyczerpywało budżet operacji
+ * dyskowych bazy. Zbiór liczy się przy pierwszym wejściu na kartę po zmianie (raz), dalej idzie z cache / CDN.
  */
 export function publicDataChanged(): void {
   invalidatePublicCacheVersion()
-  after(warmPublicDatasets)
 }

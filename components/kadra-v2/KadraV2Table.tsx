@@ -36,6 +36,14 @@ export const KV_GOAL_COLUMNS: KvColumn[] = [
   { key: 'conceded', label: '−', title: 'Bramki stracone', width: '2.75rem', filters: 'applied' },
   { key: 'diff', label: '+/−', title: 'Różnica bramek', width: '2.75rem', filters: 'applied' },
 ]
+// Punkty na mecz (Trenerzy, Kraje): 3 za zwycięstwo, 1 za remis; karne = remis.
+export const KV_POINTS_COLUMNS: KvColumn[] = [
+  { key: 'ppm', label: 'na mecz', title: 'Średnia punktów na mecz (3 za zwycięstwo, 1 za remis)', width: '4.25rem', filters: 'applied' },
+]
+
+export function formatPointsPerMatch(value: number | null): string {
+  return value === null ? '–' : value.toFixed(2).replace('.', ',')
+}
 
 // Wartości w kolumnach o stałej szerokości, oddzielone kreskami jak w nagłówku
 // (przezroczysta ramka = ta sama szerokość co obramowana grupa w nagłówku).

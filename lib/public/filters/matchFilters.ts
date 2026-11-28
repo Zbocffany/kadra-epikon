@@ -19,6 +19,9 @@ export type Perspective = 'poland' | 'opponent'
 export type CompetitiveCompetitionKey = Exclude<CompetitionKey, 'OTHER' | 'FRIENDLY'>
 export type FilterCompetitionKey = CompetitiveCompetitionKey | 'FRIENDLY' | 'COMPETITIVE'
 
+// Konfederacja rywala Polski z dnia meczu (070). Mecze z okresów „poza konfederacjami” nie pasują do żadnej.
+export type FederationKey = 'UEFA' | 'CONMEBOL' | 'CONCACAF' | 'CAF' | 'AFC' | 'OFC'
+
 export type MatchFilterState = {
   comp: FilterCompetitionKey[]
   stage: StageKey[]
@@ -28,6 +31,8 @@ export type MatchFilterState = {
   vcountry: string | null
   vcity: string | null
   vstadium: string | null
+  // Konfederacja rywala Polski (z dnia meczu).
+  conf: FederationKey[]
   // Reprezentacja (tylko perspektywa rywala — np. „Niemcy”).
   team: string | null
 }
@@ -41,6 +46,7 @@ export const EMPTY_MATCH_FILTERS: MatchFilterState = {
   vcountry: null,
   vcity: null,
   vstadium: null,
+  conf: [],
   team: null,
 }
 
@@ -62,6 +68,16 @@ export const VENUE_OPTIONS: Array<{ key: VenueType; label: string }> = [
   { key: 'AWAY', label: 'Wyjazd' },
   { key: 'NEUTRAL', label: 'Neutralny' },
 ]
+// Kolejność przycisków i grup widoku „Wg konfederacji”; region = krótki opis dla kibica.
+export const FEDERATION_OPTIONS: ReadonlyArray<{ key: FederationKey; region: string; title: string }> = [
+  { key: 'UEFA', region: 'Europa', title: 'UEFA — Unia Europejskich Związków Piłkarskich' },
+  { key: 'CONMEBOL', region: 'Ameryka Południowa', title: 'CONMEBOL — Południowoamerykańska Konfederacja Piłki Nożnej' },
+  { key: 'CONCACAF', region: 'Ameryka Północna, Środkowa i Karaiby', title: 'CONCACAF — Konfederacja Piłki Nożnej Ameryki Północnej, Środkowej i Karaibów' },
+  { key: 'CAF', region: 'Afryka', title: 'CAF — Afrykańska Konfederacja Piłki Nożnej' },
+  { key: 'AFC', region: 'Azja', title: 'AFC — Azjatycka Konfederacja Piłki Nożnej' },
+  { key: 'OFC', region: 'Oceania', title: 'OFC — Konfederacja Piłki Nożnej Oceanii' },
+]
+const FEDERATION_KEYS: readonly FederationKey[] = FEDERATION_OPTIONS.map((option) => option.key)
 
 // ---------------------------------------------------------------------------
 // Adres strony
@@ -120,6 +136,15 @@ function competitionsNarrow(comp: readonly FilterCompetitionKey[]): boolean {
   return comp.length > 0 && !(comp.includes('COMPETITIVE') && comp.includes('FRIENDLY'))
 }
 
+// Konfederacje zawsze w kolejności przycisków, bez powtórzeń.
+function normalizeFederations(conf: readonly FederationKey[]): FederationKey[] {
+  return FEDERATION_KEYS.filter((key) => conf.includes(key))
+}
+
+export function toggleFederation(conf: readonly FederationKey[], key: FederationKey): FederationKey[] {
+  return normalizeFederations(conf.includes(key) ? conf.filter((value) => value !== key) : [...conf, key])
+}
+
 export function readMatchFilters(params: URLSearchParams, options: { allowTeam: boolean }): MatchFilterState {
   return {
     comp: normalizeCompetitions(parseList(params.get('comp'), COMPETITION_FILTER_KEYS)),
@@ -130,6 +155,7 @@ export function readMatchFilters(params: URLSearchParams, options: { allowTeam: 
     vcountry: params.get('vcountry'),
     vcity: params.get('vcity'),
     vstadium: params.get('vstadium'),
+    conf: normalizeFederations(parseList(params.get('conf'), FEDERATION_KEYS)),
     team: options.allowTeam ? params.get('team') : null,
   }
 }
@@ -143,12 +169,13 @@ export function writeMatchFilters(params: URLSearchParams, state: MatchFilterSta
   if (state.vcountry) params.set('vcountry', state.vcountry)
   if (state.vcity) params.set('vcity', state.vcity)
   if (state.vstadium) params.set('vstadium', state.vstadium)
+  if (state.conf.length) params.set('conf', state.conf.join(','))
   if (state.team) params.set('team', state.team)
 }
 
 export function countActiveMatchFilters(state: MatchFilterState): number {
   return (competitionsNarrow(state.comp) ? state.comp.length : 0) + state.stage.length + (state.from ? 1 : 0) + (state.to ? 1 : 0) + state.venue.length
-    + (state.vcountry ? 1 : 0) + (state.vcity ? 1 : 0) + (state.vstadium ? 1 : 0) + (state.team ? 1 : 0)
+    + (state.vcountry ? 1 : 0) + (state.vcity ? 1 : 0) + (state.vstadium ? 1 : 0) + state.conf.length + (state.team ? 1 : 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +210,7 @@ export function makeMatchPredicate(state: MatchFilterState, perspective: Perspec
   const fromYear = state.from ? Number(state.from) : null
   const toYear = state.to ? Number(state.to) : null
   const venueSet = new Set<string>(state.venue)
+  const confSet = new Set<string>(state.conf)
 
   return (match) => {
     if (filterCompetitions) {
@@ -204,6 +232,7 @@ export function makeMatchPredicate(state: MatchFilterState, perspective: Perspec
       const venue = venueTypeFor(match, perspective)
       if (!venue || !venueSet.has(venue)) return false
     }
+    if (confSet.size > 0 && (!match.opponentFederation || !confSet.has(match.opponentFederation))) return false
     if (state.team && teamNameFor(match, perspective) !== state.team) return false
     if (!options.skipCascade) {
       if (state.vcountry && match.venueCountryId !== state.vcountry) return false

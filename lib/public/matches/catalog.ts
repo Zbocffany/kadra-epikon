@@ -12,7 +12,8 @@ export type VenueType = 'HOME' | 'AWAY' | 'NEUTRAL'
 
 // [id, date, time, match_status, result_type, editorial_status, competitionIdx, levelIdx, homeTeamIdx, awayTeamIdx,
 //  polandSide, home_goals, away_goals, home_shootout_goals, away_shootout_goals, walkoverWinnerSide,
-//  cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoachNames, isStatsMatch]
+//  cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoachNames, isStatsMatch,
+//  opponentCountryIdx, opponentSuccessorIdx, opponentFederationIdx]   ← trzy ostatnie od formatu 3 (070)
 export type MatchCatalogTuple = [
   string,
   string,
@@ -37,12 +38,17 @@ export type MatchCatalogTuple = [
   number | null,
   string | null,
   boolean,
+  (number | null)?,
+  (number | null)?,
+  (number | null)?,
 ]
 
 export type MatchCatalogDataset = {
   version: number
   // [id, name, fifa_code] — kod FIFA od formatu 2 (migracja 069); starsze odpowiedzi mają tylko [id, name].
   countries: Array<[string, string, (string | null)?]>
+  // [short_name, full_name] — konfederacje rywali z dnia meczu (od formatu 3).
+  federations?: Array<[string, string]>
   cities: Array<[string, string]>
   stadiums: Array<[string, string]>
   teams: Array<[string, string | null]>
@@ -91,6 +97,16 @@ export type PublicMatch = {
   polandCoach: string | null
   // Mecz liczony do statystyk (COMPLETE/VERIFIED i już nie zaplanowany).
   isStatsMatch: boolean
+  // Rywal Polski jako kraj z dnia meczu (np. ZSRR); null = mecz bez Polski albo z klubem.
+  opponentCountryId: string | null
+  opponentCountryName: string | null
+  opponentCountryFifa: string | null
+  // Następca, do którego doliczane są mecze z tym krajem (ZSRR → Rosja); dla kraju bez następcy — on sam.
+  opponentSuccessorId: string | null
+  opponentSuccessorName: string | null
+  opponentSuccessorFifa: string | null
+  // Konfederacja rywala z dnia meczu (skrót, np. UEFA); null = poza konfederacjami albo brak danych.
+  opponentFederation: string | null
 }
 
 const POLAND_VENUE: Array<VenueType | null> = [null, 'HOME', 'AWAY', 'NEUTRAL']
@@ -123,6 +139,7 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       id, date, time, status, resultType, editorialStatus, competitionIdx, levelIdx, homeTeamIdx, awayTeamIdx,
       polandSide, homeGoals, awayGoals, homeShootoutGoals, awayShootoutGoals, walkoverWinnerSide,
       cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoach, isStatsMatch,
+      opponentCountryIdx = null, opponentSuccessorIdx = null, opponentFederationIdx = null,
     ] = row
     const competitionName = at(catalog.competitions, competitionIdx) ?? ''
     const levelName = at(catalog.levels, levelIdx)
@@ -131,6 +148,9 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
     const city = at(catalog.cities, cityIdx)
     const stadium = at(catalog.stadiums, stadiumIdx)
     const venueCountry = at(catalog.countries, venueCountryIdx)
+    const opponentCountry = at(catalog.countries, opponentCountryIdx)
+    const opponentSuccessor = at(catalog.countries, opponentSuccessorIdx) ?? opponentCountry
+    const opponentFederation = at(catalog.federations ?? [], opponentFederationIdx)
     const winnerSide = asSide(walkoverWinnerSide)
     return {
       idx,
@@ -170,6 +190,13 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       attendance,
       polandCoach,
       isStatsMatch,
+      opponentCountryId: opponentCountry?.[0] ?? null,
+      opponentCountryName: opponentCountry?.[1] ?? null,
+      opponentCountryFifa: opponentCountry?.[2] ?? null,
+      opponentSuccessorId: opponentSuccessor?.[0] ?? null,
+      opponentSuccessorName: opponentSuccessor?.[1] ?? null,
+      opponentSuccessorFifa: opponentSuccessor?.[2] ?? null,
+      opponentFederation: opponentFederation?.[0] ?? null,
     }
   })
   decodedCatalogs.set(catalog, matches)

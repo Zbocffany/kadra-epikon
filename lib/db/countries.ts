@@ -304,6 +304,26 @@ export async function getCountryHistory(
   return data ?? []
 }
 
+// 070: wcześniejsze konfederacje kraju (obecna = tbl_Countries.federation_id); federation_id NULL = poza konfederacjami.
+export type AdminCountryFederationPeriod = {
+  id: string
+  federation_id: string | null
+  valid_from: string | null
+  valid_to: string
+}
+
+export async function getCountryFederationPeriods(countryId: string): Promise<AdminCountryFederationPeriod[]> {
+  const supabase = createServiceRoleClient()
+  const { data, error } = await supabase
+    .from('tbl_Country_Federation_Periods')
+    .select('id, federation_id, valid_from, valid_to')
+    .eq('country_id', countryId)
+    .order('valid_to', { ascending: true })
+
+  if (error) throw new Error(`tbl_Country_Federation_Periods: ${error.message}`)
+  return data ?? []
+}
+
 export type AdminSuccessionRow = {
   succession_id: string
   precountry_id: string
