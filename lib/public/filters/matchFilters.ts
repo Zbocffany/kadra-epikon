@@ -12,7 +12,12 @@ import { otherSide, teamNameOfSide, type PublicMatch, type VenueType } from '@/l
 import type { CompetitionKey, StageKey } from '@/lib/public/matches/competition'
 
 export type Perspective = 'poland' | 'opponent'
-export type FilterCompetitionKey = Exclude<CompetitionKey, 'OTHER'>
+
+// Filtr rozgrywek ma dwa poziomy: „O stawkę” (COMPETITIVE — wszystkie mecze poza towarzyskimi, także rozgrywki
+// bez własnego przycisku, np. turnieje olimpijskie) z zawężeniem do MŚ / ME / LN, oraz „Towarzyskie”.
+// Zaznaczona cała grupa = COMPETITIVE (bez kluczy MŚ / ME / LN); zawężenie = same klucze MŚ / ME / LN.
+export type CompetitiveCompetitionKey = Exclude<CompetitionKey, 'OTHER' | 'FRIENDLY'>
+export type FilterCompetitionKey = CompetitiveCompetitionKey | 'FRIENDLY' | 'COMPETITIVE'
 
 export type MatchFilterState = {
   comp: FilterCompetitionKey[]
@@ -39,12 +44,14 @@ export const EMPTY_MATCH_FILTERS: MatchFilterState = {
   team: null,
 }
 
-export const COMPETITION_OPTIONS: Array<{ key: FilterCompetitionKey; label: string; title: string }> = [
+// Zawężenie grupy „O stawkę” (drugi rząd przycisków).
+export const COMPETITIVE_OPTIONS: Array<{ key: CompetitiveCompetitionKey; label: string; title: string }> = [
   { key: 'WORLD_CUP', label: 'MŚ', title: 'Mistrzostwa Świata' },
   { key: 'EURO', label: 'ME', title: 'Mistrzostwa Europy' },
   { key: 'NATIONS_LEAGUE', label: 'LN', title: 'Liga Narodów' },
-  { key: 'FRIENDLY', label: 'Towarzyskie', title: 'Mecze towarzyskie' },
 ]
+const COMPETITIVE_KEYS: readonly CompetitiveCompetitionKey[] = COMPETITIVE_OPTIONS.map((option) => option.key)
+const COMPETITION_FILTER_KEYS: readonly FilterCompetitionKey[] = ['COMPETITIVE', ...COMPETITIVE_KEYS, 'FRIENDLY']
 export const STAGE_OPTIONS: Array<{ key: StageKey; label: string }> = [
   { key: 'TOURNAMENT', label: 'Turniej' },
   { key: 'QUALIFIERS', label: 'Eliminacje' },
@@ -69,9 +76,53 @@ function parseYear(raw: string | null): string {
   return raw && /^\d{4}$/.test(raw) ? raw : ''
 }
 
+// ---------------------------------------------------------------------------
+// Filtr rozgrywek (dwa poziomy)
+// ---------------------------------------------------------------------------
+
+// Postać kanoniczna: cała grupa = sam COMPETITIVE; wszystkie trzy zawężenia naraz = cała grupa; bez powtórzeń.
+export function normalizeCompetitions(comp: readonly FilterCompetitionKey[]): FilterCompetitionKey[] {
+  const set = new Set(comp)
+  const wholeGroup = set.has('COMPETITIVE') || COMPETITIVE_KEYS.every((key) => set.has(key))
+  return COMPETITION_FILTER_KEYS.filter((key) =>
+    key === 'COMPETITIVE' ? wholeGroup : key === 'FRIENDLY' ? set.has(key) : !wholeGroup && set.has(key)
+  )
+}
+
+// Stan przycisku „O stawkę”: cała grupa / tylko część (zawężenie) / nic.
+export function competitiveGroupState(comp: readonly FilterCompetitionKey[]): 'all' | 'partial' | 'none' {
+  if (comp.includes('COMPETITIVE')) return 'all'
+  return COMPETITIVE_KEYS.some((key) => comp.includes(key)) ? 'partial' : 'none'
+}
+
+// Czy przycisk rozgrywek ma być zaznaczony (MŚ / ME / LN świecą też przy całej grupie).
+export function isCompetitionSelected(comp: readonly FilterCompetitionKey[], key: CompetitiveCompetitionKey | 'FRIENDLY'): boolean {
+  return comp.includes(key) || (key !== 'FRIENDLY' && comp.includes('COMPETITIVE'))
+}
+
+// „O stawkę”: zaznacza całą grupę, a gdy jest już zaznaczona w całości — odznacza ją (towarzyskie bez zmian).
+export function toggleCompetitiveGroup(comp: readonly FilterCompetitionKey[]): FilterCompetitionKey[] {
+  const friendly: FilterCompetitionKey[] = comp.includes('FRIENDLY') ? ['FRIENDLY'] : []
+  return normalizeCompetitions(comp.includes('COMPETITIVE') ? friendly : ['COMPETITIVE', ...friendly])
+}
+
+// MŚ / ME / LN: przy zaznaczonej całej grupie kliknięcie zawęża wybór do tych rozgrywek,
+// w pozostałych przypadkach przełącza je; Towarzyskie zawsze przełącza.
+export function toggleCompetition(comp: readonly FilterCompetitionKey[], key: CompetitiveCompetitionKey | 'FRIENDLY'): FilterCompetitionKey[] {
+  if (key !== 'FRIENDLY' && comp.includes('COMPETITIVE')) {
+    return normalizeCompetitions([...comp.filter((value) => value !== 'COMPETITIVE'), key])
+  }
+  return normalizeCompetitions(comp.includes(key) ? comp.filter((value) => value !== key) : [...comp, key])
+}
+
+// „O stawkę” + „Towarzyskie” = wszystkie mecze — filtr rozgrywek niczego nie zawęża.
+function competitionsNarrow(comp: readonly FilterCompetitionKey[]): boolean {
+  return comp.length > 0 && !(comp.includes('COMPETITIVE') && comp.includes('FRIENDLY'))
+}
+
 export function readMatchFilters(params: URLSearchParams, options: { allowTeam: boolean }): MatchFilterState {
   return {
-    comp: parseList(params.get('comp'), COMPETITION_OPTIONS.map((c) => c.key)),
+    comp: normalizeCompetitions(parseList(params.get('comp'), COMPETITION_FILTER_KEYS)),
     stage: parseList(params.get('stage'), STAGE_OPTIONS.map((s) => s.key)),
     from: parseYear(params.get('from')),
     to: parseYear(params.get('to')),
@@ -96,7 +147,7 @@ export function writeMatchFilters(params: URLSearchParams, state: MatchFilterSta
 }
 
 export function countActiveMatchFilters(state: MatchFilterState): number {
-  return state.comp.length + state.stage.length + (state.from ? 1 : 0) + (state.to ? 1 : 0) + state.venue.length
+  return (competitionsNarrow(state.comp) ? state.comp.length : 0) + state.stage.length + (state.from ? 1 : 0) + (state.to ? 1 : 0) + state.venue.length
     + (state.vcountry ? 1 : 0) + (state.vcity ? 1 : 0) + (state.vstadium ? 1 : 0) + (state.team ? 1 : 0)
 }
 
@@ -127,13 +178,21 @@ export type MatchPredicate = (match: PublicMatch) => boolean
 // skipCascade: bez filtrów kraj / miasto / stadion — do budowania list wyboru kaskady.
 export function makeMatchPredicate(state: MatchFilterState, perspective: Perspective, options: { skipCascade?: boolean } = {}): MatchPredicate {
   const compSet = new Set<string>(state.comp)
+  const filterCompetitions = competitionsNarrow(state.comp)
   const stageSet = new Set<string>(state.stage)
   const fromYear = state.from ? Number(state.from) : null
   const toYear = state.to ? Number(state.to) : null
   const venueSet = new Set<string>(state.venue)
 
   return (match) => {
-    if (compSet.size > 0 && !compSet.has(match.competitionKey)) return false
+    if (filterCompetitions) {
+      // Towarzyskie tylko przez „Towarzyskie”; pozostałe (także bez własnego przycisku) przez „O stawkę”
+      // albo zawężenie do ich rozgrywek.
+      const allowed = match.competitionKey === 'FRIENDLY'
+        ? compSet.has('FRIENDLY')
+        : compSet.has('COMPETITIVE') || compSet.has(match.competitionKey)
+      if (!allowed) return false
+    }
     if (stageSet.size > 0) {
       // Towarzyskie i LN nie mają etapów — przy aktywnym filtrze etapu odpadają.
       const phaseless = match.competitionKey === 'FRIENDLY' || match.competitionKey === 'NATIONS_LEAGUE'

@@ -501,6 +501,12 @@ html.theme-light .kadra-v2 .kv-side-item--special {
   box-shadow: var(--kv-green-glow);
 }
 
+/* Grupa zaznaczona częściowo (np. „O stawkę” zawężone do MŚ). */
+.kadra-v2 .kv-side-item--partial {
+  border-color: var(--kv-green-bright);
+  border-style: dashed;
+}
+
 .kadra-v2 .kv-chevron {
   border: 1px solid var(--kv-panel-border);
   background: var(--kv-chip-bg);

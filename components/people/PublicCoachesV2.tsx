@@ -54,7 +54,7 @@ import {
 } from '@/lib/public/coaches/coaches'
 import { buildPolandTenures, numberPolandCoaches, substitutedCoachByMatch, type CoachTenure } from '@/lib/public/coaches/tenures'
 import { ageOn, displayName, formatAge, POLISH_COLLATOR, type PersonAge } from '@/lib/public/people'
-import { formatNumber, normalizeText, pluralPl } from '@/lib/public/format'
+import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
 
 // ---------------------------------------------------------------------------
 // Typy i stan w URL
@@ -146,10 +146,6 @@ function buildSearch(state: UiState): string {
 
 function formatPointsPerMatch(value: number | null): string {
   return value === null ? '–' : value.toFixed(2).replace('.', ',')
-}
-
-function yearsLabel(from: number, to: number): string {
-  return from === to ? String(from) : `${from}–${to}`
 }
 
 function datesLabel(first: CoachRow, last: CoachRow): string {
@@ -679,7 +675,7 @@ export default function PublicCoachesV2({
               className="whitespace-nowrap text-center text-[15px] font-bold tabular-nums"
               data-tooltip={datesLabel(entry.first, entry.last)}
             >
-              {yearsLabel(entry.first.match.year, entry.last.match.year)}
+              {formatYearRange(entry.first.match.year, entry.last.match.year)}
             </span>
           )}
           <KvStatCells columns={KV_BALANCE_COLUMNS} activeKey={sortKey} values={[stats.matches, stats.wins, stats.draws, stats.losses]} />
@@ -785,7 +781,7 @@ export default function PublicCoachesV2({
                 />
               </CoachName>
             </span>
-            <span className="whitespace-nowrap text-[15px] font-bold tabular-nums">{yearsLabel(entry.fromYear, entry.toYear)}</span>
+            <span className="whitespace-nowrap text-[15px] font-bold tabular-nums">{formatYearRange(entry.fromYear, entry.toYear)}</span>
             <span
               className={`text-right text-[16px] tabular-nums ${sortKey === 'days' ? 'font-bold' : 'font-semibold text-[var(--kv-text-muted)]'}`}
               data-tooltip={datesLabel(entry.first, entry.last)}

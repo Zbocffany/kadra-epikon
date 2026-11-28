@@ -22,6 +22,7 @@ import {
   KvSortButton,
   KvSortHeaderGroup,
   KvStatCells,
+  KvStaticHeader,
   KvTable,
   type KvColumn,
   type KvSortDir,
@@ -40,7 +41,7 @@ import {
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import { refereeStats, type PublicReferee, type RefereeRow, type RefereeStats } from '@/lib/public/referees/referees'
 import { ageOn, displayName, formatAge, POLISH_COLLATOR } from '@/lib/public/people'
-import { formatNumber, normalizeText, pluralPl } from '@/lib/public/format'
+import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
 
 // ---------------------------------------------------------------------------
 // Typy i stan w URL
@@ -189,6 +190,13 @@ function compareNullable(a: number | null, b: number | null, dir: KvSortDir): nu
   if (a === null) return 1
   if (b === null) return -1
   return dir === 'asc' ? a - b : b - a
+}
+
+// Dokładne daty pierwszego i ostatniego meczu (dymek przy okresie w latach); wiersze chronologicznie.
+function datesRange(rows: readonly RefereeRow[]): string {
+  const first = rows[0].match
+  const last = rows[rows.length - 1].match
+  return first.idx === last.idx ? formatDate(first.date) : `${formatDate(first.date)} – ${formatDate(last.date)}`
 }
 
 function dateValue(match: PublicMatch): number {
@@ -372,13 +380,14 @@ export default function PublicRefereesV2({
 
   function renderGeneral() {
     if (entries.length === 0) return <KvPanelMessage>Brak sędziów pasujących do filtrów.</KvPanelMessage>
-    // Lp | Sędzia | Bilans Polski | Bramki Polski
-    const grid = '2.25rem minmax(14rem,1fr) auto auto'
+    // Lp | Sędzia | Okres | Bilans Polski | Bramki Polski
+    const grid = '2.25rem minmax(14rem,1fr) 6rem auto auto'
     const visible = entries.slice(0, visibleCount)
     const header = (
       <>
         <span />
         {countLabel(entries.length, 'sędzia', 'sędziów', 'sędziów')}
+        <KvStaticHeader label="Okres" title="Lata pierwszego i ostatniego meczu Polski sędziowanego przez sędziego (wg filtrów)" />
         {headerGroup('Bilans Polski', KV_BALANCE_COLUMNS)}
         {headerGroup('Bramki Polski', KV_GOAL_COLUMNS)}
       </>
@@ -405,6 +414,9 @@ export default function PublicRefereesV2({
           >
             <KvPosition index={index} />
             <RefereeName referee={referee} basePath={basePath} currentAge={currentAge} />
+            <span className="whitespace-nowrap text-center text-[15px] font-bold tabular-nums" data-tooltip={datesRange(entry.filteredRows)}>
+              {formatYearRange(entry.filteredRows[0].match.year, entry.filteredRows[entry.filteredRows.length - 1].match.year)}
+            </span>
             <KvStatCells columns={KV_BALANCE_COLUMNS} activeKey={sortKey} values={[stats.matches, stats.wins, stats.draws, stats.losses]} />
             <KvStatCells columns={KV_GOAL_COLUMNS} activeKey={sortKey} values={[stats.scored, stats.conceded, <KvDiffValue key="diff" value={stats.scored - stats.conceded} />]} />
           </div>

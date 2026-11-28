@@ -5,21 +5,40 @@
 
 import type { ReactNode } from 'react'
 import {
-  COMPETITION_OPTIONS,
+  COMPETITIVE_OPTIONS,
+  competitiveGroupState,
+  isCompetitionSelected,
   STAGE_OPTIONS,
+  toggleCompetition,
+  toggleCompetitiveGroup,
   VENUE_OPTIONS,
   type MatchFilterOptions,
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
 
-export function FilterChip({ active, onClick, children, title, grow = false }: { active: boolean; onClick: () => void; children: ReactNode; title?: string; grow?: boolean }) {
+// partial: grupa zaznaczona tylko częściowo (np. „O stawkę” zawężone do MŚ) — przerywana ramka.
+export function FilterChip({
+  active,
+  onClick,
+  children,
+  title,
+  grow = false,
+  partial = false,
+}: {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+  title?: string
+  grow?: boolean
+  partial?: boolean
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
-      aria-pressed={active}
-      className={`kv-side-item rounded-md px-2 py-0.5 transition-colors ${grow ? 'flex-1' : ''} ${active ? 'kv-side-item--active' : ''}`}
+      aria-pressed={active ? true : partial ? 'mixed' : false}
+      className={`kv-side-item rounded-md px-2 py-0.5 transition-colors ${grow ? 'flex-1' : ''} ${active ? 'kv-side-item--active' : partial ? 'kv-side-item--partial' : ''}`}
     >
       {/* Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>. */}
       <span className="block whitespace-nowrap text-[13px] font-semibold">{children}</span>
@@ -114,14 +133,35 @@ export function MatchFiltersPanel({
 
       <FilterGroup>
         <FilterSection title="Rozgrywki">
+          {/* Dwa poziomy: „O stawkę” (wszystko poza towarzyskimi) z zawężeniem do MŚ / ME / LN poniżej, oraz „Towarzyskie”. */}
           <div className="flex gap-1">
-            {COMPETITION_OPTIONS.map((competition) => (
+            <FilterChip
+              grow
+              title="Mecze o stawkę — wszystkie poza towarzyskimi (także rozgrywki bez osobnego przycisku)"
+              active={competitiveGroupState(state.comp) === 'all'}
+              partial={competitiveGroupState(state.comp) === 'partial'}
+              onClick={() => onChange({ comp: toggleCompetitiveGroup(state.comp) })}
+            >
+              O stawkę
+            </FilterChip>
+            <FilterChip
+              grow
+              title="Mecze towarzyskie"
+              active={isCompetitionSelected(state.comp, 'FRIENDLY')}
+              onClick={() => onChange({ comp: toggleCompetition(state.comp, 'FRIENDLY') })}
+            >
+              Towarzyskie
+            </FilterChip>
+          </div>
+          <div className="flex items-center gap-1 pl-2">
+            <span aria-hidden className="pr-0.5 text-[12px] text-[var(--kv-text-subtle)]">↳</span>
+            {COMPETITIVE_OPTIONS.map((competition) => (
               <FilterChip
                 key={competition.key}
                 grow
-                title={competition.title}
-                active={state.comp.includes(competition.key)}
-                onClick={() => onChange({ comp: toggleIn(state.comp, competition.key) })}
+                title={`${competition.title} (zawężenie meczów o stawkę)`}
+                active={isCompetitionSelected(state.comp, competition.key)}
+                onClick={() => onChange({ comp: toggleCompetition(state.comp, competition.key) })}
               >
                 {competition.label}
               </FilterChip>

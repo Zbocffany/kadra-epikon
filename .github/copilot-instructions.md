@@ -129,6 +129,9 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Zmiana kształtu zbioru = podbicie jego `format` w rejestrze (nowy adres, stare odpowiedzi nie trafią do nowego kodu).
 - Filtry meczów: `lib/public/filters/matchFilters.ts` (stan w URL, perspektywa `poland` / `opponent`, filtr liczony
   raz na mecz) + panel `MatchFiltersPanel` w `components/kadra-v2/KadraV2Filters.tsx`.
+- Rozgrywki mają dwa poziomy: „O stawkę” (`comp=COMPETITIVE` — wszystko poza towarzyskimi, także rozgrywki bez
+  własnego przycisku) z zawężeniem MŚ / ME / LN oraz „Towarzyskie”. Nowe rozgrywki nie potrzebują przycisku, żeby
+  trafić do „O stawkę”; przycisk w drugim rzędzie to tylko zawężenie (`COMPETITIVE_OPTIONS`).
 
 ### Checklista nowej karty listy (V2)
 
