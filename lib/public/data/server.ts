@@ -16,6 +16,7 @@ import type { CoachesDataset } from '@/lib/public/coaches/coaches'
 import type { MatchCatalogDataset } from '@/lib/public/matches/catalog'
 import type { PlayersDataset } from '@/lib/public/players/players'
 import type { RefereesDataset } from '@/lib/public/referees/referees'
+import type { BirthplacesDataset } from '@/lib/public/venues/birthplaces'
 
 // ---------------------------------------------------------------------------
 // Źródła: jedna funkcja SQL może zasilać kilka zbiorów (piłkarze Polski i rywali).
@@ -57,6 +58,10 @@ const SOURCES = {
     rpc: 'get_public_referees_data',
     split: (raw) => ({ referees: raw as RefereesDataset }),
   },
+  birthplaces: {
+    rpc: 'get_public_player_birthplaces',
+    split: (raw) => ({ 'player-birthplaces': raw as BirthplacesDataset }),
+  },
 } satisfies Record<string, SourceDef>
 
 type SourceName = keyof typeof SOURCES
@@ -68,9 +73,11 @@ const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: str
   'players-rivals': { source: 'players', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   coaches: { source: 'coaches', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   referees: { source: 'referees', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
+  'player-birthplaces': { source: 'birthplaces', tags: ['public-matches', 'public-people', 'public-cities'] },
 }
 
 // Zbiory przeliczane z wyprzedzeniem po zapisie w adminie (warmPublicDatasets).
+// Miasta urodzenia — mały i rzadko oglądany zbiór, liczony przy pierwszym wejściu na zakładkę Urodzeni.
 const WARM_DATASETS: readonly PublicDatasetName[] = ['match-catalog', 'players-poland', 'players-rivals', 'coaches', 'referees']
 
 type BuiltDataset = { json: string; version: number; hash: string }

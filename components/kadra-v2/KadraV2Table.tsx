@@ -9,12 +9,14 @@ import type { ReactNode } from 'react'
 import CountryFlag from '@/components/CountryFlag'
 import { KvDivider } from '@/components/kadra-v2/KadraV2Parts'
 import { KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
+import { infoTooltip, useKvFilterCount, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 
 export type KvSortDir = 'asc' | 'desc'
 export type KvTone = 'win' | 'draw' | 'loss'
 // sortable: false = nagłówek bez sortowania (np. bilans kadencji w Chronologii).
-export type KvColumn = { key: string; label: string; title: string; width: string; tone?: KvTone; sortable?: boolean }
+// filters: czy wartości zależą od filtrów (druga linia dymka z opisem; brak = bez tej linii).
+export type KvColumn = { key: string; label: string; title: string; width: string; tone?: KvTone; sortable?: boolean; filters?: KvFilterDependence }
 
 export const KV_TONE_CLASS: Record<KvTone, string> = {
   win: 'text-[var(--kv-win)]',
@@ -24,15 +26,15 @@ export const KV_TONE_CLASS: Record<KvTone, string> = {
 
 // Kolumny bilansu i bramek — te same szerokości na każdej karcie.
 export const KV_BALANCE_COLUMNS: KvColumn[] = [
-  { key: 'matches', label: 'Mecze', title: 'Liczba meczów', width: '4rem' },
-  { key: 'wins', label: 'Z', title: 'Zwycięstwa', width: '2.75rem', tone: 'win' },
-  { key: 'draws', label: 'R', title: 'Remisy (także mecze rozstrzygnięte w karnych)', width: '2.75rem', tone: 'draw' },
-  { key: 'losses', label: 'P', title: 'Porażki', width: '2.75rem', tone: 'loss' },
+  { key: 'matches', label: 'Mecze', title: 'Liczba meczów', width: '4rem', filters: 'applied' },
+  { key: 'wins', label: 'Z', title: 'Zwycięstwa', width: '2.75rem', tone: 'win', filters: 'applied' },
+  { key: 'draws', label: 'R', title: 'Remisy (także mecze rozstrzygnięte w karnych)', width: '2.75rem', tone: 'draw', filters: 'applied' },
+  { key: 'losses', label: 'P', title: 'Porażki', width: '2.75rem', tone: 'loss', filters: 'applied' },
 ]
 export const KV_GOAL_COLUMNS: KvColumn[] = [
-  { key: 'scored', label: '+', title: 'Bramki zdobyte', width: '2.75rem' },
-  { key: 'conceded', label: '−', title: 'Bramki stracone', width: '2.75rem' },
-  { key: 'diff', label: '+/−', title: 'Różnica bramek', width: '2.75rem' },
+  { key: 'scored', label: '+', title: 'Bramki zdobyte', width: '2.75rem', filters: 'applied' },
+  { key: 'conceded', label: '−', title: 'Bramki stracone', width: '2.75rem', filters: 'applied' },
+  { key: 'diff', label: '+/−', title: 'Różnica bramek', width: '2.75rem', filters: 'applied' },
 ]
 
 // Wartości w kolumnach o stałej szerokości, oddzielone kreskami jak w nagłówku
@@ -78,6 +80,7 @@ export function KvSortHeaderGroup({
   dir: KvSortDir
   onSort: (key: string) => void
 }) {
+  const filterCount = useKvFilterCount()
   return (
     <div className="flex flex-col items-stretch">
       <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{label}</span>
@@ -88,14 +91,15 @@ export function KvSortHeaderGroup({
             <Fragment key={column.key}>
               {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
               {column.sortable === false ? (
-                <span title={column.title} style={{ width: column.width }} className={`py-1 text-center font-semibold ${column.tone ? KV_TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'}`}>
+                <span {...infoTooltip(column.title, column.filters, filterCount)} style={{ width: column.width }} className={`py-1 text-center font-semibold ${column.tone ? KV_TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'}`}>
                   <span className="whitespace-nowrap text-[13px]">{column.label}</span>
                 </span>
               ) : (
                 <button
                   type="button"
                   onClick={() => onSort(column.key)}
-                  title={`${column.title} — sortuj`}
+                  {...infoTooltip(column.title, column.filters, filterCount)}
+                  aria-label={`${column.label}: ${column.title}`}
                   aria-pressed={isActive}
                   style={{ width: column.width }}
                   className={`rounded-lg py-1 text-center font-semibold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : column.tone ? KV_TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'}`}
@@ -119,6 +123,7 @@ export function KvSortButton({
   dir,
   onClick,
   className = '',
+  filters,
 }: {
   label: string
   title: string
@@ -126,12 +131,15 @@ export function KvSortButton({
   dir: KvSortDir
   onClick: () => void
   className?: string
+  filters?: KvFilterDependence
 }) {
+  const filterCount = useKvFilterCount()
   return (
     <button
       type="button"
       onClick={onClick}
-      title={`${title} — sortuj`}
+      {...infoTooltip(title, filters, filterCount)}
+      aria-label={`${label}: ${title}`}
       aria-pressed={active}
       className={`self-center rounded-md px-1 py-0.5 font-bold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${active ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${className}`}
     >
@@ -141,9 +149,10 @@ export function KvSortButton({
 }
 
 // Nagłówek kolumny bez sortowania.
-export function KvStaticHeader({ label, title, className = 'text-center' }: { label: string; title: string; className?: string }) {
+export function KvStaticHeader({ label, title, className = 'text-center', filters }: { label: string; title: string; className?: string; filters?: KvFilterDependence }) {
+  const filterCount = useKvFilterCount()
   return (
-    <span className={`self-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] ${className}`} title={title}>
+    <span className={`self-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] ${className}`} {...infoTooltip(title, filters, filterCount)}>
       {label}
     </span>
   )
@@ -151,7 +160,7 @@ export function KvStaticHeader({ label, title, className = 'text-center' }: { la
 
 // Liczba w pierwszej kolumnie wiersza (pozycja na liście).
 export function KvPosition({ index }: { index: number }) {
-  return <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]" title="Pozycja na liście">{index + 1}</span>
+  return <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]" data-tooltip-info="Pozycja na liście">{index + 1}</span>
 }
 
 // Zwarty znaczek przy nazwisku (szczegóły w dymku `data-tooltip`).
@@ -174,7 +183,7 @@ export function KvScoreWithFlags({ match, outcome }: { match: PublicMatch; outco
       <span
         className="inline-flex min-w-[3rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-2 py-0.5 text-[14px] font-bold tabular-nums"
         style={{ borderColor }}
-        title={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
+        data-tooltip={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
       >
         {match.finalScore ?? '–'}
       </span>

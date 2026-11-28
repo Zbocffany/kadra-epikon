@@ -303,3 +303,15 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Wspólne elementy tabel list osób przeniesione do `components/kadra-v2/KadraV2Table.tsx` (Trenerzy i Sędziowie).
 - Usunięty stary kod list trenerów i sędziów (`PublicPeopleSearchTable`, `PublicStaffTable`, paczka
   `get_public_staff_payload` w kodzie); funkcję SQL usuwa migracja 068 — nałożyć po wdrożeniu kodu.
+
+## [2026-11-28] Karta Miasta i stadiony na warstwie danych V2 (migracja 069)
+
+- Zakładka Mecze bez nowego zbioru: liczona w przeglądarce z katalogu meczów (155 miast, 177 stadionów, 68 krajów).
+  Katalog w formacie 2 dostał kod FIFA kraju rozegrania (flagi).
+- Zakładka Urodzeni: nowy mały zbiór `player-birthplaces` (216 miast, 496 osób, 34 KB JSON przed kompresją; zapytanie
+  ~1 s, plan sprawdzony EXPLAIN-em przed uruchomieniem — koszt ~324). Pobierany dopiero po wejściu na zakładkę,
+  nie jest rozgrzewany po zapisie w adminie.
+- Usunięte stare listy miast i stadionów (`PublicCitiesSearchTable`, `PublicStadiumsSearchTable`, `getPublicCityList`,
+  `getPublicStadiums`). Strony pojedynczych miast (`/cities/[id]`) zostają do przebudowy.
+- 2026-11-28: awaria bazy (instancja NANO na granicy pamięci + ciężkie zapytanie testowe przez `v_player_match_facts`).
+  Zasada: nowe zapytania na produkcji najpierw przez EXPLAIN; podgląd lokalny na zbiorach z CDN / jednorazowych odczytach.

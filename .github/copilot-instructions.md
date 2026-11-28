@@ -102,9 +102,20 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Zakładki = inna lista / tabela (co oglądam). Grupowanie listy = pasek „Widok” nad listą (`KvViewBar`: Wszystkie /
   Wg lat / Wg dekad …). Sortowanie = nagłówki kolumn (dwustanowe). Filtry = lewy panel (`MatchFiltersPanel`).
   Przełączniki zmieniające tylko podsumowanie nie są zakładkami.
-- Dymki po najechaniu: atrybut `data-tooltip="…"` na elemencie (obsługuje go wspólna warstwa
-  `components/FloatingTooltipLayer.tsx` w `app/layout.tsx`). Nie zagnieżdżać dymków `absolute` w elementach list i tabel —
-  pojemniki z `overflow: hidden` je obcinają.
+- Zasada nadrzędna — intuicyjność przed minimalizmem: serwis jest dla kibica szukającego konkretnej statystyki.
+  Gdy dojście do niej wymaga zbyt wielu kliknięć w filtrach, dajemy bezpośredni skrót (widok, zakładkę, przycisk,
+  kolumnę), nawet jeśli dubluje funkcję dostępną inaczej (np. widoki Dogrywki / Walkowery, przycisk „O stawkę”).
+  Warunki: obie drogi dają ten sam wynik (jedna definicja w kodzie) i skrót nie łamie stałego układu karty.
+- Sekcja filtrów nazywa wprost to, czego dotyczy: „Miejsce rozegrania meczu” = tylko miejsce meczu (dom / wyjazd /
+  neutralny, kraj, miasto, stadion); inne cechy mają własne sekcje (np. „Kraj sędziego”, „Kraj klubu”,
+  „Miejsce urodzenia”).
+- Dymki po najechaniu — dwa rodzaje, oba przez wspólną warstwę `components/FloatingTooltipLayer.tsx` (w `app/layout.tsx`);
+  nie używać `title` przeglądarki ani dymków `absolute` w listach (pojemniki z `overflow: hidden` je obcinają):
+  * z danymi: `data-tooltip="…"` (zwięzły, ciemny; „\n” = nowa linia), np. flaga kraju, mecz, „Kraj urodzenia: X”;
+  * z opisem: `data-tooltip-info` (+ `data-tooltip-note`) przez `infoTooltip()` z `KadraV2Tooltip.tsx` (szary). Linia 1 =
+    sam opis (bez „sortuj”, bez „wg filtrów”), linia 2 = stan filtrów: kolumna / liczba z `filters: 'applied'` →
+    „Brak włączonych filtrów” / „Z uwzględnieniem filtrów (N)”; `filters: 'ignored'` → „Niezależne od filtrów” (tylko gdy
+    filtry są włączone). Karta podaje N przez `KvCardLayout activeFilterCount` (ta sama liczba co „Skasuj filtry”).
 
 ## 8) Wydajność produkcji (Vercel)
 
@@ -141,6 +152,10 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - [ ] Dekoder w `lib/public/<karta>/` (WeakMap — dekodowanie raz na obiekt zbioru) + test w `lib/public/*.test.ts`.
 - [ ] Strona: wersja z `getPublicCacheVersion()` → komponent kliencki z `usePublicDatasets`; filtry z `MatchFiltersPanel`.
 - [ ] Pliki karty dopisane do `PUBLIC_V2_FILES` w `eslint.config.mjs` (granica Admin/Public).
+- [ ] Dymki wg zasady z sekcji 7 (obowiązuje każdą nową kartę): żadnego `title` przeglądarki; opisy kolumn, ramki
+      statystyk i przycisków przez `data-tooltip-info` (wspólne `KvSortHeaderGroup` / `KvSortButton` / `KvStaticHeader` /
+      `KvStatsBox` robią to same), każda kolumna i liczba ramki z `filters: 'applied' | 'ignored'` (wartość z jednego
+      meczu — bez tej linii), `activeFilterCount` przekazane do `KvCardLayout`; dane w komórkach przez `data-tooltip`.
 
 ## 10) Granica Admin / Public
 
@@ -186,3 +201,19 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Numer trenera Polski: kolejność pierwszej własnej kadencji; wspólny debiut = wspólny numer, a następny pomija zajęte
   miejsca (1, 1, 3 — jak ex aequo; najwyższy numer = liczba trenerów); tylko zastępstwa = brak numeru („Z”). Numer i kadencje liczone bez filtrów karty; bilans (Ogólne) i wiek (zakładka Wiek) — według filtrów.
 - Polak / zagraniczny: według krajów reprezentowanych (`tbl_Person_Countries` + reprezentacje z występów), nie kraju urodzenia.
+- Zakładka Wiek: jedna wartość „Wiek” + kolumna „Mecz” (rok, wynik z flagami) — ▲ wiek w pierwszym meczu (najmłodsi),
+  ▼ i inne sortowania: wiek w ostatnim meczu (najstarsi); wg filtrów. Daje tę samą kolejność co „wiek w każdym meczu,
+  bez powtórzeń trenera”. Rywale: z lewej „Ostatni” (rok ostatniego meczu przeciw Polsce, sortowanie po dacie), data
+  urodzenia przy nazwisku, grupa „Przeciw Polsce”: Mecze i Rozpiętość (jeden mecz = „–”, na końcu).
+- Dymek na nazwisku trenera (wszystkie zakładki): data i kraj urodzenia (historyczny, z dopiskiem obecnego), data śmierci.
+
+## 13) Miasta i stadiony (karta V2, migracja 069)
+
+- Jedna karta pod dwoma adresami: `/cities` (tryb Miasta) i `/stadiums` (tryb Stadiony); przełącznik pod tytułem zmienia
+  adres. W menu jeden przycisk „Miasta i stadiony” (aktywny na obu adresach — pole `also` w `PublicTopMenu`).
+  Logika w `lib/public/venues/`, karta `components/venues/PublicVenuesV2.tsx`.
+- Zakładka Mecze liczy się z samego katalogu meczów (rozegrane, statystyczne, bez walkowerów); kraj miejsca = kraj z dnia
+  meczu (Moskwa raz pod ZSRR, raz pod Rosją). Katalog od formatu 2 ma kod FIFA kraju rozegrania.
+- Zakładka Urodzeni (tylko Miasta): zbiór `player-birthplaces` + piłkarze Polski, pobierane dopiero po wejściu na zakładkę;
+  kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
+- Widok: Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).

@@ -4,6 +4,7 @@
 // (okres, rozgrywki, etap, miejsce, reprezentacja) działający na wspólnym silniku z lib/public/filters.
 
 import type { ReactNode } from 'react'
+import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import {
   COMPETITIVE_OPTIONS,
   competitiveGroupState,
@@ -36,7 +37,7 @@ export function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      title={title}
+      {...infoTooltip(title, undefined, null)}
       aria-pressed={active ? true : partial ? 'mixed' : false}
       className={`kv-side-item rounded-md px-2 py-0.5 transition-colors ${grow ? 'flex-1' : ''} ${active ? 'kv-side-item--active' : partial ? 'kv-side-item--partial' : ''}`}
     >
@@ -180,7 +181,7 @@ export function MatchFiltersPanel({
       </FilterGroup>
 
       <FilterGroup>
-        <FilterSection title="Miejsce">
+        <FilterSection title="Miejsce rozegrania meczu">
           <div className="flex gap-1">
             {VENUE_OPTIONS.map((venue) => (
               <FilterChip key={venue.key} grow active={state.venue.includes(venue.key)} onClick={() => onChange({ venue: toggleIn(state.venue, venue.key) })}>

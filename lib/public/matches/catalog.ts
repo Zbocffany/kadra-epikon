@@ -41,7 +41,8 @@ export type MatchCatalogTuple = [
 
 export type MatchCatalogDataset = {
   version: number
-  countries: Array<[string, string]>
+  // [id, name, fifa_code] — kod FIFA od formatu 2 (migracja 069); starsze odpowiedzi mają tylko [id, name].
+  countries: Array<[string, string, (string | null)?]>
   cities: Array<[string, string]>
   stadiums: Array<[string, string]>
   teams: Array<[string, string | null]>
@@ -79,6 +80,7 @@ export type PublicMatch = {
   shootoutScore: string | null
   venueCountryId: string | null
   venueCountryName: string | null
+  venueCountryFifa: string | null
   venueCityId: string | null
   venueCityName: string | null
   venueStadiumId: string | null
@@ -159,6 +161,7 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
         : null,
       venueCountryId: venueCountry?.[0] ?? null,
       venueCountryName: venueCountry?.[1] ?? null,
+      venueCountryFifa: venueCountry?.[2] ?? null,
       venueCityId: city?.[0] ?? null,
       venueCityName: city?.[1] ?? null,
       venueStadiumId: stadium?.[0] ?? null,

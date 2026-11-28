@@ -11,6 +11,7 @@ import { PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { FILTER_SELECT_CLASS, FilterChip, FilterGroup, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -257,7 +258,7 @@ function ScoreWithFlags({ row }: { row: PlayerRow }) {
       <span
         className="inline-flex min-w-[3rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-2 py-0.5 text-[14px] font-bold tabular-nums"
         style={{ borderColor }}
-        title={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
+        data-tooltip={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
       >
         {label}
       </span>
@@ -305,13 +306,13 @@ function PlayerMatchesList({ rows }: { rows: PlayerRow[] }) {
             <span className="flex justify-center"><ScoreWithFlags row={row} /></span>
             <span
               className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden"
-              title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}
+              data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}
             >
               {competition.label}{showLevel ? ` / ${match.levelName}` : ''}
             </span>
             <span className="flex items-center justify-end gap-2 text-[13px] font-semibold tabular-nums max-lg:hidden">
               {row.played ? (
-                <span className="text-[var(--kv-text-muted)]" title={row.isStarting === false ? 'Wszedł z ławki' : 'Pierwszy skład'}>
+                <span className="text-[var(--kv-text-muted)]" data-tooltip={row.isStarting === false ? 'Wszedł z ławki' : 'Pierwszy skład'}>
                   {row.minutes}&apos;{row.isStarting === false ? ' ↑' : ''}
                 </span>
               ) : (
@@ -699,15 +700,15 @@ export default function PublicPlayersV2({
         href={`${basePath}/${entry.player.id}`}
         className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px] ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
       >
-        <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)]" title="Numer debiutanta">{entry.number}.</span>
+        <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)]" data-tooltip-info="Numer debiutanta w historii reprezentacji">{entry.number}.</span>
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match.date)}</span>
         <span className="min-w-0 leading-tight">
           <span className="font-bold">{getPersonDisplayName(entry.player)}</span>
           {entry.player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
-          {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" title="Trener przy debiucie"> ({coach})</span> : null}
+          {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" data-tooltip-info="Trener przy debiucie"> ({coach})</span> : null}
         </span>
         <span className="whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]">{entry.age !== null ? formatAge(entry.age) : '–'}</span>
-        <span className="flex items-center justify-center gap-0.5" title={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
+        <span className="flex items-center justify-center gap-0.5" data-tooltip={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
           {entry.debutGoals > 2 ? (
             <>
               <GoalIcon className="h-4 w-4" />
@@ -720,7 +721,7 @@ export default function PublicPlayersV2({
           {Array.from({ length: entry.debutRed }, (_, i) => <RedCardIcon key={`r${i}`} className="h-4 w-4" />)}
         </span>
         <span className="flex justify-center"><ScoreWithFlags row={entry.debut} /></span>
-        <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums" title="Dorobek w reprezentacji: mecze / gole">
+        <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums" data-tooltip-info="Dorobek w reprezentacji: mecze / gole">
           <span className="inline-flex items-center gap-1"><PitchIcon className="h-4 w-4 text-[var(--kv-icon)]" />{entry.career.appearances}</span>
           <span className="inline-flex items-center gap-1"><GoalIcon className="h-4 w-4" />{entry.career.goals}</span>
         </span>
@@ -752,7 +753,8 @@ export default function PublicPlayersV2({
       return (
         <button
           type="button"
-          title={title}
+          {...infoTooltip(title, 'applied', activeFilterCount)}
+          aria-label={`${label}: ${title}`}
           aria-pressed={isActive}
           onClick={(event) => {
             event.preventDefault()
@@ -780,10 +782,10 @@ export default function PublicPlayersV2({
         <div className={`${MATCH_GRID} w-full`}>
           <span />
           <span />
-          {header('count', 'Liczba debiutantów', `${formatNumber(list.length)} ${debutantsWord(list.length)}`)}
+          {header('count', 'Liczba debiutantów', `Liczba debiutantów w meczu — razem ${formatNumber(list.length)} ${debutantsWord(list.length)}`)}
           <span />
           <span />
-          {header('goals', 'Gole debiutantów', `${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
+          {header('goals', 'Gole debiutantów', `Gole debiutantów w meczu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
           <span />
         </div>
       )
@@ -793,18 +795,18 @@ export default function PublicPlayersV2({
       <div className={`${DEBUT_GRID} w-full`}>
         {ui.dgroup === 'none' ? (
           <>
-            {header('number', 'Data debiutu', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'col-span-2')}
+            {header('number', 'Data debiutu', `Data debiutu (kolejność debiutantów) — ${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'col-span-2')}
             <span />
           </>
         ) : (
           <>
-            {header('year', ui.dgroup === 'decade' ? 'Dekada' : 'Rok', ui.dgroup === 'decade' ? 'Kolejność dekad' : 'Kolejność lat', 'col-span-2')}
-            {header('count', 'Liczba debiutantów', `${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-start')}
+            {header('year', ui.dgroup === 'decade' ? 'Dekada' : 'Rok', ui.dgroup === 'decade' ? 'Dekada debiutu' : 'Rok debiutu', 'col-span-2')}
+            {header('count', 'Liczba debiutantów', `Liczba debiutantów — razem ${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-start')}
           </>
         )}
-        {header('age', 'Wiek', `Średni wiek debiutanta: ${avgLabel}`)}
-        {header('goals', 'Gole w debiucie', `${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
-        {header('cards', 'Kartki w debiucie', `${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`)}
+        {header('age', 'Wiek', `Wiek w dniu debiutu — średnio ${avgLabel}`)}
+        {header('goals', 'Gole w debiucie', `Gole w meczu debiutu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
+        {header('cards', 'Kartki w debiucie', `Kartki w meczu debiutu — razem ${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`)}
         <span />
         <span />
         <span />
@@ -834,11 +836,11 @@ export default function PublicPlayersV2({
           <span className={`text-[14px] text-[var(--kv-text-muted)]`}>
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
           </span>
-          <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]`} title="Średni wiek debiutanta">
+          <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]`} data-tooltip-info="Średni wiek debiutanta">
             {formatAgeDays(group.avgAgeDays)}
           </span>
-          <span className={`text-center text-[15px] font-bold tabular-nums`} title="Gole w debiucie">{group.goals}</span>
-          <span className={`text-center text-[15px] font-bold tabular-nums`} title="Kartki w debiucie: żółte / czerwone">
+          <span className={`text-center text-[15px] font-bold tabular-nums`} data-tooltip-info="Gole w debiucie">{group.goals}</span>
+          <span className={`text-center text-[15px] font-bold tabular-nums`} data-tooltip-info="Kartki w debiucie: żółte / czerwone">
             {group.yellow} / {group.red}
           </span>
           <span />
@@ -872,11 +874,11 @@ export default function PublicPlayersV2({
           </span>
           <span className="min-w-0 leading-tight">
             <span className="text-[16px] font-bold">{group.label}</span>
-            {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" title="Trener Polski"> ({coach})</span> : null}
+            {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" data-tooltip-info="Trener Polski"> ({coach})</span> : null}
           </span>
           <span
             className="text-center text-[14px] text-[var(--kv-text-muted)]"
-            title={(() => {
+            data-tooltip={(() => {
               const starters = group.entries.filter((entry) => entry.debut.isStarting === true).length
               const subs = group.entries.filter((entry) => entry.debut.isStarting === false).length
               const unknown = group.entries.length - starters - subs
@@ -885,11 +887,11 @@ export default function PublicPlayersV2({
           >
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
           </span>
-          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)]" title={getCompetitionLevelTooltip(match.match.competitionName, match.match.levelName)}>
+          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)]" data-tooltip={getCompetitionLevelTooltip(match.match.competitionName, match.match.levelName)}>
             {competition.label}{showLevel ? ` / ${match.match.levelName}` : ''}
           </span>
           <span className="flex justify-center"><ScoreWithFlags row={match} /></span>
-          <span className="flex items-center justify-center gap-0.5" title={`Gole debiutantów: ${group.goals}`}>
+          <span className="flex items-center justify-center gap-0.5" data-tooltip={`Gole debiutantów: ${group.goals}`}>
             {group.goals > 3 ? (
               <>
                 <GoalIcon className="h-4 w-4" />
@@ -936,7 +938,8 @@ export default function PublicPlayersV2({
                           <button
                             type="button"
                             onClick={() => changeSort(column.key)}
-                            title={`${column.title} — sortuj`}
+                            {...infoTooltip(column.title, 'applied', activeFilterCount)}
+                            aria-label={`${column.label}: ${column.title}`}
                             aria-pressed={isActive}
                             className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 font-semibold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
                           >
@@ -1033,9 +1036,9 @@ export default function PublicPlayersV2({
       }
       statsIcon={<ShirtIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
       stats={[
-        { value: formatNumber(summary.playersCount), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym występem (wg filtrów)' },
-        { value: formatNumber(summary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem wybranych zawodników (wg filtrów)' },
-        { value: formatNumber(summary.goals), label: 'Gole', title: ui.mode === 'poland' ? 'Gole dla Polski (wg filtrów)' : 'Gole przeciw Polsce (wg filtrów)' },
+        { value: formatNumber(summary.playersCount), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym występem', filters: 'applied' },
+        { value: formatNumber(summary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem wybranych zawodników', filters: 'applied' },
+        { value: formatNumber(summary.goals), label: 'Gole', title: ui.mode === 'poland' ? 'Gole dla Polski' : 'Gole przeciw Polsce', filters: 'applied' },
       ]}
       sidebar={
         <>
@@ -1084,6 +1087,7 @@ export default function PublicPlayersV2({
       tabs={tabs}
       activeTab={activeTab}
       tabsAriaLabel="Widok listy piłkarzy"
+      activeFilterCount={activeFilterCount}
       onTabChange={(tab) => {
         setExpandedPlayerId(null)
         update({ tab, sort: null, dir: 'desc' }, true)

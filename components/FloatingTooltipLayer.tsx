@@ -1,7 +1,10 @@
 'use client'
 
-// Jedna warstwa dymków dla całej strony (montowana raz w app/layout.tsx).
-// Element z atrybutem `data-tooltip="…"` dostaje dymek po najechaniu kursorem (albo dotknięciu).
+// Jedna warstwa dymków dla całej strony (montowana raz w app/layout.tsx). Dwa rodzaje dymków:
+//   * `data-tooltip="…"` — dymek z danymi (flaga kraju, data meczu, „wspólnie z …”): zwięzły, ciemny, pogrubiony;
+//     znak nowej linii („\n”) dzieli tekst na linie.
+//   * `data-tooltip-info="…"` — dymek z opisem (nagłówek kolumny, ramka statystyk, przycisk filtra): szary,
+//     łamany na kilka linii; opcjonalne `data-tooltip-note="…"` = druga, przygaszona linia (np. stan filtrów).
 // Dymek jest rysowany w <body> z pozycją `fixed`, więc nie obcinają go pojemniki z `overflow: hidden`
 // (np. tabele z zaokrąglonymi rogami) — w przeciwieństwie do dymka zagnieżdżonego w elemencie.
 // Bez miejsca nad elementem dymek pokazuje się pod nim; przy krawędzi ekranu jest dosuwany do środka.
@@ -10,7 +13,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 type TooltipState = {
+  kind: 'data' | 'info'
   text: string
+  note: string | null
   // Środek elementu w poziomie oraz jego górna i dolna krawędź (współrzędne okna).
   centerX: number
   top: number
@@ -19,6 +24,7 @@ type TooltipState = {
 
 const GAP_PX = 6
 const EDGE_PX = 4
+const SELECTOR = '[data-tooltip],[data-tooltip-info]'
 
 export default function FloatingTooltipLayer() {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
@@ -33,16 +39,24 @@ export default function FloatingTooltipLayer() {
     }
 
     const onPointerOver = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target.closest('[data-tooltip]') : null
+      const target = event.target instanceof Element ? event.target.closest(SELECTOR) : null
       if (target === current) return
       current = target
-      const text = target?.getAttribute('data-tooltip')
+      const info = target?.getAttribute('data-tooltip-info')
+      const text = info ?? target?.getAttribute('data-tooltip')
       if (!target || !text) {
         setTooltip(null)
         return
       }
       const rect = target.getBoundingClientRect()
-      setTooltip({ text, centerX: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom })
+      setTooltip({
+        kind: info ? 'info' : 'data',
+        text,
+        note: info ? target.getAttribute('data-tooltip-note') : null,
+        centerX: rect.left + rect.width / 2,
+        top: rect.top,
+        bottom: rect.bottom,
+      })
     }
 
     // Kursor opuścił okno.
@@ -87,9 +101,20 @@ export default function FloatingTooltipLayer() {
       role="tooltip"
       // Pozycję ustawia efekt powyżej po zmierzeniu dymka (do tego czasu dymek jest niewidoczny).
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="pointer-events-none z-[1000] whitespace-nowrap rounded-md border border-neutral-500 bg-black px-2 py-1 text-[11px] font-bold text-white shadow-lg"
+      className={
+        tooltip.kind === 'info'
+          ? 'pointer-events-none z-[1000] flex max-w-[18rem] flex-col gap-1 rounded-lg border border-white/10 bg-[#2a2f36]/95 px-3 py-2 text-left text-[12px] font-medium leading-snug text-[#e6e9ed] shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm'
+          : 'pointer-events-none z-[1000] whitespace-pre rounded-md border border-neutral-500 bg-black px-2 py-1 text-[11px] font-bold text-white shadow-lg'
+      }
     >
-      {tooltip.text}
+      {tooltip.kind === 'info' ? (
+        <>
+          <span>{tooltip.text}</span>
+          {tooltip.note ? <span className="text-[11px] font-semibold text-[#9aa4af]">{tooltip.note}</span> : null}
+        </>
+      ) : (
+        tooltip.text
+      )}
     </span>,
     document.body
   )

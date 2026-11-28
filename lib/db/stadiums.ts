@@ -1,7 +1,5 @@
-import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows, getPageRange, type PaginatedDbResult } from '@/lib/db/pagination'
-import { getPublicCacheKey } from '@/lib/db/publicCache'
 
 export type AdminStadiumListItem = {
   id: string
@@ -215,18 +213,6 @@ export async function getAdminStadiumsList(): Promise<AdminStadiumListItem[]> {
   const { data, error } = await supabase.rpc('get_admin_stadiums_list')
   if (error) throw new Error(`get_admin_stadiums_list: ${error.message}`)
   return (data ?? []) as AdminStadiumListItem[]
-}
-
-export async function getPublicStadiums(): Promise<AdminStadiumListItem[]> {
-  const cacheKey = await getPublicCacheKey('public-stadiums')
-  return unstable_cache(
-    async () => getAdminStadiums(),
-    cacheKey,
-    {
-      revalidate: 3600,
-      tags: ['public-stadiums'],
-    }
-  )()
 }
 
 export async function getAdminStadiumsPage(

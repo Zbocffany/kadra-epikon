@@ -13,6 +13,7 @@ import { PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { FILTER_SELECT_CLASS, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
+import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, scheduledCountdownLabel, shouldShowMatchLevel } from '@/lib/matches/display'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import {
@@ -347,7 +348,7 @@ function ScoreWithFlags({ match }: { match: PublicMatch }) {
   return (
     <span className="inline-flex items-center gap-3">
       <CountryFlag fifaCode={match.homeFifa} countryName={match.homeTeamName} glossy className={flagClass} />
-      <span className="relative" title={tooltip}>
+      <span className="relative" data-tooltip={tooltip}>
         {homeMark ? <span className={`${markClass(homeMark)} -left-2.5`}>{homeMark}</span> : null}
         {awayMark ? <span className={`${markClass(awayMark)} -right-2.5`}>{awayMark}</span> : null}
         <span
@@ -519,7 +520,8 @@ export default function PublicMatchesV2({
     return sortable && sortKey === key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''
   }
 
-  function statHeaderGroup(label: string, columns: StatColumn[]) {
+  // dependence: 'applied' dla sum w widokach grup; na liście meczów wartość dotyczy jednego meczu — bez drugiej linii.
+  function statHeaderGroup(label: string, columns: StatColumn[], dependence?: KvFilterDependence) {
     return (
       <div className="flex flex-col items-stretch">
         <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{label}</span>
@@ -533,7 +535,8 @@ export default function PublicMatchesV2({
                   type="button"
                   disabled={!sortable}
                   onClick={() => changeSort(column.key)}
-                  title={`${column.title} — sortuj`}
+                  {...infoTooltip(column.title, dependence, activeFilterCount)}
+                  aria-label={`${column.label}: ${column.title}`}
                   aria-pressed={isActive}
                   style={{ width: column.width }}
                   className={`rounded-lg py-1 text-center font-semibold transition-colors enabled:hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : column.tone ? TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'}`}
@@ -555,7 +558,7 @@ export default function PublicMatchesV2({
         type="button"
         disabled={!sortable}
         onClick={() => changeSort('date')}
-        title={`${label} — sortuj`}
+        {...infoTooltip(label === 'Data' ? 'Data meczu' : label === 'Rok' ? 'Rok rozegrania meczów' : 'Dekada rozegrania meczów', undefined, null)}
         aria-pressed={isActive}
         className={`self-center justify-self-start rounded-md px-1 py-0.5 font-bold transition-colors enabled:hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
       >
@@ -587,10 +590,10 @@ export default function PublicMatchesV2({
       <div className="kv-bar grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: GROUP_GRID }}>
         {dateHeaderButton(grouping === 'decade' ? 'Dekada' : 'Rok')}
         <span />
-        {statHeaderGroup('Bilans', BALANCE_COLUMNS)}
+        {statHeaderGroup('Bilans', BALANCE_COLUMNS, 'applied')}
         <span />
-        {statHeaderGroup('Bramki', GOAL_COLUMNS)}
-        {statHeaderGroup('Frekwencja', ATTENDANCE_COLUMNS)}
+        {statHeaderGroup('Bramki', GOAL_COLUMNS, 'applied')}
+        {statHeaderGroup('Frekwencja', ATTENDANCE_COLUMNS, 'applied')}
         <span />
       </div>
     )
@@ -609,13 +612,13 @@ export default function PublicMatchesV2({
         className={`kv-row grid min-h-[48px] items-center gap-x-3 py-1.5 pl-3 pr-4 ${match.resultType === 'WALKOVER' && columns.numberSlot ? 'opacity-70' : ''}`}
         style={{ gridTemplateColumns: rowGrid(columns) }}
       >
-        <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]" title="Pozycja na liście">{index + 1}</span>
+        <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]" data-tooltip-info="Pozycja na liście">{index + 1}</span>
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.date)}</span>
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-[15px] font-bold">{match.homeTeamName} – {match.awayTeamName}</span>
-          <span className="block truncate text-[12px] text-[var(--kv-text-muted)]" title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
+          <span className="block truncate text-[12px] text-[var(--kv-text-muted)]" data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
             {!columns.numberSlot ? null : entry.number !== null ? (
-              <span className="font-semibold text-[var(--kv-text)]" title="Numer meczu reprezentacji (od pierwszego w historii)">
+              <span className="font-semibold text-[var(--kv-text)]" data-tooltip-info="Numer meczu reprezentacji (od pierwszego w historii)">
                 nr {formatNumber(entry.number)}
                 {details ? ' · ' : ''}
               </span>
@@ -728,9 +731,9 @@ export default function PublicMatchesV2({
       }
       statsIcon={<GoalIcon className="h-9 w-9 shrink-0" />}
       stats={[
-        { value: formatNumber(headerStats.totalMatches), label: 'Mecze', title: 'Rozegrane mecze (wg filtrów, bez walkowerów)' },
-        { value: `${headerStats.wins}-${headerStats.draws}-${headerStats.losses}`, label: 'Z-R-P', title: 'Zwycięstwa-Remisy-Porażki (wg filtrów)' },
-        { value: `${headerStats.goalsScored}-${headerStats.goalsConceded}`, label: 'Bramki', title: 'Bramki zdobyte – stracone (wg filtrów)' },
+        { value: formatNumber(headerStats.totalMatches), label: 'Mecze', title: 'Rozegrane mecze (bez walkowerów)', filters: 'applied' },
+        { value: `${headerStats.wins}-${headerStats.draws}-${headerStats.losses}`, label: 'Z-R-P', title: 'Zwycięstwa – remisy – porażki', filters: 'applied' },
+        { value: `${headerStats.goalsScored}-${headerStats.goalsConceded}`, label: 'Bramki', title: 'Bramki zdobyte – stracone', filters: 'applied' },
       ]}
       sidebar={
         <>
@@ -758,6 +761,7 @@ export default function PublicMatchesV2({
       activeTab="matches"
       onTabChange={() => undefined}
       tabsAriaLabel="Widok karty meczów"
+      activeFilterCount={activeFilterCount}
     >
       {/* Widok (grupowanie) tylko dla meczów rozegranych — zaplanowanych jest kilka, bez grup. */}
       {ui.mode === 'played' ? (

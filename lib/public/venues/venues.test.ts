@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest'
+import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
+import { decodePlayers, type PlayersDataset } from '@/lib/public/players/players'
+import { buildVenueRows, groupVenuesByCountry, isVenueStatsMatch } from '@/lib/public/venues/venues'
+import { buildBirthEntries, buildBirthplaceRows, decodeBirthplaces, groupBirthplacesByCountry, type BirthplacesDataset } from '@/lib/public/venues/birthplaces'
+import type { PublicPersonTuple } from '@/lib/public/people'
+
+// Kraje: 0 = Polska, 1 = ZSRR, 2 = Rosja; miasta: 0 = Warszawa, 1 = Moskwa; stadiony: 0 = Narodowy, 1 = Łużniki, 2 = Dynamo.
+// Drużyny: 0 = Polska, 1 = Rosja.
+function match(id: string, date: string, overrides: Partial<Record<number, unknown>> = {}): MatchCatalogTuple {
+  const base: MatchCatalogTuple = [id, date, null, 'FINISHED', 'REGULAR_TIME', 'VERIFIED', null, null, 0, 1, 1, 2, 1, null, null, 0, 0, 0, 0, 1, 50000, null, true]
+  for (const [index, value] of Object.entries(overrides)) (base as unknown[])[Number(index)] = value
+  return base
+}
+
+const catalog: MatchCatalogDataset = {
+  version: 1,
+  countries: [['c-pl', 'Polska', 'POL'], ['c-su', 'ZSRR', 'URS'], ['c-ru', 'Rosja', 'RUS']],
+  cities: [['city-waw', 'Warszawa'], ['city-mow', 'Moskwa']],
+  stadiums: [['st-nar', 'Narodowy'], ['st-luz', 'Łużniki'], ['st-dyn', 'Dynamo']],
+  teams: [['Polska', 'POL'], ['Rosja', 'RUS']],
+  competitions: [],
+  levels: [],
+  matches: [
+    // 0: Warszawa, Narodowy, 2:1, 50 000 widzów.
+    match('m0', '2012-06-08'),
+    // 1: Moskwa (ZSRR), Dynamo, Polska na wyjeździe 0:0, bez frekwencji.
+    match('m1', '1985-05-01', { 8: 1, 9: 0, 10: 2, 11: 0, 12: 0, 16: 1, 17: 2, 18: 1, 19: 2, 20: null }),
+    // 2: Moskwa (Rosja), Łużniki, Rosja – Polska 3:1 (porażka Polski), 70 000 widzów.
+    match('m2', '2005-09-07', { 8: 1, 9: 0, 10: 2, 11: 3, 12: 1, 16: 1, 17: 1, 18: 2, 19: 2, 20: 70000 }),
+    // 3: walkower — bez miejsca, nie wchodzi do zestawień.
+    match('m3', '2022-03-24', { 4: 'WALKOVER', 15: 2, 16: null, 17: null, 18: null }),
+    // 4: zaplanowany — nie wchodzi do zestawień.
+    match('m4', '2030-01-01', { 3: 'SCHEDULED', 11: null, 12: null, 22: false }),
+  ],
+}
+
+const matches = decodeMatchCatalog(catalog)
+const venueMatches = matches.filter(isVenueStatsMatch)
+
+describe('miejsca meczów', () => {
+  it('bierze tylko rozegrane mecze statystyczne bez walkowerów', () => {
+    expect(venueMatches.map((m) => m.id)).toEqual(['m0', 'm1', 'm2'])
+    expect(matches[0].venueCountryFifa).toBe('POL')
+  })
+
+  it('miasta: bilans Polski, okres, średnia frekwencja i kraje z dnia meczu', () => {
+    const rows = buildVenueRows(venueMatches, 'cities')
+    const moscow = rows.find((row) => row.name === 'Moskwa')
+    expect(moscow?.matches.map((m) => m.id)).toEqual(['m1', 'm2'])
+    expect(moscow?.stats).toMatchObject({ matches: 2, wins: 0, draws: 1, losses: 1, scored: 1, conceded: 3, attendanceAvg: 70000, fromYear: 1985, toYear: 2005 })
+    expect(moscow?.flags).toEqual([{ name: 'ZSRR', fifa: 'URS' }, { name: 'Rosja', fifa: 'RUS' }])
+  })
+
+  it('stadiony znają swoje miasto', () => {
+    const rows = buildVenueRows(venueMatches, 'stadiums')
+    expect(rows.map((row) => [row.name, row.cityName])).toEqual([['Narodowy', 'Warszawa'], ['Dynamo', 'Moskwa'], ['Łużniki', 'Moskwa']])
+  })
+
+  it('wg krajów: Moskwa raz pod ZSRR, raz pod Rosją', () => {
+    const groups = groupVenuesByCountry(venueMatches, 'cities')
+    expect(groups.map((g) => [g.name, g.rows.map((r) => r.name), g.stats.matches])).toEqual([
+      ['Polska', ['Warszawa'], 1],
+      ['ZSRR', ['Moskwa'], 1],
+      ['Rosja', ['Moskwa'], 1],
+    ])
+  })
+})
+
+describe('miasta urodzenia', () => {
+  // Kraje osób: 0 = Polska, 1 = Ukraina.
+  function person(id: string, lastName: string, birthIdx: number): PublicPersonTuple {
+    return [id, null, lastName, null, '1960-01-01', null, birthIdx, birthIdx, [0], [], 1, 1]
+  }
+  const PLAYED_POLAND = 4 | 8
+  const BENCH_POLAND = 8
+  const players: PlayersDataset = {
+    version: 1,
+    countries: [['Polska', 'POL'], ['Ukraina', 'UKR']],
+    people: [person('p-a', 'Alfa', 0), person('p-b', 'Beta', 1), person('p-c', 'Gamma', 0)],
+    facts: [
+      [0, 0, 1, PLAYED_POLAND, 1, 0, 0, 0, 90, 0],
+      [0, 2, 2, PLAYED_POLAND, 1, 0, 0, 0, 90, 0],
+      [1, 0, 1, PLAYED_POLAND, 0, 0, 0, 0, 90, 0],
+      // Gamma tylko na ławce — nie liczy się jako reprezentant z występem.
+      [2, 0, 1, BENCH_POLAND, 0, 0, 0, 0, 0, 0],
+    ],
+  }
+  const birthplaces: BirthplacesDataset = {
+    version: 1,
+    cities: [['city-lwow', 'Lwów'], ['city-waw', 'Warszawa']],
+    people: [['p-a', 0], ['p-b', 0], ['p-c', 1]],
+  }
+
+  const decodedPlayers = decodePlayers(players, matches)
+  const cities = decodeBirthplaces(birthplaces)
+  const allowAll = new Uint8Array(matches.length).fill(1)
+
+  it('liczy zawodników z występem, występy i gole wg filtrów', () => {
+    const rows = buildBirthplaceRows(buildBirthEntries(decodedPlayers, cities, allowAll))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ name: 'Lwów', stats: { players: 2, appearances: 3, goals: 2 } })
+    expect(rows[0].flags).toEqual([{ name: 'Polska', fifa: 'POL' }, { name: 'Ukraina', fifa: 'UKR' }])
+
+    const onlyFirst = new Uint8Array(matches.length)
+    onlyFirst[0] = 1
+    expect(buildBirthplaceRows(buildBirthEntries(decodedPlayers, cities, onlyFirst))[0].stats).toEqual({ players: 2, appearances: 2, goals: 1 })
+  })
+
+  it('wg krajów: kraj urodzenia z dnia urodzenia', () => {
+    const groups = groupBirthplacesByCountry(buildBirthEntries(decodedPlayers, cities, allowAll))
+    expect(groups.map((g) => [g.name, g.stats.players])).toEqual([['Polska', 1], ['Ukraina', 1]])
+  })
+})

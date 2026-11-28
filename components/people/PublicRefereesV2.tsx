@@ -128,7 +128,7 @@ function RefereeName({ referee, basePath, currentAge }: { referee: PublicReferee
         {referee.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
       </SmartPrefetchLink>
       {currentAge !== undefined && currentAge !== null ? (
-        <span className="shrink-0 text-[13px] font-semibold text-[var(--kv-text-muted)]" title="Wiek dziś">({currentAge} l.)</span>
+        <span className="shrink-0 text-[13px] font-semibold text-[var(--kv-text-muted)]" data-tooltip="Wiek dziś">({currentAge} l.)</span>
       ) : null}
       {flagsOf(referee).map((flag) => (
         <CountryFlag key={flag.name} fifaCode={flag.fifa} countryName={flag.name} glossy className="h-[14px] w-[21px] shrink-0" />
@@ -154,7 +154,7 @@ function RefereeMatchesList({ rows }: { rows: readonly RefereeRow[] }) {
             <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.date)}</span>
             <span className="truncate font-semibold">{match.homeTeamName} – {match.awayTeamName}</span>
             <span className="flex justify-center"><KvScoreWithFlags match={match} outcome={row.outcome} /></span>
-            <span className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden" title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
+            <span className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden" data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
               {competition.label}{showLevel ? ` / ${match.levelName}` : ''}
             </span>
             <span className="truncate text-right text-[12px] text-[var(--kv-text-muted)] max-lg:hidden">{match.venueCityName ?? ''}</span>
@@ -387,7 +387,7 @@ export default function PublicRefereesV2({
       <>
         <span />
         {countLabel(entries.length, 'sędzia', 'sędziów', 'sędziów')}
-        <KvStaticHeader label="Okres" title="Lata pierwszego i ostatniego meczu Polski sędziowanego przez sędziego (wg filtrów)" />
+        <KvStaticHeader label="Okres" title="Lata pierwszego i ostatniego meczu Polski sędziowanego przez sędziego" filters="applied" />
         {headerGroup('Bilans Polski', KV_BALANCE_COLUMNS)}
         {headerGroup('Bramki Polski', KV_GOAL_COLUMNS)}
       </>
@@ -457,7 +457,7 @@ export default function PublicRefereesV2({
         <SmartPrefetchLink
           href={`/matches/${row.match.id}`}
           className="flex justify-center"
-          title={`${row.match.homeTeamName} – ${row.match.awayTeamName}`}
+          data-tooltip={`${row.match.homeTeamName} – ${row.match.awayTeamName}`}
         >
           <KvScoreWithFlags match={row.match} outcome={row.outcome} />
         </SmartPrefetchLink>
@@ -481,9 +481,9 @@ export default function PublicRefereesV2({
       title="Sędziowie meczów reprezentacji Polski"
       statsIcon={<PersonIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
       stats={[
-        { value: formatNumber(summary.referees), label: 'Sędziowie', title: 'Sędziowie z co najmniej jednym meczem (wg filtrów)' },
-        { value: formatNumber(summary.countries), label: 'Kraje', title: 'Kraje reprezentowane przez sędziów na liście' },
-        { value: formatNumber(summary.matches), label: 'Mecze', title: 'Mecze Polski sędziowane przez sędziów na liście (wg filtrów)' },
+        { value: formatNumber(summary.referees), label: 'Sędziowie', title: 'Sędziowie z co najmniej jednym meczem na liście', filters: 'applied' },
+        { value: formatNumber(summary.countries), label: 'Kraje', title: 'Kraje reprezentowane przez sędziów na liście', filters: 'applied' },
+        { value: formatNumber(summary.matches), label: 'Mecze', title: 'Mecze Polski sędziowane przez sędziów na liście', filters: 'applied' },
       ]}
       sidebar={
         <>
@@ -524,6 +524,7 @@ export default function PublicRefereesV2({
       tabs={tabs}
       activeTab={activeTab}
       tabsAriaLabel="Widok listy sędziów"
+      activeFilterCount={activeFilterCount}
       onTabChange={(tab) => {
         setExpandedId(null)
         update({ tab, sort: null, dir: SORT_SPECS[tab].dir }, true)

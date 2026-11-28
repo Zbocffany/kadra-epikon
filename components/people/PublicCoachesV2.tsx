@@ -28,6 +28,7 @@ import {
   KvTable,
   type KvColumn,
 } from '@/components/kadra-v2/KadraV2Table'
+import type { KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import { FILTER_SELECT_CLASS, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
@@ -67,9 +68,9 @@ type SortDir = 'asc' | 'desc'
 type SortKey =
   | 'number' | 'matches' | 'wins' | 'draws' | 'losses' | 'scored' | 'conceded' | 'diff' | 'ppm'
   | 'start' | 'days'
-  | 'birth' | 'ageFirst' | 'ageLast'
+  | 'birth' | 'age' | 'span' | 'last'
 
-const SORT_KEYS: readonly SortKey[] = ['number', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm', 'start', 'days', 'birth', 'ageFirst', 'ageLast']
+const SORT_KEYS: readonly SortKey[] = ['number', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm', 'start', 'days', 'birth', 'age', 'span', 'last']
 const BALANCE_KEYS: readonly SortKey[] = ['matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm']
 
 // Sortowanie dostępne na zakładce i stan domyślny (nie trafia do URL).
@@ -80,12 +81,12 @@ const SORT_SPECS: Readonly<Record<Mode, Readonly<Record<Tab, SortSpec>>>> = {
   poland: {
     general: { keys: ['number', ...BALANCE_KEYS], key: 'number', dir: 'desc' },
     chronology: CHRONOLOGY_SORT,
-    age: { keys: ['number', 'birth', 'ageFirst', 'ageLast'], key: 'ageFirst', dir: 'asc' },
+    age: { keys: ['number', 'birth', 'age'], key: 'age', dir: 'asc' },
   },
   rivals: {
     general: { keys: BALANCE_KEYS, key: 'matches', dir: 'desc' },
     chronology: CHRONOLOGY_SORT,
-    age: { keys: ['birth', 'ageFirst', 'ageLast'], key: 'ageFirst', dir: 'asc' },
+    age: { keys: ['last', 'age', 'matches', 'span'], key: 'age', dir: 'asc' },
   },
 }
 
@@ -95,7 +96,7 @@ function sortSpecOf(mode: Mode, tab: Tab): SortSpec {
 
 // Pierwsze kliknięcie: wiek od najmłodszego, data urodzenia od najpóźniejszej (też najmłodsi), reszta od największej wartości.
 function firstDirOf(key: SortKey): SortDir {
-  return key === 'ageFirst' || key === 'ageLast' ? 'asc' : 'desc'
+  return key === 'age' ? 'asc' : 'desc'
 }
 
 // Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, team) — wspólne dla kart V2.
@@ -115,14 +116,17 @@ function parseUiState(search: string): UiState {
   const tab: Tab = rawTab === 'age'
     ? 'age'
     : mode === 'poland' && (rawTab === 'chronology' || params.get('view') === 'tenure') ? 'chronology' : 'general'
-  const rawSort = params.get('sort')
+  // Dawne adresy (wiek w dwóch kolumnach): ageFirst = Wiek ▲ (najmłodsi), ageLast = Wiek ▼ (najstarsi).
+  const urlSort = params.get('sort')
+  const legacyDir: SortDir | null = urlSort === 'ageFirst' ? 'asc' : urlSort === 'ageLast' ? 'desc' : null
+  const rawSort = legacyDir ? 'age' : urlSort
   return {
     ...readMatchFilters(params, { allowTeam: mode === 'rivals' }),
     mode,
     tab,
     q: params.get('q') ?? '',
     sort: rawSort && (SORT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as SortKey) : null,
-    dir: params.get('dir') === 'asc' ? 'asc' : params.get('dir') === 'desc' ? 'desc' : sortSpecOf(mode, tab).dir,
+    dir: legacyDir ?? (params.get('dir') === 'asc' ? 'asc' : params.get('dir') === 'desc' ? 'desc' : sortSpecOf(mode, tab).dir),
   }
 }
 
@@ -169,28 +173,56 @@ function uniqueNames(partners: Array<CoachPartner | undefined>): string[] {
 // ---------------------------------------------------------------------------
 
 const POINTS_COLUMNS: KvColumn[] = [
-  { key: 'ppm', label: 'na mecz', title: 'Średnia punktów na mecz (3 za zwycięstwo, 1 za remis)', width: '4.25rem' },
+  { key: 'ppm', label: 'na mecz', title: 'Średnia punktów na mecz (3 za zwycięstwo, 1 za remis)', width: '4.25rem', filters: 'applied' },
 ]
 // Chronologia: bilans kadencji bez sortowania (węższy).
 const TENURE_BALANCE_COLUMNS: KvColumn[] = [
-  { key: 'm', label: 'M', title: 'Mecze kadencji', width: '3rem', sortable: false },
-  { key: 'w', label: 'Z', title: 'Zwycięstwa', width: '2.25rem', tone: 'win', sortable: false },
-  { key: 'd', label: 'R', title: 'Remisy', width: '2.25rem', tone: 'draw', sortable: false },
-  { key: 'l', label: 'P', title: 'Porażki', width: '2.25rem', tone: 'loss', sortable: false },
+  { key: 'm', label: 'M', title: 'Mecze kadencji', width: '3rem', sortable: false, filters: 'ignored' },
+  { key: 'w', label: 'Z', title: 'Zwycięstwa', width: '2.25rem', tone: 'win', sortable: false, filters: 'ignored' },
+  { key: 'd', label: 'R', title: 'Remisy', width: '2.25rem', tone: 'draw', sortable: false, filters: 'ignored' },
+  { key: 'l', label: 'P', title: 'Porażki', width: '2.25rem', tone: 'loss', sortable: false, filters: 'ignored' },
 ]
 // Wiek (wg filtrów): Polska — debiut i koniec, Rywale — pierwszy i ostatni mecz przeciw Polsce.
-const AGE_COLUMNS_POLAND: KvColumn[] = [
-  { key: 'ageFirst', label: 'Debiut', title: 'Wiek w pierwszym meczu z Polską (wg filtrów)', width: '7.5rem' },
-  { key: 'ageLast', label: 'Koniec', title: 'Wiek w ostatnim meczu z Polską (wg filtrów)', width: '7.5rem' },
-]
-const AGE_COLUMNS_RIVALS: KvColumn[] = [
-  { key: 'ageFirst', label: 'Pierwszy mecz', title: 'Wiek w pierwszym meczu przeciw Polsce (wg filtrów)', width: '7.5rem' },
-  { key: 'ageLast', label: 'Ostatni mecz', title: 'Wiek w ostatnim meczu przeciw Polsce (wg filtrów)', width: '7.5rem' },
+const AGE_TITLE = 'Wiek trenera w meczu obok. ▲ od najmłodszego — wiek w pierwszym meczu; ▼ od najstarszego — wiek w ostatnim meczu'
+
+function ageColumns(which: 'first' | 'last'): KvColumn[] {
+  return [{ key: 'age', label: which === 'first' ? 'w 1. meczu' : 'w ost. meczu', title: AGE_TITLE, width: '8rem', filters: 'applied' }]
+}
+
+// Rywale: mecze przeciw Polsce i czas od pierwszego do ostatniego z nich (niezależnie od prowadzonej reprezentacji).
+const RIVAL_COUNT_COLUMNS: KvColumn[] = [
+  { key: 'matches', label: 'Mecze', title: 'Mecze przeciw Polsce', width: '4rem', filters: 'applied' },
+  { key: 'span', label: 'Rozpiętość', title: 'Czas od pierwszego do ostatniego meczu przeciw Polsce (przy jednym meczu: brak)', width: '8rem', filters: 'applied' },
 ]
 
-function AgeValue({ age, row }: { age: PersonAge | null; row: CoachRow }) {
-  if (!age) return <span data-tooltip="Brak daty urodzenia">–</span>
-  return <span className="whitespace-nowrap text-[15px]" data-tooltip={matchLabel(row)}>{formatAge(age)}</span>
+// Mecz, w którym trener miał pokazany wiek: rok + wynik z flagami (pełna data i drużyny w dymku).
+function AgeMatch({ row }: { row: CoachRow }) {
+  return (
+    <span className="flex items-center justify-end gap-2" data-tooltip={matchLabel(row)}>
+      <span className="text-[13px] font-semibold tabular-nums text-[var(--kv-text-muted)]">{row.match.year}</span>
+      <KvScoreWithFlags match={row.match} outcome={row.outcome} />
+    </span>
+  )
+}
+
+// Rozpiętość: poniżej roku same dni ("40 dni"), dalej lata i dni.
+function formatSpan(span: PersonAge): string {
+  return span.years > 0 ? formatAge(span) : `${span.days} ${span.days === 1 ? 'dzień' : 'dni'}`
+}
+
+// Dymek na nazwisku: data i kraj urodzenia (historyczny, z dopiskiem obecnego), data śmierci.
+function birthTooltip(coach: PublicCoach, showDate = true): string | undefined {
+  const country = coach.birth_country_name
+    ? coach.birth_country_current_name && coach.birth_country_current_name !== coach.birth_country_name
+      ? `${coach.birth_country_name} (dziś ${coach.birth_country_current_name})`
+      : coach.birth_country_name
+    : null
+  const lines = [
+    showDate && coach.birth_date ? `Data urodzenia: ${formatDate(coach.birth_date)}` : null,
+    country ? `Kraj urodzenia: ${country}` : null,
+    coach.death_date ? `Data śmierci: ${formatDate(coach.death_date)}` : null,
+  ].filter(Boolean)
+  return lines.length > 0 ? lines.join('\n') : undefined
 }
 
 // ---------------------------------------------------------------------------
@@ -236,17 +268,21 @@ function CoachName({
   basePath,
   flags,
   children,
+  birthDateShown = false,
 }: {
   coach: PublicCoach
   basePath: string
   flags: Array<{ name: string; fifa: string | null }>
   children?: ReactNode
+  // Data urodzenia widoczna obok (zakładka Wiek) — dymek pokazuje wtedy tylko kraj urodzenia.
+  birthDateShown?: boolean
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <SmartPrefetchLink
         href={`${basePath}/${coach.id}`}
         onClick={(event) => event.stopPropagation()}
+        data-tooltip={birthTooltip(coach, !birthDateShown)}
         className="truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)]"
       >
         {displayName(coach)}
@@ -287,11 +323,11 @@ function CoachMatchesList({ rows, substitutedByMatch }: { rows: readonly CoachRo
             <span className="flex justify-center"><KvScoreWithFlags match={row.match} outcome={row.outcome} /></span>
             <span
               className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden"
-              title={getCompetitionLevelTooltip(match.competitionName, match.levelName)}
+              data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}
             >
               {competition.label}{showLevel ? ` / ${match.levelName}` : ''}
             </span>
-            <span className="truncate text-right text-[12px] text-[var(--kv-text-muted)] max-lg:hidden" title={notes || undefined}>{notes}</span>
+            <span className="truncate text-right text-[12px] text-[var(--kv-text-muted)] max-lg:hidden" data-tooltip={notes || undefined}>{notes}</span>
           </SmartPrefetchLink>
         )
       })}
@@ -323,12 +359,15 @@ type CoachEntry = {
   number: number | null
   ageFirst: PersonAge | null
   ageLast: PersonAge | null
+  // Od pierwszego do ostatniego meczu (wg filtrów); null = jeden mecz.
+  span: PersonAge | null
   flags: Array<{ name: string; fifa: string | null }>
 }
 
 type TenureEntry = CoachTenure & { stats: CoachStats }
 
-function entryValue(entry: CoachEntry, key: SortKey): number | null {
+// Wiek: ▲ według wieku w pierwszym meczu (najmłodsi), ▼ według wieku w ostatnim meczu (najstarsi).
+function entryValue(entry: CoachEntry, key: SortKey, dir: SortDir): number | null {
   switch (key) {
     case 'number': return entry.number
     case 'matches': return entry.stats.matches
@@ -340,8 +379,9 @@ function entryValue(entry: CoachEntry, key: SortKey): number | null {
     case 'diff': return entry.stats.scored - entry.stats.conceded
     case 'ppm': return entry.stats.pointsPerMatch
     case 'birth': return entry.coach.birth_date ? Number(entry.coach.birth_date.replace(/-/g, '')) : null
-    case 'ageFirst': return entry.ageFirst?.totalDays ?? null
-    case 'ageLast': return entry.ageLast?.totalDays ?? null
+    case 'age': return (dir === 'asc' ? entry.ageFirst : entry.ageLast)?.totalDays ?? null
+    case 'span': return entry.span?.totalDays ?? null
+    case 'last': return Number(entry.last.match.date.replace(/-/g, ''))
     default: return null
   }
 }
@@ -507,11 +547,12 @@ export default function PublicCoachesV2({
         number: ui.mode === 'poland' ? numbers.get(coach.id) ?? null : null,
         ageFirst: ageOn(coach.birth_date, first.match.date),
         ageLast: ageOn(coach.birth_date, last.match.date),
+        span: first.match.idx === last.match.idx ? null : ageOn(first.match.date, last.match.date),
         flags: flagsOfCoach(coach, ui.mode, modeRows),
       })
     }
     return list.sort((a, b) =>
-      compareNullable(entryValue(a, sortKey), entryValue(b, sortKey), sortDir)
+      compareNullable(entryValue(a, sortKey, sortDir), entryValue(b, sortKey, sortDir), sortDir)
       || b.stats.matches - a.stats.matches
       || POLISH_COLLATOR.compare(displayName(a.coach), displayName(b.coach))
     )
@@ -563,12 +604,12 @@ export default function PublicCoachesV2({
     return <KvSortHeaderGroup label={label} columns={columns} activeKey={sortKey} dir={sortDir} onSort={(key) => changeSort(key as SortKey)} />
   }
 
-  function textSortButton(key: SortKey, label: string, title: string, className = '') {
-    return <KvSortButton label={label} title={title} active={sortKey === key} dir={sortDir} onClick={() => changeSort(key)} className={className} />
+  function textSortButton(key: SortKey, label: string, title: string, className = '', filters?: KvFilterDependence) {
+    return <KvSortButton label={label} title={title} active={sortKey === key} dir={sortDir} onClick={() => changeSort(key)} className={className} filters={filters} />
   }
 
-  function staticHeader(label: string, title: string, className = 'text-center') {
-    return <KvStaticHeader label={label} title={title} className={className} />
+  function staticHeader(label: string, title: string, className = 'text-center', filters?: KvFilterDependence) {
+    return <KvStaticHeader label={label} title={title} className={className} filters={filters} />
   }
 
   function countLabel(count: number) {
@@ -600,7 +641,7 @@ export default function PublicCoachesV2({
 
   function renderNumber(entry: CoachEntry) {
     if (entry.number !== null) {
-      return <span className="text-center text-[15px] font-bold tabular-nums text-[var(--kv-text)]" title="Numer trenera reprezentacji Polski (kolejność pierwszej kadencji)">{entry.number}</span>
+      return <span className="text-center text-[15px] font-bold tabular-nums text-[var(--kv-text)]" data-tooltip-info="Numer trenera w historii reprezentacji (kolejność pierwszej kadencji)">{entry.number}</span>
     }
     const names = substitutedFor(rowsOfMode(entry.coach, 'poland'))
     return (
@@ -610,10 +651,11 @@ export default function PublicCoachesV2({
     )
   }
 
-  function renderCoachCell(entry: CoachEntry) {
+  function renderCoachCell(entry: CoachEntry, extra?: ReactNode, birthDateShown = false) {
     return (
-      <CoachName coach={entry.coach} basePath={basePath} flags={entry.flags}>
+      <CoachName coach={entry.coach} basePath={basePath} flags={entry.flags} birthDateShown={birthDateShown}>
         <CoachBadges rows={entry.filteredRows} substitutedFor={substitutedFor(entry.filteredRows)} />
+        {extra}
       </CoachName>
     )
   }
@@ -653,9 +695,9 @@ export default function PublicCoachesV2({
     const header = (
       <>
         <span />
-        {isPoland ? textSortButton('number', 'Nr', 'Numer trenera (od aktualnego)', 'justify-self-center') : null}
+        {isPoland ? textSortButton('number', 'Nr', 'Numer trenera w historii reprezentacji (kolejność pierwszej kadencji)', 'justify-self-center', 'ignored') : null}
         {countLabel(entries.length)}
-        {isPoland ? null : staticHeader('Okres', 'Lata pierwszego i ostatniego meczu przeciw Polsce (wg filtrów)')}
+        {isPoland ? null : staticHeader('Okres', 'Lata pierwszego i ostatniego meczu przeciw Polsce', 'text-center', 'applied')}
         {headerGroup('Bilans', KV_BALANCE_COLUMNS)}
         {headerGroup('Bramki', KV_GOAL_COLUMNS)}
         {headerGroup('Punkty', POINTS_COLUMNS)}
@@ -694,44 +736,93 @@ export default function PublicCoachesV2({
 
   function renderAge() {
     if (entries.length === 0) return <KvPanelMessage>Brak trenerów pasujących do filtrów.</KvPanelMessage>
-    // Lp | [Nr] | Trener | Urodzony | Wiek (pierwszy / ostatni mecz)
-    const grid = isPoland ? '2.25rem 2.75rem minmax(13rem,1fr) 7rem auto' : '2.25rem minmax(13rem,1fr) 7rem auto'
-    const ageColumns = isPoland ? AGE_COLUMNS_POLAND : AGE_COLUMNS_RIVALS
+    // Wiek w pierwszym meczu przy ▲ (najmłodsi), w ostatnim przy ▼ i przy sortowaniu po innych kolumnach.
+    const which: 'first' | 'last' = sortKey === 'age' && sortDir === 'asc' ? 'first' : 'last'
+    const columns = ageColumns(which)
+    // Polska: Lp | Nr | Trener | Urodzony | Wiek | Mecz
+    // Rywale: Lp | Ostatni (rok) | Trener (+ data urodzenia) | Wiek | Mecz | Przeciw Polsce (Mecze, Rozpiętość)
+    const grid = isPoland
+      ? '2.25rem 2.75rem minmax(13rem,1fr) 7rem auto 12rem'
+      : '2.25rem 4rem minmax(15rem,1fr) auto 12rem auto'
     const visible = entries.slice(0, visibleCount)
-    const header = (
+    const header = isPoland ? (
       <>
         <span />
-        {isPoland ? textSortButton('number', 'Nr', 'Numer trenera (od aktualnego)', 'justify-self-center') : null}
+        {textSortButton('number', 'Nr', 'Numer trenera w historii reprezentacji (kolejność pierwszej kadencji)', 'justify-self-center', 'ignored')}
         {countLabel(entries.length)}
-        {textSortButton('birth', 'Urodzony', 'Data urodzenia (od najmłodszego)', 'justify-self-center')}
-        {headerGroup('Wiek', ageColumns)}
+        {textSortButton('birth', 'Urodzony', 'Data urodzenia', 'justify-self-center', 'ignored')}
+        {headerGroup('Wiek', columns)}
+        {staticHeader('Mecz', 'Mecz, w którym trener miał wiek z kolumny obok', 'text-center', 'applied')}
+      </>
+    ) : (
+      <>
+        <span />
+        {textSortButton('last', 'Ostatni', 'Rok ostatniego meczu przeciw Polsce', 'justify-self-center', 'applied')}
+        {countLabel(entries.length)}
+        {headerGroup('Wiek', columns)}
+        {staticHeader('Mecz', 'Mecz, w którym trener miał wiek z kolumny obok', 'text-center', 'applied')}
+        {headerGroup('Przeciw Polsce', RIVAL_COUNT_COLUMNS)}
       </>
     )
-    const rows = visible.map((entry, index) =>
-      renderEntryRow(
+    const rows = visible.map((entry, index) => {
+      const age = which === 'first' ? entry.ageFirst : entry.ageLast
+      const ageRow = which === 'first' ? entry.first : entry.last
+      const ageCell = (
+        <KvStatCells
+          columns={columns}
+          activeKey={sortKey}
+          values={[age ? <span key="age" className="whitespace-nowrap text-[15px]">{formatAge(age)}</span> : <span key="age" data-tooltip="Brak daty urodzenia">–</span>]}
+        />
+      )
+      const birthChip = entry.coach.birth_date ? (
+        <span className="kv-chip inline-flex shrink-0 items-center rounded-md px-1.5 py-px text-[11px] font-semibold tabular-nums text-[var(--kv-text-muted)]">
+          {formatDate(entry.coach.birth_date)}
+        </span>
+      ) : null
+      return renderEntryRow(
         `a:${entry.coach.id}`,
         grid,
-        <>
-          {positionCell(index)}
-          {isPoland ? renderNumber(entry) : null}
-          {renderCoachCell(entry)}
-          <span className="flex justify-center">
-            {entry.coach.birth_date ? (
-              <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.coach.birth_date)}</span>
-            ) : (
-              <span className="text-[var(--kv-text-subtle)]">–</span>
-            )}
-          </span>
-          <KvStatCells
-            columns={ageColumns}
-            activeKey={sortKey}
-            values={[<AgeValue key="first" age={entry.ageFirst} row={entry.first} />, <AgeValue key="last" age={entry.ageLast} row={entry.last} />]}
-          />
-        </>,
+        isPoland ? (
+          <>
+            {positionCell(index)}
+            {renderNumber(entry)}
+            {renderCoachCell(entry, undefined, true)}
+            <span className="flex justify-center">
+              {entry.coach.birth_date ? (
+                <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.coach.birth_date)}</span>
+              ) : (
+                <span className="text-[var(--kv-text-subtle)]">–</span>
+              )}
+            </span>
+            {ageCell}
+            <AgeMatch row={ageRow} />
+          </>
+        ) : (
+          <>
+            {positionCell(index)}
+            <span
+              className={`text-center text-[15px] tabular-nums ${sortKey === 'last' ? 'font-bold' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+              data-tooltip={`Ostatni mecz przeciw Polsce: ${matchLabel(entry.last)}`}
+            >
+              {entry.last.match.year}
+            </span>
+            {renderCoachCell(entry, birthChip, true)}
+            {ageCell}
+            <AgeMatch row={ageRow} />
+            <KvStatCells
+              columns={RIVAL_COUNT_COLUMNS}
+              activeKey={sortKey}
+              values={[
+                entry.stats.matches,
+                entry.span ? <span key="span" className="whitespace-nowrap text-[15px]">{formatSpan(entry.span)}</span> : <span key="span" data-tooltip="Jeden mecz przeciw Polsce">–</span>,
+              ]}
+            />
+          </>
+        ),
         entry.filteredRows
       )
-    )
-    return renderTable(grid, '46rem', header, rows, entries.length - visible.length)
+    })
+    return renderTable(grid, isPoland ? '49rem' : '57rem', header, rows, entries.length - visible.length)
   }
 
   // -------------------------------------------------------------------------
@@ -753,10 +844,10 @@ export default function PublicCoachesV2({
           {formatNumber(own)} {pluralPl(own, 'kadencja', 'kadencje', 'kadencji')}
           {substitutes > 0 ? ` + ${formatNumber(substitutes)} ${pluralPl(substitutes, 'zastępstwo', 'zastępstwa', 'zastępstw')}` : ''}
         </span>
-        {textSortButton('start', 'Okres', 'Kolejność kadencji', 'justify-self-start')}
-        {textSortButton('days', 'Dni', 'Dni od pierwszego do ostatniego meczu kadencji', 'justify-self-end')}
+        {textSortButton('start', 'Okres', 'Lata kadencji (kolejność kadencji)', 'justify-self-start', 'ignored')}
+        {textSortButton('days', 'Dni', 'Dni od pierwszego do ostatniego meczu kadencji', 'justify-self-end', 'ignored')}
         {headerGroup('Bilans', TENURE_BALANCE_COLUMNS)}
-        {staticHeader('Debiut', 'Pierwszy mecz kadencji')}
+        {staticHeader('Debiut', 'Pierwszy mecz kadencji', 'text-center', 'ignored')}
       </>
     )
     const rows = visible.map((entry, index) => {
@@ -833,9 +924,9 @@ export default function PublicCoachesV2({
       }
       statsIcon={<PersonIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
       stats={[
-        { value: formatNumber(summary.total), label: 'Trenerzy', title: matchFiltersDisabled ? 'Trenerzy na liście kadencji' : 'Trenerzy z co najmniej jednym meczem (wg filtrów)' },
-        { value: formatNumber(summary.polish), label: 'Polacy', title: 'Trenerzy, których kraje reprezentowane obejmują Polskę' },
-        { value: formatNumber(summary.foreign), label: 'Zagraniczni', title: 'Trenerzy z innym krajem reprezentowanym niż Polska' },
+        { value: formatNumber(summary.total), label: 'Trenerzy', title: matchFiltersDisabled ? 'Trenerzy na liście kadencji' : 'Trenerzy z co najmniej jednym meczem na liście', filters: matchFiltersDisabled ? 'ignored' : 'applied' },
+        { value: formatNumber(summary.polish), label: 'Polacy', title: 'Trenerzy na liście, których kraje reprezentowane obejmują Polskę', filters: matchFiltersDisabled ? 'ignored' : 'applied' },
+        { value: formatNumber(summary.foreign), label: 'Zagraniczni', title: 'Trenerzy na liście z innym krajem reprezentowanym niż Polska', filters: matchFiltersDisabled ? 'ignored' : 'applied' },
       ]}
       sidebar={
         <>
@@ -876,6 +967,7 @@ export default function PublicCoachesV2({
       tabs={tabs}
       activeTab={activeTab}
       tabsAriaLabel="Widok listy trenerów"
+      activeFilterCount={activeFilterCount}
       onTabChange={(tab) => {
         setExpandedKey(null)
         update({ tab, sort: null, dir: sortSpecOf(ui.mode, tab).dir }, true)

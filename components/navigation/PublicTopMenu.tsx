@@ -7,7 +7,8 @@ import { ViewModeToggle } from '@/components/navigation/ViewModeToggle'
 import { warmPublicDatasets } from '@/lib/public/data/client'
 import { datasetsForPath } from '@/lib/public/data/registry'
 
-const menu = [
+// `also` — inne adresy tej samej karty (np. Miasta i stadiony: /cities i /stadiums, przełącznik w karcie zmienia adres).
+const menu: Array<{ href: string; label: string; also?: string[] }> = [
   { href: '/', label: 'Home' },
   { href: '/matches', label: 'Mecze' },
   { href: '/players', label: 'Piłkarze' },
@@ -17,13 +18,16 @@ const menu = [
   { href: '/poland', label: 'Polska' },
   { href: '/statistics', label: 'Statystyki' },
   { href: '/clubs', label: 'Kluby' },
-  { href: '/cities', label: 'Miasta' },
-  { href: '/stadiums', label: 'Stadiony' },
+  { href: '/cities', label: 'Miasta i stadiony', also: ['/stadiums'] },
 ]
 
 function isActivePath(pathname: string, href: string) {
   if (href === '/') return pathname === '/'
   return pathname === href || pathname.startsWith(`${href}/`)
+}
+
+function isActiveItem(pathname: string, item: { href: string; also?: string[] }) {
+  return isActivePath(pathname, item.href) || (item.also ?? []).some((path) => isActivePath(pathname, path))
 }
 
 type PublicTopMenuProps = {
@@ -44,8 +48,9 @@ export default function PublicTopMenu({ adminRole = null }: PublicTopMenuProps) 
       <div className={`mx-auto flex ${menuWidthClass} flex-wrap items-center justify-between gap-3`}>
         <div className="flex flex-wrap items-center gap-3">
           <nav className="flex flex-wrap items-center gap-2">
-            {menu.map(({ href, label }) => {
-              const isActive = isActivePath(pathname, href)
+            {menu.map((item) => {
+              const { href, label } = item
+              const isActive = isActiveItem(pathname, item)
               // Dane karty pobierane „na zamiar” (najechanie / fokus / dotyk) — zbiory z rejestru danych publicznych.
               const datasets = datasetsForPath(href)
               const warm = datasets.length > 0 ? () => warmPublicDatasets(datasets) : undefined

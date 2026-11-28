@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react'
 import { FilterChip } from '@/components/kadra-v2/KadraV2Filters'
 import { KvPageHeader, KvStatsBox, KvTabs, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
+import { infoTooltip, KvFilterStatusContext } from '@/components/kadra-v2/KadraV2Tooltip'
 
 export const KV_PAGE_SIZE = 50
 
@@ -33,7 +34,7 @@ export function KvModeSwitch<K extends string>({
         <button
           key={option.key}
           type="button"
-          title={option.title}
+          {...infoTooltip(option.title, undefined, null)}
           aria-pressed={active === option.key}
           onMouseEnter={() => onIntent?.(option.key)}
           onFocus={() => onIntent?.(option.key)}
@@ -107,6 +108,7 @@ export function KvCardLayout<T extends string>({
   activeTab,
   onTabChange,
   tabsAriaLabel,
+  activeFilterCount,
   children,
 }: {
   title: string
@@ -120,9 +122,12 @@ export function KvCardLayout<T extends string>({
   activeTab: T
   onTabChange: (tab: T) => void
   tabsAriaLabel: string
+  // Liczba włączonych filtrów (jak na przycisku „Skasuj filtry”) — druga linia dymków z opisem; brak = karta bez filtrów.
+  activeFilterCount?: number
   children: ReactNode
 }) {
   return (
+    <KvFilterStatusContext.Provider value={activeFilterCount ?? null}>
     <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
       <div className="mx-auto max-w-[80rem]">
         <KvPageHeader title={title} aside={<KvStatsBox icon={statsIcon} items={stats} />}>
@@ -139,5 +144,6 @@ export function KvCardLayout<T extends string>({
         </div>
       </div>
     </main>
+    </KvFilterStatusContext.Provider>
   )
 }
