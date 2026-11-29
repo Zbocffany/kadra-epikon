@@ -7,7 +7,29 @@ Stan na 2026-11-29.
 
 ## Najbliżej
 
-### 1. Tabele na telefonie — pozostałe karty
+### 1. Spójny szkielet zakładek (najpierw wzór na Piłkarzach, potem razem z punktem 2 na każdej karcie)
+
+Wzór gotowy na karcie Piłkarze (2026-11-29, zasady w sekcji 7 dokumentacji). Zostały pozostałe karty — każdą
+przebudować raz, razem z punktem 2; przed tym tabela propozycji trzech liczb dla każdej zakładki.
+
+Ustalone 2026-11-29:
+
+- **Belka nagłówkowa tabeli**: ta sama wysokość na każdej karcie i zakładce (dziś 48–72 px). Bez ramek wokół grup
+  kolumn — kolumny oddzielone kreskami jak w wierszach; ikona obok napisu (nie nad nim); podpis grupy (np. „BRAMKI”)
+  małą linijką nad kolumnami, z miejscem zarezerwowanym także w tabelach bez grup.
+- **Sekcja „Widok” zawsze** (każda karta, każda zakładka): po lewej „Wszyscy” / „Wszystkie” + „>1” (jeśli dotyczy)
+  + grupowania (Wg lat, Wg dekad…); po prawej później Tabela / Wykres / Mapa.
+  - „>1” = tylko pozycje z więcej niż jednym wystąpieniem głównej liczby zakładki: mecze (trenerzy, sędziowie,
+    kraje, miasta, stadiony), występy (piłkarze), zawodnicy (kluby); liczone po filtrach. Bez przycisku tam,
+    gdzie zawsze jest 1 (np. Debiuty).
+  - Na telefonie do rozważenia: „Widok” i „Pokaż” w jednym rzędzie.
+- **Trzy statystyki według zakładki** (nie karty): pierwsza = liczba pozycji na liście poniżej (po filtrach),
+  dwie pozostałe — najważniejsze dla zakładki. Podsumowania w belce nagłówkowej („441 zawodników + 45 bez występu”,
+  „432 mecze”) znikają; dodatkowe informacje w dymku liczby. Zasada wyglądu bez zmian: 3 liczby o stałej szerokości.
+  Piłkarze (zrobione): Ogólne — Zawodnicy · Mecze · Gole; Debiuty — Debiutanci · Średni wiek · Gole w debiucie;
+  Kartki — Zawodnicy · Żółte · Czerwone. Pozostałe karty — tabela propozycji przed wdrożeniem.
+
+### 2. Tabele na telefonie — pozostałe karty
 
 Wzorzec i technika: karta Piłkarze (zrobione 2026-11-29), zasady w sekcji 18 dokumentacji. Ustalenia:
 

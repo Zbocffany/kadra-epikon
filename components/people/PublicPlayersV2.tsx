@@ -12,7 +12,7 @@ import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/Ka
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { FILTER_SELECT_CLASS, FilterChip, FilterGroup, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
-import { KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, kvGridStyle, KvMobileSort, type KvMobileSortOption } from '@/components/kadra-v2/KadraV2Table'
+import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, kvGridStyle, KvHeadGroup, KvMobileSort, type KvMobileSortOption } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -61,7 +61,13 @@ type UiState = MatchFilterState & {
   dsort: DebutSortKey | null
   ddir: SortDir
   dgroup: DebutGrouping
+  // Widok listy (Ogólne, Kartki): „>1” = więcej niż jeden występ; tylko w Ogólnych: „>0” = co najmniej jeden
+  // występ, „0” = bez występu, ale w kadrze meczowej (na ławce). Liczone po filtrach.
+  listView: ListView
 }
+
+type ListView = 'all' | 'multi' | 'played' | 'zero'
+const LIST_VIEWS: readonly ListView[] = ['multi', 'played', 'zero']
 
 type DebutGrouping = 'none' | 'year' | 'decade' | 'match'
 
@@ -93,6 +99,7 @@ function parseUiState(search: string): UiState {
     dsort: parseList(params.get('dsort'), DEBUT_SORT_KEYS)[0] ?? null,
     ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
     dgroup: (['year', 'decade', 'match'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
+    listView: LIST_VIEWS.find((view) => view === params.get('view')) ?? 'all',
   }
 }
 
@@ -108,6 +115,7 @@ function buildSearch(state: UiState): string {
   if (state.dsort) params.set('dsort', state.dsort)
   if (state.dsort && state.ddir === 'asc') params.set('ddir', 'asc')
   if (state.mode === 'poland' && state.dgroup !== 'none') params.set('dgroup', state.dgroup)
+  if (state.listView !== 'all') params.set('view', state.listView)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -215,7 +223,7 @@ function formatNumber(value: number): string {
 type StatColumn = { key: StatKey; label: string; title: string; icon: ReactNode }
 type StatGroup = { label: string; columns: StatColumn[] }
 
-const ICON = 'h-[18px] w-[18px]'
+const ICON = 'h-4 w-4'
 const COL_APPEARANCES: StatColumn = { key: 'appearances', label: 'Mecze', title: 'Występy', icon: <PitchIcon className={`${ICON} text-[var(--kv-icon)]`} /> }
 
 const GENERAL_GROUPS: StatGroup[] = [
@@ -249,14 +257,17 @@ const CARD_GROUPS: StatGroup[] = [
   },
 ]
 
-const COL_WIDTH_REM = 4.75
+// Ikona obok napisu w jednej linii (np. „Czerwone ▼”) — kolumna 5,5 rem.
+const COL_WIDTH_REM = 5.5
 
 // Telefon (poniżej md): dwie kolumny priorytetowe; kolumna sortowania spoza nich zastępuje drugą,
 // pozostałe liczby — w pierwszej linijce rozwinięcia wiersza.
 const MOBILE_COLUMNS: Record<'general' | 'cards', [StatKey, StatKey]> = { general: ['appearances', 'goals'], cards: ['yellow', 'red'] }
 const MOBILE_COL_REM = 3.75
 
-function mobileColumnKeys(tab: 'general' | 'cards', sortKey: StatKey): StatKey[] {
+function mobileColumnKeys(tab: 'general' | 'cards', sortKey: StatKey, zero: boolean): StatKey[] {
+  // Widok „0”: występy i gole są zerowe — liczy się ławka.
+  if (zero) return sortKey === 'bench' ? ['bench'] : ['bench', sortKey]
   const base = MOBILE_COLUMNS[tab]
   return base.includes(sortKey) ? [...base] : [base[0], sortKey]
 }
@@ -567,6 +578,20 @@ export default function PublicPlayersV2({
       : (ui.dsort === 'number' ? null : ui.dsort)
   const debutSortKey: DebutSortKey = requestedDebutSort ?? defaultDebutSortKey
   const debutSortDir: SortDir = requestedDebutSort ? ui.ddir : 'desc'
+  const debutSummary = useMemo(() => {
+    let goals = 0
+    let ageSum = 0
+    let ageCount = 0
+    for (const entry of debuts) {
+      goals += entry.debutGoals
+      if (entry.ageDays !== null) {
+        ageSum += entry.ageDays
+        ageCount += 1
+      }
+    }
+    return { count: debuts.length, goals, avgAgeDays: ageCount > 0 ? Math.round(ageSum / ageCount) : null }
+  }, [debuts])
+
   // Telefon: trzecia kolumna wiersza debiutu — wynik meczu albo wartość, według której sortujemy.
   const debutMobileExtra: 'age' | 'goals' | 'cards' | null =
     debutSortKey === 'age' || debutSortKey === 'goals' || debutSortKey === 'cards' ? debutSortKey : null
@@ -686,6 +711,8 @@ export default function PublicPlayersV2({
         ]
 
   const activeTab: Tab = ui.mode === 'rivals' ? 'general' : ui.tab
+  // „>0” i „0” są tylko w Ogólnych (w Kartkach zawodnik bez występu nie ma kartek).
+  const listView: ListView = activeTab === 'general' || ui.listView === 'multi' ? ui.listView : 'all'
   const groups = activeTab === 'cards' ? CARD_GROUPS : GENERAL_GROUPS
   const sortKey: StatKey = ui.sort && groups.some((g) => g.columns.some((c) => c.key === ui.sort))
     ? ui.sort
@@ -693,26 +720,38 @@ export default function PublicPlayersV2({
 
   const ranking = useMemo(() => {
     if (activeTab === 'debuts') return []
-    const list = entries.filter((entry) => (activeTab === 'cards' ? entry.stats.yellow + entry.stats.red > 0 : entry.stats.rows > 0))
+    const list = entries.filter((entry) =>
+      (activeTab === 'cards' ? entry.stats.yellow + entry.stats.red > 0 : entry.stats.rows > 0)
+      && (listView !== 'multi' || entry.stats.appearances > 1)
+      && (listView !== 'played' || entry.stats.appearances > 0)
+      && (listView !== 'zero' || entry.stats.appearances === 0)
+    )
     const factor = ui.dir === 'asc' ? 1 : -1
     return list.sort((a, b) =>
       factor * (a.stats[sortKey] - b.stats[sortKey])
       || b.stats.appearances - a.stats.appearances
       || getPersonDisplayName(a.player).localeCompare(getPersonDisplayName(b.player), 'pl')
     )
-  }, [entries, activeTab, sortKey, ui.dir])
+  }, [entries, activeTab, sortKey, ui.dir, listView])
 
-  const summary = useMemo(() => {
-    let playersCount = 0
+  // Trzy liczby ramki statystyk — dla listy w aktywnej zakładce (pierwsza = liczba pozycji na liście).
+  const listSummary = useMemo(() => {
     let goals = 0
+    let yellow = 0
+    let red = 0
+    let bench = 0
+    let benchOnly = 0
     const matchIdx = new Set<number>()
-    for (const entry of entries) {
-      if (entry.stats.appearances > 0) playersCount += 1
+    for (const entry of ranking) {
       goals += entry.stats.goals
+      bench += entry.stats.bench
+      yellow += entry.stats.yellow
+      red += entry.stats.red
+      if (entry.stats.appearances === 0) benchOnly += 1
       for (const row of entry.filteredRows) matchIdx.add(row.match.idx)
     }
-    return { playersCount, matchCount: matchIdx.size, goals }
-  }, [entries])
+    return { players: ranking.length, benchOnly, matchCount: matchIdx.size, goals, yellow, red, bench }
+  }, [ranking])
 
   const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0) + (ui.status !== 'all' ? 1 : 0)
 
@@ -971,15 +1010,13 @@ export default function PublicPlayersV2({
   const gridTemplate = `2.5rem minmax(12rem,1fr) ${groups.map((g) => `${g.columns.length * COL_WIDTH_REM}rem`).join(' ')}`
   // Telefon: pozycja | nazwisko | kolumny priorytetowe (zawsze z kolumną sortowania).
   const allColumns = groups.flatMap((group) => group.columns)
-  const mobileKeys = mobileColumnKeys(activeTab === 'cards' ? 'cards' : 'general', sortKey)
+  const mobileKeys = mobileColumnKeys(activeTab === 'cards' ? 'cards' : 'general', sortKey, listView === 'zero')
   const mobileColumns = mobileKeys.map((key) => allColumns.find((column) => column.key === key) ?? COL_APPEARANCES)
   const mobileHidden = allColumns.filter((column) => !mobileKeys.includes(column.key))
   const gridStyle = kvGridStyle(gridTemplate, `1.75rem minmax(0,1fr) ${mobileColumns.length * MOBILE_COL_REM}rem`)
 
   function renderRanking() {
     const visible = ranking.slice(0, visibleCount)
-    const withAppearance = ranking.filter((entry) => entry.stats.appearances > 0).length
-    const benchOnly = ranking.length - withAppearance
     return (
       <>
         <KvMobileSort
@@ -992,68 +1029,31 @@ export default function PublicPlayersV2({
           onToggleDir={() => changeSort(sortKey)}
         />
         <div className="kv-table-scroll kv-table-compact">
-          <div className="md:min-w-[44rem]">
+          <div className="md:min-w-[47rem]">
             <div className="kv-table-clip rounded-xl">
               {/* Górna belka bloku z nagłówkami kolumn — jak rozwinięta belka „Wszyscy” w Debiutach. */}
-              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} items-end gap-x-2 rounded-t-xl py-2 pl-3 pr-3 md:gap-x-3 md:pr-4`} style={gridStyle}>
+              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-2 rounded-t-xl pb-2 pl-3 pr-3 md:gap-x-3 md:pr-4`} style={gridStyle}>
                 <span />
-                <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]">
-                  {`${formatNumber(withAppearance)} zawodników`}
-                  {benchOnly > 0 ? <span className="max-md:hidden">{` + ${formatNumber(benchOnly)} bez występu`}</span> : null}
-                </span>
+                <span />
                 {groups.map((group) => (
-                  <div key={group.label} className="flex flex-col items-stretch max-md:hidden">
-                    <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{group.label}</span>
-                    <div className="kv-chip flex rounded-lg">
-                      {group.columns.map((column, index) => {
-                        const isActive = column.key === sortKey
-                        return (
-                          <Fragment key={column.key}>
-                            {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
-                            <button
-                              type="button"
-                              onClick={() => changeSort(column.key)}
-                              {...infoTooltip(column.title, 'applied', activeFilterCount)}
-                              aria-label={`${column.label}: ${column.title}`}
-                              aria-pressed={isActive}
-                              className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 font-semibold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
-                            >
-                              {column.icon}
-                              <span className="whitespace-nowrap text-[12px]">
-                                {column.label}
-                                {isActive ? (ui.dir === 'asc' ? ' ▲' : ' ▼') : ''}
-                              </span>
-                            </button>
-                          </Fragment>
-                        )
-                      })}
-                    </div>
-                  </div>
+                  <KvHeadGroup
+                    key={group.label}
+                    label={group.label}
+                    columns={group.columns.map((column) => ({ ...column, filters: 'applied' as const }))}
+                    activeKey={sortKey}
+                    dir={ui.dir}
+                    onSort={(key) => changeSort(key as StatKey)}
+                    className="max-md:hidden"
+                  />
                 ))}
-                {/* Telefon: nagłówki kolumn priorytetowych (bez nazw grup; strzałka przy ikonie). */}
-                <div className="kv-chip flex rounded-lg md:hidden">
-                  {mobileColumns.map((column, index) => {
-                    const isActive = column.key === sortKey
-                    return (
-                      <Fragment key={column.key}>
-                        {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
-                        <button
-                          type="button"
-                          onClick={() => changeSort(column.key)}
-                          aria-label={`${column.label}: ${column.title}`}
-                          aria-pressed={isActive}
-                          className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-0.5 py-1 font-semibold ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
-                        >
-                          <span className="flex items-center gap-0.5">
-                            {column.icon}
-                            {isActive ? <span className="text-[9px] leading-none">{ui.dir === 'asc' ? '▲' : '▼'}</span> : null}
-                          </span>
-                          <span className="whitespace-nowrap text-[11px]">{column.label}</span>
-                        </button>
-                      </Fragment>
-                    )
-                  })}
-                </div>
+                {/* Telefon: kolumny priorytetowe (sam napis, bez ikon i podpisów grup). */}
+                <KvHeadGroup
+                  columns={mobileColumns.map((column) => ({ key: column.key, label: column.label, title: column.title, filters: 'applied' as const }))}
+                  activeKey={sortKey}
+                  dir={ui.dir}
+                  onSort={(key) => changeSort(key as StatKey)}
+                  className="md:hidden"
+                />
               </div>
 
               <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
@@ -1083,7 +1083,7 @@ export default function PublicPlayersV2({
                               <Fragment key={column.key}>
                                 {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
                                 <span
-                                  className={`flex-1 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+                                  className={`min-w-0 flex-1 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
                                 >
                                   {formatNumber(entry.stats[column.key])}
                                 </span>
@@ -1150,7 +1150,7 @@ export default function PublicPlayersV2({
           onIntent={(mode) => onModeNeeded?.(mode)}
           onChange={(mode) => {
             setExpandedPlayerId(null)
-            update({ mode, team: null, sort: null, dir: 'desc' }, true)
+            update({ mode, team: null, sort: listView === 'zero' ? 'bench' : null, dir: 'desc' }, true)
           }}
           options={[
             { key: 'poland', label: 'Polska' },
@@ -1159,11 +1159,43 @@ export default function PublicPlayersV2({
         />
       }
       statsIcon={<ShirtIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
-      stats={[
-        { value: formatNumber(summary.playersCount), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym występem', filters: 'applied' },
-        { value: formatNumber(summary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem wybranych zawodników', filters: 'applied' },
-        { value: formatNumber(summary.goals), label: 'Gole', title: ui.mode === 'poland' ? 'Gole dla Polski' : 'Gole przeciw Polsce', filters: 'applied' },
-      ]}
+      stats={
+        activeTab === 'debuts'
+          ? [
+              { value: formatNumber(debutSummary.count), label: 'Debiutanci', title: 'Debiutanci na liście', filters: 'applied' },
+              {
+                value: debutSummary.avgAgeDays !== null ? `${(debutSummary.avgAgeDays / 365.2425).toFixed(1).replace('.', ',')} l.` : '–',
+                label: 'Średni wiek',
+                title: `Średni wiek w dniu debiutu: ${formatAgeDays(debutSummary.avgAgeDays)}`,
+                filters: 'applied',
+              },
+              { value: formatNumber(debutSummary.goals), label: 'Gole w debiucie', title: 'Gole debiutantów w meczu debiutu', filters: 'applied' },
+            ]
+          : activeTab === 'cards'
+            ? [
+                { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy na liście (z co najmniej jedną kartką)', filters: 'applied' },
+                { value: formatNumber(listSummary.yellow), label: 'Żółte', title: 'Żółte kartki zawodników z listy (także druga żółta)', filters: 'applied' },
+                { value: formatNumber(listSummary.red), label: 'Czerwone', title: 'Czerwone kartki zawodników z listy', filters: 'applied' },
+              ]
+            : listView === 'zero'
+              ? [
+                  { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy bez występu — byli w kadrze meczowej (na ławce)', filters: 'applied' },
+                  { value: formatNumber(listSummary.matchCount), label: 'Mecze', title: 'Mecze, w których zawodnicy z listy byli na ławce', filters: 'applied' },
+                  { value: formatNumber(listSummary.bench), label: 'Ławka', title: 'Miejsca na ławce zawodników z listy (razem)', filters: 'applied' },
+                ]
+              : [
+                {
+                  value: formatNumber(listSummary.players),
+                  label: 'Zawodnicy',
+                  title: listSummary.benchOnly > 0
+                    ? `Zawodnicy na liście — w tym ${formatNumber(listSummary.benchOnly)} bez występu (tylko na ławce)`
+                    : 'Zawodnicy na liście',
+                  filters: 'applied',
+                },
+                { value: formatNumber(listSummary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem zawodników z listy', filters: 'applied' },
+                { value: formatNumber(listSummary.goals), label: 'Gole', title: ui.mode === 'poland' ? 'Gole dla Polski zawodników z listy' : 'Gole przeciw Polsce zawodników z listy', filters: 'applied' },
+              ]
+      }
       sidebar={
         <>
           <FilterSection title="Szukaj">
@@ -1214,10 +1246,33 @@ export default function PublicPlayersV2({
       activeFilterCount={activeFilterCount}
       onTabChange={(tab) => {
         setExpandedPlayerId(null)
-        update({ tab, sort: null, dir: 'desc' }, true)
+        // „0” jest tylko w Ogólnych — inna zakładka wraca do „Wszyscy”.
+        update({ tab, sort: null, dir: 'desc', ...(ui.listView === 'zero' ? { listView: 'all' as const } : {}) }, true)
       }}
     >
-      {/* Pasek widoku (Debiuty): sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników. */}
+      {/* Pasek widoku na każdej zakładce: sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników
+          (później także Tabela / Wykres / Mapa). */}
+      {activeTab !== 'debuts' ? (
+        <KvViewBar<ListView>
+          ariaLabel="Widok listy zawodników"
+          active={listView}
+          onChange={(view) => {
+            // „0”: od razu kolejność wg ławki; wyjście z „0” — z powrotem kolejność domyślna.
+            if (view === 'zero') update({ listView: 'zero', sort: 'bench', dir: 'desc' })
+            else update({ listView: view, ...(listView === 'zero' ? { sort: null, dir: 'desc' as const } : {}) })
+          }}
+          options={[
+            { key: 'all', label: 'Wszyscy' },
+            { key: 'multi', label: '>1', title: 'Tylko zawodnicy z więcej niż jednym występem (z uwzględnieniem filtrów)' },
+            ...(activeTab === 'general'
+              ? [
+                  { key: 'played' as const, label: '>0', title: 'Tylko zawodnicy z co najmniej jednym występem — bez tych, którzy byli tylko na ławce (z uwzględnieniem filtrów)' },
+                  { key: 'zero' as const, label: '0', title: 'Tylko zawodnicy bez występu, którzy byli w kadrze meczowej (na ławce) — z uwzględnieniem filtrów; kolejność wg ławki' },
+                ]
+              : []),
+          ]}
+        />
+      ) : null}
       {activeTab === 'debuts' ? (
         <KvViewBar
           ariaLabel="Widok listy debiutów"
@@ -1255,7 +1310,7 @@ export default function PublicPlayersV2({
           <div className="kv-table-scroll kv-table-compact">
             <div className="md:min-w-[52rem]">
               <div className="kv-table-clip rounded-xl">
-                <div className="kv-bar kv-sticky-head min-h-[48px] rounded-t-xl py-1.5 pl-1.5 pr-3 max-md:pr-2">{renderDebutHeader(debuts)}</div>
+                <div className={`kv-bar kv-sticky-head flex ${KV_HEAD_HEIGHT} items-end rounded-t-xl pb-1.5 pl-1.5 pr-3 max-md:pr-2`}>{renderDebutHeader(debuts)}</div>
                 <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
                   {ui.dgroup === 'none' ? (
                     <>

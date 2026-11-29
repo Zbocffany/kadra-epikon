@@ -75,6 +75,91 @@ function sortArrow(active: boolean, dir: KvSortDir): string {
   return active ? (dir === 'asc' ? ' ▲' : ' ▼') : ''
 }
 
+// ---------------------------------------------------------------------------
+// Belka nagłówkowa tabeli — wzór od 2026-11-29 (wdrażany karta po karcie, pierwsza: Piłkarze)
+// ---------------------------------------------------------------------------
+
+// Wysokość belki nagłówkowej — ta sama na każdej karcie i zakładce (telefon 44 px, komputer 56 px),
+// żeby przełączenie zakładki nie zmieniało układu. Treść belki: `items-end` + `pb-2`.
+export const KV_HEAD_HEIGHT = 'h-11 md:h-14'
+
+export type KvHeadColumn = {
+  key: string
+  label: string
+  title: string
+  icon?: ReactNode
+  // Stała szerokość kolumny; bez niej kolumny dzielą szerokość grupy po równo.
+  width?: string
+  tone?: KvTone
+  sortable?: boolean
+  filters?: KvFilterDependence
+}
+
+// Grupa kolumn w belce nagłówkowej: podpis grupy małą linijką (tylko na komputerze; miejsce zarezerwowane także
+// bez podpisu), pod nim kolumny w jednej linii — bez ramek, oddzielone kreskami jak w wierszach, ikona obok napisu,
+// aktywna kolumna na zielono ze strzałką. Kliknięcie kolumny sortuje.
+export function KvHeadGroup({
+  label,
+  columns,
+  activeKey,
+  dir,
+  onSort,
+  className = '',
+}: {
+  label?: string
+  columns: KvHeadColumn[]
+  activeKey: string | null
+  dir: KvSortDir
+  onSort: (key: string) => void
+  className?: string
+}) {
+  const filterCount = useKvFilterCount()
+  return (
+    <div className={`flex min-w-0 flex-col ${className}`}>
+      <span className="mb-1 h-4 truncate text-center text-[11px] font-bold uppercase leading-4 tracking-wider text-[var(--kv-text-subtle)] max-md:hidden">
+        {label ?? ''}
+      </span>
+      <div className="flex items-center">
+        {columns.map((column, index) => {
+          const isActive = activeKey === column.key
+          const color = isActive ? 'text-[var(--kv-green-bright)]' : column.tone ? KV_TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'
+          const box = `${column.width ? 'shrink-0' : 'min-w-0 flex-1'} inline-flex items-center justify-center gap-1 rounded-md px-1 py-0.5 ${color}`
+          // Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>.
+          const content = (
+            <>
+              {column.icon}
+              <span className="whitespace-nowrap text-[12px] font-semibold">{column.label}</span>
+              {isActive ? <span className="text-[9px] leading-none">{dir === 'asc' ? '▲' : '▼'}</span> : null}
+            </>
+          )
+          return (
+            <Fragment key={column.key}>
+              {index > 0 ? <KvDivider className="h-4 self-center" /> : null}
+              {column.sortable === false ? (
+                <span {...infoTooltip(column.title, column.filters, filterCount)} style={column.width ? { width: column.width } : undefined} className={box}>
+                  {content}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSort(column.key)}
+                  {...infoTooltip(column.title, column.filters, filterCount)}
+                  aria-label={`${column.label}: ${column.title}`}
+                  aria-pressed={isActive}
+                  style={column.width ? { width: column.width } : undefined}
+                  className={`${box} transition-colors hover:bg-[var(--kv-row-bg-hover)]`}
+                >
+                  {content}
+                </button>
+              )}
+            </Fragment>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 // Grupa kolumn w nagłówku (np. Bilans: Mecze | Z | R | P) — kliknięcie kolumny sortuje.
 export function KvSortHeaderGroup({
   label,

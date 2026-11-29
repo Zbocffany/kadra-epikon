@@ -105,6 +105,20 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Zakładki = inna lista / tabela (co oglądam). Grupowanie listy = pasek „Widok” nad listą (`KvViewBar`: Wszystkie /
   Wg lat / Wg dekad …). Sortowanie = nagłówki kolumn (dwustanowe). Filtry = lewy panel (`MatchFiltersPanel`).
   Przełączniki zmieniające tylko podsumowanie nie są zakładkami.
+- Szkielet zakładki (wzór od 2026-11-29 na Piłkarzach, wdrażany karta po karcie — `TODO.md`), komputer i telefon:
+  * pasek „Widok” na **każdej** zakładce: „Wszyscy” / „Wszystkie”, „>1” (jeśli dotyczy) i grupowania; później po prawej
+    Tabela / Wykres / Mapa. „>1” = tylko pozycje z więcej niż jednym wystąpieniem głównej liczby zakładki (mecze —
+    trenerzy, sędziowie, kraje, miasta, stadiony; występy — piłkarze; zawodnicy — kluby), po filtrach; stan w URL
+    (`view=multi`); bez przycisku tam, gdzie zawsze jest 1 (Debiuty). Widok nie liczy się do „Skasuj filtry”.
+    Piłkarze / Ogólne mają kolejno: Wszyscy | >1 | >0 (`view=played`, co najmniej jeden występ) | 0 (`view=zero`:
+    bez występu, ale w kadrze meczowej — na ławce; od razu ułożeni wg ławki; trzy liczby: Zawodnicy · Mecze · Ławka).
+    Niezaznaczone przyciski paska „Widok” mają szare tło (`.kv-view-bar`, bez ramki), żeby było widać, że są klikalne.
+  * trzy liczby ramki statystyk **według zakładki**: pierwsza = liczba pozycji na liście poniżej (po filtrach i „>1”),
+    dwie pozostałe — najważniejsze dla zakładki; dodatkowe informacje w dymku liczby. Bez podsumowań w belce
+    nagłówkowej tabeli (np. „441 zawodników + 45 bez występu”).
+  * belka nagłówkowa o stałej wysokości `KV_HEAD_HEIGHT` (telefon 44 px, komputer 56 px), treść `items-end pb-2`;
+    grupy kolumn przez `KvHeadGroup` — bez ramek, kreski jak w wierszach, ikona obok napisu, podpis grupy małą
+    linijką (miejsce zarezerwowane także bez podpisu). Stary `KvSortHeaderGroup` (ramka) — do wymiany przy przebudowie karty.
 - Zasada nadrzędna — intuicyjność przed minimalizmem: serwis jest dla kibica szukającego konkretnej statystyki.
   Gdy dojście do niej wymaga zbyt wielu kliknięć w filtrach, dajemy bezpośredni skrót (widok, zakładkę, przycisk,
   kolumnę), nawet jeśli dubluje funkcję dostępną inaczej (np. widoki Dogrywki / Walkowery, przycisk „O stawkę”).

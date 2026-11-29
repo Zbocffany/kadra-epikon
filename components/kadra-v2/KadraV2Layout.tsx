@@ -59,7 +59,8 @@ export function KvViewBar<K extends string>({
   ariaLabel,
   disabled = false,
 }: {
-  options: ReadonlyArray<{ key: K; label: string }>
+  // title — opis w szarym dymku (np. co pokazuje „>1”).
+  options: ReadonlyArray<{ key: K; label: string; title?: string }>
   active: K
   onChange: (key: K) => void
   ariaLabel: string
@@ -67,14 +68,14 @@ export function KvViewBar<K extends string>({
 }) {
   return (
     <div
-      className={`flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5 ${disabled ? 'pointer-events-none opacity-45' : ''}`}
+      className={`kv-view-bar flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5 ${disabled ? 'pointer-events-none opacity-45' : ''}`}
       role="group"
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
     >
       <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Widok</span>
       {options.map((option) => (
-        <FilterChip key={option.key} active={active === option.key} onClick={() => onChange(option.key)}>
+        <FilterChip key={option.key} active={active === option.key} onClick={() => onChange(option.key)} title={option.title}>
           {option.label}
         </FilterChip>
       ))}

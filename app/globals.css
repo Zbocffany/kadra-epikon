@@ -501,6 +501,24 @@ html.theme-light .kadra-v2 .kv-side-item--special {
   box-shadow: var(--kv-green-glow);
 }
 
+/* Pasek „Widok”: niezaznaczone przyciski z szarym tłem (bez ramki) — od razu widać, że można je kliknąć. */
+.kadra-v2 .kv-view-bar .kv-side-item:not(.kv-side-item--active) {
+  border-color: transparent;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.kadra-v2 .kv-view-bar .kv-side-item:not(.kv-side-item--active):hover {
+  background: rgba(148, 163, 184, 0.28);
+}
+
+html.theme-light .kadra-v2 .kv-view-bar .kv-side-item:not(.kv-side-item--active) {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+html.theme-light .kadra-v2 .kv-view-bar .kv-side-item:not(.kv-side-item--active):hover {
+  background: rgba(15, 23, 42, 0.14);
+}
+
 /* Grupa zaznaczona częściowo (np. „O stawkę” zawężone do MŚ). */
 .kadra-v2 .kv-side-item--partial {
   border-color: var(--kv-green-bright);
