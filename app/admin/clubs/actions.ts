@@ -29,6 +29,29 @@ function revalidateClubCaches(clubId: string | null = null): void {
   publicDataChanged()
 }
 
+// Nowy klub o nazwie, która jest dawną nazwą istniejącego klubu z tego samego miasta (albo bez miasta),
+// to prawie na pewno duplikat — zwraca komunikat z podpowiedzią, null = można dodać.
+async function formerNameConflict(name: string, cityId: string | null): Promise<string | null> {
+  const supabase = createServiceRoleClient()
+  const pattern = name.replace(/[\\%_]/g, (char) => `\\${char}`)
+  const { data: periods, error } = await supabase
+    .from('tbl_Club_Name_Periods')
+    .select('club_id, name, valid_from, valid_to')
+    .ilike('name', pattern)
+  if (error || !periods?.length) return null
+
+  const { data: clubs } = await supabase
+    .from('tbl_Clubs')
+    .select('id, name, club_city_id')
+    .in('id', [...new Set(periods.map((period) => period.club_id))])
+  const club = (clubs ?? []).find((candidate) => !cityId || !candidate.club_city_id || candidate.club_city_id === cityId)
+  if (!club) return null
+
+  const period = periods.find((candidate) => candidate.club_id === club.id)
+  const years = period ? `${period.valid_from ? period.valid_from.slice(0, 4) : 'od początku'}–${period.valid_to.slice(0, 4)}` : ''
+  return `„${name}” to dawna nazwa klubu ${club.name}${years ? ` (${years})` : ''}. Wybierz ten klub z listy — wyszukiwarka znajduje go także po dawnej nazwie.`
+}
+
 async function ensureClubTeamExists(clubId: string): Promise<void> {
   const supabase = createServiceRoleClient()
 
@@ -55,6 +78,9 @@ export async function createClubInline(
   if (!name) {
     return inlineError(prevState, 'Nazwa klubu jest wymagana.')
   }
+
+  const conflict = await formerNameConflict(name, clubCityId)
+  if (conflict) return inlineError(prevState, conflict)
 
   const supabase = createServiceRoleClient()
   const clubId = crypto.randomUUID()
@@ -119,6 +145,9 @@ export async function createClub(formData: FormData): Promise<void> {
   if (!name) {
     redirectWithError('/admin/clubs', 'Nazwa klubu jest wymagana.')
   }
+
+  const conflict = await formerNameConflict(name, club_city_id)
+  if (conflict) redirectWithError('/admin/clubs', conflict)
 
   const supabase = createServiceRoleClient()
   const id = crypto.randomUUID()
@@ -318,6 +347,57 @@ export async function saveClubHistoryEvent(formData: FormData): Promise<void> {
 
   revalidateClubCaches(clubId)
 
+  redirectWithSaved(`/admin/clubs/${clubId}`)
+}
+
+// 071: dawna nazwa klubu z okresem (obecna nazwa zostaje w polu „Nazwa”).
+export async function addClubNamePeriod(formData: FormData): Promise<void> {
+  await requireAdminAccess()
+  const clubId = getTrimmedString(formData, 'club_id')
+  const name = getTrimmedString(formData, 'name')
+  const validFrom = getTrimmedNullable(formData, 'valid_from')
+  const validTo = getTrimmedNullable(formData, 'valid_to')
+
+  if (!clubId) redirectWithError('/admin/clubs', 'Brak ID klubu.')
+  const back = `/admin/clubs/${clubId}`
+  if (!name) redirectWithError(back, 'Podaj dawną nazwę klubu.')
+  if (!validTo) redirectWithError(back, 'Podaj datę „do” (ostatni dzień pod tą nazwą).')
+  if (validFrom && validFrom > validTo) redirectWithError(back, 'Data „od” nie może być późniejsza niż „do”.')
+
+  const supabase = createServiceRoleClient()
+  const { error } = await supabase.from('tbl_Club_Name_Periods').insert({
+    club_id: clubId,
+    name,
+    valid_from: validFrom,
+    valid_to: validTo,
+  })
+
+  if (error) {
+    if (error.code === '23P01') redirectWithError(back, 'Ten okres nachodzi na inną wpisaną nazwę tego klubu.')
+    redirectWithError(back, 'Wystąpił błąd bazy danych. Spróbuj ponownie.')
+  }
+
+  revalidateClubCaches(clubId)
+  redirectWithSaved(back)
+}
+
+export async function deleteClubNamePeriod(formData: FormData): Promise<void> {
+  await requireAdminAccess()
+  const clubId = getTrimmedString(formData, 'club_id')
+  const periodId = getTrimmedString(formData, 'period_id')
+
+  if (!clubId || !periodId) redirectWithError('/admin/clubs', 'Brak danych.')
+
+  const supabase = createServiceRoleClient()
+  const { error } = await supabase
+    .from('tbl_Club_Name_Periods')
+    .delete()
+    .eq('id', periodId)
+    .eq('club_id', clubId)
+
+  if (error) redirectWithError(`/admin/clubs/${clubId}`, 'Wystąpił błąd bazy danych. Spróbuj ponownie.')
+
+  revalidateClubCaches(clubId)
   redirectWithSaved(`/admin/clubs/${clubId}`)
 }
 

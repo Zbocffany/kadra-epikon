@@ -16,6 +16,10 @@ export type AdminSelectOption = {
   id: string
   label?: string
   short_name?: string
+  // Dodatkowe nazwy do wyszukiwania (np. dawne nazwy klubu) — nie są wyświetlane.
+  searchText?: string
+  // Krótka podpowiedź obok etykiety na liście (np. „dawniej: CWKS Warszawa”).
+  hint?: string | null
   [key: string]: unknown
 }
 
@@ -285,14 +289,15 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
     }
     const q = query.trim().toLowerCase()
     if (!q) return allOptions
-    const matches = allOptions.filter((opt) => getDisplayLabel(opt).toLowerCase().includes(q))
-    matches.sort((a, b) => {
-      const aStarts = getDisplayLabel(a).toLowerCase().startsWith(q)
-      const bStarts = getDisplayLabel(b).toLowerCase().startsWith(q)
-      if (aStarts && !bStarts) return -1
-      if (!aStarts && bStarts) return 1
-      return getDisplayLabel(a).localeCompare(getDisplayLabel(b), 'pl')
-    })
+    // Kolejność: etykieta zaczyna się od wpisanego tekstu, potem zawiera go, na końcu trafienia tylko w searchText.
+    const rank = (opt: T): number => {
+      const label = getDisplayLabel(opt).toLowerCase()
+      if (label.startsWith(q)) return 0
+      if (label.includes(q)) return 1
+      return typeof opt.searchText === 'string' && opt.searchText.toLowerCase().includes(q) ? 2 : 3
+    }
+    const matches = allOptions.filter((opt) => rank(opt) < 3)
+    matches.sort((a, b) => rank(a) - rank(b) || getDisplayLabel(a).localeCompare(getDisplayLabel(b), 'pl'))
     return matches
   }, [isAsync, asyncResults, allOptions, getDisplayLabel, query])
 
@@ -480,6 +485,7 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
                       }`}
                     >
                       {getDisplayLabel(opt)}
+                      {typeof opt.hint === 'string' && opt.hint ? <span className="ml-2 text-xs text-neutral-500">{opt.hint}</span> : null}
                     </button>
                   ))}
                 </>

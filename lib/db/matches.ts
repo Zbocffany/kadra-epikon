@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/pagination'
+import { clubNameOn, clubOptionNames, type ClubNamePeriod } from '@/lib/clubs/clubName'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
 import { isInMatchScope, isPublicMatch, isPublicStatsMatch, onlyPublicMatches, PUBLIC_VISIBILITY_CACHE_PART, type MatchScope } from '@/lib/matches/visibility'
 import { formatClubWithLocation } from '@/lib/utils/clubLabel'
@@ -163,6 +164,9 @@ export type AdminMatchLevelOption = {
 export type AdminTeamOption = {
   id: string
   label: string
+  // Kluby: obecna i dawne nazwy do wyszukiwania + podpowiedź z innymi nazwami (migracja 071).
+  searchText?: string
+  hint?: string | null
 }
 
 export type AdminCityOption = {
@@ -440,7 +444,8 @@ function sortTeamParticipants(participants: AdminMatchParticipant[]): AdminMatch
   })
 }
 
-async function getTeamDisplayMap(teamIds: string[]): Promise<Map<string, string>> {
+// onDate: nazwy klubów z tego dnia (dawne nazwy z tbl_Club_Name_Periods, migracja 071); bez daty — obecne.
+async function getTeamDisplayMap(teamIds: string[], onDate: string | null = null): Promise<Map<string, string>> {
   const supabase = createServiceRoleClient()
   type TeamRow = { id: string; country_id: string | null; club_id: string | null }
   type NamedRow = { id: string; name: string }
@@ -491,6 +496,29 @@ async function getTeamDisplayMap(teamIds: string[]): Promise<Map<string, string>
 
   const countryMap = new Map(countries?.map((c) => [c.id, c.name]) ?? [])
   const clubMap = new Map(allClubs.map((c) => [c.id, c.name]) ?? [])
+
+  if (onDate && clubIds.length > 0) {
+    const periodsByClub = new Map<string, ClubNamePeriod[]>()
+    for (let i = 0; i < clubIds.length; i += CHUNK_SIZE) {
+      const { data: periodChunk, error: periodError } = await runSelectWithRetry<ClubNamePeriod & { club_id: string }>(async () =>
+        await supabase
+          .from('tbl_Club_Name_Periods')
+          .select('club_id, name, valid_from, valid_to')
+          .in('club_id', clubIds.slice(i, i + CHUNK_SIZE))
+      )
+      if (periodError) {
+        // Bez migracji 071 (albo przy chwilowej awarii) zostają obecne nazwy — strona meczu działa dalej.
+        if (isMissingSchemaObjectMessage(periodError.message, 'tbl_club_name_periods') || isTransientGatewayError(periodError)) break
+        throw new Error(`tbl_Club_Name_Periods: ${periodError.message}`)
+      }
+      for (const period of periodChunk ?? []) {
+        periodsByClub.set(period.club_id, [...(periodsByClub.get(period.club_id) ?? []), period])
+      }
+    }
+    for (const [clubId, name] of clubMap) {
+      clubMap.set(clubId, clubNameOn(name, periodsByClub.get(clubId) ?? [], onDate))
+    }
+  }
 
   return new Map(
     (teams ?? []).map((t) => [
@@ -1826,7 +1854,8 @@ export async function getPublicMatchParticipants(match: Pick<AdminMatchDetails, 
     ...derivedClubTeamIds,
   ])]
 
-  const clubTeamNameMap = await getTeamDisplayMap(allClubTeamIds)
+  // Nazwy klubów z dnia meczu (dawne nazwy, migracja 071).
+  const clubTeamNameMap = await getTeamDisplayMap(allClubTeamIds, match.match_date)
 
   const mappedParticipants = participantRows.map((participant) => {
     const person = peopleById.get(participant.person_id) ?? {
@@ -2406,19 +2435,38 @@ export async function getAdminMatchEvents(matchId: string): Promise<AdminMatchEv
   }))
 }
 
-export async function getAdminClubTeamOptions(): Promise<AdminTeamOption[]> {
+// matchDate: etykiety z nazwą klubu z dnia meczu („CWKS Warszawa · dziś Legia Warszawa”); bez daty — obecne nazwy.
+// Wyszukiwanie zawsze po wszystkich nazwach klubu.
+export async function getAdminClubTeamOptions(matchDate: string | null = null): Promise<AdminTeamOption[]> {
   const supabase = createServiceRoleClient()
 
   type ClubTeamRow = {
     id: string
+    club_id: string | null
     tbl_Clubs: { name: string; club_city_id: string | null } | { name: string; club_city_id: string | null }[] | null
   }
   const clubTeams = await fetchAllRows<ClubTeamRow>((from, to) => supabase
     .from('tbl_Teams')
-    .select('id, tbl_Clubs(name, club_city_id)')
+    .select('id, club_id, tbl_Clubs(name, club_city_id)')
     .not('club_id', 'is', null)
     .order('id', { ascending: true })
     .range(from, to))
+
+  const namePeriodsByClub = new Map<string, ClubNamePeriod[]>()
+  try {
+    const periods = await fetchAllRows<ClubNamePeriod & { club_id: string }>((from, to) => supabase
+      .from('tbl_Club_Name_Periods')
+      .select('club_id, name, valid_from, valid_to')
+      .order('club_id', { ascending: true })
+      .order('valid_to', { ascending: true })
+      .range(from, to))
+    for (const period of periods) {
+      namePeriodsByClub.set(period.club_id, [...(namePeriodsByClub.get(period.club_id) ?? []), period])
+    }
+  } catch (error) {
+    // Bez migracji 071 lista działa jak dotąd (obecne nazwy).
+    if (!(error instanceof Error) || !isMissingSchemaObjectMessage(error.message, 'tbl_club_name_periods')) throw error
+  }
 
   const clubsByTeamId = new Map(clubTeams.map((team) => {
     const club = Array.isArray(team.tbl_Clubs) ? team.tbl_Clubs[0] : team.tbl_Clubs
@@ -2464,9 +2512,13 @@ export async function getAdminClubTeamOptions(): Promise<AdminTeamOption[]> {
       const fifaCode = city?.current_country_id
         ? fifaCodeByCountryId.get(city.current_country_id)
         : null
+      const names = club ? clubOptionNames(club.name, namePeriodsByClub.get(team.club_id ?? '') ?? [], matchDate) : null
+      const label = formatClubWithLocation(names?.name ?? club?.name, city?.city_name, fifaCode)
       return {
         id: team.id,
-        label: formatClubWithLocation(club?.name, city?.city_name, fifaCode),
+        label: names?.todaySuffix ? `${label} · ${names.todaySuffix}` : label,
+        searchText: names?.searchText,
+        hint: names?.hint ?? null,
       }
     })
     .sort((a, b) => a.label.localeCompare(b.label, 'pl'))

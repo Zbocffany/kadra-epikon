@@ -247,3 +247,18 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   `federation_of_country_on(kraj rywala, dzień meczu)`. FIFA nie jest konfederacją (nie ma jej w wyborze okresów).
 - Widok: Wszystkie / Wg konfederacji (kraj, który zmienił konfederację, jest w obu grupach — każda ze swoimi meczami).
 - Strony pojedynczych krajów (`/countries/[id]`) zostają do przebudowy; liczą jeszcze tylko mecze VERIFIED.
+
+## 15) Kluby — dawne nazwy (migracja 071)
+
+- Klub to jeden wpis przez całą historię; `tbl_Clubs.name` = obecna nazwa (unikalna). Dawne nazwy z okresami
+  w `tbl_Club_Name_Periods` (sekcja „Dawne nazwy” na stronie klubu w adminie). Fuzja = zmiana nazwy klubu, który trwa
+  dalej — bez osobnego modelu fuzji / przeprowadzek. Statystyki zawsze dla klubu jako całości.
+- Nazwa w danym dniu: `club_name_on(klub, dzień)` w SQL i `clubNameOn` w `lib/clubs/clubName.ts` (ta sama reguła:
+  okres obejmujący dzień, inaczej obecna nazwa). Obie daty włącznie, puste „od” = od początku; gdy znany tylko rok —
+  nowa nazwa od 1 stycznia, poprzednia do 31 grudnia roku wcześniejszego.
+- Publiczne składy meczu pokazują nazwę z dnia meczu (`getTeamDisplayMap(…, match_date)`).
+- Formularz składu w adminie (`getAdminClubTeamOptions(match_date)`): jeden wpis na klub, etykieta z nazwą z dnia meczu
+  („CWKS Warszawa (…) · dziś Legia Warszawa”), wyszukiwanie po wszystkich nazwach (`searchText` w `AdminSelectField`),
+  pozostałe nazwy w podpowiedzi (`hint`). Dodanie klubu o nazwie, która jest dawną nazwą klubu z tego samego miasta,
+  jest blokowane z komunikatem, który klub wybrać (ochrona przed duplikatami).
+

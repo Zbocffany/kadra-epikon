@@ -59,7 +59,7 @@ export async function loadAdminMatchPageData(id: string): Promise<AdminMatchPage
     getAdminPersonBirthCityOptions(),
     getAdminCountriesOptions(),
     getAdminFederations(),
-    getAdminClubTeamOptions(),
+    getAdminClubTeamOptions(match.match_date),
   ])
 
   const personIds = participants.people.map((person) => person.id)

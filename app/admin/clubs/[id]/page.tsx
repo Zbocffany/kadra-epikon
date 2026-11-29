@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { deleteClub, deleteClubHistoryEvent, saveClubHistoryEvent, updateClub } from '../actions'
+import { addClubNamePeriod, deleteClub, deleteClubHistoryEvent, deleteClubNamePeriod, saveClubHistoryEvent, updateClub } from '../actions'
 import {
   CLUB_HISTORY_EVENT_TYPES,
   getAdminCities,
@@ -9,6 +9,7 @@ import {
   getAdminClubPlayerStats,
   getAdminClubRivalPlayerStats,
   getClubHistory,
+  getClubNamePeriods,
   getPublicClubDetails,
   getPublicClubDetailStats,
   getPublicClubHistory,
@@ -49,6 +50,12 @@ function formatEventDate(date: string | null, precision: 'YEAR' | 'MONTH' | 'DAY
   if (precision === 'YEAR') return date.slice(0, 4)
   if (precision === 'MONTH') return date.slice(0, 7)
   return date
+}
+
+// 1956-12-31 → 31.12.1956
+function formatDayDate(date: string): string {
+  const [year, month, day] = date.split('-')
+  return `${day}.${month}.${year}`
 }
 
 function StadiumInlineForm({ cities }: { cities: { id: string; city_name: string; current_country_fifa_code: string | null }[] }) {
@@ -103,7 +110,7 @@ export default async function AdminClubDetailsPage({
     (await searchParams) as Awaited<SearchParams> & { history?: string }
   const isEdit = !isPublic && mode === 'edit'
 
-  const [club, cities, countries, stadiums, historyEvents, clubStats, clubPlayers, clubRivalPlayers] = await Promise.all([
+  const [club, cities, countries, stadiums, historyEvents, clubStats, clubPlayers, clubRivalPlayers, namePeriods] = await Promise.all([
     isPublic ? getPublicClubDetails(id) : getAdminClubDetails(id),
     isEdit ? getAdminCities() : Promise.resolve([]),
     isEdit ? getAdminCountriesOptions() : Promise.resolve([]),
@@ -112,6 +119,7 @@ export default async function AdminClubDetailsPage({
     isPublic ? getPublicClubDetailStats(id) : getAdminClubDetailStats(id),
     isPublic ? getPublicClubPlayerStats(id) : getAdminClubPlayerStats(id),
     isPublic ? getPublicClubRivalPlayerStats(id) : getAdminClubRivalPlayerStats(id),
+    isPublic ? Promise.resolve([]) : getClubNamePeriods(id),
   ])
 
   if (!club) {
@@ -394,7 +402,87 @@ export default async function AdminClubDetailsPage({
                     </details>
                   )
                 })() : null}
-              </>) : (
+              </>) : (<>
+                <details open={namePeriods.length > 0} className="mb-4 overflow-hidden rounded-lg border border-neutral-800 group/names">
+                  <summary className="flex cursor-pointer list-none items-center justify-between bg-neutral-900 px-3 py-2 text-xs font-semibold uppercase tracking-widest text-neutral-500 marker:content-none">
+                    <span>Dawne nazwy</span>
+                    <GlossyDisclosureCircle rotateClassName="group-open/names:rotate-180" />
+                  </summary>
+
+                  <div className="space-y-4 p-3">
+                    <p className="text-xs leading-relaxed text-neutral-500">
+                      Obecna nazwa to pole „Nazwa” powyżej ({club.name}). Tu wpisz wcześniejsze nazwy z okresami — w składach
+                      meczów z tych dni pokaże się dawna nazwa, a statystyki liczą się dla klubu jako całości. Obie daty włącznie;
+                      puste „od” = od początku. Gdy znasz tylko rok zmiany: nowa nazwa od 1 stycznia tego roku, poprzednia do
+                      31 grudnia roku wcześniejszego.
+                    </p>
+
+                    {namePeriods.length > 0 ? (
+                      <ul className="flex flex-col gap-1.5">
+                        {namePeriods.map((period) => (
+                          <li key={period.id} className="flex items-center justify-between gap-3 rounded-md border border-neutral-800 bg-neutral-900/70 px-3 py-1.5">
+                            <span className="text-sm text-neutral-200">
+                              <span className="font-semibold">{period.name}</span>
+                              <span className="ml-2 font-mono text-xs text-neutral-400">
+                                {period.valid_from ? formatDayDate(period.valid_from) : 'od początku'} – {formatDayDate(period.valid_to)}
+                              </span>
+                            </span>
+                            <form action={deleteClubNamePeriod}>
+                              <input type="hidden" name="club_id" value={id} />
+                              <input type="hidden" name="period_id" value={period.id} />
+                              <ConfirmSubmitButton
+                                type="submit"
+                                confirmMessage={`Czy na pewno chcesz usunąć nazwę „${period.name}”?`}
+                                className="rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-xs font-semibold text-neutral-200 hover:bg-neutral-800"
+                              >
+                                Usuń
+                              </ConfirmSubmitButton>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-neutral-500">Brak — wszędzie obowiązuje obecna nazwa.</p>
+                    )}
+
+                    <form action={addClubNamePeriod} className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
+                      <input type="hidden" name="club_id" value={id} />
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="club_name_period_name" className="text-xs text-neutral-400">Dawna nazwa <span className="text-red-400">*</span></label>
+                        <input
+                          id="club_name_period_name"
+                          name="name"
+                          type="text"
+                          required
+                          className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="club_name_period_from" className="text-xs text-neutral-400">Od (puste = od początku)</label>
+                        <input
+                          id="club_name_period_from"
+                          name="valid_from"
+                          type="date"
+                          className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="club_name_period_to" className="text-xs text-neutral-400">Do (ostatni dzień) <span className="text-red-400">*</span></label>
+                        <input
+                          id="club_name_period_to"
+                          name="valid_to"
+                          type="date"
+                          required
+                          className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none"
+                        />
+                      </div>
+                      <button type="submit" className="rounded-md bg-neutral-100 px-3 py-2 text-xs font-semibold text-neutral-900 hover:bg-white">
+                        Dodaj nazwę
+                      </button>
+                    </form>
+                  </div>
+                </details>
+
                 <details open={historyEvents.length > 0} className="overflow-hidden rounded-lg border border-neutral-800 group/det">
                   <summary className="flex cursor-pointer list-none items-center justify-between bg-neutral-900 px-3 py-2 text-xs font-semibold uppercase tracking-widest text-neutral-500 marker:content-none">
                     <span>Historia</span>
@@ -448,7 +536,7 @@ export default async function AdminClubDetailsPage({
                     )}
                   </div>
                 </details>
-              )}
+              </>)}
             </div>
           </>
         }

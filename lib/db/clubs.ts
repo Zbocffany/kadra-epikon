@@ -417,6 +417,26 @@ export const CLUB_HISTORY_EVENT_TYPES = [
 
 export type ClubHistoryEventType = typeof CLUB_HISTORY_EVENT_TYPES[number]['value']
 
+// 071: dawne nazwy klubu (obecna = tbl_Clubs.name).
+export type AdminClubNamePeriod = {
+  id: string
+  name: string
+  valid_from: string | null
+  valid_to: string
+}
+
+export async function getClubNamePeriods(clubId: string): Promise<AdminClubNamePeriod[]> {
+  const supabase = createServiceRoleClient()
+  const { data, error } = await supabase
+    .from('tbl_Club_Name_Periods')
+    .select('id, name, valid_from, valid_to')
+    .eq('club_id', clubId)
+    .order('valid_to', { ascending: true })
+
+  if (error) throw new Error(`tbl_Club_Name_Periods: ${error.message}`)
+  return data ?? []
+}
+
 export type AdminClubHistoryEvent = {
   id: string
   event_date: string | null
