@@ -17,6 +17,7 @@ import type { MatchCatalogDataset } from '@/lib/public/matches/catalog'
 import type { PlayersDataset } from '@/lib/public/players/players'
 import type { RefereesDataset } from '@/lib/public/referees/referees'
 import type { BirthplacesDataset } from '@/lib/public/venues/birthplaces'
+import type { PlayerClubsDataset } from '@/lib/public/clubs/clubs'
 
 // ---------------------------------------------------------------------------
 // Źródła: jedna funkcja SQL może zasilać kilka zbiorów (piłkarze Polski i rywali).
@@ -70,6 +71,16 @@ const SOURCES = {
     rpc: 'get_public_player_birthplaces',
     split: (raw) => ({ 'player-birthplaces': raw as BirthplacesDataset }),
   },
+  playerClubs: {
+    rpc: 'get_public_player_clubs',
+    split: (raw) => {
+      const data = raw as { version: number; poland: Omit<PlayerClubsDataset, 'version'>; rivals: Omit<PlayerClubsDataset, 'version'> }
+      return {
+        'player-clubs-poland': { version: data.version, ...data.poland },
+        'player-clubs-rivals': { version: data.version, ...data.rivals },
+      }
+    },
+  },
 } satisfies Record<string, SourceDef>
 
 type SourceName = keyof typeof SOURCES
@@ -82,6 +93,8 @@ const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: str
   coaches: { source: 'coaches', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   referees: { source: 'referees', tags: ['public-matches', 'public-people', 'public-countries', 'public-cities'] },
   'player-birthplaces': { source: 'birthplaces', tags: ['public-matches', 'public-people', 'public-cities'] },
+  'player-clubs-poland': { source: 'playerClubs', tags: ['public-matches', 'public-people', 'public-clubs', 'public-cities', 'public-countries'] },
+  'player-clubs-rivals': { source: 'playerClubs', tags: ['public-matches', 'public-people', 'public-clubs', 'public-cities', 'public-countries'] },
 }
 
 type BuiltDataset = { json: string; version: number; hash: string }

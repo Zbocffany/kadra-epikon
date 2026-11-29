@@ -614,18 +614,6 @@ export async function getAdminClubsList(): Promise<AdminClubListRow[]> {
   return (data ?? []) as AdminClubListRow[]
 }
 
-export async function getPublicClubs(): Promise<AdminClub[]> {
-  const cacheKey = await getPublicCacheKey('public-clubs', PUBLIC_VISIBILITY_CACHE_PART)
-  return unstable_cache(
-    async () => getAdminClubs({ publicOnly: true }),
-    cacheKey,
-    {
-      revalidate: 3600,
-      tags: ['public-clubs'],
-    }
-  )()
-}
-
 export async function getAdminClubsPage(
   page: number,
   pageSize: number

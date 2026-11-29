@@ -336,3 +336,11 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   Meksyk 31 KB → 0,8 KB (po kompresji). Wygląd bez zmian przy 24 i 45 px. 186 prostych flag zostaje jako SVG (267 KB).
 - `/flags/*` z `Cache-Control: public, max-age=31536000, immutable` zamiast domyślnego `max-age=0, must-revalidate`
   (wcześniej przeglądarka sprawdzała każdą flagę przy każdym wejściu — ok. 80 zapytań na karcie Kraje).
+
+## [2026-11-29] Karta Kluby na warstwie danych V2 (migracja 072)
+
+- Nowy lekki zbiór „klub zawodnika w meczu” bez `v_player_match_facts` (koszt planu ~310): części Polska (281 klubów,
+  488 osób, 8,6 tys. wpisów, ok. 35 KB br) i Rywale (1139 klubów, 4,5 tys. osób, 6,6 tys. wpisów, ok. 140 KB br).
+  Tryb Polska nie pobiera części rywali. Występy i gole z istniejących zbiorów piłkarzy (bez drugiej definicji).
+- Usunięta stara lista klubów (`app/clubs/PublicClubsSearchTable.tsx`, `getPublicClubs`); strony pojedynczych klubów
+  (`/clubs/[id]`) zostają do przebudowy.

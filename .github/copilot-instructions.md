@@ -160,6 +160,10 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 
 - [ ] Funkcja SQL `get_public_<karta>_data()` w nowej migracji: fakty z `v_public_matches.idx`, tylko mecze
       `is_stats_match`, `version` w wyniku, `REVOKE ALL … FROM PUBLIC, anon, authenticated` + `GRANT EXECUTE … TO service_role`.
+- [ ] Funkcja SQL zbioru: bez złączeń między dużymi wynikami pośrednimi (CTE) — planer szacuje je na 1 wiersz i wybiera
+      pętle zagnieżdżone (072: ~15 tys. × 5 tys. wierszy = przekroczony limit czasu). Numery osób / klubów / meczów
+      liczyć `dense_rank()` w jednym CTE; złączenia tylko z tabelami po indeksach. Przed migracją: EXPLAIN oraz jeden
+      pomiar `EXPLAIN (ANALYZE, TIMING OFF, SUMMARY ON)` treści funkcji jako zwykłego zapytania (limit roli serwera ~8 s).
 - [ ] Wpis w `PUBLIC_DATASETS` (+ `PAGE_DATASETS` dla strony) i źródło w `lib/public/data/server.ts` (`SOURCES` + tagi w `DATASET_SOURCES`).
 - [ ] Dekoder w `lib/public/<karta>/` (WeakMap — dekodowanie raz na obiekt zbioru) + test w `lib/public/*.test.ts`.
 - [ ] Strona: wersja z `getPublicCacheVersion()` → komponent kliencki z `usePublicDatasets`; filtry z `MatchFiltersPanel`.
@@ -262,3 +266,14 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   pozostałe nazwy w podpowiedzi (`hint`). Dodanie klubu o nazwie, która jest dawną nazwą klubu z tego samego miasta,
   jest blokowane z komunikatem, który klub wybrać (ochrona przed duplikatami).
 
+## 16) Kluby (karta V2, migracja 072)
+
+- Karta `/clubs` (`components/clubs/PublicClubsV2.tsx`, logika `lib/public/clubs/`). Przełącznik Polska / Rywale
+  (`clubMode=rivals`), zakładka Ogólne: Zawodnicy, Mecze, Występy, Gole; widok Wszystkie / Wg krajów (kraj klubu).
+- Klub zawodnika w meczu: zbiory `player-clubs-poland` / `player-clubs-rivals` (`get_public_player_clubs`): wpisany
+  w składzie (`club_team_id`), a bez wpisu — okres gry z `tbl_Person_Team_Periods` z dnia meczu (jak strona meczu).
+  Występy i gole NIE są liczone w tym zbiorze — karta łączy go z faktami piłkarzy (`players-poland` / `players-rivals`)
+  po (osoba, numer meczu), więc liczby zgadzają się z kartą Piłkarze.
+- Dawne nazwy: wiersz klubu pokazuje „w tym …” dla nazw z meczów na liście; wyszukiwanie po obecnej i dawnych nazwach.
+- „Konfederacja rywala” działa jak wszędzie (rywal Polski w meczu): w trybie Rywale wybiera zawodników reprezentacji
+  z tej konfederacji, niezależnie od ligi ich klubu. Filtr po kraju klubu („Kraj klubu”) — osobna sekcja, na razie brak.

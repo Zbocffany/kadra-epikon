@@ -17,6 +17,10 @@ export const PUBLIC_DATASETS = {
   referees: { format: 1 },
   // Miasta urodzenia reprezentantów Polski (zakładka Urodzeni): [personId, cityIdx] + słownik miast.
   'player-birthplaces': { format: 1 },
+  // Klub zawodnika w meczu (karta Kluby, migracja 072): [personIdx, matchIdx, clubIdx] + kluby i ich dawne nazwy.
+  // Dwie części jak piłkarze: Polska (od razu) i rywale (po przełączeniu).
+  'player-clubs-poland': { format: 1 },
+  'player-clubs-rivals': { format: 1 },
 } as const satisfies Record<string, { format: number }>
 
 export type PublicDatasetName = keyof typeof PUBLIC_DATASETS
@@ -37,6 +41,8 @@ export const PAGE_DATASETS: Record<string, readonly PublicDatasetName[]> = {
   '/stadiums': ['match-catalog'],
   // Kraje: zakładka Mecze liczona z samego katalogu.
   '/countries': ['match-catalog'],
+  // Kluby: fakty piłkarzy Polski + kluby z dnia meczu; Rywale dociągają piłkarzy rywali dopiero po przełączeniu.
+  '/clubs': ['match-catalog', 'players-poland', 'player-clubs-poland'],
 }
 
 export function datasetsForPath(href: string): readonly PublicDatasetName[] {
