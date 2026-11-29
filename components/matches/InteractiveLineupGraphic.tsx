@@ -771,6 +771,8 @@ export default function InteractiveLineupGraphic({
                   className="relative inline-flex h-[30px] w-[45px] items-center justify-center overflow-hidden border border-white/20 shadow-[0_4px_10px_rgba(0,0,0,0.35)] transition-opacity duration-150 hover:opacity-80 [clip-path:polygon(0_0,78%_0,100%_50%,78%_100%,0_100%)]"
                 >
                   {otherFlagSrc ? (
+                    // Zwykły <img> jak w CountryFlag (mała flaga, bez optymalizacji next/image).
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={otherFlagSrc}
                       alt={`Flaga ${other.name}`}

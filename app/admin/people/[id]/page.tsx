@@ -33,7 +33,6 @@ import {
   DetailsPageContent,
 } from '@/components/admin/DetailsPageLayout'
 import CountryFlag from '@/components/CountryFlag'
-import CountryFlagWithHistory from '@/components/CountryFlagWithHistory'
 import CityCountryTimeline from '@/components/CityCountryTimeline'
 import type { DetailPageParams, DetailPageSearchParams } from '@/lib/types/admin'
 import PersonBirthplaceFields from '@/components/admin/PersonBirthplaceFields'

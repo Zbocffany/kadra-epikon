@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   const personIds = ((data ?? []) as PersonRow[]).map((p) => p.id)
   
   // Fetch represented countries for all people
-  let representedCountriesByPersonId = new Map<string, string | null>()
+  const representedCountriesByPersonId = new Map<string, string | null>()
   if (personIds.length > 0) {
     const { data: countryLinks, error: linksError } = await supabase
       .from('tbl_Person_Countries')

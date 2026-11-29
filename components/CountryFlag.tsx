@@ -33,6 +33,8 @@ export default function CountryFlag({ fifaCode, countryName, className, glossy =
 
   return (
     <span className="relative inline-flex items-center" data-tooltip={countryName}>
+      {/* Zwykły <img>: setki maleńkich flag na stronę — optymalizacja next/image nic tu nie daje, a liczy się do limitu Vercela. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={`Flaga ${countryName}`}

@@ -33,19 +33,10 @@ export default async function AdminPeoplePage({ searchParams }: { searchParams: 
     fetchError = err instanceof Error ? err.message : 'Unknown error'
   }
 
-  const pluralLabel = (() => {
-    const count = people.length
-    if (count === 1) return 'osoba'
-    if (count < 5) return 'osoby'
-    return 'osób'
-  })()
-
   return (
     <AdminListLayout
       title="Ludzie"
       breadcrumb="Admin"
-      recordCount={people.length}
-      recordLabel={pluralLabel}
       fetchError={fetchError}
       headerActions={(
         <Link

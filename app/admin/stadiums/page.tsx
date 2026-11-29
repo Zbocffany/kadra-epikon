@@ -126,19 +126,10 @@ export default async function AdminStadiumsPage({ searchParams }: { searchParams
     fetchError = err instanceof Error ? err.message : 'Unknown error'
   }
 
-  const pluralLabel = (() => {
-    const count = stadiums.length
-    if (count === 1) return 'stadion'
-    if (count < 5) return 'stadiony'
-    return 'stadionów'
-  })()
-
   return (
     <AdminListLayout
       title="Stadiony"
       breadcrumb="Admin"
-      recordCount={stadiums.length}
-      recordLabel={pluralLabel}
       fetchError={fetchError}
       headerActions={(
         <Link

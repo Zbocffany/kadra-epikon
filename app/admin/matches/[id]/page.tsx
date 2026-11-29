@@ -19,10 +19,9 @@ import { getResultTypeLabel, RESULT_TYPE_OPTIONS } from '../resultTypeLabels'
 import { compareByPlayerPosition } from '../playerPositionSort'
 import { renderCreateClubInlineForm } from '../inlineCreateForms'
 import { formatCityWithFifa } from '@/lib/utils/cityLabel'
-import { calculateMatchScore, getDisplayScore } from '../scoreCalculation'
+import { getDisplayScore } from '../scoreCalculation'
 import {
   DetailsPageContainer,
-  DetailsPageContent,
   DetailsPageHeader,
 } from '@/components/admin/DetailsPageLayout'
 import {
@@ -54,28 +53,6 @@ const EDITORIAL_STATUS_OPTIONS = [
 function formatDate(dateStr: string) {
   const [year, month, day] = dateStr.split('-')
   return `${day}.${month}.${year}`
-}
-
-function formatEventPersonDisplayName(person: AdminMatchParticipantPersonOption): string {
-  const firstName = person.firstName.trim()
-  const lastName = person.lastName.trim()
-  const nickname = person.nickname.trim()
-
-  if (lastName) {
-    const firstNameParts = firstName.split(/\s+/).filter(Boolean).slice(0, 2)
-    const initials = firstNameParts.map((part) => part[0]?.toUpperCase()).filter(Boolean).join('.')
-
-    if (initials) {
-      return `${initials}. ${lastName}`
-    }
-
-    return lastName
-  }
-
-  if (nickname) return nickname
-  if (firstName) return firstName
-
-  return 'Nieznany'
 }
 
 function MatchDetailCard({
@@ -508,12 +485,10 @@ function MatchEventsSectionEdit({
   events,
   people,
   teams,
-  matchId,
 }: {
   events: AdminMatchEvent[]
   people: MatchEventPersonOption[]
   teams: AdminTeamOption[]
-  matchId: string
 }) {
   return (
     <section className="mt-6 rounded-xl border border-neutral-800 bg-neutral-950 p-6">
@@ -523,7 +498,6 @@ function MatchEventsSectionEdit({
           events={events}
           people={people}
           teams={teams}
-          matchId={matchId}
         />
       </div>
     </section>
@@ -920,7 +894,6 @@ export default async function AdminMatchDetailsPage({
             events={events}
             people={eventPeople}
             teams={eventTeams}
-            matchId={match.id}
           />
 
           <div className="mt-8 flex items-center justify-end gap-2">

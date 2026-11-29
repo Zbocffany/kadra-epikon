@@ -155,7 +155,7 @@ function renderPlayerEventIcons(playerId: string, playerRowId: string, personEve
   )
 }
 
-function MatchTeamParticipantsView({ title, participants, events }: { title: string; participants: AdminMatchParticipant[]; events: AdminMatchEvent[] }) {
+function MatchTeamParticipantsView({ participants, events }: { participants: AdminMatchParticipant[]; events: AdminMatchEvent[] }) {
   const sortByPos = (a: AdminMatchParticipant, b: AdminMatchParticipant) => compareByPlayerPosition(a, b, (player) => player.player_position)
   const starters = participants.filter((p) => p.role === 'PLAYER' && (p.squad_role === 'STARTING' || (p.squad_role === null && p.is_starting === true))).sort(sortByPos)
   const bench = participants.filter((p) => p.role === 'PLAYER' && (p.squad_role === 'BENCH' || (p.squad_role === null && p.is_starting === false))).sort(sortByPos)
@@ -164,38 +164,6 @@ function MatchTeamParticipantsView({ title, participants, events }: { title: str
   const captain = participants.find((p) => p.role === 'PLAYER' && p.is_captain) ?? null
   const hasPlayers = starters.length > 0 || bench.length > 0 || calledUp.length > 0
   const personEventIcons = buildPersonEventIcons(events)
-
-  function renderPlayerNameWithIcons(player: AdminMatchParticipant, textClassName: string) {
-    return (
-      <div className="flex items-center">
-        {player.person_id ? (
-          <SmartPrefetchLink
-            href={`/people/${player.person_id}`}
-            prefetch
-            className={`group min-w-0 truncate ${textClassName} flex items-center`}
-            style={{ textDecoration: 'none' }}
-          >
-            <span>{player.person_name}</span>
-            <span
-              aria-hidden
-              className="ml-1 text-xs font-semibold text-blue-400 opacity-60 transition-opacity group-hover:opacity-100"
-              title="Zobacz profil osoby"
-            >
-              →
-            </span>
-          </SmartPrefetchLink>
-        ) : (
-          <span className={`min-w-0 truncate ${textClassName}`}>{player.person_name}</span>
-        )}
-        {personEventIcons.get(player.person_id)?.length ? (
-          <span className="inline-flex shrink-0 items-center">
-            <span aria-hidden>{'\u00A0'.repeat(5)}</span>
-            {renderPlayerEventIcons(player.person_id, player.id, personEventIcons)}
-          </span>
-        ) : null}
-      </div>
-    );
-  }
 
   return (
     <div className="mt-4 space-y-4">
@@ -333,7 +301,7 @@ function ReadOnlyParticipantsSection({ title, participants, events }: { title: s
           <h2 className="text-xl font-semibold text-emerald-50">{title}</h2>
         </div>
         <div className="relative z-10 px-5 pb-5">
-          <MatchTeamParticipantsView title={title} participants={participants} events={events} />
+          <MatchTeamParticipantsView participants={participants} events={events} />
         </div>
       </div>
     </section>
@@ -516,9 +484,11 @@ function MatchLineupsSummarySection({
     }
   }
 
-  function HalfBlock({ title, halfEvents, showScore = true }: { title: string; halfEvents: AdminMatchEvent[]; showScore?: boolean }) {
+  // Funkcja rysująca (nie komponent): komponent zdefiniowany w środku byłby przy każdym renderze nowym typem
+  // i React budowałby blok od zera (np. zwinięta połowa otwierałaby się ponownie).
+  function renderHalfBlock(key: string, title: string, halfEvents: AdminMatchEvent[], showScore = true) {
     return (
-      <details suppressHydrationWarning open className="group overflow-hidden rounded-lg border border-emerald-800/70 bg-[linear-gradient(165deg,#1f9f4a_0%,#0e8a3a_18%,#087531_40%,#0f8a3d_58%,#0a6f31_78%,#0a5a2a_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),inset_0_-2px_10px_rgba(0,0,0,0.2),0_8px_18px_rgba(0,0,0,0.2)]">
+      <details key={key} suppressHydrationWarning open className="group overflow-hidden rounded-lg border border-emerald-800/70 bg-[linear-gradient(165deg,#1f9f4a_0%,#0e8a3a_18%,#087531_40%,#0f8a3d_58%,#0a6f31_78%,#0a5a2a_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),inset_0_-2px_10px_rgba(0,0,0,0.2),0_8px_18px_rgba(0,0,0,0.2)]">
         <summary className="relative flex cursor-pointer list-none items-center justify-between overflow-hidden px-3 py-1.5 text-[11px] font-semibold uppercase tracking-widest text-emerald-100 marker:content-none">
           <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0.03)_30%,rgba(0,0,0,0.12)_100%)]" />
           <span>{title}</span>
@@ -619,8 +589,8 @@ function MatchLineupsSummarySection({
       </div>
       {lineupGraphic ? <div className="mt-4">{lineupGraphic}</div> : null}
       <div className="mt-4 space-y-3">
-        {phaseSections.map((section) => <HalfBlock key={section.phase} title={section.title} halfEvents={section.events} />)}
-        {unknownMinuteEvents.length > 0 ? <HalfBlock title={UNKNOWN_MINUTE_LABEL} halfEvents={unknownMinuteEvents} showScore={false} /> : null}
+        {phaseSections.map((section) => renderHalfBlock(section.phase, section.title, section.events))}
+        {unknownMinuteEvents.length > 0 ? renderHalfBlock('unknown-minute', UNKNOWN_MINUTE_LABEL, unknownMinuteEvents, false) : null}
       </div>
     </section>
   )

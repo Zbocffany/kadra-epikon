@@ -176,7 +176,7 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
       if (!cancelled) setIsFetching(false)
     })
     return () => { cancelled = true }
-  }, [isAsync, fetchOptions, fetchUrl, debouncedQuery, isOpen])
+  }, [isAsync, fetchOptions, fetchUrl, debouncedQuery, isOpen, name])
 
   function handleWrapperBlur(e: React.FocusEvent<HTMLDivElement>) {
     if (!wrapperRef.current?.contains(e.relatedTarget as Node)) {
@@ -262,7 +262,6 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
   // Wcześniej efekt zależał też od `allOptions` i `getDisplayLabel` — przez co każda
   // zmiana referencji tablicy opcji (np. inline create, async fetch, rerender rodzica)
   // resetowała `value` do wartości z serwera, kasując wybór użytkownika.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (selectedId === undefined) {
       return
@@ -276,6 +275,8 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
       const selected = allOptions.find((opt) => opt.id === id)
       if (selected) setQuery(getDisplayLabel(selected))
     }
+    // Celowo tylko selectedId (patrz komentarz nad efektem).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
 
   const filteredOptions = useMemo(() => {

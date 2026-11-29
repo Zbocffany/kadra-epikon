@@ -258,7 +258,7 @@ function EventPersonPicker({
                     setSearchText('')
                     setIsOpen(false)
                   }}
-                  aria-selected={isSelected}
+                  aria-current={isSelected ? 'true' : undefined}
                   className={`w-full border-b border-neutral-800 px-3 py-1.5 text-left text-sm last:border-b-0 ${
                     isSelected
                       ? 'bg-neutral-800 text-neutral-100 font-semibold'
@@ -288,12 +288,10 @@ export default function MatchEventsForm({
   events,
   people,
   teams,
-  matchId,
 }: {
   events: AdminMatchEvent[]
   people: MatchEventPersonOption[]
   teams: AdminTeamOption[]
-  matchId: string
 }) {
   const [rows, setRows] = useState<EventRow[]>(() => events.map(mapEventToRow))
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)

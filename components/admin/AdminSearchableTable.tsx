@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import AdminTable from '@/components/admin/AdminTable'
 import type { AdminTableColumn } from '@/components/admin/AdminTable'
 
@@ -28,7 +28,6 @@ type AdminSearchableTableProps<T extends Record<string, unknown>> = {
   secondaryFilterWidthClass?: string
   tertiaryFilterWidthClass?: string
   showHeader?: boolean
-  defaultLimit?: number
   defaultFilter?: string
   defaultTertiaryFilter?: string
   searchIgnoresFilters?: boolean
@@ -93,7 +92,6 @@ export default function AdminSearchableTable<T extends Record<string, unknown>>(
   secondaryFilterWidthClass = 'md:w-60',
   tertiaryFilterWidthClass = 'md:w-60',
   showHeader = true,
-  defaultLimit,
   defaultFilter,
   defaultTertiaryFilter,
   searchIgnoresFilters,
@@ -181,14 +179,15 @@ export default function AdminSearchableTable<T extends Record<string, unknown>>(
     selectedFilter,
     selectedSecondaryFilter,
     selectedTertiaryFilter,
+    tertiaryFilterConfig,
     searchIgnoresFilters,
   ])
 
-  const [visibleCount, setVisibleCount] = useState(50)
-
-  useEffect(() => {
-    setVisibleCount(50)
-  }, [query, selectedFilter, selectedSecondaryFilter, selectedTertiaryFilter])
+  // Liczba widocznych wierszy wraca do 50 po każdej zmianie wyszukiwania / filtrów
+  // (licznik jest przypisany do klucza filtrów — bez resetu w efekcie).
+  const pagingKey = JSON.stringify([query, selectedFilter, selectedSecondaryFilter, selectedTertiaryFilter])
+  const [paging, setPaging] = useState({ key: pagingKey, count: 50 })
+  const visibleCount = paging.key === pagingKey ? paging.count : 50
 
   const displayedData = filteredData.slice(0, visibleCount)
 
@@ -303,7 +302,7 @@ export default function AdminSearchableTable<T extends Record<string, unknown>>(
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => setVisibleCount((v) => v + 50)}
+            onClick={() => setPaging({ key: pagingKey, count: visibleCount + 50 })}
             className="rounded-lg border border-neutral-700 bg-neutral-900 px-5 py-2 text-sm text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
           >
             Pokaż kolejne {Math.min(50, filteredData.length - visibleCount)}

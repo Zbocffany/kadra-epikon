@@ -30,7 +30,7 @@ export default function SmartPrefetchLink({
 
   useEffect(() => {
     if (prefetchOnMount) {
-      prefetchHref()
+      router.prefetch(href)
     }
   }, [prefetchOnMount, href, router])
 

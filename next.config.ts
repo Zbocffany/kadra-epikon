@@ -13,6 +13,17 @@ const nextConfig: NextConfig = {
       static: 30,
     },
   },
+  // Flagi (public/flags) zmieniają się rzadko: przeglądarka trzyma je rok i nie pyta o nie przy każdym wejściu
+  // (domyślnie Vercel każe sprawdzać każdy plik z public przy każdym wyświetleniu strony).
+  // Zmiana treści flag = nowy katalog (scripts/sync-flag-icons.mjs, lib/flags/fifaFlagMap.ts).
+  async headers() {
+    return [
+      {
+        source: '/flags/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

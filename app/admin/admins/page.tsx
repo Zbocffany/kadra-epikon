@@ -61,8 +61,6 @@ export default async function AdminAdminsPage({ searchParams }: { searchParams: 
     <AdminListLayout
       title="Admini"
       breadcrumb="Admin"
-      recordCount={admins.length}
-      recordLabel={admins.length === 1 ? 'admin' : 'adminów'}
     >
       {isValidBannerValue(added) ? (
         <div className="rounded-lg border border-emerald-800 bg-emerald-950/50 px-5 py-4 text-sm text-emerald-200">

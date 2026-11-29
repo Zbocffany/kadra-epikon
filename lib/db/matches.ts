@@ -1,4 +1,4 @@
-import { unstable_cache, unstable_noStore as noStore } from 'next/cache'
+import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
@@ -467,7 +467,7 @@ async function getTeamDisplayMap(teamIds: string[]): Promise<Map<string, string>
   const clubIds = [...new Set((teams ?? []).map((t) => t.club_id).filter(Boolean))]
 
   // Chunk club lookups to avoid URL length limit
-  let allClubs: NamedRow[] = []
+  const allClubs: NamedRow[] = []
   for (let i = 0; i < clubIds.length; i += CHUNK_SIZE) {
     const { data: clubChunk, error: clubError } = await runSelectWithRetry<NamedRow>(async () =>
       await supabase.from('tbl_Clubs').select('id, name').in('id', clubIds.slice(i, i + CHUNK_SIZE))
@@ -1500,7 +1500,7 @@ async function mapAdminMatches(
     ]),
   ]
 
-  const { data: competitions, error: compError } = await runSelectWithRetry<any>(async () =>
+  const { data: competitions, error: compError } = await runSelectWithRetry<AdminCompetitionOption>(async () =>
     await supabase
       .from('tbl_Competitions')
       .select('id, name')
@@ -1536,7 +1536,7 @@ async function mapAdminMatches(
 
   let matchLevelNameById = new Map<string, string>()
   if (matchLevelIds.length > 0) {
-    const { data: levels, error: levelsError } = await runSelectWithRetry<any>(async () =>
+    const { data: levels, error: levelsError } = await runSelectWithRetry<{ id: string; name: string }>(async () =>
       await supabase
         .from('tbl_Match_Levels')
         .select('id, name')
@@ -2296,7 +2296,7 @@ export async function getAdminMatchCreateOptions(): Promise<{
     cities,
     stadiums,
   ] = await Promise.all([
-    runSelectWithRetry<any>(async () =>
+    runSelectWithRetry<AdminCompetitionOption>(async () =>
       await supabase
         .from('tbl_Competitions')
         .select('id, name')

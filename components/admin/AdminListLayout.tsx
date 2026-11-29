@@ -3,8 +3,6 @@
 interface AdminListLayoutProps {
   breadcrumb: string
   title: string
-  recordCount?: number
-  recordLabel?: string // singular (e.g., "kraj") or plural (e.g., "krajów")
   fetchError?: string | null
   headerActions?: ReactNode
   maxWidthClass?: string
@@ -14,7 +12,7 @@ interface AdminListLayoutProps {
 /**
  * Generic wrapper for admin list pages.
  * Provides:
- * - Page header (breadcrumb + title + record count badge)
+ * - Page header (breadcrumb + title + header actions)
  * - Fetch error banner
  * - Vertical layout for form and table (children)
  *
@@ -23,8 +21,6 @@ interface AdminListLayoutProps {
  * <AdminListLayout
  *   title="Kraje"
  *   breadcrumb="Admin"
- *   recordCount={teams.length}
- *   recordLabel={teams.length === 1 ? 'kraj' : 'krajów'}
  *   fetchError={fetchError}
  * >
  *   <MyAddForm />
@@ -35,8 +31,6 @@ interface AdminListLayoutProps {
 export default function AdminListLayout({
   breadcrumb,
   title,
-  recordCount,
-  recordLabel,
   fetchError,
   headerActions,
   maxWidthClass = 'max-w-6xl',

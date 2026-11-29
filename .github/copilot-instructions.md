@@ -128,6 +128,11 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Dane kart V2 to zbiory z rejestru (sekcja 9): nie są wbudowywane w HTML, leżą w CDN pod adresem
   z wersją danych i są trzymane w pamięci karty przeglądarki. Menu pobiera je tylko „na zamiar”
   (najechanie / fokus / dotyk) — bez pobierania „w wolnej chwili” na każdej stronie.
+- Flagi (`public/flags/4x3`) generuje `npm run sync:flags` (`scripts/sync-flag-icons.mjs`) z pakietu `flag-icons`
+  i własnych plików w `scripts/flags-custom` (ZSRR, WNP). Flagi z herbami (SVG > 10 KB) są małymi WebP 128×96
+  (lista w `lib/flags/rasterFlagCodes.ts`, wybór rozszerzenia w `getFlagAssetPath`), reszta to SVG. `/flags/*` ma
+  cache na rok (`next.config.ts`) — zmiana treści flag = nowy katalog (np. `4x3-v2`), nie podmiana plików.
+  Zwykły `<img>` zamiast `next/image` (setki maleńkich plików; optymalizacja Vercela nic nie da, a zużywa limit).
 
 ## 9) Publiczne zbiory danych (karty Kadra V2)
 
@@ -159,6 +164,8 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - [ ] Dekoder w `lib/public/<karta>/` (WeakMap — dekodowanie raz na obiekt zbioru) + test w `lib/public/*.test.ts`.
 - [ ] Strona: wersja z `getPublicCacheVersion()` → komponent kliencki z `usePublicDatasets`; filtry z `MatchFiltersPanel`.
 - [ ] Pliki karty dopisane do `PUBLIC_V2_FILES` w `eslint.config.mjs` (granica Admin/Public).
+- [ ] `npx eslint .` bez błędów i ostrzeżeń (stan od 2026-11-29) — nowy problem od razu widać; wyjątki tylko z komentarzem
+      `eslint-disable-next-line` i powodem obok (np. zwykły `<img>` dla flag).
 - [ ] Dymki wg zasady z sekcji 7 (obowiązuje każdą nową kartę): żadnego `title` przeglądarki; opisy kolumn, ramki
       statystyk i przycisków przez `data-tooltip-info` (wspólne `KvSortHeaderGroup` / `KvSortButton` / `KvStaticHeader` /
       `KvStatsBox` robią to same), każda kolumna i liczba ramki z `filters: 'applied' | 'ignored'` (wartość z jednego

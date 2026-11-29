@@ -1,3 +1,5 @@
+import { RASTER_FLAG_CODES } from '@/lib/flags/rasterFlagCodes'
+
 const FIFA_FLAG_CODE_MAP: Record<string, string> = {
   AFG: 'af',
   AIA: 'ai',
@@ -256,9 +258,12 @@ export function getFlagAssetCode(fifaCode: string | null | undefined): string | 
   return FIFA_FLAG_CODE_MAP[normalized] ?? null
 }
 
+// Flagi z herbami są małymi WebP (patrz scripts/sync-flag-icons.mjs), pozostałe — SVG.
+// Katalog ma długi cache (next.config.ts): zmiana treści flag = nowy katalog (4x3 → 4x3-v2) tu i w skrypcie.
 export function getFlagAssetPath(fifaCode: string | null | undefined): string | null {
   const code = getFlagAssetCode(fifaCode)
-  return code ? `/flags/4x3/${code}.svg` : null
+  if (!code) return null
+  return `/flags/4x3/${code}.${RASTER_FLAG_CODES.has(code) ? 'webp' : 'svg'}`
 }
 
 export function getCurrentFifaCodeForFlagAsset(

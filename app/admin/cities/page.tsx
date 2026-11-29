@@ -154,8 +154,6 @@ export default async function AdminCitiesPage({ searchParams }: { searchParams: 
     <AdminListLayout
       title="Miasta"
       breadcrumb="Admin"
-      recordCount={cities.length}
-      recordLabel={cities.length === 1 ? 'miasto' : 'miast'}
       fetchError={fetchError}
       headerActions={(
         <Link

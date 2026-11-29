@@ -40,19 +40,10 @@ export default async function AdminClubsPage({
     fetchError = err instanceof Error ? err.message : 'Unknown error'
   }
 
-  const pluralLabel = (() => {
-    const count = clubs.length
-    if (count === 1) return 'klub'
-    if (count < 5) return 'kluby'
-    return 'klubów'
-  })()
-
   return (
     <AdminListLayout
       title="Kluby"
       breadcrumb="Admin"
-      recordCount={clubs.length}
-      recordLabel={pluralLabel}
       fetchError={fetchError}
       headerActions={(
         <Link

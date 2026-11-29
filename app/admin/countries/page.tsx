@@ -130,8 +130,6 @@ export default async function AdminCountriesPage({ searchParams }: { searchParam
     <AdminListLayout
       title="Kraje"
       breadcrumb="Admin"
-      recordCount={countries.length}
-      recordLabel={countries.length === 1 ? 'kraj' : 'krajów'}
       fetchError={fetchError}
       headerActions={(
         <Link

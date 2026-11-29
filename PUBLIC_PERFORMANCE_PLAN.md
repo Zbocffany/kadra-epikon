@@ -329,3 +329,10 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   `federation_of_country_on`; dotychczasowe funkcje statystyk krajów korzystają z tej samej definicji następstwa.
 - Filtr „Konfederacja rywala” na wszystkich kartach V2. Usunięta stara lista krajów (`app/countries/CountriesSearchTable.tsx`);
   liczby różnią się od starej listy, bo karta liczy mecze COMPLETE i VERIFIED (jak pozostałe karty), a stara tylko VERIFIED.
+
+## [2026-11-29] Flagi: lżejsze pliki i długi cache
+
+- 34 flagi z herbami (SVG > 10 KB, razem 1,2 MB) zamienione na WebP 128×96 (razem 56 KB); np. Serbia 53 KB → 1,6 KB,
+  Meksyk 31 KB → 0,8 KB (po kompresji). Wygląd bez zmian przy 24 i 45 px. 186 prostych flag zostaje jako SVG (267 KB).
+- `/flags/*` z `Cache-Control: public, max-age=31536000, immutable` zamiast domyślnego `max-age=0, must-revalidate`
+  (wcześniej przeglądarka sprawdzała każdą flagę przy każdym wejściu — ok. 80 zapytań na karcie Kraje).

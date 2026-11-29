@@ -28,10 +28,9 @@ export default function SortableStatHeader({
     })
   }
 
+  // Pozycję przy pokazaniu ustawiają obsługi najechania / fokusu; efekt tylko śledzi przewijanie i zmianę rozmiaru.
   useEffect(() => {
     if (!isVisible) return
-
-    updateTooltipPosition()
 
     const handleWindowChange = () => updateTooltipPosition()
 

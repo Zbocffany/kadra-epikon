@@ -319,7 +319,6 @@ type MatchesListViewProps = {
 
 export default function MatchesListView({
   title = 'Mecze',
-  totalMatches,
   matches,
   fetchError,
   detailBasePath,
