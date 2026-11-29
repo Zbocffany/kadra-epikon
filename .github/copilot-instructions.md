@@ -64,6 +64,8 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 
 ## Roadmapa optymalizacji (orientacyjnie, zaktualizować po każdym etapie)
 
+Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czynności): [TODO.md](../TODO.md).
+
 - Etap 0 + 1: cache invalidation pełny + bazowe indeksy — DONE w migracji 034 i 035.
 - Etap 2: pomocnicze kolumny w `tbl_Matches` aktualizowane triggerem.
 - Etap 3: RPC w bazie zamiast klejenia zapytań w TS, filtry w URL.
@@ -317,7 +319,9 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   Ramka statystyk i flaga w głowie karty są mniejsze poniżej `sm`.
 - Tabele na telefonie (poniżej `md` = 768 px; wzorzec: Piłkarze) — bez przewijania w bok, kolumny priorytetowe:
   pozycja, nazwa, 2–3 najważniejsze liczby; kolumna sortowania zawsze widoczna (zastępuje ostatnią priorytetową);
-  nad tabelą `KvMobileSort` („Sortuj” — wszystkie kolumny z wersji na komputer + kierunek); schowane liczby w pierwszej
+  nad tabelą `KvMobileSort` („Pokaż: X” — wybór statystyki spośród wszystkich kolumn z wersji na komputer: pojawia się
+  w ostatniej kolumnie i według niej ułożona jest lista; przycisk kolejności słowami pasującymi do statystyki —
+  `KV_ORDER_COUNT` najwięcej / najmniej, `KV_ORDER_DATE` najnowsze / najstarsze, `KV_ORDER_AGE` najstarsi / najmłodsi); schowane liczby w pierwszej
   linijce rozwinięcia wiersza; wiersz meczu w jednej linijce: data · skróty FIFA („POL – SWE”) · wynik z mniejszymi
   flagami. Technika: siatka `KV_RESPONSIVE_GRID` + `kvGridStyle(komputer, telefon)`, komórki `max-md:hidden` / `md:hidden`,
   pojemnik `kv-table-scroll kv-table-compact` + `md:min-w-[…]` (na telefonie nagłówek kolumn też się przykleja).

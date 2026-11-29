@@ -260,6 +260,8 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 
 ## Otwarte zadania (do zrobienia niezależnie od przebudowy kart)
 
+> Od 2026-11-29 bieżąca lista zadań jest w [TODO.md](TODO.md); ta sekcja zostaje jako historia.
+
 - DONE (2026-11-26): ukryte mecze (DRAFT / PARTIAL) usunięte z zestawień starych stron — strona osoby (nagłówek,
   statystyki roczne, gole wg lat), mini-statystyki na karcie meczu, Kluby (lista, statystyki, zawodnicy, rywale),
   Miasta (lista, profil) — zasady w `.github/copilot-instructions.md`, sekcja 11.

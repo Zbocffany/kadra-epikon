@@ -179,8 +179,18 @@ export function kvGridStyle(desktop: string, mobile: string): CSSProperties {
   return { '--kv-grid': desktop, '--kv-grid-m': mobile } as CSSProperties
 }
 
-// Telefon: wybór sortowania z listy — wszystkie kolumny z wersji na komputer (część z nich jest na telefonie
-// schowana; kolumna, według której sortujemy, zawsze jest widoczna). Na komputerze ukryte.
+// Opis kolejności na przycisku kierunku — słowami pasującymi do statystyki (▼ = malejąco, ▲ = rosnąco).
+export type KvOrderLabels = { desc: string; asc: string }
+export const KV_ORDER_COUNT: KvOrderLabels = { desc: 'najwięcej', asc: 'najmniej' }
+export const KV_ORDER_DATE: KvOrderLabels = { desc: 'najnowsze', asc: 'najstarsze' }
+export const KV_ORDER_AGE: KvOrderLabels = { desc: 'najstarsi', asc: 'najmłodsi' }
+
+// order: opis kolejności tej statystyki (domyślnie KV_ORDER_COUNT — liczby).
+export type KvMobileSortOption<K extends string> = { key: K; label: string; order?: KvOrderLabels }
+
+// Telefon: „Pokaż” — wybór statystyki z listy (wszystkie kolumny z wersji na komputer). Wybrana statystyka
+// pojawia się w ostatniej kolumnie (jeśli była schowana) i według niej ułożona jest lista; przycisk obok
+// pokazuje i zmienia kolejność. Na komputerze ukryte (tam to samo robią nagłówki kolumn).
 export function KvMobileSort<K extends string>({
   options,
   active,
@@ -188,16 +198,19 @@ export function KvMobileSort<K extends string>({
   onSelect,
   onToggleDir,
 }: {
-  options: Array<{ key: K; label: string }>
+  options: KvMobileSortOption<K>[]
   active: K
   dir: KvSortDir
   onSelect: (key: K) => void
   onToggleDir: () => void
 }) {
+  const order = options.find((option) => option.key === active)?.order ?? KV_ORDER_COUNT
+  const current = dir === 'asc' ? `▲ ${order.asc}` : `▼ ${order.desc}`
+  const other = dir === 'asc' ? order.desc : order.asc
   return (
     <div className="mb-2 flex items-center gap-2 md:hidden">
       <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-semibold text-[var(--kv-text-muted)]">
-        <span className="shrink-0">Sortuj</span>
+        <span className="shrink-0">Pokaż</span>
         <select value={active} onChange={(event) => onSelect(event.target.value as K)} className={`${FILTER_SELECT_CLASS} min-w-0 py-1.5`}>
           {options.map((option) => (
             <option key={option.key} value={option.key}>{option.label}</option>
@@ -207,10 +220,10 @@ export function KvMobileSort<K extends string>({
       <button
         type="button"
         onClick={onToggleDir}
-        aria-label={dir === 'asc' ? 'Kolejność rosnąca — zmień na malejącą' : 'Kolejność malejąca — zmień na rosnącą'}
-        className="kv-chip shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold"
+        aria-label={`Kolejność: ${current.slice(2)} — zmień na: ${other}`}
+        className="kv-chip shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-semibold"
       >
-        {dir === 'asc' ? '▲ rosnąco' : '▼ malejąco'}
+        {current}
       </button>
     </div>
   )

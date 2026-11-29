@@ -12,7 +12,7 @@ import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/Ka
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { FILTER_SELECT_CLASS, FilterChip, FilterGroup, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
-import { KV_RESPONSIVE_GRID, kvGridStyle, KvMobileSort } from '@/components/kadra-v2/KadraV2Table'
+import { KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, kvGridStyle, KvMobileSort, type KvMobileSortOption } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -664,11 +664,11 @@ export default function PublicPlayersV2({
     else update({ dsort: key, ddir: nextDir })
   }
 
-  // Telefon: lista „Sortuj” — te same klucze co nagłówki w danym widoku.
-  const debutSortOptions: Array<{ key: DebutSortKey; label: string }> = ui.dgroup === 'none'
+  // Telefon: lista „Pokaż” — te same klucze co nagłówki w danym widoku (z opisem kolejności).
+  const debutSortOptions: KvMobileSortOption<DebutSortKey>[] = ui.dgroup === 'none'
     ? [
-        { key: 'number', label: 'Data debiutu' },
-        { key: 'age', label: 'Wiek w dniu debiutu' },
+        { key: 'number', label: 'Data debiutu', order: KV_ORDER_DATE },
+        { key: 'age', label: 'Wiek w dniu debiutu', order: KV_ORDER_AGE },
         { key: 'goals', label: 'Gole w debiucie' },
         { key: 'cards', label: 'Kartki w debiucie' },
       ]
@@ -678,9 +678,9 @@ export default function PublicPlayersV2({
           { key: 'goals', label: 'Gole debiutantów' },
         ]
       : [
-          { key: 'year', label: ui.dgroup === 'decade' ? 'Dekada debiutu' : 'Rok debiutu' },
+          { key: 'year', label: ui.dgroup === 'decade' ? 'Dekada debiutu' : 'Rok debiutu', order: KV_ORDER_DATE },
           { key: 'count', label: 'Liczba debiutantów' },
-          { key: 'age', label: 'Średni wiek debiutanta' },
+          { key: 'age', label: 'Średni wiek debiutanta', order: KV_ORDER_AGE },
           { key: 'goals', label: 'Gole w debiucie' },
           { key: 'cards', label: 'Kartki w debiucie' },
         ]
