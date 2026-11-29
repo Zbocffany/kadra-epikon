@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 
-type ThemeMode = 'dark' | 'light'
+export type ThemeMode = 'dark' | 'light'
 
 const STORAGE_KEY = 'kadra-theme'
 
@@ -22,14 +22,23 @@ function readServerTheme(): ThemeMode {
   return 'dark'
 }
 
-function applyTheme(nextTheme: ThemeMode) {
+export function applyTheme(nextTheme: ThemeMode) {
   const root = document.documentElement
   root.classList.remove('theme-light', 'theme-dark')
   root.classList.add(nextTheme === 'light' ? 'theme-light' : 'theme-dark')
   localStorage.setItem(STORAGE_KEY, nextTheme)
 }
 
-export default function ThemeToggle() {
+// Bieżący motyw + zmiana (np. menu ustawień w publicznej belce).
+export function useThemeMode(): { theme: ThemeMode; setTheme: (theme: ThemeMode) => void } {
+  const theme = useSyncExternalStore(subscribeToTheme, readTheme, readServerTheme)
+  return { theme, setTheme: applyTheme }
+}
+
+// className: wygląd przycisku (domyślnie jak w adminie; publiczna belka podaje własny).
+const DEFAULT_CLASS = 'inline-flex h-8 w-8 items-center justify-center rounded-md border border-neutral-700 bg-neutral-900 text-sm text-neutral-200 hover:bg-neutral-800'
+
+export default function ThemeToggle({ className = DEFAULT_CLASS }: { className?: string }) {
   const theme = useSyncExternalStore(subscribeToTheme, readTheme, readServerTheme)
 
   const isDark = theme === 'dark'
@@ -40,7 +49,7 @@ export default function ThemeToggle() {
       onClick={() => applyTheme(isDark ? 'light' : 'dark')}
       aria-label={isDark ? 'Przelacz na tryb jasny' : 'Przelacz na tryb ciemny'}
       title={isDark ? 'Tryb jasny' : 'Tryb ciemny'}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-neutral-700 bg-neutral-900 text-sm text-neutral-200 hover:bg-neutral-800"
+      className={className}
     >
       <span aria-hidden="true">{isDark ? '☀' : '☾'}</span>
     </button>

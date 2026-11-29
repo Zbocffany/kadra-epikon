@@ -135,7 +135,8 @@ export function KvCardLayout<T extends string>({
         </KvPageHeader>
 
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-          <aside className="kv-panel shrink-0 space-y-3 rounded-2xl p-3 lg:sticky lg:top-4 lg:w-[15rem]">{sidebar}</aside>
+          {/* Panel przyklejony pod górną belką: przesuwa się o jej wysokość (--kv-nav-offset ustawia PublicTopMenu). */}
+          <aside className="kv-panel shrink-0 space-y-3 rounded-2xl p-3 transition-[top] duration-200 lg:sticky lg:top-[calc(var(--kv-nav-offset,0px)+1rem)] lg:w-[15rem]">{sidebar}</aside>
 
           <div className="min-w-0 flex-1">
             <KvTabs tabs={tabs} active={activeTab} onChange={onTabChange} ariaLabel={tabsAriaLabel} />

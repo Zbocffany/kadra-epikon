@@ -277,3 +277,18 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Dawne nazwy: wiersz klubu pokazuje „w tym …” dla nazw z meczów na liście; wyszukiwanie po obecnej i dawnych nazwach.
 - „Konfederacja rywala” działa jak wszędzie (rywal Polski w meczu): w trybie Rywale wybiera zawodników reprezentacji
   z tej konfederacji, niezależnie od ligi ich klubu. Filtr po kraju klubu („Kraj klubu”) — osobna sekcja, na razie brak.
+
+## 17) Górna belka i wyszukiwarka (migracja 073)
+
+- `components/navigation/PublicTopMenu.tsx`: własne tokeny kolorów `.kv-nav` (globals.css) w palecie kart V2.
+  Komputer (od `lg`): wszystkie karty jako przyciski w grupach (Mecze i ludzie | Miejsca | Polska), ikony od `xl`.
+  Telefon: zwarty pasek (domek, nazwa karty, lupa, ustawienia, „Menu”) + lista kart w grupach. Nowa karta = wpis w `GROUPS`.
+- Ustawienia (`SettingsMenu.tsx`): jeden przycisk z zębatką (dymek „Ustawienia”) — motyw Ciemny / Jasny oraz dla
+  zalogowanego admina / edytora przełącznik Publiczny / Admin. Kliknięcie chowa dymki (FloatingTooltipLayer).
+- Belka przykleja się do góry, chowa przy przewijaniu w dół i wraca przy ruchu w górę; jej widoczną wysokość podaje
+  `--kv-nav-offset` na `<html>` — przyklejone elementy kart (lewy panel filtrów) przesuwają się o tę wartość.
+- Wyszukiwarka (`SiteSearch.tsx`, `lib/public/search/`): zbiór `search-index` (`get_public_search_index`) wczytywany
+  przy pierwszym otwarciu (`loadCurrentPublicDatasets` — belka nie zna wersji strony), szukanie w przeglądarce
+  po początkach słów, bez polskich znaków, w dowolnej kolejności; kluby także po dawnych nazwach, stadiony po mieście.
+  Podpowiedzi: osoba = nazwisko (rok urodzenia) + flagi reprezentowanych krajów + funkcje mniejszym drukiem.
+  Skrót klawiszowy „/”; Esc zamyka; strzałki + Enter.

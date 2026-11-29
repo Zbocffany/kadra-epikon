@@ -344,3 +344,9 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   Tryb Polska nie pobiera części rywali. Występy i gole z istniejących zbiorów piłkarzy (bez drugiej definicji).
 - Usunięta stara lista klubów (`app/clubs/PublicClubsSearchTable.tsx`, `getPublicClubs`); strony pojedynczych klubów
   (`/clubs/[id]`) zostają do przebudowy.
+
+## [2026-11-29] Nowa górna belka i wyszukiwarka (migracja 073)
+
+- Indeks nazw `search-index`: 5,6 tys. osób, 1,2 tys. klubów, 2,9 tys. miast, 178 stadionów, 226 krajów; ok. 300 KB br
+  (głównie identyfikatory, których nie da się skompresować). Pobierany tylko po otwarciu wyszukiwarki (i „na zamiar”
+  przy najechaniu na przycisk), raz na wersję danych. Zapytanie: 0,16 s (plan i czas sprawdzone przed migracją).

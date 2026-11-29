@@ -70,12 +70,15 @@ export default function FloatingTooltipLayer() {
     window.addEventListener('scroll', hide, true)
     window.addEventListener('resize', hide)
     window.addEventListener('blur', hide)
+    // Kliknięcie chowa dymek (np. przycisk otwierający menu — dymek nie zasłania tego, co się otworzyło).
+    document.addEventListener('pointerdown', hide)
     return () => {
       document.removeEventListener('pointerover', onPointerOver)
       document.removeEventListener('pointerout', onPointerOut)
       window.removeEventListener('scroll', hide, true)
       window.removeEventListener('resize', hide)
       window.removeEventListener('blur', hide)
+      document.removeEventListener('pointerdown', hide)
     }
   }, [])
 

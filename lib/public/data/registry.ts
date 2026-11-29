@@ -21,6 +21,9 @@ export const PUBLIC_DATASETS = {
   // Dwie części jak piłkarze: Polska (od razu) i rywale (po przełączeniu).
   'player-clubs-poland': { format: 1 },
   'player-clubs-rivals': { format: 1 },
+  // Indeks nazw dla wyszukiwarki w górnej belce (migracja 073): osoby, kluby, kraje, miasta, stadiony.
+  // Pobierany dopiero po otwarciu wyszukiwarki (nie ma go w PAGE_DATASETS).
+  'search-index': { format: 1 },
 } as const satisfies Record<string, { format: number }>
 
 export type PublicDatasetName = keyof typeof PUBLIC_DATASETS

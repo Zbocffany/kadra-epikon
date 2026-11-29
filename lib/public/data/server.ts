@@ -18,6 +18,7 @@ import type { PlayersDataset } from '@/lib/public/players/players'
 import type { RefereesDataset } from '@/lib/public/referees/referees'
 import type { BirthplacesDataset } from '@/lib/public/venues/birthplaces'
 import type { PlayerClubsDataset } from '@/lib/public/clubs/clubs'
+import type { SearchIndexDataset } from '@/lib/public/search/search'
 
 // ---------------------------------------------------------------------------
 // Źródła: jedna funkcja SQL może zasilać kilka zbiorów (piłkarze Polski i rywali).
@@ -71,6 +72,10 @@ const SOURCES = {
     rpc: 'get_public_player_birthplaces',
     split: (raw) => ({ 'player-birthplaces': raw as BirthplacesDataset }),
   },
+  searchIndex: {
+    rpc: 'get_public_search_index',
+    split: (raw) => ({ 'search-index': raw as SearchIndexDataset }),
+  },
   playerClubs: {
     rpc: 'get_public_player_clubs',
     split: (raw) => {
@@ -95,6 +100,7 @@ const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: str
   'player-birthplaces': { source: 'birthplaces', tags: ['public-matches', 'public-people', 'public-cities'] },
   'player-clubs-poland': { source: 'playerClubs', tags: ['public-matches', 'public-people', 'public-clubs', 'public-cities', 'public-countries'] },
   'player-clubs-rivals': { source: 'playerClubs', tags: ['public-matches', 'public-people', 'public-clubs', 'public-cities', 'public-countries'] },
+  'search-index': { source: 'searchIndex', tags: ['public-matches', 'public-people', 'public-clubs', 'public-countries', 'public-cities', 'public-stadiums'] },
 }
 
 type BuiltDataset = { json: string; version: number; hash: string }
