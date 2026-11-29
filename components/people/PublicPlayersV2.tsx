@@ -12,6 +12,7 @@ import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/Ka
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { FILTER_SELECT_CLASS, FilterChip, FilterGroup, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
+import { KV_RESPONSIVE_GRID, kvGridStyle, KvMobileSort } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -125,9 +126,16 @@ function playerTeamName(row: PlayerRow): string | null {
 }
 
 // Rywal z perspektywy drużyny zawodnika (dla debiutów: rywal Polski).
+function isPlayerHome(row: PlayerRow): boolean {
+  return row.side === 1 ? true : row.side === 2 ? false : row.match.polandSide !== 2
+}
+
 function opponentName(row: PlayerRow): string {
-  const playerHome = row.side === 1 ? true : row.side === 2 ? false : row.match.polandSide !== 2
-  return playerHome ? row.match.awayTeamName : row.match.homeTeamName
+  return isPlayerHome(row) ? row.match.awayTeamName : row.match.homeTeamName
+}
+
+function opponentFifa(row: PlayerRow): string | null {
+  return isPlayerHome(row) ? row.match.awayFifa : row.match.homeFifa
 }
 
 function emptyStats(): PlayerStats {
@@ -243,6 +251,16 @@ const CARD_GROUPS: StatGroup[] = [
 
 const COL_WIDTH_REM = 4.75
 
+// Telefon (poniżej md): dwie kolumny priorytetowe; kolumna sortowania spoza nich zastępuje drugą,
+// pozostałe liczby — w pierwszej linijce rozwinięcia wiersza.
+const MOBILE_COLUMNS: Record<'general' | 'cards', [StatKey, StatKey]> = { general: ['appearances', 'goals'], cards: ['yellow', 'red'] }
+const MOBILE_COL_REM = 3.75
+
+function mobileColumnKeys(tab: 'general' | 'cards', sortKey: StatKey): StatKey[] {
+  const base = MOBILE_COLUMNS[tab]
+  return base.includes(sortKey) ? [...base] : [base[0], sortKey]
+}
+
 // ---------------------------------------------------------------------------
 // Drobne komponenty
 // ---------------------------------------------------------------------------
@@ -251,12 +269,12 @@ function ScoreWithFlags({ row }: { row: PlayerRow }) {
   const { match } = row
   const label = match.finalScore ?? '–'
   const borderColor = row.outcome === 'W' ? 'var(--kv-win)' : row.outcome === 'L' ? 'var(--kv-loss)' : 'var(--kv-chip-border)'
-  const flagClass = 'h-[18px] w-[27px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)]'
+  const flagClass = 'h-[12px] w-[18px] md:h-[18px] md:w-[27px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)]'
   return (
-    <span className="inline-flex items-center gap-3">
+    <span className="inline-flex items-center gap-1.5 md:gap-3">
       <CountryFlag fifaCode={match.homeFifa} countryName={match.homeTeamName} glossy className={flagClass} />
       <span
-        className="inline-flex min-w-[3rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-2 py-0.5 text-[14px] font-bold tabular-nums"
+        className="inline-flex min-w-[2.75rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-1.5 py-0.5 text-[14px] font-bold tabular-nums md:min-w-[3rem] md:px-2"
         style={{ borderColor }}
         data-tooltip={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
       >
@@ -299,10 +317,14 @@ function PlayerMatchesList({ rows }: { rows: PlayerRow[] }) {
           <SmartPrefetchLink
             key={match.id}
             href={`/matches/${match.id}`}
-            className="kv-row grid grid-cols-[6.5rem_minmax(0,1fr)_10rem_minmax(0,9rem)_minmax(0,11rem)] items-center gap-3 py-2 pl-6 pr-4 text-[14px] max-lg:grid-cols-[6rem_minmax(0,1fr)_10rem]"
+            className="kv-row grid grid-cols-[6.5rem_minmax(0,1fr)_10rem_minmax(0,9rem)_minmax(0,11rem)] items-center gap-3 py-2 pl-6 pr-4 text-[14px] max-lg:grid-cols-[6rem_minmax(0,1fr)_10rem] max-md:grid-cols-[5.25rem_minmax(0,1fr)_auto] max-md:gap-2 max-md:px-2"
           >
             <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.date)}</span>
-            <span className="truncate font-semibold">{match.homeTeamName} – {match.awayTeamName}</span>
+            {/* Telefon: skróty FIFA zamiast pełnych nazw (jedna linijka). */}
+            <span className="truncate font-semibold">
+              <span className="max-md:hidden">{match.homeTeamName} – {match.awayTeamName}</span>
+              <span className="md:hidden">{match.homeFifa ?? match.homeTeamName} – {match.awayFifa ?? match.awayTeamName}</span>
+            </span>
             <span className="flex justify-center"><ScoreWithFlags row={row} /></span>
             <span
               className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden"
@@ -545,6 +567,10 @@ export default function PublicPlayersV2({
       : (ui.dsort === 'number' ? null : ui.dsort)
   const debutSortKey: DebutSortKey = requestedDebutSort ?? defaultDebutSortKey
   const debutSortDir: SortDir = requestedDebutSort ? ui.ddir : 'desc'
+  // Telefon: trzecia kolumna wiersza debiutu — wynik meczu albo wartość, według której sortujemy.
+  const debutMobileExtra: 'age' | 'goals' | 'cards' | null =
+    debutSortKey === 'age' || debutSortKey === 'goals' || debutSortKey === 'cards' ? debutSortKey : null
+  const mobileOnlyIfSorted = (key: 'age' | 'goals' | 'cards') => (debutMobileExtra === key ? '' : 'max-md:hidden')
 
   const sortedDebuts = useMemo(() => {
     // Wewnątrz grup: Rok = chronologicznie, Liczba debiutantów = kolejność domyślna.
@@ -638,6 +664,27 @@ export default function PublicPlayersV2({
     else update({ dsort: key, ddir: nextDir })
   }
 
+  // Telefon: lista „Sortuj” — te same klucze co nagłówki w danym widoku.
+  const debutSortOptions: Array<{ key: DebutSortKey; label: string }> = ui.dgroup === 'none'
+    ? [
+        { key: 'number', label: 'Data debiutu' },
+        { key: 'age', label: 'Wiek w dniu debiutu' },
+        { key: 'goals', label: 'Gole w debiucie' },
+        { key: 'cards', label: 'Kartki w debiucie' },
+      ]
+    : ui.dgroup === 'match'
+      ? [
+          { key: 'count', label: 'Liczba debiutantów' },
+          { key: 'goals', label: 'Gole debiutantów' },
+        ]
+      : [
+          { key: 'year', label: ui.dgroup === 'decade' ? 'Dekada debiutu' : 'Rok debiutu' },
+          { key: 'count', label: 'Liczba debiutantów' },
+          { key: 'age', label: 'Średni wiek debiutanta' },
+          { key: 'goals', label: 'Gole w debiucie' },
+          { key: 'cards', label: 'Kartki w debiucie' },
+        ]
+
   const activeTab: Tab = ui.mode === 'rivals' ? 'general' : ui.tab
   const groups = activeTab === 'cards' ? CARD_GROUPS : GENERAL_GROUPS
   const sortKey: StatKey = ui.sort && groups.some((g) => g.columns.some((c) => c.key === ui.sort))
@@ -698,17 +745,19 @@ export default function PublicPlayersV2({
       <SmartPrefetchLink
         key={entry.player.id}
         href={`${basePath}/${entry.player.id}`}
-        className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px] ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
+        className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px] max-md:grid-cols-[5.25rem_minmax(0,1fr)_auto] max-md:pr-2 ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
       >
-        <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)]" data-tooltip-info="Numer debiutanta w historii reprezentacji">{entry.number}.</span>
+        {/* Telefon: data | nazwisko | wynik (albo wartość, według której sortujemy). */}
+        <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Numer debiutanta w historii reprezentacji">{entry.number}.</span>
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match.date)}</span>
-        <span className="min-w-0 leading-tight">
+        <span className="min-w-0 leading-tight max-md:truncate">
           <span className="font-bold">{getPersonDisplayName(entry.player)}</span>
           {entry.player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
-          {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" data-tooltip-info="Trener przy debiucie"> ({coach})</span> : null}
+          {coach ? <span className="text-[13px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Trener przy debiucie"> ({coach})</span> : null}
         </span>
-        <span className="whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]">{entry.age !== null ? formatAge(entry.age) : '–'}</span>
-        <span className="flex items-center justify-center gap-0.5" data-tooltip={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
+        <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)] ${mobileOnlyIfSorted('age')}`}>{entry.age !== null ? formatAge(entry.age) : '–'}</span>
+        <span className={`flex items-center justify-center gap-0.5 ${mobileOnlyIfSorted('goals')}`} data-tooltip={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
+          {entry.debutGoals === 0 ? <span className="text-[var(--kv-text-subtle)] md:hidden">–</span> : null}
           {entry.debutGoals > 2 ? (
             <>
               <GoalIcon className="h-4 w-4" />
@@ -716,16 +765,17 @@ export default function PublicPlayersV2({
             </>
           ) : Array.from({ length: entry.debutGoals }, (_, i) => <GoalIcon key={i} className="h-4 w-4" />)}
         </span>
-        <span className="flex items-center justify-center gap-0.5">
+        <span className={`flex items-center justify-center gap-0.5 ${mobileOnlyIfSorted('cards')}`}>
+          {entry.debutYellow + entry.debutRed === 0 ? <span className="text-[var(--kv-text-subtle)] md:hidden">–</span> : null}
           {Array.from({ length: entry.debutYellow }, (_, i) => <YellowCardIcon key={`y${i}`} className="h-4 w-4" />)}
           {Array.from({ length: entry.debutRed }, (_, i) => <RedCardIcon key={`r${i}`} className="h-4 w-4" />)}
         </span>
-        <span className="flex justify-center"><ScoreWithFlags row={entry.debut} /></span>
-        <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums" data-tooltip-info="Dorobek w reprezentacji: mecze / gole">
+        <span className={`flex justify-center ${debutMobileExtra ? 'max-md:hidden' : ''}`}><ScoreWithFlags row={entry.debut} /></span>
+        <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums max-md:hidden" data-tooltip-info="Dorobek w reprezentacji: mecze / gole">
           <span className="inline-flex items-center gap-1"><PitchIcon className="h-4 w-4 text-[var(--kv-icon)]" />{entry.career.appearances}</span>
           <span className="inline-flex items-center gap-1"><GoalIcon className="h-4 w-4" />{entry.career.goals}</span>
         </span>
-        <span aria-hidden />
+        <span aria-hidden className="max-md:hidden" />
       </SmartPrefetchLink>
     )
   }
@@ -761,7 +811,7 @@ export default function PublicPlayersV2({
             event.stopPropagation()
             changeDebutSort(key)
           }}
-          className={`rounded-md py-0.5 pl-1 pr-3.5 text-center font-bold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${className.includes('justify-self-') ? '' : 'justify-self-center'} ${className}`}
+          className={`rounded-md py-0.5 pl-1 pr-3.5 text-center font-bold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'} ${/(^|\s)justify-self-/.test(className) ? '' : 'justify-self-center'} ${className}`}
         >
           {/* Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>.
               Przycisk ma szerokość napisu, a strzałka stoi tuż za ostatnim słowem (bez zmiany wysokości belki). */}
@@ -779,37 +829,38 @@ export default function PublicPlayersV2({
 
     if (ui.dgroup === 'match') {
       return (
-        <div className={`${MATCH_GRID} w-full`}>
+        <div className={`${MATCH_GRID} w-full max-md:grid-cols-[5.25rem_minmax(0,1fr)_auto_1.75rem]`}>
           <span />
           <span />
-          {header('count', 'Liczba debiutantów', `Liczba debiutantów w meczu — razem ${formatNumber(list.length)} ${debutantsWord(list.length)}`)}
-          <span />
-          <span />
-          {header('goals', 'Gole debiutantów', `Gole debiutantów w meczu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
+          {header('count', 'Liczba debiutantów', `Liczba debiutantów w meczu — razem ${formatNumber(list.length)} ${debutantsWord(list.length)}`, debutSortKey === 'goals' ? 'max-md:hidden' : '')}
+          <span className="max-md:hidden" />
+          <span className="max-md:hidden" />
+          {header('goals', 'Gole debiutantów', `Gole debiutantów w meczu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`, debutSortKey === 'goals' ? '' : 'max-md:hidden')}
           <span />
         </div>
       )
     }
 
     return (
-      <div className={`${DEBUT_GRID} w-full`}>
+      <div className={`${DEBUT_GRID} w-full ${ui.dgroup === 'none' ? 'max-md:grid-cols-[5.25rem_minmax(0,1fr)_auto]' : debutMobileExtra ? 'max-md:grid-cols-[minmax(0,1fr)_auto_auto_1.75rem]' : 'max-md:grid-cols-[minmax(0,1fr)_auto_1.75rem]'}`}>
         {ui.dgroup === 'none' ? (
           <>
-            {header('number', 'Data debiutu', `Data debiutu (kolejność debiutantów) — ${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'col-span-2')}
+            {header('number', 'Data debiutu', `Data debiutu (kolejność debiutantów) — ${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'col-span-2 max-md:col-span-1 max-md:justify-self-start')}
             <span />
           </>
         ) : (
           <>
-            {header('year', ui.dgroup === 'decade' ? 'Dekada' : 'Rok', ui.dgroup === 'decade' ? 'Dekada debiutu' : 'Rok debiutu', 'col-span-2')}
+            {header('year', ui.dgroup === 'decade' ? 'Dekada' : 'Rok', ui.dgroup === 'decade' ? 'Dekada debiutu' : 'Rok debiutu', 'col-span-2 max-md:col-span-1 max-md:justify-self-start')}
             {header('count', 'Liczba debiutantów', `Liczba debiutantów — razem ${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-start')}
           </>
         )}
-        {header('age', 'Wiek', `Wiek w dniu debiutu — średnio ${avgLabel}`)}
-        {header('goals', 'Gole w debiucie', `Gole w meczu debiutu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`)}
-        {header('cards', 'Kartki w debiucie', `Kartki w meczu debiutu — razem ${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`)}
-        <span />
-        <span />
-        <span />
+        {header('age', 'Wiek', `Wiek w dniu debiutu — średnio ${avgLabel}`, mobileOnlyIfSorted('age'))}
+        {header('goals', 'Gole w debiucie', `Gole w meczu debiutu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`, mobileOnlyIfSorted('goals'))}
+        {header('cards', 'Kartki w debiucie', `Kartki w meczu debiutu — razem ${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`, mobileOnlyIfSorted('cards'))}
+        {/* Telefon: miejsca na wynik (lista) i strzałkę belki (grupy). */}
+        <span className={ui.dgroup === 'none' && !debutMobileExtra ? '' : 'max-md:hidden'} />
+        <span className="max-md:hidden" />
+        <span className={ui.dgroup === 'none' ? 'max-md:hidden' : ''} />
       </div>
     )
   }
@@ -830,21 +881,22 @@ export default function PublicPlayersV2({
             event.preventDefault()
             toggleBar(group.key)
           }}
-          className={`kv-bar ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none`}
+          className={`kv-bar ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none max-md:pr-2 ${debutMobileExtra ? 'max-md:grid-cols-[minmax(0,1fr)_auto_auto_1.75rem]' : 'max-md:grid-cols-[minmax(0,1fr)_auto_1.75rem]'}`}
         >
-          <span className="col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums">{group.label}</span>
+          {/* Telefon: rok | liczba debiutantów | (wartość sortowania) | strzałka. */}
+          <span className="col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums max-md:col-span-1">{group.label}</span>
           <span className={`text-[14px] text-[var(--kv-text-muted)]`}>
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
           </span>
-          <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)]`} data-tooltip-info="Średni wiek debiutanta">
+          <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)] ${mobileOnlyIfSorted('age')}`} data-tooltip-info="Średni wiek debiutanta">
             {formatAgeDays(group.avgAgeDays)}
           </span>
-          <span className={`text-center text-[15px] font-bold tabular-nums`} data-tooltip-info="Gole w debiucie">{group.goals}</span>
-          <span className={`text-center text-[15px] font-bold tabular-nums`} data-tooltip-info="Kartki w debiucie: żółte / czerwone">
+          <span className={`text-center text-[15px] font-bold tabular-nums ${mobileOnlyIfSorted('goals')}`} data-tooltip-info="Gole w debiucie">{group.goals}</span>
+          <span className={`text-center text-[15px] font-bold tabular-nums ${mobileOnlyIfSorted('cards')}`} data-tooltip-info="Kartki w debiucie: żółte / czerwone">
             {group.yellow} / {group.red}
           </span>
-          <span />
-          <span />
+          <span className="max-md:hidden" />
+          <span className="max-md:hidden" />
           <KvChevronCircle />
         </summary>
         {isOpen ? group.entries.map((entry) => renderDebutRow(entry)) : null}
@@ -867,17 +919,23 @@ export default function PublicPlayersV2({
             event.preventDefault()
             toggleBar(group.key)
           }}
-          className={`kv-bar ${MATCH_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none`}
+          className={`kv-bar ${MATCH_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none max-md:grid-cols-[5.25rem_minmax(0,1fr)_auto_1.75rem] max-md:pr-2`}
         >
-          <span className="pl-2">
+          {/* Telefon: data | rywal | liczba debiutantów (albo gole przy sortowaniu po golach) | strzałka. */}
+          <span className="pl-2 max-md:pl-0.5">
             <span className="kv-chip inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.match.date)}</span>
           </span>
-          <span className="min-w-0 leading-tight">
-            <span className="text-[16px] font-bold">{group.label}</span>
-            {coach ? <span className="text-[13px] text-[var(--kv-text-muted)]" data-tooltip-info="Trener Polski"> ({coach})</span> : null}
+          <span className="min-w-0 leading-tight max-md:truncate">
+            <span className="text-[16px] font-bold max-md:hidden">{group.label}</span>
+            {/* Telefon: flaga i skrót FIFA rywala zamiast pełnej nazwy. */}
+            <span className="inline-flex items-center gap-1.5 text-[16px] font-bold md:hidden">
+              <CountryFlag fifaCode={opponentFifa(match)} countryName={group.label} glossy className="h-[12px] w-[18px] shrink-0" />
+              {opponentFifa(match) ?? group.label}
+            </span>
+            {coach ? <span className="text-[13px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Trener Polski"> ({coach})</span> : null}
           </span>
           <span
-            className="text-center text-[14px] text-[var(--kv-text-muted)]"
+            className={`text-center text-[14px] text-[var(--kv-text-muted)] ${debutSortKey === 'goals' ? 'max-md:hidden' : ''}`}
             data-tooltip={(() => {
               const starters = group.entries.filter((entry) => entry.debut.isStarting === true).length
               const subs = group.entries.filter((entry) => entry.debut.isStarting === false).length
@@ -887,11 +945,11 @@ export default function PublicPlayersV2({
           >
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span> {debutantsWord(group.entries.length)}
           </span>
-          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)]" data-tooltip={getCompetitionLevelTooltip(match.match.competitionName, match.match.levelName)}>
+          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={getCompetitionLevelTooltip(match.match.competitionName, match.match.levelName)}>
             {competition.label}{showLevel ? ` / ${match.match.levelName}` : ''}
           </span>
-          <span className="flex justify-center"><ScoreWithFlags row={match} /></span>
-          <span className="flex items-center justify-center gap-0.5" data-tooltip={`Gole debiutantów: ${group.goals}`}>
+          <span className="flex justify-center max-md:hidden"><ScoreWithFlags row={match} /></span>
+          <span className={`flex items-center justify-center gap-0.5 ${debutSortKey === 'goals' ? '' : 'max-md:hidden'}`} data-tooltip={`Gole debiutantów: ${group.goals}`}>
             {group.goals > 3 ? (
               <>
                 <GoalIcon className="h-4 w-4" />
@@ -911,105 +969,170 @@ export default function PublicPlayersV2({
   // -------------------------------------------------------------------------
 
   const gridTemplate = `2.5rem minmax(12rem,1fr) ${groups.map((g) => `${g.columns.length * COL_WIDTH_REM}rem`).join(' ')}`
+  // Telefon: pozycja | nazwisko | kolumny priorytetowe (zawsze z kolumną sortowania).
+  const allColumns = groups.flatMap((group) => group.columns)
+  const mobileKeys = mobileColumnKeys(activeTab === 'cards' ? 'cards' : 'general', sortKey)
+  const mobileColumns = mobileKeys.map((key) => allColumns.find((column) => column.key === key) ?? COL_APPEARANCES)
+  const mobileHidden = allColumns.filter((column) => !mobileKeys.includes(column.key))
+  const gridStyle = kvGridStyle(gridTemplate, `1.75rem minmax(0,1fr) ${mobileColumns.length * MOBILE_COL_REM}rem`)
 
   function renderRanking() {
     const visible = ranking.slice(0, visibleCount)
     const withAppearance = ranking.filter((entry) => entry.stats.appearances > 0).length
     const benchOnly = ranking.length - withAppearance
     return (
-      <div className="kv-table-scroll">
-        <div className="min-w-[44rem]">
-          <div className="kv-table-clip rounded-xl">
-            {/* Górna belka bloku z nagłówkami kolumn — jak rozwinięta belka „Wszyscy” w Debiutach. */}
-            <div className="kv-bar kv-sticky-head grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: gridTemplate }}>
-              <span />
-              <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]">
-                {`${formatNumber(withAppearance)} zawodników${benchOnly > 0 ? ` + ${formatNumber(benchOnly)} bez występu` : ''}`}
-              </span>
-              {groups.map((group) => (
-                <div key={group.label} className="flex flex-col items-stretch">
-                  <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{group.label}</span>
-                  <div className="kv-chip flex rounded-lg">
-                    {group.columns.map((column, index) => {
-                      const isActive = column.key === sortKey
-                      return (
-                        <Fragment key={column.key}>
-                          {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
-                          <button
-                            type="button"
-                            onClick={() => changeSort(column.key)}
-                            {...infoTooltip(column.title, 'applied', activeFilterCount)}
-                            aria-label={`${column.label}: ${column.title}`}
-                            aria-pressed={isActive}
-                            className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 font-semibold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
-                          >
-                            {column.icon}
-                            <span className="whitespace-nowrap text-[12px]">
-                              {column.label}
-                              {isActive ? (ui.dir === 'asc' ? ' ▲' : ' ▼') : ''}
-                            </span>
-                          </button>
-                        </Fragment>
-                      )
-                    })}
+      <>
+        <KvMobileSort
+          options={allColumns.map((column) => ({ key: column.key, label: column.title }))}
+          active={sortKey}
+          dir={ui.dir}
+          onSelect={(key) => {
+            if (key !== sortKey) update({ sort: key, dir: 'desc' })
+          }}
+          onToggleDir={() => changeSort(sortKey)}
+        />
+        <div className="kv-table-scroll kv-table-compact">
+          <div className="md:min-w-[44rem]">
+            <div className="kv-table-clip rounded-xl">
+              {/* Górna belka bloku z nagłówkami kolumn — jak rozwinięta belka „Wszyscy” w Debiutach. */}
+              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} items-end gap-x-2 rounded-t-xl py-2 pl-3 pr-3 md:gap-x-3 md:pr-4`} style={gridStyle}>
+                <span />
+                <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]">
+                  {`${formatNumber(withAppearance)} zawodników`}
+                  {benchOnly > 0 ? <span className="max-md:hidden">{` + ${formatNumber(benchOnly)} bez występu`}</span> : null}
+                </span>
+                {groups.map((group) => (
+                  <div key={group.label} className="flex flex-col items-stretch max-md:hidden">
+                    <span className="mb-1 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{group.label}</span>
+                    <div className="kv-chip flex rounded-lg">
+                      {group.columns.map((column, index) => {
+                        const isActive = column.key === sortKey
+                        return (
+                          <Fragment key={column.key}>
+                            {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
+                            <button
+                              type="button"
+                              onClick={() => changeSort(column.key)}
+                              {...infoTooltip(column.title, 'applied', activeFilterCount)}
+                              aria-label={`${column.label}: ${column.title}`}
+                              aria-pressed={isActive}
+                              className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 font-semibold transition-colors hover:bg-[var(--kv-row-bg-hover)] ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
+                            >
+                              {column.icon}
+                              <span className="whitespace-nowrap text-[12px]">
+                                {column.label}
+                                {isActive ? (ui.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                              </span>
+                            </button>
+                          </Fragment>
+                        )
+                      })}
+                    </div>
                   </div>
+                ))}
+                {/* Telefon: nagłówki kolumn priorytetowych (bez nazw grup; strzałka przy ikonie). */}
+                <div className="kv-chip flex rounded-lg md:hidden">
+                  {mobileColumns.map((column, index) => {
+                    const isActive = column.key === sortKey
+                    return (
+                      <Fragment key={column.key}>
+                        {index > 0 ? <KvDivider className="h-auto self-stretch" /> : null}
+                        <button
+                          type="button"
+                          onClick={() => changeSort(column.key)}
+                          aria-label={`${column.label}: ${column.title}`}
+                          aria-pressed={isActive}
+                          className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-0.5 py-1 font-semibold ${isActive ? 'text-[var(--kv-green-bright)]' : 'text-[var(--kv-text-muted)]'}`}
+                        >
+                          <span className="flex items-center gap-0.5">
+                            {column.icon}
+                            {isActive ? <span className="text-[9px] leading-none">{ui.dir === 'asc' ? '▲' : '▼'}</span> : null}
+                          </span>
+                          <span className="whitespace-nowrap text-[11px]">{column.label}</span>
+                        </button>
+                      </Fragment>
+                    )
+                  })}
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
-              {visible.map((entry, index) => {
-                const isExpanded = expandedPlayerId === entry.player.id
-                return (
-                  <Fragment key={entry.player.id}>
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded={isExpanded}
-                      onClick={() => setExpandedPlayerId(isExpanded ? null : entry.player.id)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          setExpandedPlayerId(isExpanded ? null : entry.player.id)
-                        }
-                      }}
-                      className={`kv-row grid min-h-[42px] cursor-pointer items-center gap-x-3 px-4 py-1.5 ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
-                      style={{ gridTemplateColumns: gridTemplate }}
-                    >
-                      <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
-                      <PlayerName player={entry.player} basePath={basePath} flags={ui.mode === 'rivals' ? entry.teams : undefined} />
-                      {groups.map((group) => (
-                        <div key={group.label} className="flex">
-                          {group.columns.map((column, colIndex) => (
+              <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
+                {visible.map((entry, index) => {
+                  const isExpanded = expandedPlayerId === entry.player.id
+                  return (
+                    <Fragment key={entry.player.id}>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedPlayerId(isExpanded ? null : entry.player.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            setExpandedPlayerId(isExpanded ? null : entry.player.id)
+                          }
+                        }}
+                        className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-2 px-3 py-1.5 md:gap-x-3 md:px-4 ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
+                        style={gridStyle}
+                      >
+                        <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
+                        <PlayerName player={entry.player} basePath={basePath} flags={ui.mode === 'rivals' ? entry.teams : undefined} />
+                        {groups.map((group) => (
+                          <div key={group.label} className="flex max-md:hidden">
+                            {group.columns.map((column, colIndex) => (
+                              <Fragment key={column.key}>
+                                {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                                <span
+                                  className={`flex-1 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+                                >
+                                  {formatNumber(entry.stats[column.key])}
+                                </span>
+                              </Fragment>
+                            ))}
+                          </div>
+                        ))}
+                        <div className="flex md:hidden">
+                          {mobileColumns.map((column, colIndex) => (
                             <Fragment key={column.key}>
                               {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
                               <span
-                                className={`flex-1 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+                                className={`flex-1 text-center text-[16px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
                               >
                                 {formatNumber(entry.stats[column.key])}
                               </span>
                             </Fragment>
                           ))}
                         </div>
-                      ))}
-                    </div>
-                    {isExpanded ? (
-                      // Mecze zawodnika: wcięte i lekko ciemniejsze niż wiersze zawodników.
-                      <div
-                        className="border-t border-[var(--kv-row-border)] pl-8 [&_.kv-row]:bg-transparent! [&_.kv-row:hover]:bg-[var(--kv-row-bg-hover)]!"
-                        style={{ backgroundColor: 'var(--kv-row-bg)', backgroundImage: 'linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade))' }}
-                      >
-                        <PlayerMatchesList rows={[...entry.filteredRows].sort((a, b) => b.match.date.localeCompare(a.match.date))} />
                       </div>
-                    ) : null}
-                  </Fragment>
-                )
-              })}
+                      {isExpanded ? (
+                        // Mecze zawodnika: wcięte i lekko ciemniejsze niż wiersze zawodników.
+                        <div
+                          className="border-t border-[var(--kv-row-border)] pl-3 md:pl-8 [&_.kv-row]:bg-transparent! [&_.kv-row:hover]:bg-[var(--kv-row-bg-hover)]!"
+                          style={{ backgroundColor: 'var(--kv-row-bg)', backgroundImage: 'linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade))' }}
+                        >
+                          {/* Telefon: liczby z kolumn schowanych na wąskim ekranie. */}
+                          {mobileHidden.length > 0 ? (
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] md:hidden">
+                              {mobileHidden.map((column) => (
+                                <span key={column.key} className="inline-flex items-center gap-1 text-[var(--kv-text-muted)]">
+                                  {column.label}
+                                  <span className="font-bold tabular-nums text-[var(--kv-text)]">{formatNumber(entry.stats[column.key])}</span>
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                          <PlayerMatchesList rows={[...entry.filteredRows].sort((a, b) => b.match.date.localeCompare(a.match.date))} />
+                        </div>
+                      ) : null}
+                    </Fragment>
+                  )
+                })}
+              </div>
             </div>
+            <KvShowMore remaining={ranking.length - visible.length} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
           </div>
-          <KvShowMore remaining={ranking.length - visible.length} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
         </div>
-      </div>
+      </>
     )
   }
   // -------------------------------------------------------------------------
@@ -1119,10 +1242,20 @@ export default function PublicPlayersV2({
         debuts.length === 0 ? (
           <KvPanelMessage>Brak debiutów pasujących do filtrów.</KvPanelMessage>
         ) : (
-          <div className="kv-table-scroll">
-            <div className="min-w-[52rem]">
+          <>
+          <KvMobileSort
+            options={debutSortOptions}
+            active={debutSortKey}
+            dir={debutSortDir}
+            onSelect={(key) => {
+              if (key !== debutSortKey) changeDebutSort(key)
+            }}
+            onToggleDir={() => changeDebutSort(debutSortKey)}
+          />
+          <div className="kv-table-scroll kv-table-compact">
+            <div className="md:min-w-[52rem]">
               <div className="kv-table-clip rounded-xl">
-                <div className="kv-bar kv-sticky-head min-h-[48px] rounded-t-xl py-1.5 pl-1.5 pr-3">{renderDebutHeader(debuts)}</div>
+                <div className="kv-bar kv-sticky-head min-h-[48px] rounded-t-xl py-1.5 pl-1.5 pr-3 max-md:pr-2">{renderDebutHeader(debuts)}</div>
                 <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
                   {ui.dgroup === 'none' ? (
                     <>
@@ -1140,6 +1273,7 @@ export default function PublicPlayersV2({
               </div>
             </div>
           </div>
+          </>
         )
       ) : ranking.length === 0 ? (
         <KvPanelMessage>Brak zawodników pasujących do filtrów.</KvPanelMessage>

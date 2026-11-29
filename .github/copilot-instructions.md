@@ -294,6 +294,12 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
   po początkach słów, bez polskich znaków, w dowolnej kolejności; kluby także po dawnych nazwach, stadiony po mieście.
   Podpowiedzi: osoba = nazwisko (rok urodzenia) + flagi reprezentowanych krajów + funkcje mniejszym drukiem.
   Skrót klawiszowy „/”; Esc zamyka; strzałki + Enter.
+- Liczba podpowiedzi (074): `searchEntries` zwraca wszystkie dopasowania grupy, okienko pokazuje od razu
+  `searchGroupLimit` (1 grupa: 12, 2 grupy: po 7, więcej: po 5) z liczbą wszystkich przy nagłówku grupy i wierszem
+  „Pokaż wszystkie (N)” (rozwija do 100; dalej „wpisz więcej liter”). Kolejność: dopasowanie, potem waga
+  (osoby: udziały w meczach, kluby: występy zawodników, kraje: mecze publiczne, miasta: mecze + urodzeni,
+  stadiony: mecze — zbiór w formacie 2), potem alfabet. Wybór myszą tylko przy ruchu myszy (`onMouseMove`),
+  podświetlony tylko wybrany wiersz, „Pokaż wszystkie” nie zabiera kursora z pola.
 
 ## 18) Przewijanie karty i telefon (`KvCardLayout`)
 
@@ -309,5 +315,11 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Telefon (poniżej `lg`): panel filtrów schowany, przycisk „Filtry (N)” nad zakładkami i w pasku karty wysuwa ten sam
   panel od dołu (Gotowe / Esc / kliknięcie w tło zamyka, strona pod spodem się nie przewija) — bez drugiej kopii filtrów.
   Ramka statystyk i flaga w głowie karty są mniejsze poniżej `sm`.
+- Tabele na telefonie (poniżej `md` = 768 px; wzorzec: Piłkarze) — bez przewijania w bok, kolumny priorytetowe:
+  pozycja, nazwa, 2–3 najważniejsze liczby; kolumna sortowania zawsze widoczna (zastępuje ostatnią priorytetową);
+  nad tabelą `KvMobileSort` („Sortuj” — wszystkie kolumny z wersji na komputer + kierunek); schowane liczby w pierwszej
+  linijce rozwinięcia wiersza; wiersz meczu w jednej linijce: data · skróty FIFA („POL – SWE”) · wynik z mniejszymi
+  flagami. Technika: siatka `KV_RESPONSIVE_GRID` + `kvGridStyle(komputer, telefon)`, komórki `max-md:hidden` / `md:hidden`,
+  pojemnik `kv-table-scroll kv-table-compact` + `md:min-w-[…]` (na telefonie nagłówek kolumn też się przykleja).
 - Test w przeglądarce: prawdziwe zdarzenia (kółko myszy, `Input.dispatchMouseEvent`), nie `.click()` — pasek karty
   schowany leży pod belką z `pointer-events: none`, a przyciski belki muszą dalej działać.

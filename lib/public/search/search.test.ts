@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { decodeSearchIndex, searchEntries, type SearchIndexDataset } from '@/lib/public/search/search'
+import { decodeSearchIndex, searchEntries, searchGroupLimit, type SearchIndexDataset } from '@/lib/public/search/search'
 
 const dataset: SearchIndexDataset = {
   version: 1,
-  countries: [['c-pl', 'Polska', 'POL'], ['c-nl', 'Holandia', 'NED'], ['c-de', 'Niemcy', 'GER']],
+  countries: [['c-pl', 'Polska', 'POL', 430], ['c-nl', 'Holandia', 'NED', 20], ['c-de', 'Niemcy', 'GER', 22], ['c-pf', 'Polinezja Francuska', 'TAH', 0]],
   people: [
     ['p-urban', 'Jan', 'Urban', null, 1962, ['POL'], 3, 21],
     ['p-jan', 'Jan', 'Tomaszewski', null, 1948, ['POL'], 1, 60],
@@ -14,8 +14,13 @@ const dataset: SearchIndexDataset = {
     ['k-legia', 'Legia Warszawa', 'CWKS Warszawa|WKS Warszawa', 'Warszawa', 'POL', 500],
     ['k-legia-w', 'Legia Wrocław', null, 'Wrocław', 'POL', 1],
   ],
-  cities: [['m-waw', 'Warszawa', 'POL']],
-  stadiums: [['s-nar', 'Stadion Narodowy', 'Warszawa', 'POL']],
+  cities: [['m-waw', 'Warszawa', 'POL', 160], ['m-kra', 'Kraków', 'POL', 90], ['m-kru', 'Kragujevac', 'SRB', 1]],
+  stadiums: [
+    ['s-nar', 'Stadion Narodowy', 'Warszawa', 'POL', 60],
+    ['s-ama', 'Stadion Amiki', 'Wronki', 'POL', 1],
+    ['s-sla', 'Stadion Śląski', 'Chorzów', 'POL', 50],
+    ['s-sp', 'Stadio San Paolo', 'Neapol', 'ITA', 1],
+  ],
 }
 
 const entries = decodeSearchIndex(dataset)
@@ -52,6 +57,16 @@ describe('wyszukiwarka', () => {
       ['k-legia', null],
       ['k-legia-w', null],
     ])
+  })
+
+  it('wszystkie dopasowania grupy, od najważniejszych (waga = mecze), potem alfabetycznie', () => {
+    expect(searchEntries(entries, 'stadio')[0].hits.map((hit) => hit.id)).toEqual(['s-nar', 's-sla', 's-sp', 's-ama'])
+    expect(searchEntries(entries, 'kra')[0].hits.map((hit) => hit.id)).toEqual(['m-kra', 'm-kru'])
+    expect(searchEntries(entries, 'pol').find((group) => group.kind === 'country')?.hits.map((hit) => hit.id)).toEqual(['c-pl', 'c-pf'])
+  })
+
+  it('ile podpowiedzi widać od razu: jedna grupa 12, dwie po 7, więcej po 5', () => {
+    expect([1, 2, 3, 5].map(searchGroupLimit)).toEqual([12, 7, 5, 5])
   })
 
   it('grupy w stałej kolejności: osoby, kluby, kraje, miasta, stadiony', () => {

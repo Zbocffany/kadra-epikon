@@ -4,18 +4,19 @@
 
 import { normalizeText } from '@/lib/public/format'
 
+// Format 2 (migracja 074): wagi także krajów, miast i stadionów — kolejność podpowiedzi od najważniejszych.
 export type SearchIndexDataset = {
   version: number
-  // [id, nazwa, kod FIFA]
-  countries: Array<[string, string, string | null]>
+  // [id, nazwa, kod FIFA, waga = mecze publiczne z udziałem kraju]
+  countries: Array<[string, string, string | null, number]>
   // [id, imię, nazwisko, pseudonim, rok urodzenia, [kody FIFA], role (1 piłkarz, 2 trener, 4 sędzia), waga]
   people: Array<[string, string | null, string | null, string | null, number | null, string[] | null, number, number]>
   // [id, obecna nazwa, dawne nazwy „|” albo null, miasto, kod FIFA, waga]
   clubs: Array<[string, string, string | null, string | null, string | null, number]>
-  // [id, nazwa, kod FIFA]
-  cities: Array<[string, string, string | null]>
-  // [id, nazwa, miasto, kod FIFA]
-  stadiums: Array<[string, string, string | null, string | null]>
+  // [id, nazwa, kod FIFA, waga = mecze w mieście + urodzeni w nim]
+  cities: Array<[string, string, string | null, number]>
+  // [id, nazwa, miasto, kod FIFA, waga = mecze na stadionie]
+  stadiums: Array<[string, string, string | null, string | null, number]>
 }
 
 export type SearchKind = 'person' | 'club' | 'country' | 'city' | 'stadium'
@@ -96,14 +97,14 @@ export function decodeSearchIndex(dataset: SearchIndexDataset): SearchEntry[] {
   for (const [id, name, former, city, fifa, weight] of dataset.clubs) {
     entries.push(entry({ kind: 'club', id, href: `/clubs/${id}`, label: name, flags: flag(fifa), detail: city, formerNames: former ? former.split('|') : [], weight }))
   }
-  for (const [id, name, fifa] of dataset.countries) {
-    entries.push(entry({ kind: 'country', id, href: `/countries/${id}`, label: name, flags: flag(fifa) }))
+  for (const [id, name, fifa, weight] of dataset.countries) {
+    entries.push(entry({ kind: 'country', id, href: `/countries/${id}`, label: name, flags: flag(fifa), weight }))
   }
-  for (const [id, name, fifa] of dataset.cities) {
-    entries.push(entry({ kind: 'city', id, href: `/cities/${id}`, label: name, flags: flag(fifa) }))
+  for (const [id, name, fifa, weight] of dataset.cities) {
+    entries.push(entry({ kind: 'city', id, href: `/cities/${id}`, label: name, flags: flag(fifa), weight }))
   }
-  for (const [id, name, city, fifa] of dataset.stadiums) {
-    const stadium = entry({ kind: 'stadium', id, href: `/stadiums?q=${encodeURIComponent(name)}`, label: name, flags: flag(fifa), detail: city })
+  for (const [id, name, city, fifa, weight] of dataset.stadiums) {
+    const stadium = entry({ kind: 'stadium', id, href: `/stadiums?q=${encodeURIComponent(name)}`, label: name, flags: flag(fifa), detail: city, weight })
     // Stadion znajduje się też po mieście („Warszawa” → Stadion Narodowy).
     if (city) stadium.names.push(normalizeText(`${name} ${city}`))
     entries.push(stadium)
@@ -126,9 +127,19 @@ function scoreName(name: string, query: string, queryWords: string[]): number | 
   return nameWords[0]?.startsWith(queryWords[0]) ? 1 : 2
 }
 
+// hits = wszystkie dopasowania grupy (od najlepszego); ile pokazać od razu — searchGroupLimit.
 export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] }
 
-export function searchEntries(entries: readonly SearchEntry[], rawQuery: string, limitPerKind = 5): SearchGroup[] {
+// Ile podpowiedzi grupy widać przed „Pokaż wszystkie”: jedna grupa — więcej, wiele grup — po kilka.
+// Jedna grupa: 12 wierszy + „Pokaż wszystkie” mieszczą się w liście bez przewijania (SiteSearch: max-h 40rem).
+export function searchGroupLimit(groupCount: number): number {
+  return groupCount <= 1 ? 12 : groupCount === 2 ? 7 : 5
+}
+
+// Po rozwinięciu grupy — najwyżej tyle (dalej: „wpisz więcej liter”).
+export const SEARCH_EXPANDED_LIMIT = 100
+
+export function searchEntries(entries: readonly SearchEntry[], rawQuery: string): SearchGroup[] {
   const query = normalizeText(rawQuery.trim())
   const queryWords = words(query)
   if (queryWords.length === 0) return []
@@ -156,7 +167,6 @@ export function searchEntries(entries: readonly SearchEntry[], rawQuery: string,
     hits: scored
       .filter((item) => item.hit.kind === kind)
       .sort((a, b) => a.score - b.score || b.hit.weight - a.hit.weight || a.hit.label.localeCompare(b.hit.label, 'pl'))
-      .slice(0, limitPerKind)
       .map((item) => item.hit),
   })).filter((group) => group.hits.length > 0)
 }

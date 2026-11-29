@@ -5,10 +5,11 @@
 // nagłówki z sortowaniem dwustanowym, wynik meczu z flagami, ramka tabeli z „Pokaż więcej”.
 
 import { Fragment } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import CountryFlag from '@/components/CountryFlag'
 import { KvDivider } from '@/components/kadra-v2/KadraV2Parts'
 import { KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
+import { FILTER_SELECT_CLASS } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip, useKvFilterCount, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 
@@ -163,6 +164,55 @@ export function KvStaticHeader({ label, title, className = 'text-center', filter
     <span className={`self-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] ${className}`} {...infoTooltip(title, filters, filterCount)}>
       {label}
     </span>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Telefon (poniżej md = 768 px): kolumny priorytetowe zamiast przewijania w bok
+// ---------------------------------------------------------------------------
+
+// Siatka z osobnym układem na telefon: style z kvGridStyle(komputer, telefon) + ta klasa.
+// Komórki tylko na komputer: `max-md:hidden`, tylko na telefon: `md:hidden`.
+export const KV_RESPONSIVE_GRID = 'grid [grid-template-columns:var(--kv-grid-m)] md:[grid-template-columns:var(--kv-grid)]'
+
+export function kvGridStyle(desktop: string, mobile: string): CSSProperties {
+  return { '--kv-grid': desktop, '--kv-grid-m': mobile } as CSSProperties
+}
+
+// Telefon: wybór sortowania z listy — wszystkie kolumny z wersji na komputer (część z nich jest na telefonie
+// schowana; kolumna, według której sortujemy, zawsze jest widoczna). Na komputerze ukryte.
+export function KvMobileSort<K extends string>({
+  options,
+  active,
+  dir,
+  onSelect,
+  onToggleDir,
+}: {
+  options: Array<{ key: K; label: string }>
+  active: K
+  dir: KvSortDir
+  onSelect: (key: K) => void
+  onToggleDir: () => void
+}) {
+  return (
+    <div className="mb-2 flex items-center gap-2 md:hidden">
+      <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-semibold text-[var(--kv-text-muted)]">
+        <span className="shrink-0">Sortuj</span>
+        <select value={active} onChange={(event) => onSelect(event.target.value as K)} className={`${FILTER_SELECT_CLASS} min-w-0 py-1.5`}>
+          {options.map((option) => (
+            <option key={option.key} value={option.key}>{option.label}</option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        onClick={onToggleDir}
+        aria-label={dir === 'asc' ? 'Kolejność rosnąca — zmień na malejącą' : 'Kolejność malejąca — zmień na rosnącą'}
+        className="kv-chip shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold"
+      >
+        {dir === 'asc' ? '▲ rosnąco' : '▼ malejąco'}
+      </button>
+    </div>
   )
 }
 

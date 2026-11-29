@@ -551,6 +551,7 @@ html.theme-light .kadra-v2 {
   --kv-nav-control-bg: rgba(255, 255, 255, 0.05);
   --kv-nav-control-border: rgba(148, 163, 184, 0.24);
   --kv-nav-panel-bg: rgba(12, 18, 26, 0.97);
+  --kv-nav-accent: #4ade80;
   color: var(--kv-nav-text);
   background: var(--kv-nav-bg);
   border-bottom: 1px solid var(--kv-nav-border);
@@ -567,6 +568,7 @@ html.theme-light .kv-nav {
   --kv-nav-control-bg: rgba(15, 23, 42, 0.03);
   --kv-nav-control-border: rgba(15, 23, 42, 0.16);
   --kv-nav-panel-bg: rgba(255, 255, 255, 0.98);
+  --kv-nav-accent: #16a34a;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
 }
 
@@ -602,6 +604,21 @@ html.theme-light .kv-nav {
 
 .kv-nav .kv-nav-muted {
   color: var(--kv-nav-text-muted);
+}
+
+/* Podpowiedzi wyszukiwarki: podświetlony tylko wybrany wiersz (strzałki albo ruch myszy) — bez osobnego :hover,
+   bo wskaźnik stojący nad przewijaną strzałkami listą dawałby drugie podświetlenie. */
+.kv-nav .kv-search-option:hover {
+  background: transparent;
+}
+
+.kv-nav .kv-search-option[aria-selected='true'] {
+  background: var(--kv-nav-hover);
+}
+
+/* Wiersz „Pokaż wszystkie” w podpowiedziach wyszukiwarki. */
+.kv-nav .kv-nav-item.kv-nav-more {
+  color: var(--kv-nav-accent);
 }
 
 .kv-nav .kv-nav-panel {
@@ -643,6 +660,22 @@ html.theme-light .kadra-v2 .kv-compact {
   }
 
   .kv-sticky-head {
+    position: sticky;
+    top: calc(var(--kv-nav-offset, 0px) + var(--kv-compact-offset, 0px));
+    z-index: 20;
+    transition: top 200ms;
+  }
+}
+
+/* Tabela z układem na telefon (kv-table-compact — kolumny priorytetowe, KV_RESPONSIVE_GRID): poniżej 768 px
+   mieści się w szerokości ekranu, więc bez przewijania w bok i z przyklejonym nagłówkiem kolumn. */
+@media (width < 48rem) {
+  .kv-table-scroll.kv-table-compact,
+  .kv-table-compact .kv-table-clip {
+    overflow: visible;
+  }
+
+  .kv-table-compact .kv-sticky-head {
     position: sticky;
     top: calc(var(--kv-nav-offset, 0px) + var(--kv-compact-offset, 0px));
     z-index: 20;

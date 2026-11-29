@@ -193,9 +193,10 @@ export function KvCardLayout<T extends string>({
         <div className="mx-auto flex h-11 max-w-[80rem] items-center gap-3 px-4 sm:px-8">
           <button type="button" tabIndex={collapsed ? 0 : -1} onClick={scrollToTop} className="flex min-w-0 items-center gap-2 text-left" aria-label={`${title} — na górę karty`}>
             <CountryFlag fifaCode="POL" countryName="Polska" glossy={false} className="h-[14px] w-[21px] shrink-0 rounded-[2px]" />
-            <span className="shrink-0 text-[19px] font-bold">{title}</span>
+            {/* Wąski ekran: skraca się tytuł, tryb zostaje cały. */}
+            <span className="min-w-0 truncate text-[19px] font-bold">{title}</span>
             {/* Tryb widać zawsze (na telefonie też), zakładkę — od szerokości sm. */}
-            {modeLabel ? <span className="min-w-0 truncate text-[15px] font-semibold text-[var(--kv-text-muted)]">· {modeLabel}</span> : null}
+            {modeLabel ? <span className="shrink-0 whitespace-nowrap text-[15px] font-semibold text-[var(--kv-text-muted)]">· {modeLabel}</span> : null}
             {activeTabLabel ? <span className="hidden min-w-0 truncate text-[15px] font-semibold text-[var(--kv-text-muted)] sm:inline">· {activeTabLabel}</span> : null}
           </button>
           <div className="ml-auto hidden items-center gap-3 text-[14px] md:flex">

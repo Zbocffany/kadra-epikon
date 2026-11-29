@@ -2,7 +2,8 @@
 
 // Okienko wyszukiwarki pod górną belką: pole + podpowiedzi pogrupowane według rodzaju (osoby, kluby, kraje,
 // miasta, stadiony). Indeks nazw (zbiór search-index) wczytywany przy pierwszym otwarciu; szukanie w przeglądarce.
-// Klawiatura: strzałki wybierają podpowiedź, Enter otwiera, Esc zamyka.
+// Grupa pokazuje kilka najlepszych podpowiedzi i liczbę wszystkich; „Pokaż wszystkie” rozwija ją.
+// Klawiatura: strzałki wybierają podpowiedź (także „Pokaż wszystkie”), Enter otwiera / rozwija, Esc zamyka.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -10,7 +11,7 @@ import CountryFlag from '@/components/CountryFlag'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import { SearchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { loadCurrentPublicDatasets } from '@/lib/public/data/client'
-import { decodeSearchIndex, searchEntries, type SearchEntry, type SearchHit } from '@/lib/public/search/search'
+import { decodeSearchIndex, SEARCH_EXPANDED_LIMIT, searchEntries, searchGroupLimit, type SearchEntry, type SearchHit, type SearchKind } from '@/lib/public/search/search'
 
 // Atrybut przycisku otwierającego — kliknięcie w niego nie liczy się jako „kliknięcie obok” okienka.
 export const SITE_SEARCH_TRIGGER = 'data-site-search-trigger'
@@ -46,6 +47,9 @@ export default function SiteSearchPanel({ onClose }: { onClose: () => void }) {
   const [entries, setEntries] = useState<SearchEntry[] | null>(null)
   const [error, setError] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
+  // Grupy rozwinięte przyciskiem „Pokaż wszystkie” (zerowane przy zmianie zapytania).
+  const [expanded, setExpanded] = useState<SearchKind[]>([])
+  const resultsRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -73,13 +77,36 @@ export default function SiteSearchPanel({ onClose }: { onClose: () => void }) {
   }, [onClose])
 
   const groups = useMemo(() => (entries ? searchEntries(entries, query) : []), [entries, query])
-  const flat = useMemo(() => groups.flatMap((group) => group.hits), [groups])
-  // Numer podpowiedzi na płaskiej liście (do wyboru strzałkami).
-  const indexedGroups = useMemo(() => {
-    let next = 0
-    return groups.map((group) => ({ ...group, items: group.hits.map((hit) => ({ hit, index: next++ })) }))
-  }, [groups])
-  const active = Math.min(activeIndex, Math.max(flat.length - 1, 0))
+  // Widoczne podpowiedzi + wiersze „Pokaż wszystkie”, z numerami na płaskiej liście (do wyboru strzałkami).
+  const view = useMemo(() => {
+    const limit = searchGroupLimit(groups.length)
+    const options: Array<{ type: 'hit'; hit: SearchHit } | { type: 'more'; kind: SearchKind }> = []
+    const sections = groups.map((group) => {
+      const isExpanded = expanded.includes(group.kind)
+      const items = group.hits.slice(0, isExpanded ? SEARCH_EXPANDED_LIMIT : limit).map((hit) => {
+        options.push({ type: 'hit', hit })
+        return { hit, index: options.length - 1 }
+      })
+      const hidden = group.hits.length - items.length
+      let moreIndex: number | null = null
+      if (hidden > 0 && !isExpanded) {
+        options.push({ type: 'more', kind: group.kind })
+        moreIndex = options.length - 1
+      }
+      return { ...group, items, hidden, moreIndex }
+    })
+    return { sections, options }
+  }, [groups, expanded])
+  const active = Math.min(activeIndex, Math.max(view.options.length - 1, 0))
+
+  // Wybrana strzałkami podpowiedź zawsze widoczna w przewijanej liście.
+  useEffect(() => {
+    resultsRef.current?.querySelector(`[data-search-option="${active}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [active])
+
+  function expand(kind: SearchKind) {
+    setExpanded((current) => (current.includes(kind) ? current : [...current, kind]))
+  }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Escape') {
@@ -87,14 +114,20 @@ export default function SiteSearchPanel({ onClose }: { onClose: () => void }) {
       onClose()
     } else if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActiveIndex((index) => Math.min(index + 1, flat.length - 1))
+      setActiveIndex(Math.min(active + 1, view.options.length - 1))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActiveIndex((index) => Math.max(index - 1, 0))
-    } else if (event.key === 'Enter' && flat[active]) {
+      setActiveIndex(Math.max(active - 1, 0))
+    } else if (event.key === 'Enter' && view.options[active]) {
       event.preventDefault()
-      router.push(flat[active].href)
-      onClose()
+      const option = view.options[active]
+      if (option.type === 'more') {
+        // Wybór zostaje w tym miejscu — po rozwinięciu to pierwsza z dotąd ukrytych podpowiedzi.
+        expand(option.kind)
+      } else {
+        router.push(option.hit.href)
+        onClose()
+      }
     }
   }
 
@@ -110,6 +143,7 @@ export default function SiteSearchPanel({ onClose }: { onClose: () => void }) {
             onChange={(event) => {
               setQuery(event.target.value)
               setActiveIndex(0)
+              setExpanded([])
             }}
             onKeyDown={onKeyDown}
             placeholder="Szukaj: zawodnik, trener, sędzia, klub, kraj, miasto, stadion…"
@@ -120,7 +154,7 @@ export default function SiteSearchPanel({ onClose }: { onClose: () => void }) {
           <kbd className="kv-nav-muted hidden rounded border border-[var(--kv-nav-border)] px-1.5 text-[11px] sm:inline">Esc</kbd>
         </label>
 
-        <div id="kv-search-results" role="listbox" className="max-h-[min(70vh,32rem)] overflow-y-auto py-1">
+        <div ref={resultsRef} id="kv-search-results" role="listbox" className="max-h-[min(75vh,40rem)] overflow-y-auto py-1">
           {error ? (
             <p className="kv-nav-muted px-4 py-3 text-[14px]">Nie udało się wczytać wyszukiwarki. Spróbuj ponownie później.</p>
           ) : !entries ? (
@@ -130,9 +164,12 @@ export default function SiteSearchPanel({ onClose }: { onClose: () => void }) {
           ) : groups.length === 0 ? (
             <p className="kv-nav-muted px-4 py-3 text-[14px]">Brak wyników.</p>
           ) : (
-            indexedGroups.map((group) => (
+            view.sections.map((group) => (
               <section key={group.kind} className="py-1">
-                <h3 className="kv-nav-muted px-4 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wider">{group.label}</h3>
+                <h3 className="kv-nav-muted flex items-baseline gap-2 px-4 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wider">
+                  {group.label}
+                  <span className="font-semibold normal-case tabular-nums tracking-normal">{group.hits.length}</span>
+                </h3>
                 {group.items.map(({ hit, index }) => {
                   return (
                     <SmartPrefetchLink
@@ -140,14 +177,34 @@ export default function SiteSearchPanel({ onClose }: { onClose: () => void }) {
                       href={hit.href}
                       role="option"
                       aria-selected={index === active}
-                      onMouseEnter={() => setActiveIndex(index)}
+                      data-search-option={index}
+                      onMouseMove={() => setActiveIndex(index)}
                       onClick={onClose}
-                      className={`kv-nav-item mx-1.5 flex items-center rounded-lg px-2.5 py-1.5 text-[15px] ${index === active ? 'bg-[var(--kv-nav-hover)]' : ''}`}
+                      className="kv-nav-item kv-search-option mx-1.5 flex items-center rounded-lg px-2.5 py-1.5 text-[15px]"
                     >
                       <HitContent hit={hit} />
                     </SmartPrefetchLink>
                   )
                 })}
+                {group.moreIndex !== null ? (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={group.moreIndex === active}
+                    data-search-option={group.moreIndex}
+                    onMouseMove={() => setActiveIndex(group.moreIndex ?? 0)}
+                    // Kursor zostaje w polu wyszukiwania — po rozwinięciu można dalej pisać i używać strzałek.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => expand(group.kind)}
+                    className="kv-nav-item kv-search-option kv-nav-more mx-1.5 flex w-[calc(100%-0.75rem)] items-center rounded-lg px-2.5 py-1.5 text-left text-[14px] font-semibold"
+                  >
+                    Pokaż wszystkie ({group.hits.length})
+                  </button>
+                ) : group.hidden > 0 ? (
+                  <p className="kv-nav-muted px-4 py-1.5 text-[13px]">
+                    Pokazano {group.items.length} z {group.hits.length} — wpisz więcej liter, żeby zawęzić.
+                  </p>
+                ) : null}
               </section>
             ))
           )}

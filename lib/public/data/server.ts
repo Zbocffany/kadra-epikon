@@ -74,7 +74,15 @@ const SOURCES = {
   },
   searchIndex: {
     rpc: 'get_public_search_index',
-    split: (raw) => ({ 'search-index': raw as SearchIndexDataset }),
+    split: (raw) => {
+      const index = raw as SearchIndexDataset
+      // Format 2 wymaga migracji 074 (wagi krajów, miast, stadionów). Bez niej błąd zamiast zapisania w cache
+      // indeksu bez wag (cache trzyma go do zmiany wersji danych, a sama migracja wersji nie zmienia).
+      if (index.countries.some((row) => row.length < 4) || index.stadiums.some((row) => row.length < 5)) {
+        throw new Error('get_public_search_index zwraca indeks bez wag krajów / stadionów — nałóż migrację 074')
+      }
+      return { 'search-index': index }
+    },
   },
   playerClubs: {
     rpc: 'get_public_player_clubs',
