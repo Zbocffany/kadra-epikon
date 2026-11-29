@@ -4,7 +4,8 @@
 // (tytuł, przełącznik trybu pod tytułem, ramka statystyk, lewy panel filtrów, zakładki, panel treści),
 // więc przełączenie karty zmienia tylko treść, a nie układ. Nowa karta = ten szkielet + własna treść.
 
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import CountryFlag from '@/components/CountryFlag'
 import { FilterChip } from '@/components/kadra-v2/KadraV2Filters'
 import { KvPageHeader, KvStatsBox, KvTabs, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { infoTooltip, KvFilterStatusContext } from '@/components/kadra-v2/KadraV2Tooltip'
@@ -66,7 +67,7 @@ export function KvViewBar<K extends string>({
 }) {
   return (
     <div
-      className={`flex items-center gap-2 rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5 ${disabled ? 'pointer-events-none opacity-45' : ''}`}
+      className={`flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5 ${disabled ? 'pointer-events-none opacity-45' : ''}`}
       role="group"
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
@@ -98,9 +99,17 @@ export function KvPanelMessage({ children }: { children: ReactNode }) {
   return <div className="px-6 py-12 text-center text-[16px] text-[var(--kv-text-muted)]">{children}</div>
 }
 
+// Wysokość paska karty (zwiniętej głowy) — musi się zgadzać z klasą h-11 paska.
+const COMPACT_HEIGHT = '44px'
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
 export function KvCardLayout<T extends string>({
   title,
   modeSwitch,
+  modeLabel,
   statsIcon,
   stats,
   sidebar,
@@ -114,6 +123,8 @@ export function KvCardLayout<T extends string>({
   title: string
   // Zawsze to samo miejsce pod tytułem; karta bez trybów rezerwuje tę samą wysokość.
   modeSwitch?: ReactNode
+  // Nazwa wybranego trybu (np. „Rywale”) — do paska karty po przewinięciu.
+  modeLabel?: string
   statsIcon: ReactNode
   // Trzy liczby w ramce statystyk (stałe szerokości — te same pozycje na każdej karcie).
   stats: [KvStatsItem, KvStatsItem, KvStatsItem]
@@ -126,19 +137,126 @@ export function KvCardLayout<T extends string>({
   activeFilterCount?: number
   children: ReactNode
 }) {
+  const headRef = useRef<HTMLDivElement | null>(null)
+  // Głowa karty (tytuł, tryb, ramka statystyk) poza ekranem → wąski pasek karty u góry.
+  const [collapsed, setCollapsed] = useState(false)
+  // Telefon: panel filtrów wysuwany od dołu.
+  const [filtersOpen, setFiltersOpen] = useState(false)
+
+  useEffect(() => {
+    const head = headRef.current
+    if (!head) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setCollapsed(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { rootMargin: '-60px 0px 0px 0px' }
+    )
+    observer.observe(head)
+    return () => observer.disconnect()
+  }, [])
+
+  // Wysokość paska dla przyklejonych elementów (panel filtrów, nagłówki tabel — .kv-sticky-head).
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--kv-compact-offset', collapsed ? COMPACT_HEIGHT : '0px')
+    return () => {
+      root.style.removeProperty('--kv-compact-offset')
+    }
+  }, [collapsed])
+
+  useEffect(() => {
+    if (!filtersOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFiltersOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [filtersOpen])
+
+  const activeTabLabel = tabs.find((tab) => tab.key === activeTab)?.label ?? null
+  const filterCount = activeFilterCount ?? 0
+  const filtersLabel = `Filtry${filterCount > 0 ? ` (${filterCount})` : ''}`
+
   return (
     <KvFilterStatusContext.Provider value={activeFilterCount ?? null}>
     <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
+      {/* Pasek karty: pojawia się, gdy głowa karty zniknie z ekranu; przesuwa się pod górną belką. */}
+      <div
+        aria-hidden={!collapsed}
+        className={`kv-compact fixed inset-x-0 z-30 transition-[transform,opacity,top] duration-200 motion-reduce:transition-none ${collapsed ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}
+        style={{ top: 'var(--kv-nav-offset, 0px)' }}
+      >
+        <div className="mx-auto flex h-11 max-w-[80rem] items-center gap-3 px-4 sm:px-8">
+          <button type="button" tabIndex={collapsed ? 0 : -1} onClick={scrollToTop} className="flex min-w-0 items-center gap-2 text-left" aria-label={`${title} — na górę karty`}>
+            <CountryFlag fifaCode="POL" countryName="Polska" glossy={false} className="h-[14px] w-[21px] shrink-0 rounded-[2px]" />
+            <span className="shrink-0 text-[19px] font-bold">{title}</span>
+            {/* Tryb widać zawsze (na telefonie też), zakładkę — od szerokości sm. */}
+            {modeLabel ? <span className="min-w-0 truncate text-[15px] font-semibold text-[var(--kv-text-muted)]">· {modeLabel}</span> : null}
+            {activeTabLabel ? <span className="hidden min-w-0 truncate text-[15px] font-semibold text-[var(--kv-text-muted)] sm:inline">· {activeTabLabel}</span> : null}
+          </button>
+          <div className="ml-auto hidden items-center gap-3 text-[14px] md:flex">
+            {stats.map((item, index) => (
+              <span key={item.label} className="whitespace-nowrap">
+                {index > 0 ? <span className="mr-3 text-[var(--kv-text-subtle)]">·</span> : null}
+                <span className="font-bold tabular-nums">{item.value}</span> <span className="text-[var(--kv-text-muted)]">{item.label}</span>
+              </span>
+            ))}
+          </div>
+          {activeFilterCount !== undefined ? (
+            <>
+              <button type="button" tabIndex={collapsed ? 0 : -1} onClick={() => setFiltersOpen(true)} className="kv-tab ml-auto shrink-0 rounded-lg px-3 py-1 text-[14px] font-semibold md:ml-0 lg:hidden">
+                {filtersLabel}
+              </button>
+              {filterCount > 0 ? (
+                <button type="button" tabIndex={collapsed ? 0 : -1} onClick={scrollToTop} className="kv-chip hidden shrink-0 rounded-lg px-2.5 py-1 text-[13px] font-semibold lg:inline-flex" data-tooltip="Włączone filtry — przejdź do panelu filtrów">
+                  {filtersLabel}
+                </button>
+              ) : null}
+            </>
+          ) : null}
+          <button type="button" tabIndex={collapsed ? 0 : -1} onClick={scrollToTop} aria-label="Na górę karty" data-tooltip="Na górę karty" className="kv-chip inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[16px] font-bold max-md:ml-0">
+            ↑
+          </button>
+        </div>
+      </div>
+
       <div className="mx-auto max-w-[80rem]">
-        <KvPageHeader title={title} aside={<KvStatsBox icon={statsIcon} items={stats} />}>
-          {modeSwitch ?? <div aria-hidden className="mt-3 h-[44px]" />}
-        </KvPageHeader>
+        <div ref={headRef}>
+          <KvPageHeader title={title} aside={<KvStatsBox icon={statsIcon} items={stats} />}>
+            {modeSwitch ?? <div aria-hidden className="mt-3 h-[44px]" />}
+          </KvPageHeader>
+        </div>
 
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-          {/* Panel przyklejony pod górną belką: przesuwa się o jej wysokość (--kv-nav-offset ustawia PublicTopMenu). */}
-          <aside className="kv-panel shrink-0 space-y-3 rounded-2xl p-3 transition-[top] duration-200 lg:sticky lg:top-[calc(var(--kv-nav-offset,0px)+1rem)] lg:w-[15rem]">{sidebar}</aside>
+          {/* Jeden panel filtrów: na komputerze przyklejony z lewej (pod górną belką i paskiem karty),
+              na telefonie schowany i wysuwany od dołu przyciskiem „Filtry” (bez drugiej kopii filtrów). */}
+          <aside
+            className={`kv-panel shrink-0 space-y-3 rounded-2xl p-3 transition-[top] duration-200 lg:sticky lg:top-[calc(var(--kv-nav-offset,0px)+var(--kv-compact-offset,0px)+1rem)] lg:w-[15rem] ${
+              filtersOpen ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-50 max-lg:max-h-[85dvh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:pb-6' : 'max-lg:hidden'
+            }`}
+          >
+            {filtersOpen ? (
+              <div className="flex items-center justify-between pb-1 lg:hidden">
+                <h2 className="text-[19px] font-bold">Filtry</h2>
+                <button type="button" onClick={() => setFiltersOpen(false)} className="kv-tab kv-tab--active rounded-lg px-4 py-1.5 text-[15px] font-semibold">
+                  Gotowe
+                </button>
+              </div>
+            ) : null}
+            {sidebar}
+          </aside>
+          {filtersOpen ? <div aria-hidden className="fixed inset-0 z-40 bg-black/55 lg:hidden" onClick={() => setFiltersOpen(false)} /> : null}
 
           <div className="min-w-0 flex-1">
+            {activeFilterCount !== undefined ? (
+              <button type="button" onClick={() => setFiltersOpen(true)} className="kv-tab mb-3 w-full rounded-xl px-4 py-2.5 text-[16px] font-semibold lg:hidden">
+                {filtersLabel}
+              </button>
+            ) : null}
             <KvTabs tabs={tabs} active={activeTab} onChange={onTabChange} ariaLabel={tabsAriaLabel} />
             <section className="kv-panel space-y-2 rounded-2xl rounded-tl-none p-3 sm:p-4">{children}</section>
           </div>

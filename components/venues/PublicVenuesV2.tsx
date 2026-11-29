@@ -674,6 +674,7 @@ export default function PublicVenuesV2({
   return (
     <KvCardLayout
       title="Miasta i stadiony"
+      modeLabel={ui.mode === 'stadiums' ? 'Stadiony' : 'Miasta'}
       modeSwitch={
         <KvModeSwitch
           ariaLabel="Miasta / Stadiony"

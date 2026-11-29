@@ -174,6 +174,8 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
       statystyk i przycisków przez `data-tooltip-info` (wspólne `KvSortHeaderGroup` / `KvSortButton` / `KvStaticHeader` /
       `KvStatsBox` robią to same), każda kolumna i liczba ramki z `filters: 'applied' | 'ignored'` (wartość z jednego
       meczu — bez tej linii), `activeFilterCount` przekazane do `KvCardLayout`; dane w komórkach przez `data-tooltip`.
+- [ ] Przewijanie wg sekcji 18: `modeLabel` przy przełączniku trybu; tabela przez `KvTable` albo z klasami
+      `kv-table-scroll` / `kv-table-clip` / `kv-sticky-head` (nie `overflow-x-auto` / `overflow-hidden`).
 
 ## 10) Granica Admin / Public
 
@@ -286,9 +288,26 @@ Publiczne strony używają zwykłego SSR z cache po stronie `lib/db/*`.
 - Ustawienia (`SettingsMenu.tsx`): jeden przycisk z zębatką (dymek „Ustawienia”) — motyw Ciemny / Jasny oraz dla
   zalogowanego admina / edytora przełącznik Publiczny / Admin. Kliknięcie chowa dymki (FloatingTooltipLayer).
 - Belka przykleja się do góry, chowa przy przewijaniu w dół i wraca przy ruchu w górę; jej widoczną wysokość podaje
-  `--kv-nav-offset` na `<html>` — przyklejone elementy kart (lewy panel filtrów) przesuwają się o tę wartość.
+  `--kv-nav-offset` na `<html>` — przyklejone elementy kart przesuwają się o tę wartość (patrz sekcja 18).
 - Wyszukiwarka (`SiteSearch.tsx`, `lib/public/search/`): zbiór `search-index` (`get_public_search_index`) wczytywany
   przy pierwszym otwarciu (`loadCurrentPublicDatasets` — belka nie zna wersji strony), szukanie w przeglądarce
   po początkach słów, bez polskich znaków, w dowolnej kolejności; kluby także po dawnych nazwach, stadiony po mieście.
   Podpowiedzi: osoba = nazwisko (rok urodzenia) + flagi reprezentowanych krajów + funkcje mniejszym drukiem.
   Skrót klawiszowy „/”; Esc zamyka; strzałki + Enter.
+
+## 18) Przewijanie karty i telefon (`KvCardLayout`)
+
+- Pasek karty (`.kv-compact`, wys. 44 px): gdy głowa karty (tytuł, tryb, ramka statystyk) zniknie z ekranu, u góry
+  pojawia się wąski pasek pod belką: flaga, tytuł, „· tryb” (`modeLabel` — każda karta z przełącznikiem trybu go
+  podaje), „· zakładka” (od `sm`), 3 liczby ramki (od `md`), „Filtry (N)” (telefon) / chip filtrów (komputer), „↑”.
+  Jego wysokość podaje `--kv-compact-offset` na `<html>` (0px, gdy schowany).
+- Przyklejone elementy liczą odstęp od góry jako `--kv-nav-offset + --kv-compact-offset`: lewy panel filtrów (od `lg`)
+  i nagłówki kolumn tabel (`.kv-sticky-head`, od 1024 px). Tabela z przyklejonym nagłówkiem: pojemnik `kv-table-scroll`
+  (zamiast `overflow-x-auto`) → `min-w-[…]` → `kv-table-clip rounded-xl` (zamiast `overflow-hidden`) → nagłówek
+  `kv-sticky-head`. Od 1024 px oba pojemniki mają `overflow: visible` (inaczej `sticky` nie działa), poniżej tabela
+  przewija się w poziomie, a nagłówek się nie przykleja. `KvTable` robi to sam.
+- Telefon (poniżej `lg`): panel filtrów schowany, przycisk „Filtry (N)” nad zakładkami i w pasku karty wysuwa ten sam
+  panel od dołu (Gotowe / Esc / kliknięcie w tło zamyka, strona pod spodem się nie przewija) — bez drugiej kopii filtrów.
+  Ramka statystyk i flaga w głowie karty są mniejsze poniżej `sm`.
+- Test w przeglądarce: prawdziwe zdarzenia (kółko myszy, `Input.dispatchMouseEvent`), nie `.click()` — pasek karty
+  schowany leży pod belką z `pointer-events: none`, a przyciski belki muszą dalej działać.

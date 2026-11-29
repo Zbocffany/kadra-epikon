@@ -217,10 +217,11 @@ export function KvTable({
   onShowMore: () => void
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="kv-table-scroll">
       <div style={{ minWidth }}>
-        <div className="overflow-hidden rounded-xl">
-          <div className="kv-bar grid min-h-[72px] items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: gridTemplate }}>
+        <div className="kv-table-clip rounded-xl">
+          {/* Nagłówek kolumn przyklejony pod paskiem karty (od 1024 px — patrz .kv-sticky-head w globals.css). */}
+          <div className="kv-bar kv-sticky-head grid min-h-[72px] items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: gridTemplate }}>
             {header}
           </div>
           <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{children}</div>

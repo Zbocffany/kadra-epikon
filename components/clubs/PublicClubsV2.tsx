@@ -404,6 +404,7 @@ export default function PublicClubsV2({
   return (
     <KvCardLayout
       title="Kluby"
+      modeLabel={ui.mode === 'rivals' ? 'Rywale' : 'Polska'}
       modeSwitch={
         <KvModeSwitch
           ariaLabel="Polska / Rywale"

@@ -917,11 +917,11 @@ export default function PublicPlayersV2({
     const withAppearance = ranking.filter((entry) => entry.stats.appearances > 0).length
     const benchOnly = ranking.length - withAppearance
     return (
-      <div className="overflow-x-auto">
+      <div className="kv-table-scroll">
         <div className="min-w-[44rem]">
-          <div className="overflow-hidden rounded-xl">
+          <div className="kv-table-clip rounded-xl">
             {/* Górna belka bloku z nagłówkami kolumn — jak rozwinięta belka „Wszyscy” w Debiutach. */}
-            <div className="kv-bar grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: gridTemplate }}>
+            <div className="kv-bar kv-sticky-head grid items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: gridTemplate }}>
               <span />
               <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]">
                 {`${formatNumber(withAppearance)} zawodników${benchOnly > 0 ? ` + ${formatNumber(benchOnly)} bez występu` : ''}`}
@@ -1019,6 +1019,7 @@ export default function PublicPlayersV2({
   return (
     <KvCardLayout
       title={title}
+      modeLabel={ui.mode === 'rivals' ? 'Rywale' : 'Polska'}
       modeSwitch={
         <KvModeSwitch
           ariaLabel="Polska / Rywale"
@@ -1118,10 +1119,10 @@ export default function PublicPlayersV2({
         debuts.length === 0 ? (
           <KvPanelMessage>Brak debiutów pasujących do filtrów.</KvPanelMessage>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="kv-table-scroll">
             <div className="min-w-[52rem]">
-              <div className="overflow-hidden rounded-xl">
-                <div className="kv-bar min-h-[48px] rounded-t-xl py-1.5 pl-1.5 pr-3">{renderDebutHeader(debuts)}</div>
+              <div className="kv-table-clip rounded-xl">
+                <div className="kv-bar kv-sticky-head min-h-[48px] rounded-t-xl py-1.5 pl-1.5 pr-3">{renderDebutHeader(debuts)}</div>
                 <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
                   {ui.dgroup === 'none' ? (
                     <>

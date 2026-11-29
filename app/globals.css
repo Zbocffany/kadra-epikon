@@ -608,3 +608,44 @@ html.theme-light .kv-nav {
   background: var(--kv-nav-panel-bg);
   border-top: 1px solid var(--kv-nav-border);
 }
+
+/* ==========================================================================
+   Przewijanie kart V2: pasek karty (zwinięta głowa) i przyklejone nagłówki tabel.
+   --kv-nav-offset ustawia górna belka, --kv-compact-offset — pasek karty (KvCardLayout).
+   Na wąskich ekranach tabele przewijają się w poziomie (przewijany pojemnik „łapie” przyklejony
+   nagłówek), więc nagłówek przykleja się dopiero od 1024 px, gdzie tabele się mieszczą.
+   ========================================================================== */
+/* Tło paska prawie nieprzezroczyste (96%) — przewijane pod nim wiersze nie mogą mieszać się z tytułem i liczbami. */
+.kadra-v2 .kv-compact {
+  background: rgba(12, 18, 26, 0.96);
+  border-bottom: 1px solid var(--kv-panel-border);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(12px);
+}
+
+html.theme-light .kadra-v2 .kv-compact {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+}
+
+.kv-table-scroll {
+  overflow-x: auto;
+}
+
+.kv-table-clip {
+  overflow: hidden;
+}
+
+@media (min-width: 64rem) {
+  .kv-table-scroll,
+  .kv-table-clip {
+    overflow: visible;
+  }
+
+  .kv-sticky-head {
+    position: sticky;
+    top: calc(var(--kv-nav-offset, 0px) + var(--kv-compact-offset, 0px));
+    z-index: 20;
+    transition: top 200ms;
+  }
+}

@@ -697,10 +697,10 @@ export default function PublicMatchesV2({
     }
     const visible = entries.slice(0, visibleCount)
     return (
-      <div className="overflow-x-auto">
+      <div className="kv-table-scroll">
         <div className="min-w-[56rem]">
-          <div className="overflow-hidden rounded-xl">
-            {grouping === 'none' ? renderListHeader(entries.length, listColumns) : renderGroupHeader()}
+          <div className="kv-table-clip rounded-xl">
+            <div className="kv-sticky-head">{grouping === 'none' ? renderListHeader(entries.length, listColumns) : renderGroupHeader()}</div>
             <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
               {grouping === 'none' ? visible.map((entry, index) => renderRow(entry, index, listColumns)) : groups.map((group) => renderGroup(group))}
             </div>
@@ -718,6 +718,7 @@ export default function PublicMatchesV2({
   return (
     <KvCardLayout
       title="Mecze reprezentacji Polski"
+      modeLabel={ui.mode === 'upcoming' ? 'Najbliższe' : 'Rozegrane'}
       modeSwitch={
         <KvModeSwitch
           ariaLabel="Rozegrane / Najbliższe"

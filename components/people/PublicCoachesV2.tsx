@@ -902,6 +902,7 @@ export default function PublicCoachesV2({
   return (
     <KvCardLayout
       title={isPoland ? 'Trenerzy reprezentacji Polski' : 'Trenerzy rywali reprezentacji Polski'}
+      modeLabel={ui.mode === 'rivals' ? 'Rywale' : 'Polska'}
       modeSwitch={
         <KvModeSwitch
           ariaLabel="Polska / Rywale"

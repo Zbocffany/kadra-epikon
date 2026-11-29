@@ -27,14 +27,14 @@ export type KvStatsItem = { value: string; label: string; title?: string; filter
 export function KvStatsBox({ icon, items }: { icon: ReactNode; items: KvStatsItem[] }) {
   const filterCount = useKvFilterCount()
   return (
-    <div className="kv-stats-box flex items-center gap-4 rounded-2xl px-5 py-3">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center">{icon}</span>
+    <div className="kv-stats-box flex items-center gap-2 rounded-2xl px-3 py-2.5 sm:gap-4 sm:px-5 sm:py-3">
+      <span className="hidden h-9 w-9 shrink-0 items-center justify-center sm:flex">{icon}</span>
       {items.map((item, index) => (
-        <div key={item.label} className="flex items-center gap-4">
+        <div key={item.label} className="flex items-center gap-2 sm:gap-4">
           {index > 0 ? <KvDivider /> : null}
-          <div className="flex w-[7.5rem] flex-col items-center leading-tight" {...infoTooltip(item.title, item.filters, filterCount)}>
-            <span className="font-barlow text-[22px] font-bold tabular-nums">{item.value}</span>
-            <span className="text-[13px] font-medium text-[var(--kv-text-muted)]">{item.label}</span>
+          <div className="flex w-[5.25rem] flex-col items-center leading-tight sm:w-[7.5rem]" {...infoTooltip(item.title, item.filters, filterCount)}>
+            <span className="font-barlow text-[19px] font-bold tabular-nums sm:text-[22px]">{item.value}</span>
+            <span className="text-[12px] font-medium text-[var(--kv-text-muted)] sm:text-[13px]">{item.label}</span>
           </div>
         </div>
       ))}
@@ -50,7 +50,7 @@ export function KvPageHeader({ title, aside, children }: { title: string; aside?
           fifaCode="POL"
           countryName="Polska"
           glossy={false}
-          className="h-[52px] w-[78px] rounded-md shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+          className="h-[40px] w-[60px] rounded-md shadow-[0_6px_16px_rgba(0,0,0,0.45)] sm:h-[52px] sm:w-[78px]"
         />
         <span aria-hidden className="hidden h-16 w-px bg-[var(--kv-divider)] sm:block" />
         <div>
