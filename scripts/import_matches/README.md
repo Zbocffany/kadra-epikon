@@ -1,5 +1,26 @@
 # Stage 1: Import listy meczow Polski
 
+## Lata 1921–2000 z polskiej Wikipedii (od 2026-11-30)
+
+Skrypt `stage1_poland_matches_plwiki.py` nie zapisuje do bazy. Czyta obraz bazy pobrany tylko do odczytu
+i tworzy plik SQL, ktory wkleja sie w Supabase (SQL Editor). Opis zasad (mecze „N” pomijane, „NF” jako
+towarzyskie, etapy finalow wg daty) jest na poczatku skryptu.
+
+```powershell
+# 1. obraz bazy (tylko odczyt)
+supabase db query --remote --read-only -f scripts/import_matches/plwiki_snapshot.sql -o json > scripts/import_matches/output/plwiki_snapshot.json
+# 2. proba: lista brakujacych miast / druzyn / etapow -> output/plwiki_<od>_<do>_review.csv
+python scripts/import_matches/stage1_poland_matches_plwiki.py --from-year 1981 --to-year 1990
+# 3. po uzupelnieniu brakow (i odswiezeniu obrazu): plik SQL -> output/plwiki_<od>_<do>_import.sql
+python scripts/import_matches/stage1_poland_matches_plwiki.py --from-year 1981 --to-year 1990 --sql
+```
+
+Inne nazwy miast niz na Wikipedii: `CITY_ALIASES` w skrypcie (np. „La Coruna” -> „A Coruna”, „Kolkata” -> „Kalkuta”).
+Etapy finalow MS / ME: `FINALS_LEVELS` (data -> nazwa etapu); finaly bez wpisu trafiaja do review.
+Zrobione: 1991–2000 (2026-10-24), 1981–1990 (2026-11-30).
+
+## Starszy pipeline (angielska Wikipedia, zapis przez REST — nie uzywac do zapisu w produkcji)
+
 Szybki playbook procesu (wersja operacyjna):
 
 - `scripts/import_matches/PROCEDURA_IMPORTU_MECZOW_POLSKI_BEZ_STADIONOW.md`

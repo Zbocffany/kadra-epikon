@@ -79,8 +79,8 @@ describe('filtr rozgrywek: O stawkę / Towarzyskie', () => {
   })
 
   it('adres: stare comp=MŚ,ME,LN to cała grupa; zapis i odczyt w postaci kanonicznej', () => {
-    expect(readMatchFilters(new URLSearchParams('comp=WORLD_CUP,EURO,NATIONS_LEAGUE'), { allowTeam: false }).comp).toEqual(['COMPETITIVE'])
-    expect(readMatchFilters(new URLSearchParams('comp=FRIENDLY,EURO,BOGUS'), { allowTeam: false }).comp).toEqual(['EURO', 'FRIENDLY'])
+    expect(readMatchFilters(new URLSearchParams('comp=WORLD_CUP,EURO,NATIONS_LEAGUE')).comp).toEqual(['COMPETITIVE'])
+    expect(readMatchFilters(new URLSearchParams('comp=FRIENDLY,EURO,BOGUS')).comp).toEqual(['EURO', 'FRIENDLY'])
     const params = new URLSearchParams()
     writeMatchFilters(params, { ...EMPTY_MATCH_FILTERS, comp: normalizeCompetitions(['FRIENDLY', 'COMPETITIVE', 'EURO']) })
     expect(params.get('comp')).toBe('COMPETITIVE,FRIENDLY')

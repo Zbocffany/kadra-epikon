@@ -3,6 +3,7 @@ import { decodeMatchCatalog, outcomeForSide, type MatchCatalogDataset, type Matc
 import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/public/matches/stats'
 import { decadeStartForYear } from '@/lib/public/matches/periods'
 import {
+  activeMatchFilters,
   allowedMatches,
   buildMatchFilterOptions,
   cascadeVenueSelection,
@@ -10,6 +11,7 @@ import {
   readMatchFilters,
   teamNameFor,
   venueTypeFor,
+  withoutDisabled,
   writeMatchFilters,
 } from '@/lib/public/filters/matchFilters'
 import { decodePlayers, type PlayersDataset } from '@/lib/public/players/players'
@@ -103,25 +105,72 @@ describe('filtry meczów', () => {
     // Towarzyskie nie mają etapów — przy filtrze etapu odpadają.
     expect(ids(allowedMatches(matches, { ...EMPTY_MATCH_FILTERS, comp: ['FRIENDLY'], stage: ['TOURNAMENT'] }, 'poland'))).toEqual([])
     expect(ids(allowedMatches(matches, { ...EMPTY_MATCH_FILTERS, from: '2016', to: '2020' }, 'poland'))).toEqual(['m0', 'm1'])
-    expect(ids(allowedMatches(matches, { ...EMPTY_MATCH_FILTERS, team: 'Francja' }, 'opponent'))).toEqual(['m2', 'm3'])
   })
 
   it('kaskada miejsca: listy wyboru i ustawianie wyższych poziomów', () => {
     const options = buildMatchFilterOptions(matches, { ...EMPTY_MATCH_FILTERS, vcountry: 'c-de' }, 'poland')
     expect(options.countries.map((o) => o.name)).toEqual(['Niemcy', 'Polska', 'Portugalia'])
     expect(options.cities.map((o) => o.name)).toEqual(['Berlin'])
-    expect(options.teams.map((o) => o.name)).toEqual(['Polska'])
+    // Katalog bez pól rywala (format sprzed 070) — lista rywali pusta.
+    expect(options.opponents).toEqual([])
     expect(options.years[0]).toBe('2030')
     expect(cascadeVenueSelection(matches, 'stadium', 'st-oly')).toEqual({ vstadium: 'st-oly', vcity: 'city-ber', vcountry: 'c-de' })
     expect(cascadeVenueSelection(matches, 'country', 'c-pl')).toEqual({ vcountry: 'c-pl', vcity: null, vstadium: null })
   })
 
   it('stan filtrów w adresie strony przechodzi w obie strony', () => {
-    const state = { ...EMPTY_MATCH_FILTERS, comp: ['EURO' as const], venue: ['AWAY' as const], from: '2000', vcity: 'city-ber', team: 'Niemcy' }
+    const state = { ...EMPTY_MATCH_FILTERS, comp: ['EURO' as const], venue: ['AWAY' as const], from: '2000', vcity: 'city-ber', opp: 'c-de' }
     const params = new URLSearchParams()
     writeMatchFilters(params, state)
-    expect(readMatchFilters(params, { allowTeam: true })).toEqual(state)
-    expect(readMatchFilters(params, { allowTeam: false }).team).toBeNull()
+    expect(readMatchFilters(params)).toEqual(state)
+  })
+})
+
+describe('filtr „Rywal” (kraj-następca, jak karta Kraje)', () => {
+  // Rywale: m0 — ZSRR (następca: Rosja), m1 — Rosja, m2 — Niemcy.
+  const rivalsCatalog: MatchCatalogDataset = {
+    ...catalog,
+    countries: [['c-pl', 'Polska'], ['c-de', 'Niemcy'], ['c-pt', 'Portugalia'], ['c-su', 'ZSRR'], ['c-ru', 'Rosja']],
+    federations: [['UEFA', 'Unia Europejskich Związków Piłkarskich']],
+    matches: [
+      tuple({ 0: 'r0', 1: '1980-05-05', 23: 3, 24: 4, 25: 0 }),
+      tuple({ 0: 'r1', 1: '2000-05-05', 23: 4, 24: 4, 25: 0 }),
+      tuple({ 0: 'r2', 1: '2010-05-05', 23: 1, 24: 1, 25: 0 }),
+    ],
+  }
+  const matches = decodeMatchCatalog(rivalsCatalog)
+  const ids = (allowed: Uint8Array) => matches.filter((m) => allowed[m.idx] === 1).map((m) => m.id)
+
+  it('lista rywali łączy poprzedników z następcą', () => {
+    const options = buildMatchFilterOptions(matches, EMPTY_MATCH_FILTERS, 'poland')
+    expect(options.opponents).toEqual([{ id: 'c-de', name: 'Niemcy' }, { id: 'c-ru', name: 'Rosja (w tym ZSRR)' }])
+  })
+
+  it('ten sam filtr w obu perspektywach', () => {
+    expect(ids(allowedMatches(matches, { ...EMPTY_MATCH_FILTERS, opp: 'c-ru' }, 'poland'))).toEqual(['r0', 'r1'])
+    expect(ids(allowedMatches(matches, { ...EMPTY_MATCH_FILTERS, opp: 'c-ru' }, 'opponent'))).toEqual(['r0', 'r1'])
+  })
+
+  it('opis włączonych filtrów i ich wyłączanie', () => {
+    const options = buildMatchFilterOptions(matches, EMPTY_MATCH_FILTERS, 'poland')
+    const state = { ...EMPTY_MATCH_FILTERS, from: '1990', to: '1999', comp: ['WORLD_CUP' as const], opp: 'c-ru', conf: ['UEFA' as const], vcountry: 'c-pl' }
+    const active = activeMatchFilters(state, options)
+    expect(active.map((filter) => [filter.section, filter.label])).toEqual([
+      ['period', '1990–1999'],
+      ['competition', 'MŚ'],
+      ['opponent', 'Rosja (w tym ZSRR)'],
+      ['opponent', 'UEFA'],
+      ['venue', 'Polska'],
+    ])
+    // Wyłączenie kraju miejsca czyści całą kaskadę.
+    expect(active.find((filter) => filter.key === 'vcountry')?.clear).toEqual({ vcountry: null, vcity: null, vstadium: null })
+    expect(activeMatchFilters({ ...EMPTY_MATCH_FILTERS, comp: ['COMPETITIVE', 'FRIENDLY'] }, options)).toEqual([])
+  })
+
+  it('filtr nieaktywny na karcie nie zawęża meczów', () => {
+    const state = withoutDisabled({ ...EMPTY_MATCH_FILTERS, opp: 'c-ru', from: '2000' }, { opp: 'nie dotyczy' })
+    expect(state.opp).toBeNull()
+    expect(state.from).toBe('2000')
   })
 })
 

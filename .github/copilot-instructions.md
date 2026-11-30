@@ -105,6 +105,25 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Zakładki = inna lista / tabela (co oglądam). Grupowanie listy = pasek „Widok” nad listą (`KvViewBar`: Wszystkie /
   Wg lat / Wg dekad …). Sortowanie = nagłówki kolumn (dwustanowe). Filtry = lewy panel (`MatchFiltersPanel`).
   Przełączniki zmieniające tylko podsumowanie nie są zakładkami.
+- Panel filtrów (wzór od 2026-11-30, `components/kadra-v2/KadraV2Filters.tsx`):
+  * kliknięcie filtra niczego w panelu nie przesuwa (2026-11-30: odrzucona linijka „Włączone” nad sekcjami —
+    rosła i przesuwała kontrolki): stały przycisk „Skasuj filtry (N)”, jednolinijkowe nagłówki o stałej wysokości;
+  * kolejność: wyszukiwanie (`KvFilterSearch` — samo pole, bez nagłówka) → `KvClearFiltersButton` „Skasuj filtry (N)”
+    (stałe miejsce, wyszarzony przy 0) — oba identyczne na każdej karcie (inaczej panel „przeskakuje” między kartami) →
+    wspólne sekcje `MatchFiltersPanel` (Okres, Rozgrywki, Rywal, Miejsce rozegrania meczu — zawsze w tej kolejności)
+    → sekcje karty (`extraSections`, np. Status, Kraj sędziego) na końcu;
+  * sekcja = `FilterPanelSection`: jednolinijkowy nagłówek; podsumowanie wyboru tylko gdy coś działa (bez „wszystkie” /
+    „wszyscy”; zielone; pełne w dymku;
+    klik zwija / rozwija, stan pamiętany w przeglądarce wspólnie dla kart; „×” przy działającym filtrze czyści sekcję
+    — `onClear`), pod nim `primary` zawsze widoczne, reszta po rozwinięciu (także na telefonie). Na wierzchu:
+    Rozgrywki — O stawkę / Towarzyskie, Rywal — lista Reprezentacja, Miejsce — Dom / Wyjazd / Neutralny; Okres
+    w całości w rozwinięciu. Włączony filtr z części rozwijanej → sekcja otwarta bez możliwości zwinięcia (`forceOpen`);
+  * „Rywal” (`opp`, kraj-następca jak karta Kraje — „Rosja (w tym ZSRR)”) w obu perspektywach i na każdej karcie
+    (zastąpił dawny filtr `team` z trybu Rywale); konfederacje w tej samej sekcji. W trybie Rywale ta sama sekcja
+    nazywa się „Reprezentacja” (`opponentTitle`) — kraj pokazanych osób;
+  * stały układ w obrębie karty; między kartami zestaw sekcji może się różnić. Filtr nieaktywny na karcie / zakładce:
+    `disabled` (klucz → powód) — sekcja wyszarzona z dymkiem, wartość nie zawęża (`withoutDisabled`), nie liczy się
+    do „Skasuj filtry” (np. Rywal na karcie Kraje). Opis włączonych filtrów: `activeMatchFilters` (lib/public/filters).
 - Szkielet zakładki (wzór od 2026-11-29 na Piłkarzach, wdrażany karta po karcie — `TODO.md`), komputer i telefon:
   * pasek „Widok” na **każdej** zakładce: „Wszyscy” / „Wszystkie”, „>1” (jeśli dotyczy) i grupowania; później po prawej
     Tabela / Wykres / Mapa. „>1” = tylko pozycje z więcej niż jednym wystąpieniem głównej liczby zakładki (mecze —

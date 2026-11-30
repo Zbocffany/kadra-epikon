@@ -98,7 +98,7 @@ describe('filtr „Konfederacja rywala”', () => {
   })
 
   it('stan w adresie: kolejność przycisków, bez nieznanych wartości; liczy się do „Skasuj filtry”', () => {
-    const state = readMatchFilters(new URLSearchParams('conf=OFC,XYZ,UEFA,UEFA'), { allowTeam: false })
+    const state = readMatchFilters(new URLSearchParams('conf=OFC,XYZ,UEFA,UEFA'))
     expect(state.conf).toEqual(['UEFA', 'OFC'])
     expect(countActiveMatchFilters(state)).toBe(2)
     const params = new URLSearchParams()

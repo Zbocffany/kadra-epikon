@@ -2,38 +2,47 @@
 
 Source: pl.wikipedia "Lista meczów reprezentacji Polski w piłce nożnej mężczyzn (1921–2000)".
 Rules:
-- rows whose Lp. starts with "N" (unofficial per PZPN) are skipped,
-- no new cities/teams/competitions are created; unresolved rows go to review,
-- scores are NOT written: tbl_Matches goal columns are derived from tbl_Match_Events by trigger.
+- rows whose Lp. starts with "N" (unofficial per PZPN) are skipped; "NF" rows (not recognised by FIFA, official per
+  PZPN) are imported as friendlies,
+- no new cities/teams/competitions/levels are created; unresolved rows go to review,
+- scores are NOT written: tbl_Matches goal columns are derived from tbl_Match_Events by trigger,
+- World Cup / Euro finals get the stage (level) from FINALS_LEVELS by date; a finals match without it goes to review.
 
-Usage:
-  python scripts/import_matches/stage1_poland_matches_plwiki.py --from-year 1991 --to-year 2000            # dry run
-  python scripts/import_matches/stage1_poland_matches_plwiki.py --from-year 1991 --to-year 2000 --apply    # insert
+The script never writes to the database (since 2026-11-30). It reads a read-only snapshot and writes an SQL file
+that the user runs in Supabase:
+
+  1. snapshot (read-only):
+       supabase db query --remote --read-only -f scripts/import_matches/plwiki_snapshot.sql -o json > scripts/import_matches/output/plwiki_snapshot.json
+  2. dry run (review of missing cities / teams / levels):
+       python scripts/import_matches/stage1_poland_matches_plwiki.py --from-year 1981 --to-year 1990
+  3. SQL for the user (only when review is empty):
+       python scripts/import_matches/stage1_poland_matches_plwiki.py --from-year 1981 --to-year 1990 --sql
+     -> scripts/import_matches/output/plwiki_<from>_<to>_import.sql
+
+Optional: --html <file> uses a saved copy of the Wikipedia page instead of downloading it.
 """
 
 import argparse
 import csv
+import datetime as dt
 import json
-import os
 import re
 import sys
 import unicodedata
 import uuid
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 import requests
 from bs4 import BeautifulSoup, Tag
 
 BASE_DIR = Path(__file__).resolve().parent
-REPO_ROOT = BASE_DIR.parent.parent
 OUTPUT_DIR = BASE_DIR / 'output'
-ENV_FILE = REPO_ROOT / '.env.local'
+DEFAULT_SNAPSHOT = OUTPUT_DIR / 'plwiki_snapshot.json'
 
 SOURCE_URL = 'https://pl.wikipedia.org/wiki/Lista_mecz%C3%B3w_reprezentacji_Polski_w_pi%C5%82ce_no%C5%BCnej_m%C4%99%C5%BCczyzn_(1921%E2%80%932000)'
-HEADERS = {'User-Agent': 'kadra-epikon-stage1-plwiki-import/0.1 (+https://kadra-epikon.vercel.app)'}
-PAGE_SIZE = 1000
+# Generic client name — no project name / address in requests to outside services.
+HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; research-script/1.0)'}
 
 # Wikipedia team label -> tbl_Countries.name (only where they differ).
 TEAM_ALIASES: dict[str, str] = {}
@@ -42,6 +51,8 @@ TEAM_ALIASES: dict[str, str] = {}
 CITY_ALIASES: dict[str, str] = {
     'Pietarsaari': 'Jakobstad',
     'Derynia': 'Derinia',
+    'La Coruna': 'A Coruna',
+    'Kolkata': 'Kalkuta',
 }
 
 COMPETITION_CODES: dict[str, tuple[str, str | None]] = {
@@ -52,18 +63,22 @@ COMPETITION_CODES: dict[str, tuple[str, str | None]] = {
 }
 NON_COMPETITION_CODES = {'NF', 'OF'}
 
-
-def load_env_file(path: Path) -> None:
-    if not path.exists():
-        return
-    for line in path.read_text(encoding='utf-8').splitlines():
-        match = re.match(r'^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$', line)
-        if not match:
-            continue
-        value = match.group(2)
-        if len(value) >= 2 and value[0] == value[-1] == '"':
-            value = value[1:-1]
-        os.environ.setdefault(match.group(1), value)
+# Stage of World Cup / Euro finals matches (tbl_Match_Levels.name) by match date.
+FINALS_LEVELS: dict[str, str] = {
+    # MŚ 1982 (Hiszpania)
+    '1982-06-14': 'Faza grupowa',
+    '1982-06-19': 'Faza grupowa',
+    '1982-06-22': 'Faza grupowa',
+    '1982-06-28': '2. faza grupowa',
+    '1982-07-04': '2. faza grupowa',
+    '1982-07-08': 'Półfinał',
+    '1982-07-10': 'Mecz o 3. miejsce',
+    # MŚ 1986 (Meksyk)
+    '1986-06-02': 'Faza grupowa',
+    '1986-06-07': 'Faza grupowa',
+    '1986-06-11': 'Faza grupowa',
+    '1986-06-16': '1/8 finału',
+}
 
 
 def canonicalize(value: str) -> str:
@@ -79,41 +94,16 @@ def cell_text(cell: Tag) -> str:
     return re.sub(r'\s+', ' ', cell.get_text(' ', strip=True)).strip()
 
 
-class SupabaseRest:
-    def __init__(self, url: str, key: str):
-        self.base = url.rstrip('/') + '/rest/v1'
-        self.headers = {'apikey': key, 'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'}
-
-    def select_all(self, table: str, select: str) -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = []
-        start = 0
-        while True:
-            response = requests.get(
-                f'{self.base}/{quote(table)}',
-                params={'select': select, 'order': 'id'},
-                headers={**self.headers, 'Range-Unit': 'items', 'Range': f'{start}-{start + PAGE_SIZE - 1}'},
-                timeout=60,
-            )
-            response.raise_for_status()
-            batch = response.json()
-            rows.extend(batch)
-            if len(batch) < PAGE_SIZE:
-                return rows
-            start += PAGE_SIZE
-
-    def insert(self, table: str, rows: list[dict[str, Any]]) -> None:
-        response = requests.post(
-            f'{self.base}/{quote(table)}',
-            headers={**self.headers, 'Prefer': 'return=minimal'},
-            json=rows,
-            timeout=60,
-        )
-        if response.status_code >= 400:
-            raise RuntimeError(f'Insert {table} failed: {response.status_code} {response.text}')
+def load_snapshot(path: Path) -> dict[str, Any]:
+    raw = json.loads(path.read_text(encoding='utf-8'))
+    # `supabase db query -o json` wraps rows: {"boundary": ..., "rows": [{"snapshot": "<json>"}]}
+    if isinstance(raw, dict) and 'rows' in raw:
+        raw = raw['rows'][0]['snapshot']
+    return json.loads(raw) if isinstance(raw, str) else raw
 
 
-def fetch_rows(from_year: int, to_year: int) -> list[dict[str, Any]]:
-    html = requests.get(SOURCE_URL, headers=HEADERS, timeout=60).text
+def fetch_rows(from_year: int, to_year: int, html_path: Path | None) -> list[dict[str, Any]]:
+    html = html_path.read_text(encoding='utf-8') if html_path else requests.get(SOURCE_URL, headers=HEADERS, timeout=60).text
     soup = BeautifulSoup(html, 'lxml')
     out: list[dict[str, Any]] = []
 
@@ -187,13 +177,13 @@ def parse_result_type(score_raw: str, notes_raw: str) -> str:
     return 'REGULAR_TIME'
 
 
-def build_snapshot(client: SupabaseRest) -> dict[str, Any]:
-    countries = client.select_all('tbl_Countries', 'id,name')
-    teams = client.select_all('tbl_Teams', 'id,country_id,club_id')
-    cities = client.select_all('tbl_Cities', 'id,city_name,current_country_id')
-    competitions = client.select_all('tbl_Competitions', 'id,name')
-    levels = client.select_all('tbl_Match_Levels', 'id,name')
-    matches = client.select_all('tbl_Matches', 'id,match_date,home_team_id,away_team_id')
+def build_snapshot(data: dict[str, Any]) -> dict[str, Any]:
+    countries = data.get('countries') or []
+    teams = data.get('teams') or []
+    cities = data.get('cities') or []
+    competitions = data.get('competitions') or []
+    levels = data.get('levels') or []
+    matches = data.get('matches') or []
 
     country_by_canon = {canonicalize(c['name']): c for c in countries if c.get('name')}
     team_by_country = {t['country_id']: t for t in teams if t.get('club_id') is None and t.get('country_id')}
@@ -256,6 +246,11 @@ def normalize(rows: list[dict[str, Any]], snap: dict[str, Any]) -> tuple[list[di
 
         comp_name, level_name, codes = parse_competition(row['notes_raw'])
         competition_id = snap['competition_by_name'].get(comp_name)
+        if comp_name != 'Towarzyski' and level_name is None:
+            # Finals: stage by date (FINALS_LEVELS).
+            level_name = FINALS_LEVELS.get(match_date or '')
+            if not level_name:
+                notes.append('Poziom: brak etapu finałów w FINALS_LEVELS')
         level_id = snap['level_by_name'].get(level_name) if level_name else None
         if not competition_id:
             notes.append(f'Rozgrywki: {comp_name}')
@@ -290,6 +285,7 @@ def normalize(rows: list[dict[str, Any]], snap: dict[str, Any]) -> tuple[list[di
             'competition_id': competition_id,
             'match_level_id': level_id,
             'city_raw': city_raw,
+            'venue_country_raw': venue_country_raw or '',
             'neutral': neutral,
             'match_city_id': city_id,
             'result_type': result_type,
@@ -299,19 +295,56 @@ def normalize(rows: list[dict[str, Any]], snap: dict[str, Any]) -> tuple[list[di
     return ready, review, skipped
 
 
-def to_payload(record: dict[str, Any]) -> dict[str, Any]:
-    return {
-        'id': str(uuid.uuid4()),
-        'home_team_id': record['home_team_id'],
-        'away_team_id': record['away_team_id'],
-        'competition_id': record['competition_id'],
-        'match_level_id': record['match_level_id'],
-        'match_date': record['match_date'],
-        'match_city_id': record['match_city_id'],
-        'match_status': 'FINISHED',
-        'result_type': record['result_type'],
-        'editorial_status': 'PARTIAL',
-    }
+def sql_literal(value: Any) -> str:
+    if value is None or value == '':
+        return 'NULL'
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def build_sql(ready: list[dict[str, Any]], from_year: int, to_year: int) -> str:
+    columns = ['id', 'home_team_id', 'away_team_id', 'competition_id', 'match_level_id', 'match_date', 'match_city_id',
+               'match_status', 'result_type', 'editorial_status']
+    values = []
+    keys = []
+    for record in ready:
+        row = [str(uuid.uuid4()), record['home_team_id'], record['away_team_id'], record['competition_id'],
+               record['match_level_id'], record['match_date'], record['match_city_id'], 'FINISHED', record['result_type'], 'PARTIAL']
+        comment = f"-- {record['lp']} {record['match_date']} {record['home_raw']} – {record['away_raw']} ({record['competition']}"
+        comment += f", {record['match_level']})" if record['match_level'] else ')'
+        values.append(f"  {comment}\n  ({', '.join(sql_literal(v) for v in row)})")
+        keys.append(f"({sql_literal(record['match_date'])}::date, {sql_literal(record['home_team_id'])}::uuid, {sql_literal(record['away_team_id'])}::uuid)")
+
+    lines = [
+        f'-- Import meczów reprezentacji Polski {from_year}–{to_year} z pl.wikipedia (szkielety meczów, editorial_status = PARTIAL).',
+        f'-- Wygenerowane {dt.date.today().isoformat()} przez scripts/import_matches/stage1_poland_matches_plwiki.py; meczów: {len(ready)}.',
+        '-- Bez wyników, składów i zdarzeń (wynik liczy się z goli w zdarzeniach). Całość w jednej transakcji.',
+        'BEGIN;',
+        '',
+        '-- Zabezpieczenie przed ponownym wykonaniem: przerwij, jeśli któryś z tych meczów już jest w bazie.',
+        'DO $$',
+        'BEGIN',
+        '  IF EXISTS (',
+        '    SELECT 1 FROM public."tbl_Matches" AS m',
+        '    JOIN (VALUES',
+        '      ' + ',\n      '.join(keys),
+        '    ) AS v (match_date, home_team_id, away_team_id)',
+        '      ON m.match_date = v.match_date AND m.home_team_id = v.home_team_id AND m.away_team_id = v.away_team_id',
+        '  ) THEN',
+        "    RAISE EXCEPTION 'Część meczów jest już w bazie — import przerwany (czy skrypt nie był już wykonany?)';",
+        '  END IF;',
+        'END $$;',
+        '',
+        f'INSERT INTO public."tbl_Matches" ({", ".join(columns)})',
+        'VALUES',
+        ',\n'.join(values) + ';',
+        '',
+        'COMMIT;',
+        '',
+        f"-- Kontrola: liczba meczów {from_year}–{to_year} (powinno być {len(ready)}).",
+        f"SELECT count(*) AS mecze FROM public.\"tbl_Matches\" WHERE match_date BETWEEN '{from_year}-01-01' AND '{to_year}-12-31';",
+        '',
+    ]
+    return '\n'.join(lines)
 
 
 def save_csv(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -329,13 +362,13 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--from-year', type=int, required=True)
     parser.add_argument('--to-year', type=int, required=True)
-    parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--snapshot', type=Path, default=DEFAULT_SNAPSHOT, help='read-only snapshot (plwiki_snapshot.sql)')
+    parser.add_argument('--html', type=Path, default=None, help='saved copy of the Wikipedia page')
+    parser.add_argument('--sql', action='store_true', help='write the import SQL for the user (only when review is empty)')
     args = parser.parse_args()
 
-    load_env_file(ENV_FILE)
-    client = SupabaseRest(os.environ['SUPABASE_URL'], os.environ['SUPABASE_SERVICE_ROLE_KEY'])
-    snap = build_snapshot(client)
-    rows = fetch_rows(args.from_year, args.to_year)
+    snap = build_snapshot(load_snapshot(args.snapshot))
+    rows = fetch_rows(args.from_year, args.to_year, args.html)
     ready, review, skipped = normalize(rows, snap)
 
     OUTPUT_DIR.mkdir(exist_ok=True)
@@ -344,20 +377,20 @@ def main() -> int:
     save_csv(OUTPUT_DIR / f'{tag}_review.csv', review)
     save_csv(OUTPUT_DIR / f'{tag}_skipped_unofficial.csv', skipped)
 
-    print(f"Baza: {snap['counts']}")
+    print(f"Baza (obraz): {snap['counts']}")
     print(f'Wierszy w zakresie: {len(rows)} | oficjalnych: {len(ready) + len(review)} | pominięte N: {len(skipped)}')
     print(f'Gotowe: {len(ready)} | Do przejrzenia: {len(review)}')
 
-    if args.apply:
+    sql_path = None
+    if args.sql:
         if review:
-            print('Przerwano: są wiersze do przejrzenia — najpierw je rozstrzygnij.')
+            print('SQL nie powstał: są wiersze do przejrzenia — najpierw je rozstrzygnij.')
             return 1
-        client.insert('tbl_Matches', [to_payload(r) for r in ready])
-        print(f'Wstawiono: {len(ready)}')
-    else:
-        print('[DRY RUN] Brak zapisu.')
+        sql_path = OUTPUT_DIR / f'{tag}_import.sql'
+        sql_path.write_text(build_sql(ready, args.from_year, args.to_year), encoding='utf-8')
+        print(f'SQL do wykonania w Supabase: {sql_path}')
 
-    report = {'ready': len(ready), 'review': len(review), 'skipped_unofficial': len(skipped), 'applied': args.apply}
+    report = {'ready': len(ready), 'review': len(review), 'skipped_unofficial': len(skipped), 'sql': str(sql_path) if sql_path else None}
     (OUTPUT_DIR / f'{tag}_report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     return 0
 

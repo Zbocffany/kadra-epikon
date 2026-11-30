@@ -11,7 +11,7 @@ import ClockIcon from '@/components/icons/ClockIcon'
 import { PersonIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage } from '@/components/kadra-v2/KadraV2Layout'
-import { FILTER_SELECT_CLASS, FilterGroup, FilterSection, FilterSelect, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { FilterPanelSection, FilterSelect, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import {
   KV_BALANCE_COLUMNS,
   KV_GOAL_COLUMNS,
@@ -77,7 +77,7 @@ function parseUiState(search: string): UiState {
   const tab: Tab = params.get('tab') === 'age' ? 'age' : 'general'
   const rawSort = params.get('sort')
   return {
-    ...readMatchFilters(params, { allowTeam: false }),
+    ...readMatchFilters(params),
     tab,
     q: params.get('q') ?? '',
     country: params.get('country') || null,
@@ -258,10 +258,10 @@ export default function PublicRefereesV2({
   const referees = data?.referees ?? NO_REFEREES
   const catalog = data?.matches ?? NO_MATCHES
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp]
   )
 
   const refereeMatches = useMemo(() => {
@@ -487,36 +487,26 @@ export default function PublicRefereesV2({
       ]}
       sidebar={
         <>
-          <FilterSection title="Szukaj">
-            <input
-              type="search"
-              value={ui.q}
-              onChange={(event) => update({ q: event.target.value })}
-              placeholder="Nazwisko…"
-              className={FILTER_SELECT_CLASS}
-            />
-          </FilterSection>
+          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: nazwisko…" ariaLabel="Szukaj sędziego" />
 
-          <button
-            type="button"
-            onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '', country: null })}
-            disabled={activeFilterCount === 0}
-            className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
-          >
-            <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-          </button>
+          <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '', country: null })} />
 
           <MatchFiltersPanel
             state={filters}
             options={filterOptions}
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
-            afterPeriod={
-              <FilterGroup>
-                <FilterSection title="Kraj sędziego">
+            extraSections={
+              <FilterPanelSection
+                id="referee-country"
+                title="Kraj sędziego"
+                summary={countryOptions.find((option) => option.id === ui.country)?.name ?? ''}
+                active={Boolean(ui.country)}
+                onClear={() => update({ country: null })}
+                primary={
                   <FilterSelect ariaLabel="Kraj sędziego" value={ui.country} onChange={(value) => update({ country: value })} placeholder="Wszystkie kraje" options={countryOptions} />
-                </FilterSection>
-              </FilterGroup>
+                }
+              />
             }
           />
         </>

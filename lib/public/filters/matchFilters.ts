@@ -33,9 +33,14 @@ export type MatchFilterState = {
   vstadium: string | null
   // Konfederacja rywala Polski (z dnia meczu).
   conf: FederationKey[]
-  // Reprezentacja (tylko perspektywa rywala — np. „Niemcy”).
-  team: string | null
+  // Rywal Polski: kraj-następca (id z tbl_Countries) — „Rosja” obejmuje też mecze z ZSRR (jak karta Kraje).
+  // Ta sama definicja w obu perspektywach: w perspektywie rywala to kraj pokazanych zawodników / trenerów.
+  opp: string | null
 }
+
+export type MatchFilterKey = keyof MatchFilterState
+// Filtry nieaktywne na danej karcie / zakładce (wyszarzone w panelu): klucz → powód (dymek).
+export type DisabledMatchFilters = Partial<Record<MatchFilterKey, string>>
 
 export const EMPTY_MATCH_FILTERS: MatchFilterState = {
   comp: [],
@@ -47,7 +52,7 @@ export const EMPTY_MATCH_FILTERS: MatchFilterState = {
   vcity: null,
   vstadium: null,
   conf: [],
-  team: null,
+  opp: null,
 }
 
 // Zawężenie grupy „O stawkę” (drugi rząd przycisków).
@@ -145,7 +150,7 @@ export function toggleFederation(conf: readonly FederationKey[], key: Federation
   return normalizeFederations(conf.includes(key) ? conf.filter((value) => value !== key) : [...conf, key])
 }
 
-export function readMatchFilters(params: URLSearchParams, options: { allowTeam: boolean }): MatchFilterState {
+export function readMatchFilters(params: URLSearchParams): MatchFilterState {
   return {
     comp: normalizeCompetitions(parseList(params.get('comp'), COMPETITION_FILTER_KEYS)),
     stage: parseList(params.get('stage'), STAGE_OPTIONS.map((s) => s.key)),
@@ -156,7 +161,7 @@ export function readMatchFilters(params: URLSearchParams, options: { allowTeam: 
     vcity: params.get('vcity'),
     vstadium: params.get('vstadium'),
     conf: normalizeFederations(parseList(params.get('conf'), FEDERATION_KEYS)),
-    team: options.allowTeam ? params.get('team') : null,
+    opp: params.get('opp'),
   }
 }
 
@@ -170,12 +175,28 @@ export function writeMatchFilters(params: URLSearchParams, state: MatchFilterSta
   if (state.vcity) params.set('vcity', state.vcity)
   if (state.vstadium) params.set('vstadium', state.vstadium)
   if (state.conf.length) params.set('conf', state.conf.join(','))
-  if (state.team) params.set('team', state.team)
+  if (state.opp) params.set('opp', state.opp)
 }
 
 export function countActiveMatchFilters(state: MatchFilterState): number {
   return (competitionsNarrow(state.comp) ? state.comp.length : 0) + state.stage.length + (state.from ? 1 : 0) + (state.to ? 1 : 0) + state.venue.length
-    + (state.vcountry ? 1 : 0) + (state.vcity ? 1 : 0) + (state.vstadium ? 1 : 0) + state.conf.length + (state.team ? 1 : 0)
+    + (state.vcountry ? 1 : 0) + (state.vcity ? 1 : 0) + (state.vstadium ? 1 : 0) + state.conf.length + (state.opp ? 1 : 0)
+}
+
+// Stan bez filtrów nieaktywnych na danej karcie / zakładce: wartość zostaje w adresie (wraca po powrocie
+// do zakładki, w której działa), ale nie zawęża meczów i nie liczy się do „Skasuj filtry”.
+export function withoutDisabled(state: MatchFilterState, disabled: DisabledMatchFilters | undefined): MatchFilterState {
+  if (!disabled) return state
+  const next = { ...state }
+  for (const key of Object.keys(disabled) as MatchFilterKey[]) {
+    ;(next as Record<MatchFilterKey, unknown>)[key] = EMPTY_MATCH_FILTERS[key]
+  }
+  return next
+}
+
+// Rywal Polski w meczu: kraj-następca (bez następcy — sam kraj).
+export function opponentKeyOf(match: PublicMatch): string | null {
+  return match.opponentSuccessorId ?? match.opponentCountryId
 }
 
 // ---------------------------------------------------------------------------
@@ -233,7 +254,7 @@ export function makeMatchPredicate(state: MatchFilterState, perspective: Perspec
       if (!venue || !venueSet.has(venue)) return false
     }
     if (confSet.size > 0 && (!match.opponentFederation || !confSet.has(match.opponentFederation))) return false
-    if (state.team && teamNameFor(match, perspective) !== state.team) return false
+    if (state.opp && opponentKeyOf(match) !== state.opp) return false
     if (!options.skipCascade) {
       if (state.vcountry && match.venueCountryId !== state.vcountry) return false
       if (state.vcity && match.venueCityId !== state.vcity) return false
@@ -259,8 +280,8 @@ export type MatchFilterOptions = {
   countries: FilterOption[]
   cities: FilterOption[]
   stadiums: FilterOption[]
-  // Reprezentacje z danej perspektywy (lista nie zależy od filtrów).
-  teams: FilterOption[]
+  // Rywale Polski (kraje-następcy, np. „Rosja (w tym ZSRR)”); lista nie zależy od filtrów.
+  opponents: FilterOption[]
 }
 
 const byName = (a: FilterOption, b: FilterOption) => POLISH_COLLATOR.compare(a.name, b.name)
@@ -273,14 +294,19 @@ export function buildMatchFilterOptions(matches: Iterable<PublicMatch>, state: M
   const countries = new Map<string, string>()
   const cities = new Map<string, string>()
   const stadiums = new Map<string, string>()
-  const teams = new Map<string, string>()
+  const opponents = new Map<string, { name: string; predecessors: Set<string> }>()
   let minYear = Infinity
   let maxYear = -Infinity
   for (const match of matches) {
     if (match.year < minYear) minYear = match.year
     if (match.year > maxYear) maxYear = match.year
-    const team = teamNameFor(match, perspective)
-    if (team) teams.set(team, team)
+    const opponentKey = opponentKeyOf(match)
+    if (opponentKey) {
+      const name = match.opponentSuccessorName ?? match.opponentCountryName ?? '—'
+      const entry = opponents.get(opponentKey) ?? { name, predecessors: new Set<string>() }
+      if (match.opponentCountryName && match.opponentCountryName !== name) entry.predecessors.add(match.opponentCountryName)
+      opponents.set(opponentKey, entry)
+    }
     if (!predicate(match)) continue
     if (match.venueCountryId && match.venueCountryName) countries.set(match.venueCountryId, match.venueCountryName)
     if (state.vcountry && match.venueCountryId !== state.vcountry) continue
@@ -290,7 +316,64 @@ export function buildMatchFilterOptions(matches: Iterable<PublicMatch>, state: M
   }
   const years: string[] = []
   for (let year = maxYear; Number.isFinite(year) && year >= minYear; year -= 1) years.push(String(year))
-  return { years, countries: toOptions(countries), cities: toOptions(cities), stadiums: toOptions(stadiums), teams: toOptions(teams) }
+  const opponentOptions = [...opponents.entries()]
+    .map(([id, { name, predecessors }]) => ({
+      id,
+      name: predecessors.size > 0 ? `${name} (w tym ${[...predecessors].sort((a, b) => POLISH_COLLATOR.compare(a, b)).join(', ')})` : name,
+    }))
+    .sort(byName)
+  return { years, countries: toOptions(countries), cities: toOptions(cities), stadiums: toOptions(stadiums), opponents: opponentOptions }
+}
+
+// ---------------------------------------------------------------------------
+// Opis włączonych filtrów (linijka „Włączone” i podsumowania w nagłówkach sekcji panelu)
+// ---------------------------------------------------------------------------
+
+export type MatchFilterSectionId = 'period' | 'competition' | 'opponent' | 'venue'
+
+// Jeden włączony filtr: etykieta + zmiana stanu, która go wyłącza.
+export type ActiveMatchFilter = { key: string; section: MatchFilterSectionId; label: string; clear: Partial<MatchFilterState> }
+
+const COMPETITION_LABELS: Record<FilterCompetitionKey, string> = {
+  COMPETITIVE: 'O stawkę',
+  WORLD_CUP: 'MŚ',
+  EURO: 'ME',
+  NATIONS_LEAGUE: 'LN',
+  FRIENDLY: 'Towarzyskie',
+}
+
+const nameOf = (list: readonly FilterOption[], id: string, fallback: string) => list.find((option) => option.id === id)?.name ?? fallback
+
+export function activeMatchFilters(state: MatchFilterState, options: MatchFilterOptions): ActiveMatchFilter[] {
+  const out: ActiveMatchFilter[] = []
+  if (state.from || state.to) {
+    const label = state.from && state.to ? (state.from === state.to ? state.from : `${state.from}–${state.to}`) : state.from ? `od ${state.from}` : `do ${state.to}`
+    out.push({ key: 'period', section: 'period', label, clear: { from: '', to: '' } })
+  }
+  if (competitionsNarrow(state.comp)) {
+    for (const key of state.comp) {
+      out.push({ key: `comp-${key}`, section: 'competition', label: COMPETITION_LABELS[key], clear: { comp: normalizeCompetitions(state.comp.filter((value) => value !== key)) } })
+    }
+  }
+  for (const stage of STAGE_OPTIONS) {
+    if (state.stage.includes(stage.key)) {
+      out.push({ key: `stage-${stage.key}`, section: 'competition', label: stage.label, clear: { stage: state.stage.filter((value) => value !== stage.key) } })
+    }
+  }
+  if (state.opp) out.push({ key: 'opp', section: 'opponent', label: nameOf(options.opponents, state.opp, 'rywal'), clear: { opp: null } })
+  for (const federation of state.conf) {
+    out.push({ key: `conf-${federation}`, section: 'opponent', label: federation, clear: { conf: state.conf.filter((value) => value !== federation) } })
+  }
+  for (const venue of VENUE_OPTIONS) {
+    if (state.venue.includes(venue.key)) {
+      out.push({ key: `venue-${venue.key}`, section: 'venue', label: venue.label, clear: { venue: state.venue.filter((value) => value !== venue.key) } })
+    }
+  }
+  // Kaskada: wyłączenie kraju wyłącza też miasto i stadion, miasta — stadion.
+  if (state.vcountry) out.push({ key: 'vcountry', section: 'venue', label: nameOf(options.countries, state.vcountry, 'kraj'), clear: { vcountry: null, vcity: null, vstadium: null } })
+  if (state.vcity) out.push({ key: 'vcity', section: 'venue', label: nameOf(options.cities, state.vcity, 'miasto'), clear: { vcity: null, vstadium: null } })
+  if (state.vstadium) out.push({ key: 'vstadium', section: 'venue', label: nameOf(options.stadiums, state.vstadium, 'stadion'), clear: { vstadium: null } })
+  return out
 }
 
 // Wybór miasta / stadionu ustawia też wyższe poziomy kaskady (kraj, miasto).

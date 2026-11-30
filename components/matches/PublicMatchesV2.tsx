@@ -11,7 +11,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { GoalIcon } from '@/components/icons'
 import { PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
-import { FILTER_SELECT_CLASS, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, scheduledCountdownLabel, shouldShowMatchLevel } from '@/lib/matches/display'
@@ -68,7 +68,7 @@ function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
   // Stare adresy karty: ?period=upcoming albo ?period=2011 (dekada 2011–2020).
   const legacyPeriod = params.get('period')
-  const filters = readMatchFilters(params, { allowTeam: false })
+  const filters = readMatchFilters(params)
   if (legacyPeriod && /^\d{4}$/.test(legacyPeriod) && !filters.from && !filters.to) {
     filters.from = legacyPeriod
     filters.to = String(Number(legacyPeriod) + 9)
@@ -419,10 +419,10 @@ export default function PublicMatchesV2({
     setVisibleCount(KV_PAGE_SIZE)
   }
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp]
   )
 
   const playedMatches = useMemo(() => matches.filter((match) => match.status !== 'SCHEDULED'), [matches])
@@ -738,23 +738,8 @@ export default function PublicMatchesV2({
       ]}
       sidebar={
         <>
-          <FilterSection title="Szukaj">
-            <input
-              type="search"
-              value={ui.q}
-              onChange={(event) => update({ q: event.target.value })}
-              placeholder="Rywal, miasto…"
-              className={FILTER_SELECT_CLASS}
-            />
-          </FilterSection>
-          <button
-            type="button"
-            onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })}
-            disabled={activeFilterCount === 0}
-            className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
-          >
-            <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-          </button>
+          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: rywal, miasto…" ariaLabel="Szukaj meczu" />
+          <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
           <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} />
         </>
       }

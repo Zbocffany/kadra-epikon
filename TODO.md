@@ -7,10 +7,48 @@ Stan na 2026-11-29.
 
 ## Najbliżej
 
-### 1. Spójny szkielet zakładek (najpierw wzór na Piłkarzach, potem razem z punktem 2 na każdej karcie)
+### 0. NAJPIERW: porządek w panelu filtrów (wzór na Piłkarzach, potem razem z pozostałymi punktami na każdej karcie)
+
+Stan 2026-11-30: wspólny panel działa na wszystkich kartach (wyszukiwanie bez nagłówka, stały „Skasuj filtry”,
+zwijane sekcje z jednolinijkowym nagłówkiem — podsumowanie tylko gdy coś działa — i „×”, „Rywal” zamiast
+„Reprezentacji”, sekcje karty na końcu, wyszarzanie — np. Rywal na Krajach, filtry meczów w Chronologii trenerów).
+Nowy Status — tylko Piłkarze. Dalej: filtry specyficzne dla kart przy ich przebudowie.
+
+Ustalone 2026-11-30:
+
+- Filtry zwarte: sekcja = nagłówek z podsumowaniem wyboru (np. „Rozgrywki · MŚ, eliminacje”), pod nim zawsze widoczne
+  najczęściej używane przyciski, rzadsze — po rozwinięciu sekcji. Włączony filtr nigdy nie jest schowany (sekcja
+  otwiera się sama). Kliknięcie filtra niczego nie przesuwa: zamiast linijki „Włączone” (odrzucona — skakała) stały
+  przycisk „Skasuj filtry (N)” i „×” w nagłówku działającej sekcji; nagłówki jednolinijkowe. Zwijanie także na
+  telefonie. Na wierzchu / w rozwinięciu: Okres — wszystko
+  w rozwinięciu (nagłówek pokazuje wybrany okres); Rozgrywki — O stawkę / Towarzyskie, reszta (MŚ / ME / LN, Etap)
+  w rozwinięciu; Rywal — lista Reprezentacja, konfederacje w rozwinięciu; Miejsce — Dom / Wyjazd / Neutralny, listy
+  Kraj / Miasto / Stadion w rozwinięciu. (Reszta propozycji — do potwierdzenia.)
+- Panel zależny od karty, zakładki i przełącznika, opisany w danych (karta deklaruje sekcje; filtr — kiedy jest
+  nieaktywny i dlaczego). Filtry nieaktywne (bo statystykę daje zakładka / widok) — **wyszarzone z dymkiem**, nie
+  schowane; ustawiona wartość zostaje i wraca po powrocie do zakładki, w której działa; „Skasuj filtry (N)” liczy
+  tylko działające.
+- Stały układ **w obrębie karty** (zakładki, przełączniki — te same sekcje w tych samych miejscach). Między kartami
+  zestaw filtrów może się różnić; wspólne sekcje wyglądają tak samo i są w tej samej kolejności.
+- Sekcja **„Rywal”** (Reprezentacja + Konfederacja) w miejsce „Konfederacja rywala”, w obu trybach Piłkarzy
+  (w trybie Rywale zastępuje osobną listę „Reprezentacja”) i na innych kartach; na karcie Kraje wyszarzona
+  (lista to rywale). Wybór kraju obejmuje poprzedników jak na karcie Kraje („Rosja” = także ZSRR).
+
+### 1. Sortowanie i wybór statystyki na telefonie — opracować mechanizm (przed punktami 2 i 3)
+
+Uwaga użytkownika (2026-11-29): sortowanie na telefonie (np. Piłkarze → Ogólne) nadal nie jest intuicyjne.
+Zanim układ telefonu trafi na kolejne karty, opracować jeden mechanizm na wzorze Piłkarzy, żeby nie powielać błędów.
+
+- Stan obecny: na telefonie 2 kolumny priorytetowe; nagłówki kolumn sortują (dwa stany); nad tabelą „Pokaż: X”
+  (wybór statystyki z listy — pojawia się w miejscu drugiej kolumny i według niej ułożona jest lista) + przycisk
+  kolejności słowami („▼ najwięcej”); pozostałe liczby w pierwszej linijce rozwinięcia wiersza.
+- Najpierw ustalić z użytkownikiem, co konkretnie jest nieintuicyjne; potem propozycja (najlepiej kilka wariantów
+  do porównania na zrzutach z telefonu), dopiero potem wdrożenie na Piłkarzach i zapis zasady w sekcji 18 dokumentacji.
+
+### 2. Spójny szkielet zakładek (wzór na Piłkarzach, potem razem z punktem 3 na każdej karcie)
 
 Wzór gotowy na karcie Piłkarze (2026-11-29, zasady w sekcji 7 dokumentacji). Zostały pozostałe karty — każdą
-przebudować raz, razem z punktem 2; przed tym tabela propozycji trzech liczb dla każdej zakładki.
+przebudować raz, razem z punktem 3 (po ustaleniu punktu 1); przed tym tabela propozycji trzech liczb dla każdej zakładki.
 
 Ustalone 2026-11-29:
 
@@ -22,20 +60,20 @@ Ustalone 2026-11-29:
   - „>1” = tylko pozycje z więcej niż jednym wystąpieniem głównej liczby zakładki: mecze (trenerzy, sędziowie,
     kraje, miasta, stadiony), występy (piłkarze), zawodnicy (kluby); liczone po filtrach. Bez przycisku tam,
     gdzie zawsze jest 1 (np. Debiuty).
-  - Na telefonie do rozważenia: „Widok” i „Pokaż” w jednym rzędzie.
+  - Na telefonie do rozważenia (razem z punktem 1): „Widok” i „Pokaż” w jednym rzędzie.
 - **Trzy statystyki według zakładki** (nie karty): pierwsza = liczba pozycji na liście poniżej (po filtrach),
   dwie pozostałe — najważniejsze dla zakładki. Podsumowania w belce nagłówkowej („441 zawodników + 45 bez występu”,
   „432 mecze”) znikają; dodatkowe informacje w dymku liczby. Zasada wyglądu bez zmian: 3 liczby o stałej szerokości.
   Piłkarze (zrobione): Ogólne — Zawodnicy · Mecze · Gole; Debiuty — Debiutanci · Średni wiek · Gole w debiucie;
   Kartki — Zawodnicy · Żółte · Czerwone. Pozostałe karty — tabela propozycji przed wdrożeniem.
 
-### 2. Tabele na telefonie — pozostałe karty
+### 3. Tabele na telefonie — pozostałe karty
 
 Wzorzec i technika: karta Piłkarze (zrobione 2026-11-29), zasady w sekcji 18 dokumentacji. Ustalenia:
 
 - Poniżej 768 px tabela mieści się w szerokości ekranu, bez przewijania w bok: pozycja, nazwa, 2–3 najważniejsze liczby.
-- Kolumna, według której sortujemy, zawsze widoczna; nad tabelą „Pokaż: X” (wybór statystyki spośród wszystkich
-  kolumn) i przycisk kolejności opisany słowami pasującymi do statystyki (najwięcej / najnowsze / najmłodsi…).
+- Kolumna, według której sortujemy, zawsze widoczna. Sposób wyboru statystyki i kolejności — według mechanizmu
+  z punktu 1 (obecne „Pokaż: X” + przycisk kolejności może się zmienić).
 - Bilans (karty z bilansem) w jednej kolumnie: „30-12-14” w kolorach Z / R / P.
 - Pozostałe liczby w pierwszej linijce rozwinięcia wiersza.
 - Wiersz meczu w **jednej** linijce: data · skróty FIFA („POL – SCO”) · wynik z flagami (nie dwie linijki z pełnymi nazwami).

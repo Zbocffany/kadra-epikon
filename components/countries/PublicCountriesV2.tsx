@@ -12,7 +12,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { GlobeIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { FILTER_SELECT_CLASS, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import {
   formatPointsPerMatch,
   KV_BALANCE_COLUMNS,
@@ -77,7 +77,7 @@ function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
   const rawSort = params.get('sort')
   return {
-    ...readMatchFilters(params, { allowTeam: false }),
+    ...readMatchFilters(params),
     tab: 'matches',
     view: params.get('view') === 'federations' ? 'federations' : 'all',
     q: params.get('q') ?? '',
@@ -208,10 +208,11 @@ export default function PublicCountriesV2({
   const catalog = data?.matches ?? NO_MATCHES
   const countryMatches = useMemo(() => catalog.filter(isCountryStatsMatch), [catalog])
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
+  // Rywal nie dotyczy tej karty (lista to rywale) — filtr wyszarzony i pominięty.
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp: null }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf]
   )
   const filterOptions = useMemo(() => buildMatchFilterOptions(countryMatches, filters, 'poland'), [countryMatches, filters])
   const allowed = useMemo(() => allowedMatches(catalog, filters, 'poland'), [catalog, filters])
@@ -476,18 +477,9 @@ Następca: ${row.name}`}
       stats={stats}
       sidebar={
         <>
-          <FilterSection title="Szukaj">
-            <input type="search" value={ui.q} onChange={(event) => update({ q: event.target.value })} placeholder="Kraj…" className={FILTER_SELECT_CLASS} />
-          </FilterSection>
-          <button
-            type="button"
-            onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })}
-            disabled={activeFilterCount === 0}
-            className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
-          >
-            <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-          </button>
-          <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} />
+          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: kraj…" ariaLabel="Szukaj kraju" />
+          <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
+          <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} disabled={{ opp: 'Lista na tej karcie to rywale Polski — wybór rywala nie ma tu zastosowania' }} />
         </>
       }
       tabs={tabs}

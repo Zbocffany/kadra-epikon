@@ -31,7 +31,7 @@ import {
   type KvColumn,
 } from '@/components/kadra-v2/KadraV2Table'
 import type { KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
-import { FILTER_SELECT_CLASS, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -41,6 +41,7 @@ import {
   EMPTY_MATCH_FILTERS,
   readMatchFilters,
   writeMatchFilters,
+  type DisabledMatchFilters,
   type MatchFilterState,
   type Perspective,
 } from '@/lib/public/filters/matchFilters'
@@ -101,7 +102,7 @@ function firstDirOf(key: SortKey): SortDir {
   return key === 'age' ? 'asc' : 'desc'
 }
 
-// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team) — wspólne dla kart V2.
+// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp) — wspólne dla kart V2.
 type UiState = MatchFilterState & {
   mode: Mode
   tab: Tab
@@ -123,7 +124,7 @@ function parseUiState(search: string): UiState {
   const legacyDir: SortDir | null = urlSort === 'ageFirst' ? 'asc' : urlSort === 'ageLast' ? 'desc' : null
   const rawSort = legacyDir ? 'age' : urlSort
   return {
-    ...readMatchFilters(params, { allowTeam: mode === 'rivals' }),
+    ...readMatchFilters(params),
     mode,
     tab,
     q: params.get('q') ?? '',
@@ -433,6 +434,15 @@ export type CoachesData = { coaches: readonly PublicCoach[]; matches: readonly P
 const NO_COACHES: readonly PublicCoach[] = []
 const NO_MATCHES: readonly PublicMatch[] = []
 
+// Chronologia: filtry meczów nieaktywne (kadencje pokazane w całości).
+const CHRONOLOGY_REASON = 'Filtry meczów nie dotyczą chronologii — kadencje są pokazane w całości'
+const CHRONOLOGY_DISABLED_FILTERS: DisabledMatchFilters = {
+  from: CHRONOLOGY_REASON,
+  comp: CHRONOLOGY_REASON,
+  opp: CHRONOLOGY_REASON,
+  venue: CHRONOLOGY_REASON,
+}
+
 export default function PublicCoachesV2({
   data,
   error,
@@ -469,10 +479,10 @@ export default function PublicCoachesV2({
   const perspective: Perspective = isPoland ? 'poland' : 'opponent'
   const activeTab: Tab = !isPoland && ui.tab === 'chronology' ? 'general' : ui.tab
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp]
   )
 
   // Trenerzy trybu z meczami tylko po „swojej” stronie.
@@ -910,7 +920,7 @@ export default function PublicCoachesV2({
           onChange={(mode) => {
             setExpandedKey(null)
             const tab: Tab = mode === 'rivals' && ui.tab === 'chronology' ? 'general' : ui.tab
-            update({ mode, tab, team: null, sort: null, dir: sortSpecOf(mode, tab).dir }, true)
+            update({ mode, tab, sort: null, dir: sortSpecOf(mode, tab).dir }, true)
           }}
           options={[
             { key: 'poland', label: 'Polska' },
@@ -926,38 +936,20 @@ export default function PublicCoachesV2({
       ]}
       sidebar={
         <>
-          <FilterSection title="Szukaj">
-            <input
-              type="search"
-              value={ui.q}
-              onChange={(event) => update({ q: event.target.value })}
-              placeholder="Nazwisko…"
-              className={FILTER_SELECT_CLASS}
-            />
-          </FilterSection>
+          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: nazwisko…" ariaLabel="Szukaj trenera" />
 
-          <button
-            type="button"
-            onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })}
-            disabled={activeFilterCount === 0}
-            className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
-          >
-            <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-          </button>
+          <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
 
-          {/* Chronologia pokazuje całe kadencje — filtry meczów jej nie zawężają (panel zostaje na swoim miejscu). */}
-          {matchFiltersDisabled ? (
-            <p className="px-1 text-[12px] leading-snug text-[var(--kv-text-muted)]">Filtry meczów nie dotyczą chronologii — kadencje są pokazane w całości.</p>
-          ) : null}
-          <div inert={matchFiltersDisabled} aria-disabled={matchFiltersDisabled || undefined} className={`space-y-3 ${matchFiltersDisabled ? 'opacity-45' : ''}`}>
-            <MatchFiltersPanel
-              state={filters}
-              options={filterOptions}
-              onChange={(patch) => update(patch)}
-              onVenueSelect={selectVenue}
-              showTeam={!isPoland}
-            />
-          </div>
+          {/* Chronologia pokazuje całe kadencje — filtry meczów jej nie zawężają: sekcje wyszarzone z dymkiem
+              (bez dodatkowego napisu nad panelem — panel nie zmienia wysokości przy zmianie zakładki). */}
+          <MatchFiltersPanel
+            state={filters}
+            options={filterOptions}
+            onChange={(patch) => update(patch)}
+            onVenueSelect={selectVenue}
+            opponentTitle={isPoland ? 'Rywal' : 'Reprezentacja'}
+            disabled={matchFiltersDisabled ? CHRONOLOGY_DISABLED_FILTERS : undefined}
+          />
         </>
       }
       tabs={tabs}

@@ -12,7 +12,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { PersonIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { FILTER_SELECT_CLASS, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import {
   KV_BALANCE_COLUMNS,
   KV_GOAL_COLUMNS,
@@ -92,7 +92,7 @@ function parseUiState(search: string, mode: Mode): UiState {
   const params = new URLSearchParams(search)
   const rawSort = params.get('sort')
   return {
-    ...readMatchFilters(params, { allowTeam: false }),
+    ...readMatchFilters(params),
     mode,
     tab: mode === 'cities' && params.get('tab') === 'births' ? 'births' : 'matches',
     view: params.get('view') === 'countries' ? 'countries' : 'all',
@@ -302,10 +302,10 @@ export default function PublicVenuesV2({
   const catalog = data?.matches ?? NO_MATCHES
   const venueMatches = useMemo(() => catalog.filter(isVenueStatsMatch), [catalog])
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp]
   )
   const filterOptions = useMemo(() => buildMatchFilterOptions(venueMatches, filters, 'poland'), [venueMatches, filters])
   const allowed = useMemo(() => allowedMatches(catalog, filters, 'poland'), [catalog, filters])
@@ -694,23 +694,8 @@ export default function PublicVenuesV2({
       stats={stats}
       sidebar={
         <>
-          <FilterSection title="Szukaj">
-            <input
-              type="search"
-              value={ui.q}
-              onChange={(event) => update({ q: event.target.value })}
-              placeholder={isCities ? 'Miasto…' : 'Stadion, miasto…'}
-              className={FILTER_SELECT_CLASS}
-            />
-          </FilterSection>
-          <button
-            type="button"
-            onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })}
-            disabled={activeFilterCount === 0}
-            className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
-          >
-            <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-          </button>
+          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder={isCities ? 'Szukaj: miasto…' : 'Szukaj: stadion, miasto…'} ariaLabel="Szukaj miejsca" />
+          <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
           <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} />
         </>
       }

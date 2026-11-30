@@ -10,7 +10,7 @@ import ClockIcon from '@/components/icons/ClockIcon'
 import { PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { FILTER_SELECT_CLASS, FilterChip, FilterGroup, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, kvGridStyle, KvHeadGroup, KvMobileSort, type KvMobileSortOption } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
@@ -50,12 +50,14 @@ type StatKey =
 
 type PlayerStats = Record<StatKey, number> & { rows: number }
 
-// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team) — wspólne dla kart V2.
+// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp) — wspólne dla kart V2.
 type UiState = MatchFilterState & {
   mode: Mode
   tab: Tab
   q: string
-  status: 'all' | 'mark' | 'active'
+  // Status: filtr (tylko aktywni) i osobno wyróżnienie aktywnych na liście (zielona ramka — nie filtr).
+  status: 'all' | 'active'
+  mark: boolean
   sort: StatKey | null
   dir: SortDir
   dsort: DebutSortKey | null
@@ -89,11 +91,13 @@ function parseUiState(search: string): UiState {
   const tab: Tab = mode === 'rivals' ? 'general' : rawTab === 'general' || rawTab === 'cards' ? rawTab : 'debuts'
   const rawSort = params.get('sort')
   return {
-    ...readMatchFilters(params, { allowTeam: mode === 'rivals' }),
+    ...readMatchFilters(params),
     mode,
     tab,
     q: params.get('q') ?? '',
-    status: params.get('status') === 'active' ? 'active' : params.get('status') === 'mark' ? 'mark' : 'all',
+    status: params.get('status') === 'active' ? 'active' : 'all',
+    // Dawny adres `status=mark` = samo wyróżnienie.
+    mark: params.get('mark') === '1' || params.get('status') === 'mark',
     sort: rawSort && (STAT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as StatKey) : null,
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     dsort: parseList(params.get('dsort'), DEBUT_SORT_KEYS)[0] ?? null,
@@ -109,6 +113,7 @@ function buildSearch(state: UiState): string {
   if (state.mode === 'poland' && state.tab !== 'debuts') params.set('tab', state.tab)
   if (state.q.trim()) params.set('q', state.q.trim())
   if (state.status !== 'all') params.set('status', state.status)
+  if (state.mark) params.set('mark', '1')
   writeMatchFilters(params, state)
   if (state.sort) params.set('sort', state.sort)
   if (state.sort && state.dir === 'asc') params.set('dir', 'asc')
@@ -465,10 +470,10 @@ export default function PublicPlayersV2({
   }
 
   // Filtry meczów ze stanu strony (stabilny obiekt, dopóki filtry się nie zmienią).
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp]
   )
 
   // Zawodnicy danego trybu z wierszami meczów tylko po „swojej” stronie.
@@ -784,7 +789,7 @@ export default function PublicPlayersV2({
       <SmartPrefetchLink
         key={entry.player.id}
         href={`${basePath}/${entry.player.id}`}
-        className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px] max-md:grid-cols-[5.25rem_minmax(0,1fr)_auto] max-md:pr-2 ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
+        className={`kv-row ${DEBUT_GRID} py-2 pl-2 pr-3 text-[15px] max-md:grid-cols-[5.25rem_minmax(0,1fr)_auto] max-md:pr-2 ${ui.mark && entry.player.is_active ? 'kv-marked' : ''}`}
       >
         {/* Telefon: data | nazwisko | wynik (albo wartość, według której sortujemy). */}
         <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Numer debiutanta w historii reprezentacji">{entry.number}.</span>
@@ -1072,7 +1077,7 @@ export default function PublicPlayersV2({
                             setExpandedPlayerId(isExpanded ? null : entry.player.id)
                           }
                         }}
-                        className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-2 px-3 py-1.5 md:gap-x-3 md:px-4 ${ui.status === 'mark' && entry.player.is_active ? 'kv-marked' : ''}`}
+                        className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-2 px-3 py-1.5 md:gap-x-3 md:px-4 ${ui.mark && entry.player.is_active ? 'kv-marked' : ''}`}
                         style={gridStyle}
                       >
                         <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
@@ -1150,7 +1155,7 @@ export default function PublicPlayersV2({
           onIntent={(mode) => onModeNeeded?.(mode)}
           onChange={(mode) => {
             setExpandedPlayerId(null)
-            update({ mode, team: null, sort: listView === 'zero' ? 'bench' : null, dir: 'desc' }, true)
+            update({ mode, sort: listView === 'zero' ? 'bench' : null, dir: 'desc' }, true)
           }}
           options={[
             { key: 'poland', label: 'Polska' },
@@ -1198,24 +1203,9 @@ export default function PublicPlayersV2({
       }
       sidebar={
         <>
-          <FilterSection title="Szukaj">
-            <input
-              type="search"
-              value={ui.q}
-              onChange={(event) => update({ q: event.target.value })}
-              placeholder="Nazwisko…"
-              className={FILTER_SELECT_CLASS}
-            />
-          </FilterSection>
+          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: nazwisko…" ariaLabel="Szukaj zawodnika" />
 
-          <button
-            type="button"
-            onClick={clearFilters}
-            disabled={activeFilterCount === 0}
-            className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
-          >
-            <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-          </button>
+          <KvClearFiltersButton count={activeFilterCount} onClick={clearFilters} />
 
           <MatchFiltersPanel
             state={filters}
@@ -1223,19 +1213,27 @@ export default function PublicPlayersV2({
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
             periodTitle={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}
-            showTeam={ui.mode === 'rivals'}
-            afterPeriod={
-              <FilterGroup>
-                <FilterSection title="Status">
-                  <div className="grid grid-cols-[auto_1fr] gap-1">
-                    <FilterChip active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy</FilterChip>
-                    <FilterChip active={ui.status === 'mark'} onClick={() => update({ status: 'mark' })} title="Wyróżnij zieloną ramką osoby oznaczone w bazie jako aktywne">Zaznacz aktywnych</FilterChip>
-                    <span className="col-span-2 flex">
-                      <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Pokaż tylko aktywnych</FilterChip>
-                    </span>
+            opponentTitle={ui.mode === 'rivals' ? 'Reprezentacja' : 'Rywal'}
+            extraSections={
+              <FilterPanelSection
+                id="status"
+                title="Status"
+                summary={[ui.status === 'active' ? 'tylko aktywni' : null, ui.mark ? 'wyróżnieni aktywni' : null].filter(Boolean).join(', ')}
+                active={ui.status === 'active'}
+                onClear={() => update({ status: 'all' })}
+                forceOpen={ui.mark}
+                primary={
+                  <div className="flex gap-1">
+                    <FilterChip grow active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy zawodnicy</FilterChip>
+                    <FilterChip grow active={ui.status === 'active'} onClick={() => update({ status: 'active' })} title="Tylko osoby oznaczone w bazie jako aktywne">Tylko aktywni</FilterChip>
                   </div>
-                </FilterSection>
-              </FilterGroup>
+                }
+              >
+                <label className="flex cursor-pointer items-center gap-2 px-0.5" {...infoTooltip('Zielona ramka przy osobach oznaczonych w bazie jako aktywne — lista się nie zmienia', undefined, null)}>
+                  <input type="checkbox" checked={ui.mark} onChange={(event) => update({ mark: event.target.checked })} className="h-4 w-4 accent-[var(--kv-green-bright)]" />
+                  <span className="text-[13px] font-semibold">Wyróżnij aktywnych na liście</span>
+                </label>
+              </FilterPanelSection>
             }
           />
         </>

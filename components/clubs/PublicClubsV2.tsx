@@ -13,7 +13,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { FILTER_SELECT_CLASS, FilterSection, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KvExpandedRows, KvPosition, KvSortHeaderGroup, KvStatCells, KvTable, type KvColumn, type KvSortDir } from '@/components/kadra-v2/KadraV2Table'
 import {
   allowedMatches,
@@ -45,7 +45,7 @@ const SORT_KEYS: readonly SortKey[] = ['players', 'matches', 'appearances', 'goa
 const DEFAULT_SORT: SortKey = 'appearances'
 const CLUBS_PATH = '/clubs'
 
-// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team) — wspólne dla kart V2.
+// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp) — wspólne dla kart V2.
 type UiState = MatchFilterState & {
   mode: ClubsMode
   tab: Tab
@@ -60,7 +60,7 @@ function parseUiState(search: string): UiState {
   const mode: ClubsMode = params.get('clubMode') === 'rivals' ? 'rivals' : 'poland'
   const rawSort = params.get('sort')
   return {
-    ...readMatchFilters(params, { allowTeam: mode === 'rivals' }),
+    ...readMatchFilters(params),
     mode,
     tab: 'general',
     view: params.get('view') === 'countries' ? 'countries' : 'all',
@@ -75,7 +75,7 @@ function buildSearch(state: UiState): string {
   if (state.mode === 'rivals') params.set('clubMode', 'rivals')
   if (state.view !== 'all') params.set('view', state.view)
   if (state.q.trim()) params.set('q', state.q.trim())
-  writeMatchFilters(params, state.mode === 'rivals' ? state : { ...state, team: null })
+  writeMatchFilters(params, state)
   if (state.sort) {
     params.set('sort', state.sort)
     params.set('dir', state.dir)
@@ -199,10 +199,10 @@ export default function PublicClubsV2({
   const perspective: Perspective = ui.mode === 'poland' ? 'poland' : 'opponent'
   const statsMatches = useMemo(() => catalog.filter((match) => match.isStatsMatch && match.polandSide !== 0 && match.resultType !== 'WALKOVER'), [catalog])
 
-  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team } = ui
+  const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp } = ui
   const filters = useMemo<MatchFilterState>(
-    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team: ui.mode === 'rivals' ? team : null }),
-    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, team, ui.mode]
+    () => ({ comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp }),
+    [comp, stage, from, to, venue, vcountry, vcity, vstadium, conf, opp]
   )
   const filterOptions = useMemo(() => buildMatchFilterOptions(statsMatches, filters, perspective), [statsMatches, filters, perspective])
   const allowed = useMemo(() => allowedMatches(catalog, filters, perspective), [catalog, filters, perspective])
@@ -413,7 +413,7 @@ export default function PublicClubsV2({
           onChange={(mode) => {
             setExpandedKey(null)
             setOpenGroups(new Set())
-            update({ mode, sort: null, dir: 'desc', team: null }, true)
+            update({ mode, sort: null, dir: 'desc' }, true)
           }}
           options={[
             { key: 'poland', label: 'Polska', title: 'Kluby reprezentantów Polski' },
@@ -425,18 +425,9 @@ export default function PublicClubsV2({
       stats={stats}
       sidebar={
         <>
-          <FilterSection title="Szukaj">
-            <input type="search" value={ui.q} onChange={(event) => update({ q: event.target.value })} placeholder="Klub…" className={FILTER_SELECT_CLASS} />
-          </FilterSection>
-          <button
-            type="button"
-            onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })}
-            disabled={activeFilterCount === 0}
-            className="kv-tab w-full rounded-lg px-3 py-1.5 transition-opacity disabled:cursor-default disabled:opacity-45"
-          >
-            <span className="text-[14px] font-semibold">Skasuj filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-          </button>
-          <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} showTeam={ui.mode === 'rivals'} />
+          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: klub…" ariaLabel="Szukaj klubu" />
+          <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
+          <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} opponentTitle={ui.mode === 'rivals' ? 'Reprezentacja' : 'Rywal'} />
         </>
       }
       tabs={tabs}
