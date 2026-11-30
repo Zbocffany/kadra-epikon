@@ -11,7 +11,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { GoalIcon } from '@/components/icons'
 import { PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
-import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, scheduledCountdownLabel, shouldShowMatchLevel } from '@/lib/matches/display'
@@ -387,6 +387,16 @@ function DiffValue({ value }: { value: number | null }) {
 // Główny komponent
 // ---------------------------------------------------------------------------
 
+// Nazwy widoków (pasek „Widok” i pasek karty).
+const MATCH_VIEW_LABELS: Record<View, string> = {
+  none: 'Wszystkie',
+  year: 'Wg lat',
+  decade: 'Wg dekad',
+  extra: 'Dogrywki',
+  penalties: 'Po karnych',
+  walkovers: 'Walkowery',
+}
+
 export default function PublicMatchesV2({
   version,
   initialSearch,
@@ -718,6 +728,9 @@ export default function PublicMatchesV2({
   return (
     <KvCardLayout
       title="Mecze reprezentacji Polski"
+      shortTitle="Mecze"
+      view={ui.mode === 'played' ? { label: MATCH_VIEW_LABELS[view], isDefault: view === 'none' } : undefined}
+      activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       modeLabel={ui.mode === 'upcoming' ? 'Najbliższe' : 'Rozegrane'}
       modeSwitch={
         <KvModeSwitch

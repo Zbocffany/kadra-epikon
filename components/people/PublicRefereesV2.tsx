@@ -11,7 +11,7 @@ import ClockIcon from '@/components/icons/ClockIcon'
 import { PersonIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage } from '@/components/kadra-v2/KadraV2Layout'
-import { FilterPanelSection, FilterSelect, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { activeFilterChips, FilterPanelSection, FilterSelect, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import {
   KV_BALANCE_COLUMNS,
   KV_GOAL_COLUMNS,
@@ -478,7 +478,9 @@ export default function PublicRefereesV2({
 
   return (
     <KvCardLayout
-      title="Sędziowie meczów reprezentacji Polski"
+      title="Sędziowie"
+      shortTitle="Sędziowie"
+      activeFilters={[...activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) }), ...(ui.country ? [{ key: 'country', label: `Sędzia: ${countryOptions.find((option) => option.id === ui.country)?.name ?? 'kraj'}`, onRemove: () => update({ country: null }) }] : [])]}
       statsIcon={<PersonIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
       stats={[
         { value: formatNumber(summary.referees), label: 'Sędziowie', title: 'Sędziowie z co najmniej jednym meczem na liście', filters: 'applied' },

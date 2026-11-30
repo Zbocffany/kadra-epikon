@@ -12,7 +12,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { GlobeIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import {
   formatPointsPerMatch,
   KV_BALANCE_COLUMNS,
@@ -473,6 +473,9 @@ Następca: ${row.name}`}
   return (
     <KvCardLayout
       title="Kraje"
+      shortTitle="Kraje"
+      view={{ label: ui.view === 'federations' ? 'Wg konfederacji' : 'Wszystkie', isDefault: ui.view !== 'federations' }}
+      activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       statsIcon={<GlobeIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
       stats={stats}
       sidebar={

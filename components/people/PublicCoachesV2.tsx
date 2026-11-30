@@ -31,7 +31,7 @@ import {
   type KvColumn,
 } from '@/components/kadra-v2/KadraV2Table'
 import type { KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
-import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -911,7 +911,9 @@ export default function PublicCoachesV2({
 
   return (
     <KvCardLayout
-      title={isPoland ? 'Trenerzy reprezentacji Polski' : 'Trenerzy rywali reprezentacji Polski'}
+      title={isPoland ? 'Trenerzy Polski' : 'Trenerzy rywali'}
+      shortTitle="Trenerzy"
+      activeFilters={matchFiltersDisabled ? activeFilterChips(EMPTY_MATCH_FILTERS, filterOptions, () => undefined, { q: ui.q, onClear: () => update({ q: '' }) }) : activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       modeLabel={ui.mode === 'rivals' ? 'Rywale' : 'Polska'}
       modeSwitch={
         <KvModeSwitch

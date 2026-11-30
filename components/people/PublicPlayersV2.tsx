@@ -10,7 +10,7 @@ import ClockIcon from '@/components/icons/ClockIcon'
 import { PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { activeFilterChips, FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, kvGridStyle, KvHeadGroup, KvMobileSort, type KvMobileSortOption } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
@@ -416,6 +416,10 @@ export type PlayersModeData = { players: readonly PublicPlayer[]; matches: reado
 const NO_PLAYERS: readonly PublicPlayer[] = []
 const NO_MATCHES: readonly PublicMatch[] = []
 
+// Nazwy widoków (pasek „Widok” i pasek karty).
+const LIST_VIEW_LABELS: Record<ListView, string> = { all: 'Wszyscy', multi: '>1', played: '>0', zero: '0' }
+const DEBUT_VIEW_LABELS: Record<DebutGrouping, string> = { none: 'Wszyscy', year: 'Wg lat', decade: 'Wg dekad', match: 'Wg meczu' }
+
 export default function PublicPlayersV2({
   data,
   dataStatus,
@@ -777,7 +781,7 @@ export default function PublicPlayersV2({
       ]
     : [{ key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> }]
 
-  const title = ui.mode === 'poland' ? 'Piłkarze reprezentacji Polski' : 'Rywale reprezentacji Polski'
+  const title = ui.mode === 'poland' ? 'Reprezentanci Polski' : 'Rywale'
 
   // -------------------------------------------------------------------------
   // Render: belka (Debiuty)
@@ -1147,6 +1151,16 @@ export default function PublicPlayersV2({
   return (
     <KvCardLayout
       title={title}
+      shortTitle="Piłkarze"
+      view={
+        activeTab === 'debuts'
+          ? { label: DEBUT_VIEW_LABELS[ui.dgroup], isDefault: ui.dgroup === 'none' }
+          : { label: LIST_VIEW_LABELS[listView], isDefault: listView === 'all' }
+      }
+      activeFilters={[
+        ...activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) }),
+        ...(ui.status === 'active' ? [{ key: 'status', label: 'Tylko aktywni', onRemove: () => update({ status: 'all' }) }] : []),
+      ]}
       modeLabel={ui.mode === 'rivals' ? 'Rywale' : 'Polska'}
       modeSwitch={
         <KvModeSwitch

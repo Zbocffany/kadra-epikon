@@ -322,8 +322,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Telefon: zwarty pasek (domek, nazwa karty, lupa, ustawienia, „Menu”) + lista kart w grupach. Nowa karta = wpis w `GROUPS`.
 - Ustawienia (`SettingsMenu.tsx`): jeden przycisk z zębatką (dymek „Ustawienia”) — motyw Ciemny / Jasny oraz dla
   zalogowanego admina / edytora przełącznik Publiczny / Admin. Kliknięcie chowa dymki (FloatingTooltipLayer).
-- Belka przykleja się do góry, chowa przy przewijaniu w dół i wraca przy ruchu w górę; jej widoczną wysokość podaje
-  `--kv-nav-offset` na `<html>` — przyklejone elementy kart przesuwają się o tę wartość (patrz sekcja 18).
+- Belka zawsze widoczna, przyklejona do góry (od 2026-11-30; wcześniej chowała się przy przewijaniu — pasek karty
+  i nagłówki tabel skakały). Wysokość samego paska belki (telefon ok. 49 px, komputer 53 px; bez otwartego menu)
+  podaje `--kv-nav-offset` na `<html>` — przyklejone elementy kart stoją pod nią (patrz sekcja 18).
 - Wyszukiwarka (`SiteSearch.tsx`, `lib/public/search/`): zbiór `search-index` (`get_public_search_index`) wczytywany
   przy pierwszym otwarciu (`loadCurrentPublicDatasets` — belka nie zna wersji strony), szukanie w przeglądarce
   po początkach słów, bez polskich znaków, w dowolnej kolejności; kluby także po dawnych nazwach, stadiony po mieście.
@@ -338,10 +339,16 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 
 ## 18) Przewijanie karty i telefon (`KvCardLayout`)
 
-- Pasek karty (`.kv-compact`, wys. 44 px): gdy głowa karty (tytuł, tryb, ramka statystyk) zniknie z ekranu, u góry
-  pojawia się wąski pasek pod belką: flaga, tytuł, „· tryb” (`modeLabel` — każda karta z przełącznikiem trybu go
-  podaje), „· zakładka” (od `sm`), 3 liczby ramki (od `md`), „Filtry (N)” (telefon) / chip filtrów (komputer), „↑”.
-  Jego wysokość podaje `--kv-compact-offset` na `<html>` (0px, gdy schowany).
+- Pasek karty (`.kv-compact`, od 2026-11-30 **na stałe** pod górną belką, w układzie strony — `sticky`; `h-10 lg:h-11`,
+  wysokość mierzona na stronie i podawana w `--kv-compact-offset`; nic się nie przesuwa przy przewijaniu):
+  * komputer (od `lg`): flaga, `shortTitle` (np. „Piłkarze”) · tryb (`modeLabel`) · zakładka │ „Widok: X” (`view` —
+    zielony, gdy nie domyślny) │ działające filtry jako zielone pigułki z „×” (`activeFilters`, `activeFilterChips`
+    z KadraV2Filters; najwyżej 4, dalej „+N” z listą w dymku); po prawej trzy liczby i „↑” dopiero po przewinięciu
+    (gdy zniknie ramka statystyk; miejsce zarezerwowane — `invisible`);
+  * telefon: trzy liczby (liczba nad podpisem) │ „Filtry (N)” (zielone przy N > 0, otwiera panel od dołu) │ „↑” po
+    przewinięciu (miejsce zarezerwowane). Ramka statystyk w głowie karty schowana poniżej `lg`; bez dużego przycisku
+    „Filtry” nad zakładkami.
+  * karta bez trybów ma pod tytułem niewidoczną kopię przełącznika (ta sama wysokość głowy na każdej karcie).
 - Przyklejone elementy liczą odstęp od góry jako `--kv-nav-offset + --kv-compact-offset`: lewy panel filtrów (od `lg`)
   i nagłówki kolumn tabel (`.kv-sticky-head`, od 1024 px). Tabela z przyklejonym nagłówkiem: pojemnik `kv-table-scroll`
   (zamiast `overflow-x-auto`) → `min-w-[…]` → `kv-table-clip rounded-xl` (zamiast `overflow-hidden`) → nagłówek

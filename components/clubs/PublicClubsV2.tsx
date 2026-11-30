@@ -13,7 +13,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvChevronCircle, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KvExpandedRows, KvPosition, KvSortHeaderGroup, KvStatCells, KvTable, type KvColumn, type KvSortDir } from '@/components/kadra-v2/KadraV2Table'
 import {
   allowedMatches,
@@ -404,6 +404,9 @@ export default function PublicClubsV2({
   return (
     <KvCardLayout
       title="Kluby"
+      shortTitle="Kluby"
+      view={{ label: ui.view === 'countries' ? 'Wg krajów' : 'Wszystkie', isDefault: ui.view !== 'countries' }}
+      activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       modeLabel={ui.mode === 'rivals' ? 'Rywale' : 'Polska'}
       modeSwitch={
         <KvModeSwitch

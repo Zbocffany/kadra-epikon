@@ -3,8 +3,9 @@
 // Górna belka publiczna w wyglądzie kart V2.
 // Komputer: wszystkie karty jako przyciski z ikonami, pogrupowane (mecze i ludzie | miejsca | Polska).
 // Telefon / wąskie okno: zwarty pasek z nazwą bieżącej karty i przyciskiem „Menu” (lista kart w grupach).
-// Belka przykleja się do góry, chowa przy przewijaniu w dół i wraca przy ruchu w górę; jej bieżącą wysokość
-// podaje zmienna CSS --kv-nav-offset (lewy panel filtrów kart przesuwa się o nią, żeby belka go nie zasłaniała).
+// Belka zawsze widoczna, przyklejona do góry (od 2026-11-30 — wcześniej chowała się przy przewijaniu, a pasek karty
+// i nagłówki tabel „skakały”). Wysokość samego paska belki (bez otwartego menu / wyszukiwarki) podaje zmienna CSS
+// --kv-nav-offset: pasek karty, panel filtrów i przyklejone nagłówki tabel stoją pod nią.
 
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { usePathname } from 'next/navigation'
@@ -123,8 +124,7 @@ const CONTROL_CLASS = `inline-flex ${CONTROL_LOOK}`
 
 export default function PublicTopMenu({ adminRole = null }: PublicTopMenuProps) {
   const pathname = usePathname()
-  const headerRef = useRef<HTMLElement | null>(null)
-  const [hidden, setHidden] = useState(false)
+  const barRef = useRef<HTMLDivElement | null>(null)
   // Menu na telefonie jest otwarte tylko na adresie, na którym je otwarto — przejście na inną kartę je zamyka.
   const [menuOpenAt, setMenuOpenAt] = useState<string | null>(null)
   const menuOpen = menuOpenAt === pathname
@@ -136,42 +136,29 @@ export default function PublicTopMenu({ adminRole = null }: PublicTopMenuProps) 
   const settingsOpen = settingsOpenAt === pathname
   const isPublic = !pathname.startsWith('/admin') && !pathname.startsWith('/login')
 
-  // Chowanie przy przewijaniu w dół, powrót przy ruchu w górę (i zawsze przy samej górze strony).
-  useEffect(() => {
-    if (!isPublic) return
-    let lastY = window.scrollY
-    let frame = 0
-    const onScroll = () => {
-      if (frame) return
-      frame = window.requestAnimationFrame(() => {
-        frame = 0
-        const y = window.scrollY
-        const delta = y - lastY
-        if (y < 80) setHidden(false)
-        else if (delta > 6) setHidden(true)
-        else if (delta < -6) setHidden(false)
-        if (Math.abs(delta) > 6 || y < 80) lastY = y
-      })
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      if (frame) window.cancelAnimationFrame(frame)
-    }
-  }, [isPublic])
-
-  const visible = !hidden || menuOpen || searchOpen || settingsOpen
-
-  // Wysokość widocznej belki dla przyklejonych elementów kart (--kv-nav-offset).
+  // Wysokość paska belki dla przyklejonych elementów kart (--kv-nav-offset); śledzona przy zmianie rozmiaru
+  // (telefon / komputer mają różną wysokość belki).
   useEffect(() => {
     const root = document.documentElement
-    if (!isPublic) {
+    const bar = barRef.current
+    if (!isPublic || !bar) {
       root.style.removeProperty('--kv-nav-offset')
       return
     }
-    const height = headerRef.current?.offsetHeight ?? 0
-    root.style.setProperty('--kv-nav-offset', visible ? `${height}px` : '0px')
-  }, [isPublic, visible])
+    // Pasek + dolna kreska belki (pasek karty nie może jej zasłaniać).
+    const header = bar.closest('header')
+    const apply = () => {
+      const border = header ? parseFloat(getComputedStyle(header).borderBottomWidth) || 0 : 0
+      root.style.setProperty('--kv-nav-offset', `${bar.getBoundingClientRect().height + border}px`)
+    }
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(bar)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--kv-nav-offset')
+    }
+  }, [isPublic])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -219,11 +206,9 @@ export default function PublicTopMenu({ adminRole = null }: PublicTopMenuProps) 
   const searchTrigger = { [SITE_SEARCH_TRIGGER]: '' }
 
   return (
-    <header
-      ref={headerRef}
-      className={`kv-nav sticky top-0 z-40 backdrop-blur-md transition-transform duration-200 motion-reduce:transition-none ${visible ? 'translate-y-0' : '-translate-y-full'}`}
-    >
-      <div className="mx-auto flex max-w-[80rem] items-center justify-between gap-3 px-4 py-2 sm:px-8">
+    <header className="kv-nav sticky top-0 z-40 backdrop-blur-md">
+      {/* Telefon: niższa belka (py-1.5), komputer: py-2. */}
+      <div ref={barRef} className="mx-auto flex max-w-[80rem] items-center justify-between gap-3 px-4 py-1.5 sm:px-8 lg:py-2">
         {/* Komputer: wszystkie karty. */}
         <nav aria-label="Karty" className="hidden items-center gap-1 lg:flex">
           <NavLink item={HOME} active={isActiveItem(pathname, HOME)} variant="home" />

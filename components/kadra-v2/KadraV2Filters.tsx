@@ -274,6 +274,28 @@ export function FilterPanelSection({
 }
 
 // ---------------------------------------------------------------------------
+// Aktywne filtry dla paska karty (zielone pigułki z „×”)
+// ---------------------------------------------------------------------------
+
+export type KvActiveFilterChip = { key: string; label: string; onRemove: () => void }
+
+// Wyszukiwanie + filtry meczów jako pigułki; karta dokłada swoje (np. status, kraj sędziego).
+export function activeFilterChips(
+  state: MatchFilterState,
+  options: MatchFilterOptions,
+  onChange: (patch: Partial<MatchFilterState>) => void,
+  search?: { q: string; onClear: () => void }
+): KvActiveFilterChip[] {
+  const chips: KvActiveFilterChip[] = []
+  const q = search?.q.trim()
+  if (q && search) chips.push({ key: 'q', label: `„${q}”`, onRemove: search.onClear })
+  for (const filter of activeMatchFilters(state, options)) {
+    chips.push({ key: filter.key, label: filter.label, onRemove: () => onChange(filter.clear) })
+  }
+  return chips
+}
+
+// ---------------------------------------------------------------------------
 // Panel filtrów meczów
 // ---------------------------------------------------------------------------
 

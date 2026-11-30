@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import CountryFlag from '@/components/CountryFlag'
-import { FilterChip } from '@/components/kadra-v2/KadraV2Filters'
+import { FilterChip, type KvActiveFilterChip } from '@/components/kadra-v2/KadraV2Filters'
 import { KvPageHeader, KvStatsBox, KvTabs, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { infoTooltip, KvFilterStatusContext } from '@/components/kadra-v2/KadraV2Tooltip'
 
@@ -100,17 +100,20 @@ export function KvPanelMessage({ children }: { children: ReactNode }) {
   return <div className="px-6 py-12 text-center text-[16px] text-[var(--kv-text-muted)]">{children}</div>
 }
 
-// Wysokość paska karty (zwiniętej głowy) — musi się zgadzać z klasą h-11 paska.
-const COMPACT_HEIGHT = '44px'
-
 function scrollToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+// Ile pigułek aktywnych filtrów mieści się w pasku (dalej „+N” z pełną listą w dymku).
+const BAR_CHIP_LIMIT = 4
+
 export function KvCardLayout<T extends string>({
   title,
+  shortTitle,
   modeSwitch,
   modeLabel,
+  view,
+  activeFilters,
   statsIcon,
   stats,
   sidebar,
@@ -122,10 +125,16 @@ export function KvCardLayout<T extends string>({
   children,
 }: {
   title: string
+  // Krótka nazwa karty do paska (np. „Piłkarze”); brak = pełny tytuł.
+  shortTitle?: string
   // Zawsze to samo miejsce pod tytułem; karta bez trybów rezerwuje tę samą wysokość.
   modeSwitch?: ReactNode
-  // Nazwa wybranego trybu (np. „Rywale”) — do paska karty po przewinięciu.
+  // Nazwa wybranego trybu (np. „Rywale”) — do paska karty.
   modeLabel?: string
+  // Bieżący widok (pasek „Widok”) — w pasku karty; brak = zakładka bez paska „Widok”.
+  view?: { label: string; isDefault: boolean }
+  // Działające filtry — zielone pigułki z „×” w pasku karty (komputer).
+  activeFilters?: KvActiveFilterChip[]
   statsIcon: ReactNode
   // Trzy liczby w ramce statystyk (stałe szerokości — te same pozycje na każdej karcie).
   stats: [KvStatsItem, KvStatsItem, KvStatsItem]
@@ -139,6 +148,7 @@ export function KvCardLayout<T extends string>({
   children: ReactNode
 }) {
   const headRef = useRef<HTMLDivElement | null>(null)
+  const compactRef = useRef<HTMLDivElement | null>(null)
   // Głowa karty (tytuł, tryb, ramka statystyk) poza ekranem → wąski pasek karty u góry.
   const [collapsed, setCollapsed] = useState(false)
   // Telefon: panel filtrów wysuwany od dołu.
@@ -149,20 +159,29 @@ export function KvCardLayout<T extends string>({
     if (!head) return
     const observer = new IntersectionObserver(
       ([entry]) => setCollapsed(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-      { rootMargin: '-60px 0px 0px 0px' }
+      // Belka (ok. 53 px) + pasek karty (ok. 45 px) zasłaniają górę ekranu.
+      { rootMargin: '-100px 0px 0px 0px' }
     )
     observer.observe(head)
     return () => observer.disconnect()
   }, [])
 
-  // Wysokość paska dla przyklejonych elementów (panel filtrów, nagłówki tabel — .kv-sticky-head).
+  // Pasek karty jest na stałe (od 2026-11-30): jego wysokość (zmierzona, z dolną kreską — telefon 41 px, komputer
+  // 45 px) podaje --kv-compact-offset dla przyklejonych elementów pod nim (panel filtrów, nagłówki tabel —
+  // .kv-sticky-head). Mierzona, nie ze zmiennej CSS — działa także przy nieodświeżonych stylach.
   useEffect(() => {
     const root = document.documentElement
-    root.style.setProperty('--kv-compact-offset', collapsed ? COMPACT_HEIGHT : '0px')
+    const bar = compactRef.current
+    if (!bar) return
+    const apply = () => root.style.setProperty('--kv-compact-offset', `${bar.getBoundingClientRect().height}px`)
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(bar)
     return () => {
+      observer.disconnect()
       root.style.removeProperty('--kv-compact-offset')
     }
-  }, [collapsed])
+  }, [])
 
   useEffect(() => {
     if (!filtersOpen) return
@@ -181,26 +200,64 @@ export function KvCardLayout<T extends string>({
   const activeTabLabel = tabs.find((tab) => tab.key === activeTab)?.label ?? null
   const filterCount = activeFilterCount ?? 0
   const filtersLabel = `Filtry${filterCount > 0 ? ` (${filterCount})` : ''}`
+  const chips = activeFilters ?? []
+  const shownChips = chips.slice(0, BAR_CHIP_LIMIT)
+  const hiddenChips = chips.slice(BAR_CHIP_LIMIT)
 
   return (
     <KvFilterStatusContext.Provider value={activeFilterCount ?? null}>
     <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
-      {/* Pasek karty: pojawia się, gdy głowa karty zniknie z ekranu; przesuwa się pod górną belką. */}
-      <div
-        aria-hidden={!collapsed}
-        className={`kv-compact fixed inset-x-0 z-30 transition-[transform,opacity,top] duration-200 motion-reduce:transition-none ${collapsed ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}
-        style={{ top: 'var(--kv-nav-offset, 0px)' }}
-      >
-        <div className="mx-auto flex h-11 max-w-[80rem] items-center gap-3 px-4 sm:px-8">
-          <button type="button" tabIndex={collapsed ? 0 : -1} onClick={scrollToTop} className="flex min-w-0 items-center gap-2 text-left" aria-label={`${title} — na górę karty`}>
-            <CountryFlag fifaCode="POL" countryName="Polska" glossy={false} className="h-[14px] w-[21px] shrink-0 rounded-[2px]" />
-            {/* Wąski ekran: skraca się tytuł, tryb zostaje cały. */}
-            <span className="min-w-0 truncate text-[19px] font-bold">{title}</span>
-            {/* Tryb widać zawsze (na telefonie też), zakładkę — od szerokości sm. */}
-            {modeLabel ? <span className="shrink-0 whitespace-nowrap text-[15px] font-semibold text-[var(--kv-text-muted)]">· {modeLabel}</span> : null}
-            {activeTabLabel ? <span className="hidden min-w-0 truncate text-[15px] font-semibold text-[var(--kv-text-muted)] sm:inline">· {activeTabLabel}</span> : null}
-          </button>
-          <div className="ml-auto hidden items-center gap-3 text-[14px] md:flex">
+      {/* Pasek karty — na stałe, pod górną belką (w układzie strony: nie zasłania głowy karty).
+          Komputer: karta · tryb · zakładka │ Widok │ aktywne filtry; po przewinięciu (gdy zniknie ramka statystyk)
+          trzy liczby i „↑” (miejsce zarezerwowane — nic się nie przesuwa).
+          Telefon: trzy liczby (ramka statystyk w głowie karty jest schowana) │ „Filtry (N)” │ „↑” po przewinięciu. */}
+      <div ref={compactRef} className="kv-compact sticky z-30 -mx-4 -mt-8 mb-8 sm:-mx-8" style={{ top: 'var(--kv-nav-offset, 0px)' }}>
+        <div className="mx-auto flex h-10 max-w-[80rem] items-center gap-3 px-4 sm:px-8 lg:h-11">
+          {/* Komputer: kontekst, widok, filtry */}
+          <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
+            <button type="button" onClick={scrollToTop} className="flex shrink-0 items-center gap-2 text-left" aria-label={`${title} — na górę karty`}>
+              <CountryFlag fifaCode="POL" countryName="Polska" glossy={false} className="h-[14px] w-[21px] shrink-0 rounded-[2px]" />
+              <span className="whitespace-nowrap text-[18px] font-bold">{shortTitle ?? title}</span>
+              {modeLabel ? <span className="whitespace-nowrap text-[15px] font-semibold text-[var(--kv-text-muted)]">· {modeLabel}</span> : null}
+              {activeTabLabel ? <span className="whitespace-nowrap text-[15px] font-semibold text-[var(--kv-text-muted)]">· {activeTabLabel}</span> : null}
+            </button>
+            {view ? (
+              <>
+                <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-divider)]" />
+                <span className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Widok</span>
+                  <span className={`text-[14px] font-semibold ${view.isDefault ? 'text-[var(--kv-text-muted)]' : 'text-[var(--kv-green-bright)]'}`}>{view.label}</span>
+                </span>
+              </>
+            ) : null}
+            {chips.length > 0 ? (
+              <>
+                <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-divider)]" />
+                <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                  {shownChips.map((chip) => (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={chip.onRemove}
+                      aria-label={`Wyłącz filtr: ${chip.label}`}
+                      data-tooltip="Wyłącz ten filtr"
+                      className="kv-side-item kv-side-item--active inline-flex min-w-0 max-w-[10rem] shrink items-center gap-1 rounded-md px-1.5 py-0.5"
+                    >
+                      <span className="truncate text-[12px] font-semibold text-[var(--kv-green-bright)]">{chip.label}</span>
+                      <span aria-hidden className="text-[13px] font-bold leading-none text-[var(--kv-text-muted)]">×</span>
+                    </button>
+                  ))}
+                  {hiddenChips.length > 0 ? (
+                    <span className="shrink-0 rounded-md px-1 text-[12px] font-semibold text-[var(--kv-green-bright)]" data-tooltip={hiddenChips.map((chip) => chip.label).join('\n')}>
+                      +{hiddenChips.length}
+                    </span>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+          </div>
+          {/* Komputer: trzy liczby po przewinięciu (miejsce zarezerwowane) */}
+          <div aria-hidden={!collapsed} className={`hidden shrink-0 items-center gap-3 text-[14px] lg:flex ${collapsed ? '' : 'invisible'}`}>
             {stats.map((item, index) => (
               <span key={item.label} className="whitespace-nowrap">
                 {index > 0 ? <span className="mr-3 text-[var(--kv-text-subtle)]">·</span> : null}
@@ -208,19 +265,36 @@ export function KvCardLayout<T extends string>({
               </span>
             ))}
           </div>
+          {/* Telefon: trzy liczby (liczba nad podpisem) */}
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:hidden">
+            {stats.map((item, index) => (
+              <div key={item.label} className="flex min-w-0 flex-1 items-center gap-1.5">
+                {index > 0 ? <span aria-hidden className="h-6 w-px shrink-0 bg-[var(--kv-divider)]" /> : null}
+                <div className="flex min-w-0 flex-1 flex-col items-center leading-none">
+                  <span className="text-[14px] font-bold tabular-nums">{item.value}</span>
+                  <span className="mt-0.5 line-clamp-2 text-center text-[10px] font-medium leading-[1.1] text-[var(--kv-text-muted)]">{item.label}</span>
+                </div>
+              </div>
+            ))}
+          </div>
           {activeFilterCount !== undefined ? (
-            <>
-              <button type="button" tabIndex={collapsed ? 0 : -1} onClick={() => setFiltersOpen(true)} className="kv-tab ml-auto shrink-0 rounded-lg px-3 py-1 text-[14px] font-semibold md:ml-0 lg:hidden">
-                {filtersLabel}
-              </button>
-              {filterCount > 0 ? (
-                <button type="button" tabIndex={collapsed ? 0 : -1} onClick={scrollToTop} className="kv-chip hidden shrink-0 rounded-lg px-2.5 py-1 text-[13px] font-semibold lg:inline-flex" data-tooltip="Włączone filtry — przejdź do panelu filtrów">
-                  {filtersLabel}
-                </button>
-              ) : null}
-            </>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(true)}
+              className={`kv-side-item shrink-0 rounded-lg px-2.5 py-1 lg:hidden ${filterCount > 0 ? 'kv-side-item--active' : ''}`}
+            >
+              <span className={`whitespace-nowrap text-[14px] font-semibold ${filterCount > 0 ? 'text-[var(--kv-green-bright)]' : ''}`}>{filtersLabel}</span>
+            </button>
           ) : null}
-          <button type="button" tabIndex={collapsed ? 0 : -1} onClick={scrollToTop} aria-label="Na górę karty" data-tooltip="Na górę karty" className="kv-chip inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[16px] font-bold max-md:ml-0">
+          <button
+            type="button"
+            tabIndex={collapsed ? 0 : -1}
+            aria-hidden={!collapsed}
+            onClick={scrollToTop}
+            aria-label="Na górę karty"
+            data-tooltip="Na górę karty"
+            className={`kv-chip inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[16px] font-bold ${collapsed ? '' : 'invisible'}`}
+          >
             ↑
           </button>
         </div>
@@ -228,8 +302,15 @@ export function KvCardLayout<T extends string>({
 
       <div className="mx-auto max-w-[80rem]">
         <div ref={headRef}>
-          <KvPageHeader title={title} aside={<KvStatsBox icon={statsIcon} items={stats} />}>
-            {modeSwitch ?? <div aria-hidden className="mt-3 h-[44px]" />}
+          {/* Telefon: ramka statystyk schowana — trzy liczby są na stałe w pasku karty. */}
+          <KvPageHeader title={title} aside={<div className="max-lg:hidden"><KvStatsBox icon={statsIcon} items={stats} /></div>}>
+            {/* Karta bez trybów: niewidoczna kopia przełącznika (ta sama budowa = ta sama wysokość co na innych kartach). */}
+            {modeSwitch ?? (
+              <div aria-hidden className="kv-panel invisible mt-3 inline-flex rounded-xl p-1">
+                {/* Ramka jak w przycisku aktywnego trybu (kv-tab: 1 px). */}
+                <span className="rounded-lg border border-transparent px-5 py-1.5 text-[16px] font-bold">&nbsp;</span>
+              </div>
+            )}
           </KvPageHeader>
         </div>
 
@@ -254,11 +335,6 @@ export function KvCardLayout<T extends string>({
           {filtersOpen ? <div aria-hidden className="fixed inset-0 z-40 bg-black/55 lg:hidden" onClick={() => setFiltersOpen(false)} /> : null}
 
           <div className="min-w-0 flex-1">
-            {activeFilterCount !== undefined ? (
-              <button type="button" onClick={() => setFiltersOpen(true)} className="kv-tab mb-3 w-full rounded-xl px-4 py-2.5 text-[16px] font-semibold lg:hidden">
-                {filtersLabel}
-              </button>
-            ) : null}
             <KvTabs tabs={tabs} active={activeTab} onChange={onTabChange} ariaLabel={tabsAriaLabel} />
             <section className="kv-panel space-y-2 rounded-2xl rounded-tl-none p-3 sm:p-4">{children}</section>
           </div>

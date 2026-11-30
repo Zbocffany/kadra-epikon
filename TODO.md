@@ -3,7 +3,7 @@
 Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopisać wpis do kroniki
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-Stan na 2026-11-29.
+Stan na 2026-11-30.
 
 ## Najbliżej
 
@@ -23,7 +23,7 @@ Ustalone 2026-11-30:
   telefonie. Na wierzchu / w rozwinięciu: Okres — wszystko
   w rozwinięciu (nagłówek pokazuje wybrany okres); Rozgrywki — O stawkę / Towarzyskie, reszta (MŚ / ME / LN, Etap)
   w rozwinięciu; Rywal — lista Reprezentacja, konfederacje w rozwinięciu; Miejsce — Dom / Wyjazd / Neutralny, listy
-  Kraj / Miasto / Stadion w rozwinięciu. (Reszta propozycji — do potwierdzenia.)
+  Kraj / Miasto / Stadion w rozwinięciu.
 - Panel zależny od karty, zakładki i przełącznika, opisany w danych (karta deklaruje sekcje; filtr — kiedy jest
   nieaktywny i dlaczego). Filtry nieaktywne (bo statystykę daje zakładka / widok) — **wyszarzone z dymkiem**, nie
   schowane; ustawiona wartość zostaje i wraca po powrocie do zakładki, w której działa; „Skasuj filtry (N)” liczy
@@ -33,6 +33,10 @@ Ustalone 2026-11-30:
 - Sekcja **„Rywal”** (Reprezentacja + Konfederacja) w miejsce „Konfederacja rywala”, w obu trybach Piłkarzy
   (w trybie Rywale zastępuje osobną listę „Reprezentacja”) i na innych kartach; na karcie Kraje wyszarzona
   (lista to rywale). Wybór kraju obejmuje poprzedników jak na karcie Kraje („Rosja” = także ZSRR).
+
+Zrobione 2026-11-30 (wszystkie karty): górna belka na stałe; pasek karty na stałe pod nią — komputer: karta · tryb ·
+zakładka │ Widok │ aktywne filtry z „×”, liczby i „↑” po przewinięciu; telefon: trzy liczby │ Filtry (N) │ „↑”
+(ramka statystyk w głowie karty i duży przycisk „Filtry” schowane na telefonie).
 
 ### 1. Sortowanie i wybór statystyki na telefonie — opracować mechanizm (przed punktami 2 i 3)
 
