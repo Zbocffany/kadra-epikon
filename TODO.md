@@ -48,6 +48,11 @@ Zanim układ telefonu trafi na kolejne karty, opracować jeden mechanizm na wzor
   kolejności słowami („▼ najwięcej”); pozostałe liczby w pierwszej linijce rozwinięcia wiersza.
 - Najpierw ustalić z użytkownikiem, co konkretnie jest nieintuicyjne; potem propozycja (najlepiej kilka wariantów
   do porównania na zrzutach z telefonu), dopiero potem wdrożenie na Piłkarzach i zapis zasady w sekcji 18 dokumentacji.
+- Stan 2026-12-01: największy problem — „Pokaż” podmieniało kolumnę i jednocześnie sortowało. Wybrany wariant A
+  (zestawy kolumn): przełącznik w belce nagłówkowej (Ogólne: Występy | Gole, Kartki: Kartki | Czerwone), sortowanie
+  tylko nagłówkami (znak ⬍ przy każdej kolumnie), bez wiersza „Pokaż”. Wdrożone na Piłkarzach (Ogólne, Kartki) —
+  **do oceny na telefonie**. Do decyzji: zestaw „Czerwone” bez Meczów; Debiuty — propozycja: stałe kolumny
+  Data · Nazwisko · Wiek · Gole · Kartki, sortowanie nagłówkami. Po akceptacji: zasada w sekcji 18.
 
 ### 2. Spójny szkielet zakładek (wzór na Piłkarzach, potem razem z punktem 3 na każdej karcie)
 

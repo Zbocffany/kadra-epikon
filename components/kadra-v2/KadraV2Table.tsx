@@ -9,7 +9,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import CountryFlag from '@/components/CountryFlag'
 import { KvDivider } from '@/components/kadra-v2/KadraV2Parts'
 import { KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
-import { FILTER_SELECT_CLASS } from '@/components/kadra-v2/KadraV2Filters'
+import { FILTER_SELECT_CLASS, FilterChip } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip, useKvFilterCount, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 
@@ -105,6 +105,7 @@ export function KvHeadGroup({
   dir,
   onSort,
   className = '',
+  sortHint = false,
 }: {
   label?: string
   columns: KvHeadColumn[]
@@ -112,6 +113,8 @@ export function KvHeadGroup({
   dir: KvSortDir
   onSort: (key: string) => void
   className?: string
+  // Telefon: przy nieaktywnych kolumnach znak „można sortować” (na dotyku nie ma podświetlenia pod kursorem).
+  sortHint?: boolean
 }) {
   const filterCount = useKvFilterCount()
   return (
@@ -123,13 +126,17 @@ export function KvHeadGroup({
         {columns.map((column, index) => {
           const isActive = activeKey === column.key
           const color = isActive ? 'text-[var(--kv-green-bright)]' : column.tone ? KV_TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'
-          const box = `${column.width ? 'shrink-0' : 'min-w-0 flex-1'} inline-flex items-center justify-center gap-1 rounded-md px-1 py-0.5 ${color}`
+          const box = `${column.width ? 'shrink-0' : 'min-w-0 flex-1'} inline-flex items-center justify-center gap-1 rounded-md ${sortHint ? 'px-0.5' : 'px-1'} py-0.5 ${color}`
           // Rozmiar na spanie: globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>.
           const content = (
             <>
               {column.icon}
               <span className="whitespace-nowrap text-[12px] font-semibold">{column.label}</span>
-              {isActive ? <span className="text-[9px] leading-none">{dir === 'asc' ? '▲' : '▼'}</span> : null}
+              {isActive ? (
+                <span className="text-[9px] leading-none">{dir === 'asc' ? '▲' : '▼'}</span>
+              ) : sortHint && column.sortable !== false ? (
+                <KvSortHintIcon />
+              ) : null}
             </>
           )
           return (
@@ -255,6 +262,43 @@ export function KvStaticHeader({ label, title, className = 'text-center', filter
 // ---------------------------------------------------------------------------
 // Telefon (poniżej md = 768 px): kolumny priorytetowe zamiast przewijania w bok
 // ---------------------------------------------------------------------------
+
+// Znak „można sortować” (dwa trójkąty) — nieaktywne kolumny na telefonie; aktywna ma ▲ / ▼.
+function KvSortHintIcon() {
+  return (
+    <svg viewBox="0 0 8 12" aria-hidden="true" className="h-[10px] w-[7px] shrink-0 opacity-60">
+      <path d="M4 0.5 7.5 4.5H0.5zM4 11.5 0.5 7.5h7z" fill="currentColor" />
+    </svg>
+  )
+}
+
+// Zestawy kolumn (odpowiednik grup kolumn z komputera): na telefonie widać jeden zestaw naraz — zawsze z kolumną,
+// według której ułożona jest lista. Przełącznik stoi w belce nagłówkowej tabeli, nad pozycją i nazwą.
+// Wybór zestawu pokazuje jego kolumny i układa listę według głównej liczby zestawu; dalej sortują nagłówki.
+// Niewybrane przyciski z szarym tłem jak w pasku „Widok” (klasa `kv-view-bar`).
+export type KvColumnSet<K extends string, C extends string> = { key: K; label: string; title: string; columns: C[]; sort: C }
+
+export function KvColumnSetSwitch<K extends string>({
+  sets,
+  active,
+  onChange,
+  className = '',
+}: {
+  sets: ReadonlyArray<{ key: K; label: string; title: string }>
+  active: K
+  onChange: (key: K) => void
+  className?: string
+}) {
+  return (
+    <div role="group" aria-label="Zestaw kolumn" className={`kv-view-bar flex min-w-0 items-center gap-1 ${className}`}>
+      {sets.map((set) => (
+        <FilterChip key={set.key} active={set.key === active} onClick={() => onChange(set.key)} title={set.title}>
+          {set.label}
+        </FilterChip>
+      ))}
+    </div>
+  )
+}
 
 // Siatka z osobnym układem na telefon: style z kvGridStyle(komputer, telefon) + ta klasa.
 // Komórki tylko na komputer: `max-md:hidden`, tylko na telefon: `md:hidden`.

@@ -12,7 +12,7 @@ import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/Ka
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { activeFilterChips, FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
-import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, kvGridStyle, KvHeadGroup, KvMobileSort, type KvMobileSortOption } from '@/components/kadra-v2/KadraV2Table'
+import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KvColumnSetSwitch, kvGridStyle, KvHeadGroup, KvMobileSort, type KvColumnSet, type KvMobileSortOption } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -66,6 +66,8 @@ type UiState = MatchFilterState & {
   // Widok listy (Ogólne, Kartki): „>1” = więcej niż jeden występ; tylko w Ogólnych: „>0” = co najmniej jeden
   // występ, „0” = bez występu, ale w kadrze meczowej (na ławce). Liczone po filtrach.
   listView: ListView
+  // Telefon: wybrany zestaw kolumn (Ogólne, Kartki); brak = zestaw z kolumną sortowania.
+  cols: ColumnSetKey | null
 }
 
 type ListView = 'all' | 'multi' | 'played' | 'zero'
@@ -104,6 +106,7 @@ function parseUiState(search: string): UiState {
     ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
     dgroup: (['year', 'decade', 'match'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
     listView: LIST_VIEWS.find((view) => view === params.get('view')) ?? 'all',
+    cols: COLUMN_SET_KEYS.find((key) => key === params.get('cols')) ?? null,
   }
 }
 
@@ -121,6 +124,7 @@ function buildSearch(state: UiState): string {
   if (state.dsort && state.ddir === 'asc') params.set('ddir', 'asc')
   if (state.mode === 'poland' && state.dgroup !== 'none') params.set('dgroup', state.dgroup)
   if (state.listView !== 'all') params.set('view', state.listView)
+  if (state.cols) params.set('cols', state.cols)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -265,16 +269,30 @@ const CARD_GROUPS: StatGroup[] = [
 // Ikona obok napisu w jednej linii (np. „Czerwone ▼”) — kolumna 5,5 rem.
 const COL_WIDTH_REM = 5.5
 
-// Telefon (poniżej md): dwie kolumny priorytetowe; kolumna sortowania spoza nich zastępuje drugą,
-// pozostałe liczby — w pierwszej linijce rozwinięcia wiersza.
-const MOBILE_COLUMNS: Record<'general' | 'cards', [StatKey, StatKey]> = { general: ['appearances', 'goals'], cards: ['yellow', 'red'] }
-const MOBILE_COL_REM = 3.75
+// Telefon (poniżej md): zestawy kolumn — odpowiednik grup z komputera, jeden naraz (przełącznik w belce
+// nagłówkowej). W Ogólnych Mecze zawsze pierwsze. Wybór zestawu układa listę według `sort`; dalej sortują nagłówki.
+// Liczby spoza zestawu — także w pierwszej linijce rozwinięcia wiersza.
+type ColumnSetKey = 'apps' | 'goals' | 'cards' | 'red'
+const COLUMN_SET_KEYS: readonly ColumnSetKey[] = ['apps', 'goals', 'cards', 'red']
+const MOBILE_SETS: Record<'general' | 'cards', KvColumnSet<ColumnSetKey, StatKey>[]> = {
+  general: [
+    { key: 'apps', label: 'Występy', title: 'Kolumny: mecze, minuty, ławka — kolejność wg meczów', columns: ['appearances', 'minutes', 'bench'], sort: 'appearances' },
+    { key: 'goals', label: 'Gole', title: 'Kolumny: mecze, gole, asysty — kolejność wg goli', columns: ['appearances', 'goals', 'assists'], sort: 'goals' },
+  ],
+  cards: [
+    { key: 'cards', label: 'Kartki', title: 'Kolumny: mecze, żółte, czerwone — kolejność wg żółtych', columns: ['appearances', 'yellow', 'red'], sort: 'yellow' },
+    { key: 'red', label: 'Czerwone', title: 'Kolumny: czerwone łącznie, bezpośrednie, za drugą żółtą — kolejność wg czerwonych', columns: ['red', 'redDirect', 'redSecondYellow'], sort: 'red' },
+  ],
+}
+const MOBILE_COL_REM = 3.25
 
-function mobileColumnKeys(tab: 'general' | 'cards', sortKey: StatKey, zero: boolean): StatKey[] {
-  // Widok „0”: występy i gole są zerowe — liczy się ławka.
-  if (zero) return sortKey === 'bench' ? ['bench'] : ['bench', sortKey]
-  const base = MOBILE_COLUMNS[tab]
-  return base.includes(sortKey) ? [...base] : [base[0], sortKey]
+// Zestaw na telefonie: wybrany, jeśli zawiera kolumnę sortowania — inaczej pierwszy, który ją zawiera
+// (kolumna, według której ułożona jest lista, zawsze widoczna).
+function mobileColumnSet(tab: 'general' | 'cards', chosen: ColumnSetKey | null, sortKey: StatKey) {
+  const sets = MOBILE_SETS[tab]
+  return sets.find((set) => set.key === chosen && set.columns.includes(sortKey))
+    ?? sets.find((set) => set.columns.includes(sortKey))
+    ?? sets[0]
 }
 
 // ---------------------------------------------------------------------------
@@ -307,7 +325,7 @@ function PlayerName({ player, basePath, flags }: { player: PublicPlayer; basePat
       <SmartPrefetchLink
         href={`${basePath}/${player.id}`}
         onClick={(event) => event.stopPropagation()}
-        className="truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)]"
+        className="text-[16px] font-bold hover:text-[var(--kv-green-bright)] max-md:line-clamp-2 max-md:leading-tight md:truncate"
       >
         {getPersonDisplayName(player)}
         {player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
@@ -768,9 +786,10 @@ export default function PublicPlayersV2({
     update({ ...EMPTY_MATCH_FILTERS, q: '', status: 'all' })
   }
 
-  function changeSort(key: StatKey) {
-    if (key === sortKey) update({ sort: key, dir: ui.dir === 'desc' ? 'asc' : 'desc' })
-    else update({ sort: key, dir: 'desc' })
+  function changeSort(key: StatKey, cols?: ColumnSetKey) {
+    const pin = cols ? { cols } : {}
+    if (key === sortKey) update({ sort: key, dir: ui.dir === 'desc' ? 'asc' : 'desc', ...pin })
+    else update({ sort: key, dir: 'desc', ...pin })
   }
 
   const tabs: KvTab<Tab>[] = ui.mode === 'poland'
@@ -1019,31 +1038,37 @@ export default function PublicPlayersV2({
   const gridTemplate = `2.5rem minmax(12rem,1fr) ${groups.map((g) => `${g.columns.length * COL_WIDTH_REM}rem`).join(' ')}`
   // Telefon: pozycja | nazwisko | kolumny priorytetowe (zawsze z kolumną sortowania).
   const allColumns = groups.flatMap((group) => group.columns)
-  const mobileKeys = mobileColumnKeys(activeTab === 'cards' ? 'cards' : 'general', sortKey, listView === 'zero')
+  const setsTab = activeTab === 'cards' ? 'cards' : 'general'
+  const mobileSet = mobileColumnSet(setsTab, ui.cols, sortKey)
+  // Widok „0”: występy i gole są zerowe — liczy się ławka (bez przełącznika zestawów).
+  const mobileKeys: StatKey[] = listView === 'zero' ? (sortKey === 'bench' ? ['bench'] : ['bench', sortKey]) : mobileSet.columns
   const mobileColumns = mobileKeys.map((key) => allColumns.find((column) => column.key === key) ?? COL_APPEARANCES)
   const mobileHidden = allColumns.filter((column) => !mobileKeys.includes(column.key))
   const gridStyle = kvGridStyle(gridTemplate, `1.75rem minmax(0,1fr) ${mobileColumns.length * MOBILE_COL_REM}rem`)
+
+  function changeColumnSet(key: ColumnSetKey) {
+    if (key === mobileSet.key) return
+    const set = MOBILE_SETS[setsTab].find((item) => item.key === key) ?? mobileSet
+    update({ cols: key, sort: set.sort === DEFAULT_SORT[setsTab] ? null : set.sort, dir: 'desc' })
+  }
 
   function renderRanking() {
     const visible = ranking.slice(0, visibleCount)
     return (
       <>
-        <KvMobileSort
-          options={allColumns.map((column) => ({ key: column.key, label: column.title }))}
-          active={sortKey}
-          dir={ui.dir}
-          onSelect={(key) => {
-            if (key !== sortKey) update({ sort: key, dir: 'desc' })
-          }}
-          onToggleDir={() => changeSort(sortKey)}
-        />
         <div className="kv-table-scroll kv-table-compact">
           <div className="md:min-w-[47rem]">
             <div className="kv-table-clip rounded-xl">
               {/* Górna belka bloku z nagłówkami kolumn — jak rozwinięta belka „Wszyscy” w Debiutach. */}
-              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-2 rounded-t-xl pb-2 pl-3 pr-3 md:gap-x-3 md:pr-4`} style={gridStyle}>
-                <span />
-                <span />
+              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`} style={gridStyle}>
+                <span className="max-md:hidden" />
+                <span className="max-md:hidden" />
+                {/* Telefon: przełącznik zestawów kolumn nad pozycją i nazwą. */}
+                {listView === 'zero' ? (
+                  <span className="col-span-2 md:hidden" />
+                ) : (
+                  <KvColumnSetSwitch className="col-span-2 self-end md:hidden" sets={MOBILE_SETS[setsTab]} active={mobileSet.key} onChange={changeColumnSet} />
+                )}
                 {groups.map((group) => (
                   <KvHeadGroup
                     key={group.label}
@@ -1055,13 +1080,14 @@ export default function PublicPlayersV2({
                     className="max-md:hidden"
                   />
                 ))}
-                {/* Telefon: kolumny priorytetowe (sam napis, bez ikon i podpisów grup). */}
+                {/* Telefon: kolumny zestawu (sam napis, bez ikon i podpisów grup; znak sortowania przy każdej). */}
                 <KvHeadGroup
                   columns={mobileColumns.map((column) => ({ key: column.key, label: column.label, title: column.title, filters: 'applied' as const }))}
                   activeKey={sortKey}
                   dir={ui.dir}
-                  onSort={(key) => changeSort(key as StatKey)}
+                  onSort={(key) => changeSort(key as StatKey, listView === 'zero' ? undefined : mobileSet.key)}
                   className="md:hidden"
+                  sortHint
                 />
               </div>
 
@@ -1081,7 +1107,7 @@ export default function PublicPlayersV2({
                             setExpandedPlayerId(isExpanded ? null : entry.player.id)
                           }
                         }}
-                        className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-2 px-3 py-1.5 md:gap-x-3 md:px-4 ${ui.mark && entry.player.is_active ? 'kv-marked' : ''}`}
+                        className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4 ${ui.mark && entry.player.is_active ? 'kv-marked' : ''}`}
                         style={gridStyle}
                       >
                         <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
@@ -1169,7 +1195,7 @@ export default function PublicPlayersV2({
           onIntent={(mode) => onModeNeeded?.(mode)}
           onChange={(mode) => {
             setExpandedPlayerId(null)
-            update({ mode, sort: listView === 'zero' ? 'bench' : null, dir: 'desc' }, true)
+            update({ mode, sort: listView === 'zero' ? 'bench' : null, dir: 'desc', cols: null }, true)
           }}
           options={[
             { key: 'poland', label: 'Polska' },
@@ -1259,7 +1285,7 @@ export default function PublicPlayersV2({
       onTabChange={(tab) => {
         setExpandedPlayerId(null)
         // „0” jest tylko w Ogólnych — inna zakładka wraca do „Wszyscy”.
-        update({ tab, sort: null, dir: 'desc', ...(ui.listView === 'zero' ? { listView: 'all' as const } : {}) }, true)
+        update({ tab, sort: null, dir: 'desc', cols: null, ...(ui.listView === 'zero' ? { listView: 'all' as const } : {}) }, true)
       }}
     >
       {/* Pasek widoku na każdej zakładce: sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników

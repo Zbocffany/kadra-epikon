@@ -336,7 +336,7 @@ export function KvCardLayout<T extends string>({
 
           <div className="min-w-0 flex-1">
             <KvTabs tabs={tabs} active={activeTab} onChange={onTabChange} ariaLabel={tabsAriaLabel} />
-            <section className="kv-panel space-y-2 rounded-2xl rounded-tl-none p-3 sm:p-4">{children}</section>
+            <section className="kv-panel space-y-2 rounded-2xl rounded-tl-none p-2 sm:p-4">{children}</section>
           </div>
         </div>
       </div>

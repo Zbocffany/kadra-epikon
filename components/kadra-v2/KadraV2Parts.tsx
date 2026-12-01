@@ -94,7 +94,7 @@ export function KvTabs<K extends string>({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(tab.key)}
-            className={`kv-tab relative inline-flex items-center gap-2 border-b-0 px-5 py-3 text-[17px] font-semibold transition-colors ${index === 0 ? 'rounded-tl-xl' : ''} ${index === tabs.length - 1 ? 'rounded-tr-xl' : ''} ${isActive ? 'kv-tab--active rounded-t-xl' : ''}`}
+            className={`kv-tab relative inline-flex items-center gap-2 border-b-0 px-3.5 py-3 text-[17px] sm:px-5 font-semibold transition-colors ${index === 0 ? 'rounded-tl-xl' : ''} ${index === tabs.length - 1 ? 'rounded-tr-xl' : ''} ${isActive ? 'kv-tab--active rounded-t-xl' : ''}`}
           >
             {tab.icon(`h-6 w-6 ${iconColor}`)}
             {tab.label}
