@@ -23,6 +23,10 @@ export type PlayersDataset = {
   facts: PlayerFactTuple[]
 }
 
+// Pozycja w meczu (migracja 075; starsze dane — null).
+export type PlayerPosition = 'GK' | 'DEF' | 'MID' | 'ATT'
+const POSITIONS: readonly (PlayerPosition | null)[] = [null, 'GK', 'DEF', 'MID', 'ATT']
+
 export type PlayerRow = {
   match: PublicMatch
   // Strona drużyny zawodnika w meczu: 1 = gospodarz, 2 = gość, 0 = nieznana.
@@ -32,6 +36,7 @@ export type PlayerRow = {
   played: boolean
   bench: boolean
   isCaptain: boolean
+  position: PlayerPosition | null
   goals: number
   assists: number
   yellow: number
@@ -54,6 +59,8 @@ const FLAG_STARTING_NULL = 2
 const FLAG_PLAYED = 4
 const FLAG_POLAND_PLAYER = 8
 const FLAG_CAPTAIN = 16
+// (flags >> 5) & 7 = pozycja: 1 bramkarz, 2 obrońca, 3 pomocnik, 4 napastnik, 0 brak.
+const POSITION_SHIFT = 5
 
 const POLAND_REPRESENTED = 1
 const POLAND_PLAYED_AGAINST = 2
@@ -82,6 +89,7 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
       played,
       bench: !played,
       isCaptain: (flags & FLAG_CAPTAIN) !== 0,
+      position: POSITIONS[(flags >> POSITION_SHIFT) & 7] ?? null,
       goals,
       assists,
       yellow,

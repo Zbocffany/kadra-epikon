@@ -182,6 +182,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Jeśli nowy format wymaga migracji, `split` źródła w `server.ts` sprawdza nowe pole i rzuca błąd, gdy go brak —
   inaczej kod uruchomiony przed migracją zapisze w cache zbiór bez nowych pól aż do zmiany wersji danych
   (migracja wersji nie zmienia). Tak było z katalogiem formatu 3 przed nałożeniem 070.
+- Piłkarze (`players-poland` / `players-rivals`, funkcja `get_public_players_data`): fakty
+  `[personIdx, matchIdx, side, flags, goals, assists, yellow, red, minutes, secondYellow]`; flags: 1 w pierwszym
+  składzie, 2 skład nieznany, 4 zagrał, 8 po stronie Polski, 16 kapitan, `(flags >> 5) & 7` pozycja w meczu
+  (1 bramkarz, 2 obrońca, 3 pomocnik, 4 napastnik, 0 brak — od migracji 075; dekoder: `PlayerRow.position`).
+  Gole = GOAL + PENALTY_GOAL (bez samobójczych).
 - Filtry meczów: `lib/public/filters/matchFilters.ts` (stan w URL, perspektywa `poland` / `opponent`, filtr liczony
   raz na mecz) + panel `MatchFiltersPanel` w `components/kadra-v2/KadraV2Filters.tsx`.
 - Rozgrywki mają dwa poziomy: „O stawkę” (`comp=COMPETITIVE` — wszystko poza towarzyskimi, także rozgrywki bez
@@ -362,6 +367,21 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Stała = najważniejsza liczba zakładki (Piłkarze → Ogólne, Kartki: Mecze); zmienna = statystyka z „Pokaż”
     (na start: Ogólne — Gole, Kartki — Żółte). Debiuty: data (z lewej, zamiast pozycji) · nazwisko · zmienna (na start
     Wiek); grupy Wg lat / dekad: rok · Liczba (stała) · zmienna; Wg meczu: data · rywal · Liczba · Gole.
+    Widoki, w których kolumna zmienna byłaby same zera (Ogólne „0” — liczy się ławka; Kartki „Bez żółtej” — liczą
+    się występy): jedna kolumna (Ławka / Mecze), druga dopiero po wybraniu w „Pokaż” innej statystyki.
+- Pasek „Widok” (`KvViewBar`): gdy przyciski się nie mieszczą, przechodzą do drugiego rzędu (bez przewijania w bok).
+  `toggles` — przełączniki łączące się z każdym widokiem, za kreską (na telefonie bez kreski), np. Kartki „Po 1970”:
+  tylko mecze od 31 maja 1970 r. (kartki wprowadzone na MŚ 1970; napis na przycisku — sam rok, data w dymku).
+  „Wszyscy” = lista bez żadnych ograniczeń: dotknięcie wyłącza też przełączniki, a przy włączonym przełączniku
+  „Wszyscy” się nie świeci (`active={null}`; w pasku karty sam przełącznik, np. „Widok: Bez bramkarzy”).
+  Piłkarze: „>5” tylko reprezentanci Polski; „>0” i „0” tylko Ogólne Polski; „Bez żółtej” i „Po 1970” tylko Kartki;
+  „Bez gola” oraz przełączniki „Bez bramkarzy” / „Bramkarze” (pozycja w meczu — liczone tylko mecze w polu / w bramce)
+  tylko Gole.
+- Zakładki (`KvTabs`): gdy wszystkie się nie mieszczą (telefon) — tyle, ile się zmieści, i z prawej „+” (po dotknięciu
+  wszystkie w kolejnych rzędach i „−”); „+” tylko gdy coś się nie mieści, aktywna zawsze widoczna (zajmuje ostatnie
+  miejsce), wybór zakładki zwija listę. Szerokości z niewidocznej kopii, pomiar przy zmianie szerokości.
+- Piłkarze — zakładki: Ogólne (domyślna), Gole, Debiuty, Kartki (Rywale: tylko Ogólne). Gole: tylko zawodnicy
+  z występem; Mecze · Gole · Śr. na mecz · Gol/min (co ile minut gol, „najczęściej” = rosnąco) · Asysty · Gole+asysty.
   * nad tabelą `KvMobileSort` („Pokaż: X” + przycisk kolejności słowami — `KV_ORDER_COUNT` najwięcej / najmniej,
     `KV_ORDER_DATE` najnowsze / najstarsze, `KV_ORDER_AGE` najstarsi / najmłodsi). „Pokaż” zawsze mówi, według czego
     ułożona jest lista — dlatego na liście jest też kolumna stała i rozpoznawcza (Mecze, Data debiutu, Rok). Wybrana

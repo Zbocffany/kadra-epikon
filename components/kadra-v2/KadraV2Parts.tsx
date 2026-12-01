@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import CountryFlag from '@/components/CountryFlag'
 import { ChevronDownIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { infoTooltip, useKvFilterCount, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
@@ -71,6 +71,15 @@ export type KvTab<K extends string> = {
   keepIconColors?: boolean
 }
 
+const TAB_CLASS = 'kv-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-0 px-3 py-3 text-[17px] font-semibold transition-colors sm:px-5'
+const TAB_MORE_CLASS = 'kv-tab relative inline-flex shrink-0 items-center justify-center border-b-0 px-2.5 py-3 transition-colors'
+// Znak „+” / „−” na spanie (globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>); wysokość jak zakładka.
+const TAB_MORE_SIGN = 'inline-block w-4 text-center text-[24px] font-bold leading-6'
+
+// Zakładki karty. Gdy wszystkie się nie mieszczą (telefon): tyle, ile się zmieści, i z prawej „+” — po dotknięciu
+// wszystkie (w kolejnych rzędach) i „−” do zwinięcia. „+” tylko wtedy, gdy coś się nie mieści; aktywna zakładka
+// zawsze widoczna (zajmuje ostatnie miejsce, jeśli wypadłaby za „+”). Szerokości z niewidocznej kopii, pomiar przy
+// zmianie szerokości (ResizeObserver).
 export function KvTabs<K extends string>({
   tabs,
   active,
@@ -82,26 +91,102 @@ export function KvTabs<K extends string>({
   onChange: (key: K) => void
   ariaLabel: string
 }) {
+  const rowRef = useRef<HTMLDivElement>(null)
+  const measureRef = useRef<HTMLDivElement>(null)
+  // Ile zakładek mieści się obok „+” (null = wszystkie się mieszczą).
+  const [fit, setFit] = useState<number | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const tabsKey = tabs.map((tab) => `${tab.key}:${tab.label}`).join('|')
+
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    const measure = measureRef.current
+    if (!row || !measure) return
+    const observer = new ResizeObserver(() => {
+      const widths = [...measure.children].map((child) => (child as HTMLElement).getBoundingClientRect().width)
+      const moreWidth = widths.pop() ?? 0
+      const available = row.clientWidth
+      if (widths.reduce((sum, width) => sum + width, 0) <= available + 0.5) {
+        setFit(null)
+        return
+      }
+      let used = moreWidth
+      let count = 0
+      for (const width of widths) {
+        if (used + width > available + 0.5) break
+        used += width
+        count += 1
+      }
+      setFit(Math.max(1, count))
+    })
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [tabsKey])
+
+  const overflow = fit !== null && fit < tabs.length
+  const activeIndex = tabs.findIndex((tab) => tab.key === active)
+  const shown = !overflow || expanded
+    ? tabs
+    : activeIndex < fit
+      ? tabs.slice(0, fit)
+      : [...tabs.slice(0, fit - 1), tabs[activeIndex]]
+
+  const renderContent = (tab: KvTab<K>, isActive: boolean) => {
+    const iconColor = tab.keepIconColors ? '' : isActive ? 'text-[#fff]' : 'text-[var(--kv-icon)]'
+    return (
+      <>
+        {tab.icon(`h-6 w-6 ${iconColor}`)}
+        {tab.label}
+      </>
+    )
+  }
+
   return (
-    <div role="tablist" className="flex flex-wrap" aria-label={ariaLabel}>
-      {tabs.map((tab, index) => {
-        const isActive = active === tab.key
-        const iconColor = tab.keepIconColors ? '' : isActive ? 'text-[#fff]' : 'text-[var(--kv-icon)]'
-        return (
+    <div className="relative">
+      <div ref={rowRef} role="tablist" className={`flex ${expanded ? 'flex-wrap' : 'flex-nowrap overflow-x-clip'}`} aria-label={ariaLabel}>
+        {shown.map((tab, index) => {
+          const isActive = active === tab.key
+          const isLast = index === shown.length - 1 && !overflow
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => {
+                setExpanded(false)
+                onChange(tab.key)
+              }}
+              className={`${TAB_CLASS} ${index === 0 ? 'rounded-tl-xl' : ''} ${isLast ? 'rounded-tr-xl' : ''} ${isActive ? 'kv-tab--active rounded-t-xl' : ''}`}
+            >
+              {renderContent(tab, isActive)}
+              {isActive ? <span aria-hidden className="absolute inset-x-6 bottom-1 h-[3px] rounded-full bg-[var(--kv-green-bright)]" /> : null}
+            </button>
+          )
+        })}
+        {overflow ? (
           <button
-            key={tab.key}
             type="button"
-            role="tab"
-            aria-selected={isActive}
-            onClick={() => onChange(tab.key)}
-            className={`kv-tab relative inline-flex items-center gap-2 border-b-0 px-3.5 py-3 text-[17px] sm:px-5 font-semibold transition-colors ${index === 0 ? 'rounded-tl-xl' : ''} ${index === tabs.length - 1 ? 'rounded-tr-xl' : ''} ${isActive ? 'kv-tab--active rounded-t-xl' : ''}`}
+            aria-expanded={expanded}
+            aria-label={expanded ? 'Zwiń zakładki' : `Pokaż wszystkie zakładki (${tabs.length})`}
+            onClick={() => setExpanded((value) => !value)}
+            className={`${TAB_MORE_CLASS} rounded-tr-xl`}
           >
-            {tab.icon(`h-6 w-6 ${iconColor}`)}
-            {tab.label}
-            {isActive ? <span aria-hidden className="absolute inset-x-6 bottom-1 h-[3px] rounded-full bg-[var(--kv-green-bright)]" /> : null}
+            <span className={TAB_MORE_SIGN}>{expanded ? '−' : '+'}</span>
           </button>
-        )
-      })}
+        ) : null}
+      </div>
+      {/* Niewidoczna kopia do pomiaru szerokości: wszystkie zakładki + „+”. */}
+      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex">
+        {tabs.map((tab) => (
+          <span key={tab.key} className={TAB_CLASS}>
+            {renderContent(tab, false)}
+          </span>
+        ))}
+        <span className={TAB_MORE_CLASS}>
+          <span className={TAB_MORE_SIGN}>+</span>
+        </span>
+      </div>
     </div>
   )
 }

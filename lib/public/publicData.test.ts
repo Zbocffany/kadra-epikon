@@ -184,9 +184,9 @@ describe('decodePlayers', () => {
       ['p-a', 'Adam', 'A', null, null, null, null, null, [], [], 1, 1],
     ],
     facts: [
-      [0, 0, 1, 1 | 4 | 8, 1, 0, 0, 0, 90, 0],
-      [0, 1, 2, 2 | 4 | 8 | 16, 0, 1, 1, 1, 45, 1],
-      [1, 0, 1, 8, 0, 0, 0, 0, 0, 0],
+      [0, 0, 1, 1 | 4 | 8 | (4 << 5), 1, 0, 0, 0, 90, 0],
+      [0, 1, 2, 2 | 4 | 8 | 16 | (2 << 5), 0, 1, 1, 1, 45, 1],
+      [1, 0, 1, 8 | (1 << 5), 0, 0, 0, 0, 0, 0],
     ],
   }
 
@@ -194,11 +194,16 @@ describe('decodePlayers', () => {
     const players = decodePlayers(dataset, matches)
     expect(players.map((p) => p.id)).toEqual(['p-a', 'p-b'])
     const [adam, bartosz] = players
-    expect(adam.rows[0]).toMatchObject({ played: false, bench: true, isStarting: false })
+    expect(adam.rows[0]).toMatchObject({ played: false, bench: true, isStarting: false, position: 'GK' })
     expect(bartosz.is_active).toBe(true)
     expect(bartosz.rows[0].match).toBe(matches[0])
-    expect(bartosz.rows[0]).toMatchObject({ isStarting: true, played: true, goals: 1, minutes: 90, outcome: 'W' })
-    expect(bartosz.rows[1]).toMatchObject({ isStarting: null, isCaptain: true, yellow: 1, red: 1, secondYellow: 1, outcome: 'D' })
+    expect(bartosz.rows[0]).toMatchObject({ isStarting: true, played: true, goals: 1, minutes: 90, outcome: 'W', position: 'ATT' })
+    expect(bartosz.rows[1]).toMatchObject({ isStarting: null, isCaptain: true, yellow: 1, red: 1, secondYellow: 1, outcome: 'D', position: 'DEF' })
+  })
+
+  it('dane bez bitów pozycji (sprzed migracji 075) — pozycja null', () => {
+    const players = decodePlayers({ ...dataset, facts: [[0, 0, 1, 1 | 4 | 8, 0, 0, 0, 0, 90, 0]] }, matches)
+    expect(players.find((p) => p.id === 'p-b')?.rows[0].position).toBeNull()
   })
 })
 

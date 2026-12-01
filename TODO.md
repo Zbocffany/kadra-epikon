@@ -109,9 +109,43 @@ wersja komputerowa się nie mieści, tabela sama przechodzi w zwartą. Bez koszt
 
 ### 5. Zakładki i Widok na telefonie — przycisk „+” (pomysł użytkownika, 2026-12-01)
 
+Zakładki: zrobione 2026-12-01 (`KvTabs`, sekcja 18). Zostaje pasek „Widok” (na razie zawija się do drugiego rzędu).
+
 Gdy zakładek / widoków przybędzie: na telefonie tyle, ile się mieści, z prawej „+” rozwijające wszystkie (w kolejne
 rzędy, potem „−”); „+” tylko gdy coś się nie mieści (pomiar przy zmianie szerokości); aktywna zawsze widoczna.
-Ten sam mechanizm dla zakładek i paska „Widok” (dziś przewija się w bok).
+Ten sam mechanizm dla zakładek i paska „Widok” (od 2026-12-01 pasek „Widok” zawija się do drugiego rzędu zamiast
+przewijać w bok — „+” zastąpi zawijanie, gdy przycisków będzie dużo).
+
+### 6. Piłkarze — Występy, Karne, Bramkarze, Samobójcze (ustalone 2026-12-01, czeka na sygnał użytkownika)
+
+Zakładki — Polska: Ogólne · Występy · Gole · Karne · Kartki · Bramkarze · Debiuty; Rywale: Ogólne · Gole · Karne ·
+Kartki · Bramkarze (bez Występów i Debiutów). Kolejność prac:
+
+1. **Występy** (bez migracji): Mecze, 1. skład, Z ławki, Zmieniony, Pełne mecze, Minuty, Min/mecz, Kapitan, Ławka;
+   widoki „>0” i „0” przenieść z Ogólnych. **Ogólne** = przegląd: Mecze, Minuty, Gole, Asysty, Żółte, Czerwone.
+2. **Migracja 076**: w zbiorze piłkarzy liczby rzadkie tylko dla występów, przy których nie są zerami (karne,
+   samobóje, bramkarze) — zbiór prawie nie rośnie.
+3. **Gole**: kolumna „Samob.” + widok „Samobójcze” (tylko zawodnicy z co najmniej jednym). W meczach publicznych 23 samobóje.
+4. **Karne**: osobne widoki „W meczu” i „Seria karnych”; kolumny: Karne · Gole · Obronione · Spudłowane · Skuteczność.
+   Trzy wyniki karnego: gol / obroniony / spudłowany (słupek, poprzeczka = pudło), w meczu i w serii — w bazie
+   6 typów zdarzeń. Dane (2026-12-01): w meczu Polska 44 / 10 / 1, Rywale 31 / 8 / 4; seria: Polska 18 / 1 / 0,
+   Rywale 17 / 1 / 2 — proporcje typowe (76% / 18% / 5%), braków nie widać (do sprawdzenia: 1 pudło Polaków na 55).
+   Do zaproponowania przy wpisywaniu: dobitka po obronionym karnym = obroniony karny + zwykły gol; powtórzony karny —
+   liczy się ostatnie wykonanie.
+5. **Bramkarze** (bramkarz = występ na pozycji bramkarza): widoki „Ogólne” · „Karne w meczu” · „Seria karnych”.
+   Ogólne: Mecze, Minuty, Puszczone, Puszczone/mecz (gole / mecze, bez względu na minuty), Puszczone/min (co ile
+   minut puszczony gol), Czyste konta. Czyste konto = nie puścił gola przez czas, który grał — bez progu minut
+   (decyzja użytkownika: „nie komplikujmy”). Puszczone = gole drużyny przeciwnej (także samobóje kolegów) w czasie
+   gry bramkarza, bez serii karnych — minuta każdego gola jest w bazie. Karne: Karne przeciw · Obronione · Puszczone ·
+   Spudłowane przez strzelca · % obronionych. Bramkarz przy obronionym karnym wpisany tylko w 3 z 18 (w seriach
+   w żadnym) — wyliczać: bramkarz drużyny broniącej na boisku w tej minucie.
+   Po dodaniu zakładki rozważyć usunięcie przełącznika „Bramkarze” w Golach („Bez bramkarzy” zostaje).
+
+### 7. Rozwijane wiersze w tabelach (po wykonaniu planu z punktu 6)
+
+Prośba użytkownika (2026-12-01): zająć się rozwijanymi wierszami w tabelach — najpierw ustalić z użytkownikiem,
+co ma się w nich pokazywać i jak (dziś: Piłkarze — pierwsza linijka z liczbami spoza kolumn + lista meczów; Debiuty —
+wiersz otwiera stronę zawodnika, bez rozwinięcia).
 
 ## Później
 

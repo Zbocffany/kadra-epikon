@@ -52,23 +52,28 @@ export function KvModeSwitch<K extends string>({
 }
 
 // Pasek „Widok” nad listą: sposób ułożenia (grupowanie). Filtry są w lewym panelu, sortowanie w nagłówkach.
+// Gdy przyciski się nie mieszczą (telefon), przechodzą do drugiego rzędu — bez przewijania w bok.
 export function KvViewBar<K extends string>({
   options,
   active,
   onChange,
   ariaLabel,
   disabled = false,
+  toggles,
 }: {
   // title — opis w szarym dymku (np. co pokazuje „>1”).
   options: ReadonlyArray<{ key: K; label: string; title?: string }>
-  active: K
+  // null = żaden widok nie świeci się (np. „Wszyscy” przy włączonym przełączniku).
+  active: K | null
   onChange: (key: K) => void
   ariaLabel: string
   disabled?: boolean
+  // Przełączniki niezależne od widoku — łączą się z każdym (np. „Po 1970” w Kartkach); po kresce, za widokami.
+  toggles?: ReadonlyArray<{ key: string; label: string; title?: string; active: boolean; onToggle: () => void }>
 }) {
   return (
     <div
-      className={`kv-view-bar flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5 ${disabled ? 'pointer-events-none opacity-45' : ''}`}
+      className={`kv-view-bar flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5 ${disabled ? 'pointer-events-none opacity-45' : ''}`}
       role="group"
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
@@ -79,6 +84,17 @@ export function KvViewBar<K extends string>({
           {option.label}
         </FilterChip>
       ))}
+      {toggles?.length ? (
+        // Kreska i przełączniki razem (przy zawijaniu nie rozdzielają się); na telefonie bez kreski.
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-row-border)] max-md:hidden" />
+          {toggles.map((toggle) => (
+            <FilterChip key={toggle.key} active={toggle.active} onClick={toggle.onToggle} title={toggle.title}>
+              {toggle.label}
+            </FilterChip>
+          ))}
+        </span>
+      ) : null}
     </div>
   )
 }
