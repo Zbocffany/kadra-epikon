@@ -73,7 +73,8 @@ Ustalone 2026-11-29:
   dwie pozostałe — najważniejsze dla zakładki. Podsumowania w belce nagłówkowej („441 zawodników + 45 bez występu”,
   „432 mecze”) znikają; dodatkowe informacje w dymku liczby. Zasada wyglądu bez zmian: 3 liczby o stałej szerokości.
   Piłkarze (zrobione): Ogólne — Zawodnicy · Mecze · Gole; Debiuty — Debiutanci · Średni wiek · Gole w debiucie;
-  Kartki — Zawodnicy · Żółte · Czerwone. Pozostałe karty — tabela propozycji przed wdrożeniem.
+  Kartki — Zawodnicy · Żółte · Czerwone; Występy / Bez występu — Zawodnicy · Bramkarze · Z pola; Gole — Strzelcy (bez samobójczych) · Gole · Średnia na mecz (gole drużyny z wyniku:
+  z samobójami, bez serii karnych, bez walkowerów — jak bilans karty Mecze). Pozostałe karty — tabela propozycji przed wdrożeniem.
 
 ### 3. Tabele na telefonie — pozostałe karty
 
@@ -109,7 +110,7 @@ wersja komputerowa się nie mieści, tabela sama przechodzi w zwartą. Bez koszt
 
 ### 5. Zakładki i Widok na telefonie — przycisk „+” (pomysł użytkownika, 2026-12-01)
 
-Zakładki: zrobione 2026-12-01 (`KvTabs`, sekcja 18). Zostaje pasek „Widok” (na razie zawija się do drugiego rzędu).
+Zrobione 2026-12-01: zakładki (`KvTabs`) i pasek „Widok” (`KvViewBar`) — sekcja 18. Punkt do kroniki.
 
 Gdy zakładek / widoków przybędzie: na telefonie tyle, ile się mieści, z prawej „+” rozwijające wszystkie (w kolejne
 rzędy, potem „−”); „+” tylko gdy coś się nie mieści (pomiar przy zmianie szerokości); aktywna zawsze widoczna.

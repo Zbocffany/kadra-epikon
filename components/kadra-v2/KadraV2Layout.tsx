@@ -4,7 +4,7 @@
 // (tytuł, przełącznik trybu pod tytułem, ramka statystyk, lewy panel filtrów, zakładki, panel treści),
 // więc przełączenie karty zmienia tylko treść, a nie układ. Nowa karta = ten szkielet + własna treść.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import CountryFlag from '@/components/CountryFlag'
 import { FilterChip, type KvActiveFilterChip } from '@/components/kadra-v2/KadraV2Filters'
 import { KvPageHeader, KvStatsBox, KvTabs, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
@@ -52,7 +52,12 @@ export function KvModeSwitch<K extends string>({
 }
 
 // Pasek „Widok” nad listą: sposób ułożenia (grupowanie). Filtry są w lewym panelu, sortowanie w nagłówkach.
-// Gdy przyciski się nie mieszczą (telefon), przechodzą do drugiego rzędu — bez przewijania w bok.
+// Zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze): gdy przyciski się nie mieszczą (telefon) —
+// tyle, ile się zmieści, i z prawej „+” (po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki (`KvTabs`).
+// Wybrany widok i włączone przełączniki zawsze widoczne. Szerokości z niewidocznej kopii, pomiar przy zmianie szerokości.
+const VIEW_CHIP_CLASS = 'kv-side-item rounded-md border px-2 py-0.5'
+const VIEW_CHIP_TEXT = 'block whitespace-nowrap text-[13px] font-semibold'
+
 export function KvViewBar<K extends string>({
   options,
   active,
@@ -71,30 +76,115 @@ export function KvViewBar<K extends string>({
   // Przełączniki niezależne od widoku — łączą się z każdym (np. „Po 1970” w Kartkach); po kresce, za widokami.
   toggles?: ReadonlyArray<{ key: string; label: string; title?: string; active: boolean; onToggle: () => void }>
 }) {
+  const rowRef = useRef<HTMLDivElement>(null)
+  const measureRef = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState<{ available: number; gap: number; label: number; items: number[]; divider: number; more: number } | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const items = [
+    ...options.map((option) => ({
+      key: `v:${option.key}`,
+      label: option.label,
+      title: option.title,
+      active: active === option.key,
+      toggle: false,
+      onClick: () => {
+        setExpanded(false)
+        onChange(option.key)
+      },
+    })),
+    ...(toggles ?? []).map((toggle) => ({ key: `t:${toggle.key}`, label: toggle.label, title: toggle.title, active: toggle.active, toggle: true, onClick: toggle.onToggle })),
+  ]
+  const itemsKey = items.map((item) => `${item.key}:${item.label}`).join('|')
+
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    const measure = measureRef.current
+    if (!row || !measure) return
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(row)
+      const widths = [...measure.children].map((child) => child.getBoundingClientRect().width)
+      // Kopia: „Widok”, pozycje, kreska (na telefonie 0), „+”.
+      setFit({
+        available: row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        gap: parseFloat(style.columnGap) || 0,
+        label: widths[0] ?? 0,
+        items: widths.slice(1, -2),
+        divider: widths[widths.length - 2] ?? 0,
+        more: widths[widths.length - 1] ?? 0,
+      })
+    })
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [itemsKey])
+
+  // Szerokość rzędu z wybranymi pozycjami (kreska przed pierwszym przełącznikiem).
+  const rowWidth = (indices: readonly number[]) => {
+    if (!fit) return 0
+    let total = fit.label
+    for (const index of indices) total += fit.gap + (fit.items[index] ?? 0)
+    if (fit.divider > 0 && indices.some((index) => items[index]?.toggle)) total += fit.gap + fit.divider
+    return total
+  }
+  const allIndices = items.map((_, index) => index)
+  const overflow = fit !== null && rowWidth(allIndices) > fit.available + 0.5
+  let shown = new Set(allIndices)
+  if (fit && overflow && !expanded) {
+    // Najpierw wybrane (aktywne), potem kolejne od lewej, dopóki mieszczą się obok „+”.
+    const budget = fit.available - fit.gap - fit.more
+    shown = new Set(allIndices.filter((index) => items[index].active))
+    for (const index of allIndices) {
+      if (shown.has(index)) continue
+      if (rowWidth([...shown, index]) > budget + 0.5) break
+      shown.add(index)
+    }
+  }
+  const firstToggle = allIndices.find((index) => items[index].toggle && shown.has(index))
+
   return (
-    <div
-      className={`kv-view-bar flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5 ${disabled ? 'pointer-events-none opacity-45' : ''}`}
-      role="group"
-      aria-label={ariaLabel}
-      aria-disabled={disabled || undefined}
-    >
-      <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Widok</span>
-      {options.map((option) => (
-        <FilterChip key={option.key} active={active === option.key} onClick={() => onChange(option.key)} title={option.title}>
-          {option.label}
-        </FilterChip>
-      ))}
-      {toggles?.length ? (
-        // Kreska i przełączniki razem (przy zawijaniu nie rozdzielają się); na telefonie bez kreski.
-        <span className="inline-flex items-center gap-2">
-          <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-row-border)] max-md:hidden" />
-          {toggles.map((toggle) => (
-            <FilterChip key={toggle.key} active={toggle.active} onClick={toggle.onToggle} title={toggle.title}>
-              {toggle.label}
-            </FilterChip>
-          ))}
+    <div className="relative">
+      <div
+        ref={rowRef}
+        className={`kv-view-bar flex items-center gap-x-2 gap-y-1.5 rounded-lg border border-[var(--kv-row-border)] bg-[var(--kv-chip-bg)] px-2.5 py-1.5 ${expanded ? 'flex-wrap' : 'flex-nowrap overflow-x-clip'} ${disabled ? 'pointer-events-none opacity-45' : ''}`}
+        role="group"
+        aria-label={ariaLabel}
+        aria-disabled={disabled || undefined}
+      >
+        <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Widok</span>
+        {items.map((item, index) =>
+          shown.has(index) ? (
+            <Fragment key={item.key}>
+              {index === firstToggle ? <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-row-border)] max-md:hidden" /> : null}
+              <FilterChip active={item.active} onClick={item.onClick} title={item.title}>
+                {item.label}
+              </FilterChip>
+            </Fragment>
+          ) : null
+        )}
+        {overflow ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={expanded ? 'Zwiń przyciski widoku' : `Pokaż wszystkie przyciski widoku (${items.length})`}
+            onClick={() => setExpanded((value) => !value)}
+            className={`${VIEW_CHIP_CLASS} shrink-0 border-transparent`}
+          >
+            <span className={VIEW_CHIP_TEXT}>{expanded ? '−' : '+'}</span>
+          </button>
+        ) : null}
+      </div>
+      {/* Niewidoczna kopia do pomiaru: „Widok”, wszystkie pozycje, kreska, „+”. */}
+      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex items-center">
+        <span className="text-[12px] font-bold uppercase tracking-wider">Widok</span>
+        {items.map((item) => (
+          <span key={item.key} className={`${VIEW_CHIP_CLASS} border-transparent`}>
+            <span className={VIEW_CHIP_TEXT}>{item.label}</span>
+          </span>
+        ))}
+        <span className="h-5 w-px max-md:hidden" />
+        <span className={`${VIEW_CHIP_CLASS} border-transparent`}>
+          <span className={VIEW_CHIP_TEXT}>+</span>
         </span>
-      ) : null}
+      </div>
     </div>
   )
 }

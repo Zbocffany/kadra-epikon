@@ -163,6 +163,8 @@ type MatchGroup = {
   label: string
   start: number
   entries: MatchEntry[]
+  // Mecze w belce — bez walkowerów (walkower zostaje na liście grupy, ale nie liczy się do statystyk).
+  matches: number
   wins: number
   draws: number
   losses: number
@@ -187,6 +189,7 @@ function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>)
       label: grouping === 'decade' ? `${start}–${start + 9}` : String(start),
       start,
       entries: list,
+      matches: stats.totalMatches,
       wins: stats.wins,
       draws: stats.draws,
       losses: stats.losses,
@@ -202,7 +205,7 @@ function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>)
 function groupValue(group: MatchGroup, key: SortKey): number | null {
   switch (key) {
     case 'date': return group.start
-    case 'matches': return group.entries.length
+    case 'matches': return group.matches
     case 'wins': return group.wins
     case 'draws': return group.draws
     case 'losses': return group.losses
@@ -227,7 +230,7 @@ const GOAL_COLUMNS: StatColumn[] = [
 ]
 const ATTENDANCE_COLUMNS: StatColumn[] = [{ key: 'attendance', label: 'Widzowie', title: 'Liczba widzów (w grupach: średnia)', width: '5.75rem' }]
 const BALANCE_COLUMNS: StatColumn[] = [
-  { key: 'matches', label: 'Mecze', title: 'Liczba meczów', width: '4rem' },
+  { key: 'matches', label: 'Mecze', title: 'Liczba meczów (bez walkowerów)', width: '4rem' },
   { key: 'wins', label: 'Z', title: 'Zwycięstwa', width: '2.75rem', tone: 'win' },
   { key: 'draws', label: 'R', title: 'Remisy', width: '2.75rem', tone: 'draw' },
   { key: 'losses', label: 'P', title: 'Porażki', width: '2.75rem', tone: 'loss' },
@@ -313,6 +316,14 @@ function normalizeText(value: string): string {
 
 function formatNumber(value: number): string {
   return value.toLocaleString('pl-PL')
+}
+
+function walkoversWord(count: number): string {
+  if (count === 1) return 'walkower'
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'walkowery'
+  return 'walkowerów'
 }
 
 function matchesWord(count: number): string {
@@ -578,13 +589,21 @@ export default function PublicMatchesV2({
   }
 
   // Lista meczów: liczba meczów i „Wynik” odnoszą się do kolumn wierszy; kolumny statystyk zależą od widoku.
-  function renderListHeader(count: number, columns: ListColumns) {
+  // Walkowery nie liczą się do liczby meczów (zostają na liście bez numeru); w widoku Walkowery — liczba walkowerów.
+  function renderListHeader(list: readonly MatchEntry[], columns: ListColumns) {
     const label = 'self-center text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]'
+    const walkovers = list.filter((entry) => entry.match.resultType === 'WALKOVER').length
+    const onlyWalkovers = walkovers === list.length
+    const count = onlyWalkovers ? walkovers : list.length - walkovers
+    const countLabel = `${formatNumber(count)} ${onlyWalkovers ? walkoversWord(count) : matchesWord(count)}`
+    const countTitle = !onlyWalkovers && walkovers > 0
+      ? `Bez walkowerów — ${formatNumber(walkovers)} ${walkoversWord(walkovers)} na liście nie ${walkovers === 1 ? 'liczy' : 'liczą'} się do statystyk`
+      : null
     return (
       <div className="kv-bar grid min-h-[72px] items-end gap-x-3 rounded-t-xl py-2 pl-3 pr-4" style={{ gridTemplateColumns: rowGrid(columns) }}>
         <span />
         {dateHeaderButton('Data')}
-        <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]">{formatNumber(count)} {matchesWord(count)}</span>
+        <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]" {...infoTooltip(countTitle ?? undefined, undefined, null)}>{countLabel}</span>
         <span className={label}>Wynik</span>
         {columns.goals ? statHeaderGroup('Bramki', GOAL_COLUMNS) : null}
         {columns.shootout ? <span className={label}>Karne</span> : null}
@@ -678,7 +697,7 @@ export default function PublicMatchesV2({
           <StatCells
             columns={BALANCE_COLUMNS}
             activeKey={sortKey}
-            values={[group.entries.length, group.wins, group.draws, group.losses]}
+            values={[group.matches, group.wins, group.draws, group.losses]}
           />
           <span />
           <StatCells
@@ -710,7 +729,7 @@ export default function PublicMatchesV2({
       <div className="kv-table-scroll">
         <div className="min-w-[56rem]">
           <div className="kv-table-clip rounded-xl">
-            <div className="kv-sticky-head">{grouping === 'none' ? renderListHeader(entries.length, listColumns) : renderGroupHeader()}</div>
+            <div className="kv-sticky-head">{grouping === 'none' ? renderListHeader(entries, listColumns) : renderGroupHeader()}</div>
             <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
               {grouping === 'none' ? visible.map((entry, index) => renderRow(entry, index, listColumns)) : groups.map((group) => renderGroup(group))}
             </div>

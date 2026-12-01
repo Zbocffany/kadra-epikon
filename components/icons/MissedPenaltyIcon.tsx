@@ -1,5 +1,7 @@
 import type { SVGProps } from 'react'
 
+// Karny spudłowany (obok, nad, słupek, poprzeczka): piłka + czerwony znaczek z białym „✕” w rogu (2026-12-01 — ta sama
+// rodzina co gol z karnego „K” i karny obroniony; wcześniej siatka bramki, podobna do pozostałych ikon karnych).
 export default function MissedPenaltyIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -9,21 +11,9 @@ export default function MissedPenaltyIcon(props: SVGProps<SVGSVGElement>) {
       aria-hidden="true"
       {...props}
     >
-      <path
-        d="M4.5 18.5V8.5H19.5V18.5"
-        stroke="#E5E7EB"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M7.5 18.5V11.5" stroke="#9CA3AF" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M12 18.5V11.5" stroke="#9CA3AF" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M16.5 18.5V11.5" stroke="#9CA3AF" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M6.2 11.5H17.8" stroke="#9CA3AF" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M5.4 14.7H18.6" stroke="#9CA3AF" strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M4.5 18.5H19.5" stroke="#E5E7EB" strokeWidth="1.4" strokeLinecap="round" />
-      <path d="M15.6 6.3L20.4 11.1" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" />
-      <path d="M20.4 6.3L15.6 11.1" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" />
+      <image href="/icons/goal.png" x="0" y="0" width="20" height="20" preserveAspectRatio="xMidYMid meet" />
+      <circle cx="17.5" cy="17.5" r="6" fill="#dc2626" stroke="#ffffff" strokeWidth="1.3" />
+      <path d="M15.2 15.2 19.8 19.8M19.8 15.2 15.2 19.8" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" />
     </svg>
   )
 }

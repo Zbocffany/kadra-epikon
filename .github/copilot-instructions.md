@@ -254,6 +254,12 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   widoczności = podbicie tej stałej (stare wpisy cache nie zostaną użyte).
 - Nowa publiczna funkcja czytająca mecze: od razu z regułą widoczności (sprawdzić także liczniki i statystyki,
   nie tylko listy meczów).
+- Walkowery nie wchodzą do żadnych statystyk ani do liczby meczów (karty, belki lat, nagłówki list, SQL). Na karcie
+  Mecze walkower zostaje na liście (bez numeru, widok „Walkowery”); nagłówek listy podaje liczbę meczów bez walkowerów.
+- Liczby drużyny (mecze, gole) liczyć z katalogu meczów, nie z wierszy zawodników — skład bywa nieznany
+  (Kuwejt – Polska 1991: brak składu Kuwejtu). Gole drużyny = wynik meczu (z samobójczymi, z dogrywką, bez serii
+  rzutów karnych). Piłkarze: przy niezawężonej liście (bez wyszukiwania, statusu, progu, przełączników, widoku)
+  Mecze i Gole w ramce Ogólne / Występy / Gole = bilans karty Mecze; przy zawężonej — liczby zawodników z listy.
 
 ## 12) Trenerzy — zasady liczenia (karta V2, migracja 066)
 
@@ -377,7 +383,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Wiek); grupy Wg lat / dekad: rok · Liczba (stała) · zmienna; Wg meczu: data · rywal · Liczba · Gole.
     Widoki, w których kolumna zmienna byłaby same zera (Ogólne „0” — liczy się ławka; Kartki „Bez żółtej” — liczą
     się występy): jedna kolumna (Ławka / Mecze), druga dopiero po wybraniu w „Pokaż” innej statystyki.
-- Pasek „Widok” (`KvViewBar`): gdy przyciski się nie mieszczą, przechodzą do drugiego rzędu (bez przewijania w bok).
+- Pasek „Widok” (`KvViewBar`): zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze); gdy przyciski
+  się nie mieszczą — tyle, ile się zmieści, i „+” (po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
+  wybrany widok i włączone przełączniki zawsze widoczne; wybór widoku zwija pasek.
   `toggles` — przełączniki łączące się z każdym widokiem, za kreską (na telefonie bez kreski), np. Kartki „Po 1970”:
   tylko mecze od 31 maja 1970 r. (kartki wprowadzone na MŚ 1970; napis na przycisku — sam rok, data w dymku).
   „Wszyscy” = lista bez żadnych ograniczeń: dotknięcie wyłącza też przełączniki, a przy włączonym przełączniku

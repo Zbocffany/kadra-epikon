@@ -40,6 +40,7 @@ import {
   type Perspective,
 } from '@/lib/public/filters/matchFilters'
 import { teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { polandGlobalStats } from '@/lib/public/matches/stats'
 import { displayName as getPersonDisplayName, POLISH_COLLATOR, shortDisplayName } from '@/lib/public/people'
 import type { PlayerRow, PlayersMode, PublicPlayer } from '@/lib/public/players/players'
 
@@ -512,19 +513,22 @@ const APPS_CAPTAIN_GROUPS: StatGroup[] = [
 ]
 const APPS_ZERO_GROUPS: StatGroup[] = [{ label: 'Ławka', columns: [COL_BENCH] }]
 
+const GOAL_COLUMNS: StatColumn[] = [
+  { key: 'goals', label: 'Gole', title: 'Gole (także z rzutów karnych; bez samobójczych)', icon: <GoalIcon className={ICON} /> },
+  { key: 'goalsPerMatch', label: 'Śr. na mecz', title: 'Gole średnio na mecz (gole / występy)', icon: null },
+  { key: 'minutesPerGoal', label: 'Gol/min', title: 'Co ile rozegranych minut gol (minuty / gole)', icon: null },
+  { key: 'assists', label: 'Asysty', title: 'Asysty', icon: <AssistIcon className={ICON} /> },
+  { key: 'goalsAssists', label: 'Gole+asysty', title: 'Gole i asysty razem', icon: null },
+]
+const COL_OWN_GOALS: StatColumn = { key: 'ownGoals', label: 'Samob.', title: 'Gole samobójcze (Polska: dla rywali; Rywale: dla Polski)', icon: <OwnGoalIcon className={ICON} />, width: 5 }
+// „Wszyscy” bez samobójów (mają osobny widok „Samobójcze”); „Bez gola” i „Samobójcze” — z kolumną Samob.
 const GOAL_GROUPS: StatGroup[] = [
   { label: 'Występy', columns: [COL_APPEARANCES] },
-  {
-    label: 'Gole',
-    columns: [
-      { key: 'goals', label: 'Gole', title: 'Gole (także z rzutów karnych; bez samobójczych)', icon: <GoalIcon className={ICON} /> },
-      { key: 'goalsPerMatch', label: 'Śr. na mecz', title: 'Gole średnio na mecz (gole / występy)', icon: null },
-      { key: 'minutesPerGoal', label: 'Gol/min', title: 'Co ile rozegranych minut gol (minuty / gole)', icon: null },
-      { key: 'assists', label: 'Asysty', title: 'Asysty', icon: <AssistIcon className={ICON} /> },
-      { key: 'goalsAssists', label: 'Gole+asysty', title: 'Gole i asysty razem', icon: null },
-      { key: 'ownGoals', label: 'Samob.', title: 'Gole samobójcze (Polska: dla rywali; Rywale: dla Polski)', icon: <OwnGoalIcon className={ICON} />, width: 5 },
-    ],
-  },
+  { label: 'Gole', columns: GOAL_COLUMNS },
+]
+const GOAL_OWN_GROUPS: StatGroup[] = [
+  { label: 'Występy', columns: [COL_APPEARANCES] },
+  { label: 'Gole', columns: [...GOAL_COLUMNS, COL_OWN_GOALS] },
 ]
 
 // Karne — widok „W meczu” i „Seria karnych” (osobne kolumny).
@@ -627,6 +631,7 @@ function rankGroupsFor(tab: RankTab, view: ListView): StatGroup[] {
   if (tab === 'apps') {
     return view === 'starting' ? APPS_START_GROUPS : view === 'subs' ? APPS_SUB_GROUPS : view === 'captaincy' ? APPS_CAPTAIN_GROUPS : view === 'zero' ? APPS_ZERO_GROUPS : APPS_GROUPS
   }
+  if (tab === 'goals') return view === 'owngoals' || view === 'nogoal' ? GOAL_OWN_GROUPS : GOAL_GROUPS
   if (tab === 'penalties') return view === 'shootout' ? SHOOTOUT_GROUPS : PENALTY_GROUPS
   if (tab === 'keepers') return view === 'gkpen' ? GK_PEN_GROUPS : view === 'gkshootout' ? GK_SHOOTOUT_GROUPS : GK_GROUPS
   return RANK_GROUPS[tab]
@@ -1410,19 +1415,84 @@ export default function PublicPlayersV2({
     let benchOnly = 0
     let appearances = 0
     let assists = 0
-    const matchIdx = new Set<number>()
+    let scorers = 0
+    // Bramkarz = choć raz zapisany na pozycji bramkarza (także na ławce); z pola = inna znana pozycja.
+    let keepers = 0
+    let outfield = 0
+    const matchesByIdx = new Map<number, PublicMatch>()
     for (const entry of ranking) {
+      if (entry.filteredRows.some((row) => row.position === 'GK')) keepers += 1
+      else if (entry.filteredRows.some((row) => row.position !== null)) outfield += 1
       appearances += entry.stats.appearances
       assists += entry.stats.assists
       goals += entry.stats.goals
+      if (entry.stats.goals > 0) scorers += 1
       bench += entry.stats.bench
       yellow += entry.stats.yellow
       red += entry.stats.red
       if (entry.stats.appearances === 0) benchOnly += 1
-      for (const row of entry.filteredRows) matchIdx.add(row.match.idx)
+      for (const row of entry.filteredRows) matchesByIdx.set(row.match.idx, row.match)
     }
-    return { players: ranking.length, benchOnly, matchCount: matchIdx.size, appearances, assists, goals, yellow, red, bench }
+    return { players: ranking.length, benchOnly, matchCount: matchesByIdx.size, appearances, assists, goals, scorers, yellow, red, bench, keepers, outfield }
   }, [ranking])
+  // Mecze, w których zawodnicy trybu (po filtrach i wyszukiwaniu) mają wiersze — niezależnie od listy zakładki
+  // i progu „>1” / „>5” (lista Rywali w Golach to tylko strzelcy — inaczej wypadałyby mecze bez straconego gola).
+  const entryMatches = useMemo(() => {
+    const matchesByIdx = new Map<number, PublicMatch>()
+    for (const entry of entries) for (const row of entry.filteredRows) matchesByIdx.set(row.match.idx, row.match)
+    return [...matchesByIdx.values()]
+  }, [entries])
+  // Bilans meczów w zakresie filtrów — tak samo jak ramka karty Mecze: rozegrane mecze statystyczne bez walkowerów,
+  // gole z wyniku (z samobójami, z dogrywką, bez serii rzutów karnych). Liczy też mecze bez składu w danych
+  // (Kuwejt – Polska 1991: brak składu Kuwejtu), więc Polska i Rywale mają tyle samo meczów.
+  const scopeStats = useMemo(() => polandGlobalStats(catalog.filter((match) => allowed[match.idx] === 1)), [catalog, allowed])
+  // Gole drużyny na mecz (Polski; u Rywali — przeciw Polsce) z wyniku meczów, w których zawodnicy trybu mają wiersze.
+  const teamGoalsSummary = useMemo(() => {
+    let goals = 0
+    let matches = 0
+    for (const match of entryMatches) {
+      const own = match.polandSide === 1 ? match.homeGoals : match.polandSide === 2 ? match.awayGoals : null
+      const other = match.polandSide === 1 ? match.awayGoals : match.polandSide === 2 ? match.homeGoals : null
+      const value = ui.mode === 'rivals' ? other : own
+      if (value === null) continue
+      goals += value
+      matches += 1
+    }
+    return { goals, matches }
+  }, [entryMatches, ui.mode])
+  // Lista niezawężona (cała drużyna w zakresie filtrów: bez wyszukiwania, statusu, progu, przełączników i widoku):
+  // Mecze i Gole w ramce to liczby drużyny — zgodne z bilansem karty Mecze. Zawężona: liczby zawodników z listy.
+  const teamScope = (activeTab === 'general' || activeTab === 'apps' || activeTab === 'goals')
+    && listView === 'all' && !ui.q.trim() && ui.status === 'all' && minApps === 'all' && goalKeepers === 'all'
+  const teamGoals = ui.mode === 'rivals' ? scopeStats.goalsConceded : scopeStats.goalsScored
+  const goalsAverage = teamScope
+    ? (scopeStats.totalMatches > 0 ? { goals: teamGoals, matches: scopeStats.totalMatches } : null)
+    : (teamGoalsSummary.matches > 0 ? teamGoalsSummary : null)
+  const teamSideName = ui.mode === 'rivals' ? 'rywala' : 'Polski'
+  const missingLineups = Math.max(0, scopeStats.totalMatches - entryMatches.length)
+  const matchesStat = teamScope
+    ? {
+        value: formatNumber(scopeStats.totalMatches),
+        label: 'Mecze',
+        title: `Rozegrane mecze w zakresie filtrów — bez walkowerów, jak na karcie Mecze${missingLineups > 0 ? ` (w ${formatNumber(missingLineups)} ${pluralPl(missingLineups, 'meczu', 'meczach', 'meczach')} brak składu ${teamSideName} w danych)` : ''}`,
+        filters: 'applied' as const,
+      }
+    : { value: formatNumber(listSummary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem zawodników z listy', filters: 'applied' as const }
+  const goalsStat = teamScope
+    ? {
+        value: formatNumber(teamGoals),
+        label: 'Gole',
+        title: `${ui.mode === 'rivals' ? 'Gole rywali przeciw Polsce' : 'Gole Polski'} z wyniku meczów — z samobójczymi ${ui.mode === 'rivals' ? 'Polaków' : 'rywali'}, z dogrywką, bez serii rzutów karnych (zawodnicy z listy: ${formatNumber(listSummary.goals)})`,
+        filters: 'applied' as const,
+      }
+    : {
+        value: formatNumber(listSummary.goals),
+        label: 'Gole',
+        title: ui.mode === 'rivals'
+          ? 'Gole przeciw Polsce zawodników z listy (także z karnych; bez samobójczych i serii rzutów karnych)'
+          : 'Gole zawodników z listy (także z karnych; bez samobójczych i serii rzutów karnych)',
+        filters: 'applied' as const,
+      }
   // Suma statystyki zawodników z listy (liczby karty w Karnych, Bramkarzach, Samobójczych).
   const sumOf = (key: StatKey) => ranking.reduce((sum, entry) => sum + (entry.stats[key] ?? 0), 0)
 
@@ -2058,18 +2128,20 @@ export default function PublicPlayersV2({
           : activeTab === 'goals'
             ? [
                 {
-                  value: formatNumber(listSummary.players),
-                  label: 'Zawodnicy',
-                  title: ui.mode === 'rivals' ? 'Zawodnicy na liście (z co najmniej jednym golem albo asystą przeciw Polsce)' : 'Zawodnicy na liście (z co najmniej jednym występem)',
+                  value: formatNumber(listSummary.scorers),
+                  label: 'Strzelcy',
+                  title: ui.mode === 'rivals'
+                    ? 'Zawodnicy z listy z co najmniej jednym golem przeciw Polsce (bez samobójczych)'
+                    : 'Zawodnicy z listy z co najmniej jednym golem (bez samobójczych)',
                   filters: 'applied',
                 },
+                goalsStat,
                 {
-                  value: formatNumber(listSummary.goals),
-                  label: 'Gole',
-                  title: ui.mode === 'rivals' ? 'Gole przeciw Polsce zawodników z listy (także z karnych, bez samobójczych)' : 'Gole zawodników z listy (także z karnych, bez samobójczych)',
+                  value: goalsAverage ? (goalsAverage.goals / goalsAverage.matches).toFixed(2).replace('.', ',') : '–',
+                  label: 'Średnia na mecz',
+                  title: `${ui.mode === 'rivals' ? 'Gole rywali przeciw Polsce' : 'Gole Polski'} na mecz — z samobójami, z dogrywką, bez serii rzutów karnych${goalsAverage ? ` (${formatNumber(goalsAverage.goals)} ${pluralPl(goalsAverage.goals, 'gol', 'gole', 'goli')} w ${formatNumber(goalsAverage.matches)} ${pluralPl(goalsAverage.matches, 'meczu', 'meczach', 'meczach')})` : ''}`,
                   filters: 'applied',
                 },
-                { value: formatNumber(listSummary.assists), label: 'Asysty', title: 'Asysty zawodników z listy', filters: 'applied' },
               ]
           : activeTab === 'cards' && listView === 'noyellow'
             ? [
@@ -2086,8 +2158,13 @@ export default function PublicPlayersV2({
             : listView === 'zero'
               ? [
                   { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy bez występu — byli w kadrze meczowej (na ławce)', filters: 'applied' },
-                  { value: formatNumber(listSummary.matchCount), label: 'Mecze', title: 'Mecze, w których zawodnicy z listy byli na ławce', filters: 'applied' },
-                  { value: formatNumber(listSummary.bench), label: 'Ławka', title: 'Miejsca na ławce zawodników z listy (razem)', filters: 'applied' },
+                  { value: formatNumber(listSummary.keepers), label: 'Bramkarze', title: 'Bramkarze wśród zawodników bez występu (pozycja zapisana przy meczu na ławce)', filters: 'applied' },
+                  {
+                    value: formatNumber(listSummary.outfield),
+                    label: 'Z pola',
+                    title: `Zawodnicy z pola wśród zawodników bez występu${listSummary.players - listSummary.keepers - listSummary.outfield > 0 ? ` (bez pozycji w danych: ${formatNumber(listSummary.players - listSummary.keepers - listSummary.outfield)})` : ''}`,
+                    filters: 'applied',
+                  },
                 ]
               : activeTab === 'apps' && listView === 'starting'
                 ? [
@@ -2110,7 +2187,7 @@ export default function PublicPlayersV2({
               : activeTab === 'apps'
                 ? [
                     { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy na liście (z co najmniej jednym występem)', filters: 'applied' },
-                    { value: formatNumber(listSummary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem zawodników z listy', filters: 'applied' },
+                    matchesStat,
                     { value: formatNumber(listSummary.appearances), label: 'Występy', title: 'Występy zawodników z listy (razem)', filters: 'applied' },
                   ]
               : [
@@ -2122,8 +2199,8 @@ export default function PublicPlayersV2({
                     : 'Zawodnicy na liście',
                   filters: 'applied',
                 },
-                { value: formatNumber(listSummary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem zawodników z listy', filters: 'applied' },
-                { value: formatNumber(listSummary.goals), label: 'Gole', title: ui.mode === 'poland' ? 'Gole dla Polski zawodników z listy' : 'Gole przeciw Polsce zawodników z listy', filters: 'applied' },
+                matchesStat,
+                goalsStat,
               ]
       }
       sidebar={
