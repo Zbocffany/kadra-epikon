@@ -357,13 +357,28 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Telefon (poniżej `lg`): panel filtrów schowany, przycisk „Filtry (N)” nad zakładkami i w pasku karty wysuwa ten sam
   panel od dołu (Gotowe / Esc / kliknięcie w tło zamyka, strona pod spodem się nie przewija) — bez drugiej kopii filtrów.
   Ramka statystyk i flaga w głowie karty są mniejsze poniżej `sm`.
-- Tabele na telefonie (poniżej `md` = 768 px; wzorzec: Piłkarze) — bez przewijania w bok, kolumny priorytetowe:
-  pozycja, nazwa, 2–3 najważniejsze liczby; kolumna sortowania zawsze widoczna (zastępuje ostatnią priorytetową);
-  nad tabelą `KvMobileSort` („Pokaż: X” — wybór statystyki spośród wszystkich kolumn z wersji na komputer: pojawia się
-  w ostatniej kolumnie i według niej ułożona jest lista; przycisk kolejności słowami pasującymi do statystyki —
-  `KV_ORDER_COUNT` najwięcej / najmniej, `KV_ORDER_DATE` najnowsze / najstarsze, `KV_ORDER_AGE` najstarsi / najmłodsi); schowane liczby w pierwszej
-  linijce rozwinięcia wiersza; wiersz meczu w jednej linijce: data · skróty FIFA („POL – SWE”) · wynik z mniejszymi
-  flagami. Technika: siatka `KV_RESPONSIVE_GRID` + `kvGridStyle(komputer, telefon)`, komórki `max-md:hidden` / `md:hidden`,
-  pojemnik `kv-table-scroll kv-table-compact` + `md:min-w-[…]` (na telefonie nagłówek kolumn też się przykleja).
+- Tabele na telefonie (poniżej `md` = 768 px; wzorzec: Piłkarze, ustalone 2026-12-01) — bez przewijania w bok:
+  * kolumny: pozycja (stała szerokość — nie zależy od liczby cyfr) · nazwa · **kolumna stała** · **kolumna zmienna**.
+    Stała = najważniejsza liczba zakładki (Piłkarze → Ogólne, Kartki: Mecze); zmienna = statystyka z „Pokaż”
+    (na start: Ogólne — Gole, Kartki — Żółte). Debiuty: data (z lewej, zamiast pozycji) · nazwisko · zmienna (na start
+    Wiek); grupy Wg lat / dekad: rok · Liczba (stała) · zmienna; Wg meczu: data · rywal · Liczba · Gole.
+  * nad tabelą `KvMobileSort` („Pokaż: X” + przycisk kolejności słowami — `KV_ORDER_COUNT` najwięcej / najmniej,
+    `KV_ORDER_DATE` najnowsze / najstarsze, `KV_ORDER_AGE` najstarsi / najmłodsi). „Pokaż” zawsze mówi, według czego
+    ułożona jest lista — dlatego na liście jest też kolumna stała i rozpoznawcza (Mecze, Data debiutu, Rok). Wybrana
+    statystyka spoza kolumny stałej wchodzi w kolumnę zmienną (wyróżniona); kolumny stałe nigdy nie znikają. Wybór
+    kolumny stałej (także nagłówkiem) zostawia w zmiennej ostatnio wybraną statystykę (parametr `show`), żeby kolumna
+    nie skakała. Nazwy w „Pokaż” zaczynają się od napisu z nagłówka kolumny (np. „Bezpośrednie czerwone” — „Bezpośr.”).
+  * nagłówki kolumn sortują tak samo (skrót); przy nieaktywnych znak ⬍ (`KvHeadGroup sortHint`, `KvSortHintIcon`).
+  * nazwa w jednej linijce: na telefonie inicjał imienia (`shortDisplayName`; gdy ten sam skrót ma kilka osób
+    w trybie — pełne imię); gdy mimo to się nie mieści — ucięta „…”, **nigdy w dwóch linijkach**.
+  * pozostałe liczby — w pierwszej linijce rozwinięcia wiersza; wiersz meczu w jednej linijce: data · skróty FIFA
+    („POL – SWE”) · wynik z mniejszymi flagami. Kolumny liczb 3,25 rem; panel karty `p-2` (od `sm` — `p-4`).
+  * Technika: siatka `KV_RESPONSIVE_GRID` + `kvGridStyle(komputer, telefon)`, komórki `max-md:hidden` / `md:hidden`,
+    pojemnik `kv-table-scroll kv-table-compact` + `md:min-w-[…]` (na telefonie nagłówek kolumn też się przykleja);
+    szerokości kolumn w klasach `max-md:grid-cols-[…]` pisane w całości (Tailwind nie składa nazw klas).
+- Nowa zakładka / widok na telefon — co ustalić z użytkownikiem przed wdrożeniem: (1) kolumna rozpoznawcza (nazwisko,
+  data, rok, mecz…); (2) kolumna stała; (3) statystyki w „Pokaż” — pełna nazwa na liście, krótka w nagłówku;
+  (4) kolumna zmienna na start i domyślna kolejność; (5) opis kolejności słowami; (6) trzy liczby paska karty;
+  (7) Widok — „>1”, grupowania; (8) co pokazuje rozwinięcie wiersza.
 - Test w przeglądarce: prawdziwe zdarzenia (kółko myszy, `Input.dispatchMouseEvent`), nie `.click()` — pasek karty
   schowany leży pod belką z `pointer-events: none`, a przyciski belki muszą dalej działać.

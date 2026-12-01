@@ -48,11 +48,10 @@ Zanim układ telefonu trafi na kolejne karty, opracować jeden mechanizm na wzor
   kolejności słowami („▼ najwięcej”); pozostałe liczby w pierwszej linijce rozwinięcia wiersza.
 - Najpierw ustalić z użytkownikiem, co konkretnie jest nieintuicyjne; potem propozycja (najlepiej kilka wariantów
   do porównania na zrzutach z telefonu), dopiero potem wdrożenie na Piłkarzach i zapis zasady w sekcji 18 dokumentacji.
-- Stan 2026-12-01: największy problem — „Pokaż” podmieniało kolumnę i jednocześnie sortowało. Wybrany wariant A
-  (zestawy kolumn): przełącznik w belce nagłówkowej (Ogólne: Występy | Gole, Kartki: Kartki | Czerwone), sortowanie
-  tylko nagłówkami (znak ⬍ przy każdej kolumnie), bez wiersza „Pokaż”. Wdrożone na Piłkarzach (Ogólne, Kartki) —
-  **do oceny na telefonie**. Do decyzji: zestaw „Czerwone” bez Meczów; Debiuty — propozycja: stałe kolumny
-  Data · Nazwisko · Wiek · Gole · Kartki, sortowanie nagłówkami. Po akceptacji: zasada w sekcji 18.
+- Stan 2026-12-01: wariant „zestawy kolumn” sprawdzony na telefonie i odrzucony (testerzy wolą „Pokaż”). Ustalone:
+  „Pokaż” + kolumna stała (Mecze; w Debiutach data / Liczba) + jedna kolumna zmienna (statystyka z „Pokaż”), inicjał
+  imienia, nazwisko nigdy w dwóch linijkach. Wdrożone na Piłkarzach (wszystkie zakładki), zasada i lista rzeczy do
+  ustalenia przy nowych zakładkach — sekcja 18. **Do oceny na telefonie**; po akceptacji punkt do kroniki.
 
 ### 2. Spójny szkielet zakładek (wzór na Piłkarzach, potem razem z punktem 3 na każdej karcie)
 
@@ -82,7 +81,7 @@ Wzorzec i technika: karta Piłkarze (zrobione 2026-11-29), zasady w sekcji 18 do
 
 - Poniżej 768 px tabela mieści się w szerokości ekranu, bez przewijania w bok: pozycja, nazwa, 2–3 najważniejsze liczby.
 - Kolumna, według której sortujemy, zawsze widoczna. Sposób wyboru statystyki i kolejności — według mechanizmu
-  z punktu 1 (obecne „Pokaż: X” + przycisk kolejności może się zmienić).
+  z punktu 1 (sekcja 18: kolumna stała + zmienna z „Pokaż”; dla każdej zakładki lista rzeczy do ustalenia).
 - Bilans (karty z bilansem) w jednej kolumnie: „30-12-14” w kolorach Z / R / P.
 - Pozostałe liczby w pierwszej linijce rozwinięcia wiersza.
 - Wiersz meczu w **jednej** linijce: data · skróty FIFA („POL – SCO”) · wynik z flagami (nie dwie linijki z pełnymi nazwami).
@@ -100,6 +99,19 @@ Wzorzec i technika: karta Piłkarze (zrobione 2026-11-29), zasady w sekcji 18 do
 
 Do rozważenia przy okazji: między 768 px a ok. 1100 px (tablet, laptop z panelem filtrów) tabele w wersji
 komputerowej nadal przewijają się w bok.
+
+### 4. Szerokości pośrednie (tablet, wąskie okno, laptop z panelem filtrów)
+
+Dziś trzy układy: poniżej 768 px telefon; 768–1023 px tabela komputerowa bez panelu filtrów (przy ok. 768–850 px
+przewija się w bok); od 1024 px z panelem filtrów (przy ok. 1024–1130 px znowu przewija się w bok). Propozycja
+(2026-12-01): o wyglądzie tabeli decyduje miejsce samej tabeli, nie szerokość ekranu (CSS container queries) — gdy
+wersja komputerowa się nie mieści, tabela sama przechodzi w zwartą. Bez kosztu dla strony.
+
+### 5. Zakładki i Widok na telefonie — przycisk „+” (pomysł użytkownika, 2026-12-01)
+
+Gdy zakładek / widoków przybędzie: na telefonie tyle, ile się mieści, z prawej „+” rozwijające wszystkie (w kolejne
+rzędy, potem „−”); „+” tylko gdy coś się nie mieści (pomiar przy zmianie szerokości); aktywna zawsze widoczna.
+Ten sam mechanizm dla zakładek i paska „Widok” (dziś przewija się w bok).
 
 ## Później
 

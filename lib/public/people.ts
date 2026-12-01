@@ -51,6 +51,14 @@ export function displayName(person: { first_name: string | null; last_name: stri
   return nickname || fullName || '—'
 }
 
+// Telefon: inicjał imienia i nazwisko („R. Lewandowski”); pseudonim i osoby bez imienia lub nazwiska — jak displayName.
+export function shortDisplayName(person: { first_name: string | null; last_name: string | null; nickname: string | null }): string {
+  const first = person.first_name?.trim() ?? ''
+  const last = person.last_name?.trim() ?? ''
+  if (person.nickname?.trim() || !first || !last) return displayName(person)
+  return `${first.charAt(0)}. ${last}`
+}
+
 function uniqueSortedByName<T extends { name: string }>(items: T[]): T[] {
   const seen = new Set<string>()
   return items
