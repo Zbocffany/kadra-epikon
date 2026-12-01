@@ -170,16 +170,32 @@ export function KvCardLayout<T extends string>({
   // Telefon: panel filtrów wysuwany od dołu.
   const [filtersOpen, setFiltersOpen] = useState(false)
 
+  // Liczby i „↑” w pasku karty. Komputer: gdy tylko ramka statystyk wchodzi pod pasek (wcześniej czekało na zniknięcie
+  // całej głowy karty — ramka stoi u góry, więc była luka: ramka już zasłonięta, a liczb w pasku jeszcze nie ma).
+  // Telefon (ramka schowana): gdy cała głowa karty zniknie pod paskiem. Pomiar przy przewijaniu (raz na klatkę).
   useEffect(() => {
     const head = headRef.current
-    if (!head) return
-    const observer = new IntersectionObserver(
-      ([entry]) => setCollapsed(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-      // Belka (ok. 53 px) + pasek karty (ok. 45 px) zasłaniają górę ekranu.
-      { rootMargin: '-100px 0px 0px 0px' }
-    )
-    observer.observe(head)
-    return () => observer.disconnect()
+    const bar = compactRef.current
+    if (!head || !bar) return
+    let frame = 0
+    const check = () => {
+      frame = 0
+      const barBottom = bar.getBoundingClientRect().bottom
+      const stats = head.querySelector<HTMLElement>('.kv-stats-box')
+      const edge = stats && stats.offsetParent !== null ? stats.getBoundingClientRect().top : head.getBoundingClientRect().bottom
+      setCollapsed(edge < barBottom)
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check)
+    }
+    schedule()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      cancelAnimationFrame(frame)
+    }
   }, [])
 
   // Pasek karty jest na stałe (od 2026-11-30): jego wysokość (zmierzona, z dolną kreską — telefon 41 px, komputer

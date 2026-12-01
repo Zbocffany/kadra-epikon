@@ -187,6 +187,14 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   składzie, 2 skład nieznany, 4 zagrał, 8 po stronie Polski, 16 kapitan, `(flags >> 5) & 7` pozycja w meczu
   (1 bramkarz, 2 obrońca, 3 pomocnik, 4 napastnik, 0 brak — od migracji 075; dekoder: `PlayerRow.position`).
   Gole = GOAL + PENALTY_GOAL (bez samobójczych).
+  Od migracji 076 w każdej części rzadka tablica `extras` (tylko występy z czymś niezerowym):
+  `[personIdx, matchIdx, ownGoals, penGoals, penSaved, penMissed, soScored, soSaved, soMissed, gkConceded,
+  gkPenConceded, gkPenSaved, gkPenMissed, gkSoConceded, gkSoSaved, gkSoMissed]` → pola `PlayerRow` (brak = zera).
+  Karny: gol / obroniony / spudłowany — w meczu (`PENALTY_GOAL`, `MATCH_PENALTY_SAVED`, `MATCH_PENALTY_MISSED`)
+  i w serii (`PENALTY_SHOOTOUT_*`). `team_id` zdarzenia = drużyna, której zaliczono gola (samobój — przeciwnik
+  strzelca), przy karnych — drużyna wykonawcy. Bramkarz (`gk*`): zdarzenia przeciwnika w czasie gry — od wejścia do
+  zmiany / czerwonej kartki, klucz minuta · 10000 + doliczona · 100 + `event_order`; seria — bramkarz, który skończył
+  mecz. Czyste konto = występ w bramce z `gkConceded = 0` (bez względu na minuty, liczone w przeglądarce).
 - Filtry meczów: `lib/public/filters/matchFilters.ts` (stan w URL, perspektywa `poland` / `opponent`, filtr liczony
   raz na mecz) + panel `MatchFiltersPanel` w `components/kadra-v2/KadraV2Filters.tsx`.
 - Rozgrywki mają dwa poziomy: „O stawkę” (`comp=COMPETITIVE` — wszystko poza towarzyskimi, także rozgrywki bez
@@ -374,14 +382,28 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko mecze od 31 maja 1970 r. (kartki wprowadzone na MŚ 1970; napis na przycisku — sam rok, data w dymku).
   „Wszyscy” = lista bez żadnych ograniczeń: dotknięcie wyłącza też przełączniki, a przy włączonym przełączniku
   „Wszyscy” się nie świeci (`active={null}`; w pasku karty sam przełącznik, np. „Widok: Bez bramkarzy”).
-  Piłkarze: „>5” tylko reprezentanci Polski; „>0” i „0” tylko Ogólne Polski; „Bez żółtej” i „Po 1970” tylko Kartki;
+  Progi występów „>1” / „>5” to przełączniki (od 2026-12-01, wcześniej widoki) — łączą się z każdym widokiem
+  (np. „Kapitan + >5”, „Bez gola + >5”); Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski;
+  bez progu w widoku „Bez występu”. Zasada: widok decyduje, co pokazuje lista (podzbiór, kolumny), przełącznik ogranicza zestaw.
+  Piłkarze: „Bez występu” tylko Występy Polski; „Bez żółtej” i „Po 1970” tylko Kartki;
   „Bez gola” oraz przełączniki „Bez bramkarzy” / „Bramkarze” (pozycja w meczu — liczone tylko mecze w polu / w bramce)
   tylko Gole.
 - Zakładki (`KvTabs`): gdy wszystkie się nie mieszczą (telefon) — tyle, ile się zmieści, i z prawej „+” (po dotknięciu
   wszystkie w kolejnych rzędach i „−”); „+” tylko gdy coś się nie mieści, aktywna zawsze widoczna (zajmuje ostatnie
   miejsce), wybór zakładki zwija listę. Szerokości z niewidocznej kopii, pomiar przy zmianie szerokości.
-- Piłkarze — zakładki: Ogólne (domyślna), Gole, Debiuty, Kartki (Rywale: tylko Ogólne). Gole: tylko zawodnicy
-  z występem; Mecze · Gole · Śr. na mecz · Gol/min (co ile minut gol, „najczęściej” = rosnąco) · Asysty · Gole+asysty.
+- Piłkarze — zakładki: Ogólne (domyślna) · Występy · Gole · Karne · Kartki · Bramkarze · Debiuty (Rywale: Ogólne ·
+  Gole · Karne · Kartki · Bramkarze). Ogólne = przegląd (Mecze, Minuty, Gole, Asysty, Żółte, Czerwone).
+  Występy — widoki z własnymi kolumnami: „Wszyscy” (z występem; Mecze · Minuty · Min/mecz), „1. skład” (Mecze ·
+  1. skład · % 1. skład · Zmieniony · Pełne), „Ławka” (Mecze · Z ławki · % z ławki · Ławka), „Kapitan” (Mecze ·
+  Kapitan · Gole kap. · % kapitan), „Bez występu” (tylko ławka, w kodzie `zero`). Udziały liczone od wszystkich występów; na start kolejność wg
+  liczby (nie procentu).
+  Gole: tylko zawodnicy z występem (Rywale: z golem / asystą); … · Samob.; widok „Samobójcze”. Karne: widoki
+  „W meczu” / „Seria karnych” (różne kolumny: Karne · Gole/Strzelone · Obronione · Spudłowane · Skuteczność; kolumna
+  stała na telefonie — Karne). Bramkarze: tylko występy w bramce; widoki „Ogólne” (Mecze, Minuty, Czyste konta,
+  Puszczone, Pusz./mecz, Pusz./min), „Karne w meczu”, „Seria karnych” (Karne · Obronione · Puszczone · Spudłowane ·
+  % obron.). Konfiguracja zakładki według widoku: `rankGroupsFor`, `VIEW_*` / `TAB_*` (kolumna stała, zmienna na
+  start, kolejność domyślna) — tabele zamiast funkcji, bo React Compiler inaczej nie zapamiętuje listy.
+  Szerokość kolumn na komputerze — `width` kolumny (domyślnie 5,5 rem), szerokość tabeli liczona z kolumn.
   * nad tabelą `KvMobileSort` („Pokaż: X” + przycisk kolejności słowami — `KV_ORDER_COUNT` najwięcej / najmniej,
     `KV_ORDER_DATE` najnowsze / najstarsze, `KV_ORDER_AGE` najstarsi / najmłodsi). „Pokaż” zawsze mówi, według czego
     ułożona jest lista — dlatego na liście jest też kolumna stała i rozpoznawcza (Mecze, Data debiutu, Rok). Wybrana
@@ -396,6 +418,18 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * Technika: siatka `KV_RESPONSIVE_GRID` + `kvGridStyle(komputer, telefon)`, komórki `max-md:hidden` / `md:hidden`,
     pojemnik `kv-table-scroll kv-table-compact` + `md:min-w-[…]` (na telefonie nagłówek kolumn też się przykleja);
     szerokości kolumn w klasach `max-md:grid-cols-[…]` pisane w całości (Tailwind nie składa nazw klas).
+- Rozwijane wiersze (zasada ustalona 2026-12-01, wzór: Piłkarze; wspólne elementy w `components/kadra-v2/KadraV2Expand.tsx`):
+  * rozwinięcie pokazuje to, z czego powstały liczby wiersza — te same filtry, widok i przełączniki; w zakładkach
+    „zdarzeń” (Kartki, Karne, Samobójcze, karne bramkarzy) tylko mecze ze zdarzeniem; w zakładkach liczących — mecze
+    zagrane (Ogólne / Występy także ławka);
+  * jeden mecz w jednej linijce (`KvMatchLine`): data · mecz (telefon: skróty FIFA) · wynik · rozgrywki (od `lg`) ·
+    **komórka zakładki** — to, co w tej zakładce ważne, widoczna także na telefonie (np. minuty z zieloną strzałką
+    w górę — wszedł, czerwoną w dół — zszedł; gole, gol z karnego — piłka z „K”, kartki, karne, puszczone / ✓);
+    na telefonie wynik na końcu linijki, o stałej szerokości (ramki jedna pod drugą);
+  * od najnowszego; `KvExpansion`: pierwsze 10, dalej „Pokaż więcej”; na dole `KvExpansionLink` do strony osoby;
+  * przy nazwie wiersza `KvExpandChevron` (▾ / ▴); jeden wiersz rozwinięty naraz; nazwisko — odnośnik do strony osoby,
+    dotknięcie wiersza — rozwinięcie (także Debiuty: mecz debiutu + dorobek);
+  * telefon: nad listą linijka z liczbami z kolumn, które się nie mieszczą.
 - Nowa zakładka / widok na telefon — co ustalić z użytkownikiem przed wdrożeniem: (1) kolumna rozpoznawcza (nazwisko,
   data, rok, mecz…); (2) kolumna stała; (3) statystyki w „Pokaż” — pełna nazwa na liście, krótka w nagłówku;
   (4) kolumna zmienna na start i domyślna kolejność; (5) opis kolejności słowami; (6) trzy liczby paska karty;

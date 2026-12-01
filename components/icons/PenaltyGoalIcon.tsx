@@ -1,5 +1,7 @@
 import type { SVGProps } from 'react'
 
+// Gol z rzutu karnego: piłka jak przy zwykłym golu + zielony znaczek „K” w rogu (2026-12-01; wcześniej siatka bramki —
+// nie odróżniała się od ikon obronionego i spudłowanego karnego).
 export default function PenaltyGoalIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -9,49 +11,19 @@ export default function PenaltyGoalIcon(props: SVGProps<SVGSVGElement>) {
       aria-hidden="true"
       {...props}
     >
-      <path
-        d="M4.5 18.5V8.5H19.5V18.5"
-        stroke="#E5E7EB"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M7.5 18.5V11.5"
-        stroke="#9CA3AF"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M12 18.5V11.5"
-        stroke="#9CA3AF"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16.5 18.5V11.5"
-        stroke="#9CA3AF"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M6.2 11.5H17.8"
-        stroke="#9CA3AF"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M5.4 14.7H18.6"
-        stroke="#9CA3AF"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M4.5 18.5H19.5"
-        stroke="#E5E7EB"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
+      <image href="/icons/goal.png" x="0" y="0" width="20" height="20" preserveAspectRatio="xMidYMid meet" />
+      <circle cx="17.5" cy="17.5" r="6" fill="#15803d" stroke="#ffffff" strokeWidth="1.3" />
+      <text
+        x="17.5"
+        y="20.4"
+        textAnchor="middle"
+        fontSize="8.5"
+        fontWeight="800"
+        fontFamily="Arial, Helvetica, sans-serif"
+        fill="#ffffff"
+      >
+        K
+      </text>
     </svg>
   )
 }

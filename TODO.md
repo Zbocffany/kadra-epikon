@@ -116,7 +116,10 @@ rzędy, potem „−”); „+” tylko gdy coś się nie mieści (pomiar przy z
 Ten sam mechanizm dla zakładek i paska „Widok” (od 2026-12-01 pasek „Widok” zawija się do drugiego rzędu zamiast
 przewijać w bok — „+” zastąpi zawijanie, gdy przycisków będzie dużo).
 
-### 6. Piłkarze — Występy, Karne, Bramkarze, Samobójcze (ustalone 2026-12-01, czeka na sygnał użytkownika)
+### 6. Piłkarze — Występy, Karne, Bramkarze, Samobójcze (ustalone 2026-12-01)
+
+Stan 2026-12-01: punkty 1–5 zrobione w kodzie (sekcje 9 i 18 dokumentacji); migracja 076 przygotowana — po jej
+nałożeniu sprawdzić na prawdziwych danych i na telefonie, potem przenieść punkt do kroniki.
 
 Zakładki — Polska: Ogólne · Występy · Gole · Karne · Kartki · Bramkarze · Debiuty; Rywale: Ogólne · Gole · Karne ·
 Kartki · Bramkarze (bez Występów i Debiutów). Kolejność prac:
@@ -143,9 +146,10 @@ Kartki · Bramkarze (bez Występów i Debiutów). Kolejność prac:
 
 ### 7. Rozwijane wiersze w tabelach (po wykonaniu planu z punktu 6)
 
-Prośba użytkownika (2026-12-01): zająć się rozwijanymi wierszami w tabelach — najpierw ustalić z użytkownikiem,
-co ma się w nich pokazywać i jak (dziś: Piłkarze — pierwsza linijka z liczbami spoza kolumn + lista meczów; Debiuty —
-wiersz otwiera stronę zawodnika, bez rozwinięcia).
+Zasada ustalona i wdrożona na Piłkarzach 2026-12-01 (sekcja 18, `KadraV2Expand`). Zostało: pozostałe karty
+(Trenerzy, Sędziowie, Kraje, Kluby, Miasta, Mecze — dziś każda ma własną listę w rozwinięciu) — przy ich przebudowie
+(punkty 2 i 3). Zrobione przy okazji (2026-12-01): Występy — widoki 1. skład / Ławka / Kapitan z własnymi kolumnami,
+progi „>1” / „>5” jako przełączniki na wszystkich zakładkach, „>0” usunięte.
 
 ## Później
 

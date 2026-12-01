@@ -16,18 +16,49 @@ export type PlayersMode = 'poland' | 'rivals'
 // [personIdx, matchIdx (katalog), side, flags, goals, assists, yellow, red, minutes, secondYellow]
 export type PlayerFactTuple = [number, number, number, number, number, number, number, number, number, number]
 
+// Liczby rzadkie (migracja 076) — tylko występy, przy których któraś nie jest zerem:
+// [personIdx, matchIdx, ownGoals, penGoals, penSaved, penMissed, soScored, soSaved, soMissed,
+//  gkConceded, gkPenConceded, gkPenSaved, gkPenMissed, gkSoConceded, gkSoSaved, gkSoMissed]
+export type PlayerExtraTuple = number[]
+
 export type PlayersDataset = {
   version: number
   countries: PublicCountryTuple[]
   people: PublicPersonTuple[]
   facts: PlayerFactTuple[]
+  // Brak (dane sprzed migracji 076) = same zera.
+  extras?: PlayerExtraTuple[]
 }
+
+// Karne / samobóje zawodnika i liczby bramkarza w jednym meczu (pen = karny w meczu, so = seria rzutów karnych;
+// gk = bramkarz: zdarzenia drużyny przeciwnej w czasie, gdy był na boisku).
+export type PlayerRowExtras = {
+  ownGoals: number
+  penGoals: number
+  penSaved: number
+  penMissed: number
+  soScored: number
+  soSaved: number
+  soMissed: number
+  gkConceded: number
+  gkPenConceded: number
+  gkPenSaved: number
+  gkPenMissed: number
+  gkSoConceded: number
+  gkSoSaved: number
+  gkSoMissed: number
+}
+const EXTRA_KEYS: readonly (keyof PlayerRowExtras)[] = [
+  'ownGoals', 'penGoals', 'penSaved', 'penMissed', 'soScored', 'soSaved', 'soMissed',
+  'gkConceded', 'gkPenConceded', 'gkPenSaved', 'gkPenMissed', 'gkSoConceded', 'gkSoSaved', 'gkSoMissed',
+]
+const NO_EXTRAS: PlayerRowExtras = Object.fromEntries(EXTRA_KEYS.map((key) => [key, 0])) as PlayerRowExtras
 
 // Pozycja w meczu (migracja 075; starsze dane — null).
 export type PlayerPosition = 'GK' | 'DEF' | 'MID' | 'ATT'
 const POSITIONS: readonly (PlayerPosition | null)[] = [null, 'GK', 'DEF', 'MID', 'ATT']
 
-export type PlayerRow = {
+export type PlayerRow = PlayerRowExtras & {
   match: PublicMatch
   // Strona drużyny zawodnika w meczu: 1 = gospodarz, 2 = gość, 0 = nieznana.
   side: Side
@@ -74,6 +105,14 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
   if (cached) return cached
 
   const rowsByPerson: PlayerRow[][] = dataset.people.map(() => [])
+  const extrasByFact = new Map<number, PlayerRowExtras>()
+  for (const extra of dataset.extras ?? []) {
+    const values = { ...NO_EXTRAS }
+    EXTRA_KEYS.forEach((key, index) => {
+      values[key] = extra[index + 2] ?? 0
+    })
+    extrasByFact.set(extra[0] * 100000 + extra[1], values)
+  }
   for (const fact of dataset.facts) {
     const [personIdx, matchIdx, rawSide, flags, goals, assists, yellow, red, minutes, secondYellow] = fact
     const match = matches[matchIdx]
@@ -90,6 +129,7 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
       bench: !played,
       isCaptain: (flags & FLAG_CAPTAIN) !== 0,
       position: POSITIONS[(flags >> POSITION_SHIFT) & 7] ?? null,
+      ...(extrasByFact.get(personIdx * 100000 + matchIdx) ?? NO_EXTRAS),
       goals,
       assists,
       yellow,

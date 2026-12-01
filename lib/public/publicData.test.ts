@@ -201,6 +201,14 @@ describe('decodePlayers', () => {
     expect(bartosz.rows[1]).toMatchObject({ isStarting: null, isCaptain: true, yellow: 1, red: 1, secondYellow: 1, outcome: 'D', position: 'DEF' })
   })
 
+  it('liczby rzadkie (076) trafiają do właściwego występu, reszta to zera', () => {
+    const extras = [[0, 1, 1, 0, 1, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0, 0]]
+    const players = decodePlayers({ ...dataset, extras }, matches)
+    const bartosz = players.find((p) => p.id === 'p-b')
+    expect(bartosz?.rows[1]).toMatchObject({ ownGoals: 1, penGoals: 0, penSaved: 1, gkConceded: 2, gkPenConceded: 1, gkPenSaved: 1, gkSoMissed: 0 })
+    expect(bartosz?.rows[0]).toMatchObject({ ownGoals: 0, gkConceded: 0 })
+  })
+
   it('dane bez bitów pozycji (sprzed migracji 075) — pozycja null', () => {
     const players = decodePlayers({ ...dataset, facts: [[0, 0, 1, 1 | 4 | 8, 0, 0, 0, 0, 90, 0]] }, matches)
     expect(players.find((p) => p.id === 'p-b')?.rows[0].position).toBeNull()
