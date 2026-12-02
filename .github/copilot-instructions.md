@@ -483,11 +483,17 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * Piłkarze Polski — mapa na każdej zakładce poza Debiutami (2026-12-02); Rywale bez mapy (miejsca urodzenia tylko
     reprezentantów Polski). Przy mapie pod paskiem „Widok” drugi pasek „Pokaż” (ten sam `KvViewBar`, `label="Pokaż"`,
     ta sama wysokość, na telefonie z „+”; zawsze, nawet z jednym przyciskiem — zastępuje „Pokaż” tabeli na telefonie):
-    pierwszy przycisk — liczba zawodników z listy („Zawodnicy” / „Bramkarze” / „Kapitanowie”), dalej kolumny tabeli
-    bieżącej zakładki i widoku. „Pokaż” jest wspólne z sortowaniem tabeli: wybór kolumny na mapie ustawia sortowanie
-    (`mshow` + `sort`), sortowanie tabeli zmienia miarę mapy; bez wybranego sortowania — główna liczba zakładki
-    (Ogólne — „Zawodnicy”). Sumy dodają wartości zawodników; średnie i procenty województwa liczone z sum
-    (`MAP_RATIOS`: np. gole ÷ występy wszystkich zawodników z województwa), w dymku i panelu podstawa („z 180 meczów”).
+    osobna lista mapy dla każdej zakładki i widoku (`VIEW_MAP_SHOW` / `TAB_MAP_SHOW`, ustalone z użytkownikiem
+    2026-12-02) — nie wszystkie kolumny tabeli mają sens na mapie, mogą też być pozycje tylko na mapie (Mecze na
+    zawodnika, Gole na zawodnika, % strzelców, Żółte na zawodnika — „na zawodnika” = suma ÷ liczba zawodników z
+    województwa; % strzelców mniej zależy od jednego rekordzisty). Kartki (Wszyscy): mapa liczy wszystkich zawodników,
+    którzy zagrali (te same filtry, „Po 1970”, progi), nie tylko ukaranych z listy tabeli — inaczej „na mecz” i „na
+    zawodnika” byłyby zawyżone; lista po wyborze województwa pokazuje wtedy też zawodników bez kartek. Na mapie pełniejsze nazwy (`MAP_LABELS`: „Żółte na mecz”, „Mecze jako
+    kapitan”…) — legenda i nagłówek mówią, co znaczy kolor. Tabela → mapa: sortowanie tabeli, jeśli jest na liście
+    mapy, inaczej mapa na start (`VIEW_MAP_DEFAULT` / `TAB_MAP_DEFAULT`). Mapa → tabela: wybór kolumny tabeli ustawia
+    sortowanie (`mshow` + `sort`); „Zawodnicy” i pozycje tylko na mapie sortowania nie ruszają. Sumy dodają wartości
+    zawodników; średnie i procenty województwa liczone z sum (`MAP_RATIOS`), w dymku i panelu podstawa („z 180 meczów”).
+    Statystyka „Ławka” (mecze w kadrze bez wejścia) nazywa się „W kadrze” (widok „Ławka” bez zmian).
     Legenda średnich: przedziały o tym samym podpisie scalone.
   * Piłkarze → Ogólne (Polska): mapa „Skąd pochodzą” — zawodnicy z listy (filtry, wyszukiwarka, status, próg) według
     dzisiejszych województw urodzenia; obok „Poza dzisiejszą Polską” w dwóch podsekcjach: urodzeni w ówczesnej Polsce

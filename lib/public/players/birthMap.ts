@@ -64,8 +64,11 @@ export type BirthMapMetric = {
   // Wartości całkowite (liczby) — wpływa na podpisy legendy.
   integer: boolean
   value: (people: readonly BirthMapPerson[]) => number | null
-  // Wartość jednego zawodnika (lista po wyborze); null = „Zawodnicy” (lista pokazuje wtedy mecze i gole).
+  // Wartość jednego zawodnika (lista po wyborze); null = lista pokazuje mecze i gole.
   personValue: ((person: BirthMapPerson) => number | null) | null
+  // Kolumna listy, gdy wartość zawodnika to coś innego niż miara (np. „Gole na zawodnika” → u zawodnika „Gole”).
+  personLabel?: string
+  personFormat?: (value: number) => string
   format: (value: number) => string
   // Podstawa średniej (np. „z 180 meczów”) — do dymka i panelu; null przy sumach.
   basis: (people: readonly BirthMapPerson[]) => string | null

@@ -160,7 +160,86 @@ type UiState = MatchFilterState & {
   mshow: MapShow | null
 }
 
-type MapShow = 'players' | StatKey
+// Pozycje tylko na mapie (nie ma ich w tabeli): mecze / gole na zawodnika, strzelcy.
+type MapOnlyKey = 'appsPerPlayer' | 'scorersPct' | 'goalsPerPlayer' | 'yellowsPerPlayer'
+const MAP_ONLY_KEYS: readonly MapOnlyKey[] = ['appsPerPlayer', 'scorersPct', 'goalsPerPlayer', 'yellowsPerPlayer']
+type MapShow = 'players' | StatKey | MapOnlyKey
+
+// „Pokaż” na mapie — osobna lista dla mapy (nie wszystkie kolumny tabeli mają sens na mapie; mogą być pozycje tylko
+// na mapie). Najpierw według widoku, potem według zakładki (tabele, nie funkcje — jak VIEW_* / TAB_*). Ustalone 2026-12-02.
+const VIEW_MAP_SHOW: Partial<Record<ListView, MapShow[]>> = {
+  starting: ['startsPct'],
+  subs: ['subInPct', 'bench'],
+  captaincy: ['players', 'captain', 'captainGoals'],
+  zero: ['players', 'bench'],
+  nogoal: ['players'],
+  owngoals: ['players', 'ownGoals'],
+  noyellow: ['players', 'appearances'],
+  shootout: ['soTaken', 'soScored', 'soRate'],
+  gkpen: ['gkPenFaced', 'gkPenSaved', 'gkPenSaveRate'],
+  gkshootout: ['gkSoFaced', 'gkSoSaved', 'gkSoSaveRate'],
+}
+const TAB_MAP_SHOW: Record<RankTab, MapShow[]> = {
+  general: ['players', 'appearances', 'goals', 'assists', 'appsPerPlayer'],
+  apps: ['players', 'appearances', 'minutesPerMatch', 'appsPerPlayer'],
+  goals: ['goals', 'goalsPerMatch', 'assists', 'goalsPerPlayer', 'scorersPct'],
+  penalties: ['penTaken', 'penGoals', 'penRate'],
+  cards: ['yellow', 'yellowPerMatch', 'yellowsPerPlayer', 'red'],
+  keepers: ['players', 'appearances', 'cleanSheets', 'gkConcededPerMatch'],
+}
+// Mapa na start (gdy sortowanie tabeli nie wskazuje pozycji z listy mapy) — zawsze z listy powyżej.
+const VIEW_MAP_DEFAULT: Partial<Record<ListView, MapShow>> = {
+  starting: 'startsPct',
+  subs: 'subInPct',
+  captaincy: 'captain',
+  zero: 'bench',
+  nogoal: 'players',
+  owngoals: 'ownGoals',
+  noyellow: 'appearances',
+  shootout: 'soScored',
+  gkpen: 'gkPenSaved',
+  gkshootout: 'gkSoSaved',
+}
+const TAB_MAP_DEFAULT: Record<RankTab, MapShow> = { general: 'players', apps: 'appearances', goals: 'goals', penalties: 'penGoals', cards: 'yellow', keepers: 'appearances' }
+// Nazwy na mapie (przycisk „Pokaż”, nagłówek, legenda) — pełniejsze niż skróty z nagłówków tabeli, żeby legenda
+// mówiła, co znaczy kolor (np. „Śr. na mecz” w Kartkach = „Żółte na mecz”). Brak — nazwa kolumny.
+const MAP_LABELS: Partial<Record<MapShow, string>> = {
+  minutesPerMatch: 'Minuty na mecz',
+  goalsPerMatch: 'Gole na mecz',
+  minutesPerGoal: 'Minuty na gola',
+  goalsAssists: 'Gole + asysty',
+  ownGoals: 'Samobójcze',
+  startsPct: '% w 1. składzie',
+  subInPct: '% z ławki',
+  captain: 'Mecze jako kapitan',
+  captainGoals: 'Gole jako kapitan',
+  captainPct: '% jako kapitan',
+  yellow: 'Żółte kartki',
+  yellowPerMatch: 'Żółte na mecz',
+  red: 'Czerwone kartki',
+  penGoals: 'Gole z karnych',
+  penRate: 'Skuteczność',
+  soScored: 'Strzelone',
+  soRate: 'Skuteczność',
+  gkConcededPerMatch: 'Puszczone na mecz',
+  gkPenSaved: 'Obronione',
+  gkPenSaveRate: '% obronionych',
+  gkSoSaved: 'Obronione',
+  gkSoSaveRate: '% obronionych',
+  appsPerPlayer: 'Mecze na zawodnika',
+  scorersPct: '% strzelców',
+  yellowsPerPlayer: 'Żółte na zawodnika',
+  goalsPerPlayer: 'Gole na zawodnika',
+}
+const MAP_ONLY_TITLES: Record<MapOnlyKey, string> = {
+  appsPerPlayer: 'Mecze na zawodnika — występy wszystkich zawodników z województwa ÷ liczba zawodników (średnia długość kariery w kadrze)',
+  scorersPct: '% strzelców — jaka część zawodników z województwa strzeliła co najmniej jednego gola (mniej zależy od jednego rekordzisty niż gole na zawodnika)',
+  yellowsPerPlayer: 'Żółte na zawodnika — żółte kartki ÷ wszyscy zawodnicy z województwa, którzy zagrali (także bez kartek)',
+  goalsPerPlayer: 'Gole na zawodnika — gole wszystkich zawodników z województwa ÷ liczba zawodników',
+}
+function isMapOnlyKey(key: string): key is MapOnlyKey {
+  return (MAP_ONLY_KEYS as readonly string[]).includes(key)
+}
 
 // Widoki: „all” = Wszyscy (Karne: „W meczu”, Bramkarze: „Ogólne”). Karne i Bramkarze — widoki zmieniają kolumny
 // („Seria karnych”, „Karne w meczu”).
@@ -267,7 +346,9 @@ function parseUiState(search: string): UiState {
         : params.get('min') === '0' || params.get('view') === 'played' ? 'gt0' : 'all',
     show: SHOW_KEYS.find((key) => key === params.get('show')) ?? null,
     as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'map' ? 'map' : 'table',
-    mshow: params.get('mshow') === 'players' ? 'players' : STAT_KEYS.find((key) => key === params.get('mshow')) ?? null,
+    mshow: params.get('mshow') === 'players'
+      ? 'players'
+      : STAT_KEYS.find((key) => key === params.get('mshow')) ?? MAP_ONLY_KEYS.find((key) => key === params.get('mshow')) ?? null,
   }
 }
 
@@ -476,7 +557,7 @@ const ICON = 'h-4 w-4'
 const COL_APPEARANCES: StatColumn = { key: 'appearances', label: 'Mecze', title: 'Występy', icon: <PitchIcon className={`${ICON} text-[var(--kv-icon)]`} /> }
 
 const COL_MINUTES: StatColumn = { key: 'minutes', label: 'Minuty', title: 'Rozegrane minuty', icon: <ClockIcon className={`${ICON} text-[var(--kv-icon)]`} /> }
-const COL_BENCH: StatColumn = { key: 'bench', label: 'Ławka', title: 'Na ławce bez wejścia na boisko', icon: <BenchIcon className={`${ICON} text-[var(--kv-icon)]`} /> }
+const COL_BENCH: StatColumn = { key: 'bench', label: 'W kadrze', title: 'W kadrze meczowej bez wejścia na boisko (na ławce)', icon: <BenchIcon className={`${ICON} text-[var(--kv-icon)]`} /> }
 const COL_YELLOW: StatColumn = { key: 'yellow', label: 'Żółte', title: 'Żółte kartki', icon: <YellowCardIcon className={ICON} /> }
 const COL_RED: StatColumn = { key: 'red', label: 'Czerwone', title: 'Czerwone kartki łącznie', icon: <RedCardIcon className={ICON} /> }
 
@@ -540,7 +621,7 @@ const APPS_CAPTAIN_GROUPS: StatGroup[] = [
     ],
   },
 ]
-const APPS_ZERO_GROUPS: StatGroup[] = [{ label: 'Ławka', columns: [COL_BENCH] }]
+const APPS_ZERO_GROUPS: StatGroup[] = [{ label: 'W kadrze', columns: [COL_BENCH] }]
 
 const GOAL_COLUMNS: StatColumn[] = [
   { key: 'goals', label: 'Gole', title: 'Gole (także z rzutów karnych; bez samobójczych)', icon: <GoalIcon className={ICON} /> },
@@ -704,7 +785,7 @@ const MOBILE_COL_REM = 3.25
 // Kolumny z dłuższym napisem w nagłówku — gdy któraś jest widoczna, obie kolumny liczb są szersze.
 const MOBILE_WIDE_KEYS: readonly StatKey[] = [
   'yellowPerMatch', 'minutesPerYellow', 'goalsPerMatch', 'minutesPerGoal', 'goalsAssists',
-  'starts', 'subIn', 'subOff', 'minutesPerMatch', 'captain', 'ownGoals', 'startsPct', 'subInPct', 'captainGoals', 'captainPct',
+  'starts', 'subIn', 'subOff', 'minutesPerMatch', 'captain', 'ownGoals', 'startsPct', 'subInPct', 'captainGoals', 'captainPct', 'bench',
   'penSaved', 'penMissed', 'penRate', 'soScored', 'soSaved', 'soMissed', 'soRate',
   'cleanSheets', 'gkConceded', 'gkConcededPerMatch', 'minutesPerConceded',
   'gkPenSaved', 'gkPenConceded', 'gkPenMissed', 'gkPenSaveRate', 'gkSoSaved', 'gkSoConceded', 'gkSoMissed', 'gkSoSaveRate',
@@ -765,6 +846,42 @@ function statMapMetric(key: StatKey, label: string): BirthMapMetric {
   }
 }
 
+// Miary tylko na mapie: na zawodnika (suma ÷ liczba zawodników z województwa) i odsetek strzelców.
+// Lista po wyborze pokazuje u zawodnika to, z czego liczona jest miara (gole, żółte).
+const PER_PLAYER: Record<Exclude<MapOnlyKey, 'scorersPct'>, [StatKey, string | null]> = {
+  appsPerPlayer: ['appearances', null],
+  goalsPerPlayer: ['goals', 'Gole'],
+  yellowsPerPlayer: ['yellow', 'Żółte'],
+}
+function mapOnlyMetric(key: MapOnlyKey, label: string): BirthMapMetric {
+  if (key === 'scorersPct') {
+    const scorers = (people: readonly BirthMapPerson[]) => people.filter((person) => (person.stats.goals ?? 0) > 0).length
+    return {
+      key,
+      label,
+      integer: false,
+      value: (people) => (people.length > 0 ? scorers(people) / people.length : null),
+      personValue: (person) => person.stats.goals ?? 0,
+      personLabel: 'Gole',
+      personFormat: formatNumber,
+      format: (value) => `${Math.round(value * 100)}%`,
+      basis: (people) => `${formatNumber(scorers(people))} z ${formatNumber(people.length)} zawodników strzeliło gola`,
+    }
+  }
+  const [stat, personLabel] = PER_PLAYER[key]
+  return {
+    key,
+    label,
+    integer: false,
+    value: (people) => (people.length > 0 ? sumStat(people, stat) / people.length : null),
+    personValue: personLabel ? (person) => person.stats[stat] ?? 0 : null,
+    personLabel: personLabel ?? undefined,
+    personFormat: formatNumber,
+    format: (value) => value.toFixed(key === 'appsPerPlayer' ? 1 : 2).replace('.', ','),
+    basis: (people) => `z ${formatNumber(people.length)} zawodników`,
+  }
+}
+
 function playersMapMetric(label: string): BirthMapMetric {
   return { key: 'players', label, integer: true, value: (people) => people.length, personValue: null, format: formatNumber, basis: () => null }
 }
@@ -787,7 +904,7 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   captainGoals: 'Gole kap. (gole jako kapitan)',
   captainPct: '% kapitan (część meczów)',
   minutes: 'Minuty',
-  bench: 'Ławka (bez wejścia na boisko)',
+  bench: 'W kadrze (bez wejścia na boisko)',
   goals: 'Gole',
   goalsPerMatch: 'Śr. na mecz (gole)',
   minutesPerGoal: 'Gol/min (co ile minut gol)',
@@ -1653,39 +1770,52 @@ export default function PublicPlayersV2({
           : 'Gole zawodników z listy (także z karnych; bez samobójczych i serii rzutów karnych)',
         filters: 'applied' as const,
       }
-  // Mapa „Skąd pochodzą”: zawodnicy z listy Ogólnych z dorobkiem po filtrach, według miejsca urodzenia.
+  // Mapa „Skąd pochodzą”: zawodnicy z listy zakładki z dorobkiem po filtrach, według miejsca urodzenia.
+  // Kartki (Wszyscy): wszyscy zawodnicy, którzy zagrali (te same filtry, „Po 1970”, progi) — lista tabeli ma tylko
+  // ukaranych, a „na mecz” / „na zawodnika” trzeba liczyć także z czystych (inaczej wynik zawyżony).
+  const mapPlayedBase = activeTab === 'cards' && listView === 'all'
   const birthMap = useMemo(() => {
     if (presentation !== 'map' || !birthplaces) return null
+    const source = mapPlayedBase
+      ? entries.filter(({ stats }) => stats.appearances > 0 && (minApps !== 'gt1' || stats.appearances > 1) && (minApps !== 'gt5' || stats.appearances > 5))
+      : ranking
     return buildBirthMap(
-      ranking.map((entry) => ({ player: entry.player, appearances: entry.stats.appearances, goals: entry.stats.goals, stats: entry.stats })),
+      source.map((entry) => ({ player: entry.player, appearances: entry.stats.appearances, goals: entry.stats.goals, stats: entry.stats })),
       birthplaces,
       VOIVODESHIP_KEYS,
     )
-  }, [presentation, birthplaces, ranking])
-  // Mapa — „Pokaż”: „Zawodnicy” + kolumny tabeli bieżącej zakładki i widoku. Wybór jawny (`mshow`), inaczej jak
-  // sortowanie tabeli; Ogólne bez wybranego sortowania — „Zawodnicy” (mapa „Skąd pochodzą”).
+  }, [presentation, birthplaces, ranking, entries, mapPlayedBase, minApps])
+  // Mapa — „Pokaż”: osobna lista mapy (VIEW_MAP_SHOW / TAB_MAP_SHOW). Wybór jawny (`mshow`), inaczej sortowanie tabeli,
+  // jeśli jest na liście mapy, inaczej mapa na start (VIEW_MAP_DEFAULT / TAB_MAP_DEFAULT).
   const mapColumns = groups.flatMap((group) => group.columns)
-  const mapShowKey: MapShow = ui.mshow === 'players'
-    ? 'players'
-    : ui.mshow && mapColumns.some((column) => column.key === ui.mshow)
-      ? ui.mshow
-      : ui.sort && sortKey === ui.sort ? sortKey : rankTab === 'general' ? 'players' : sortKey
+  const mapList = VIEW_MAP_SHOW[listView] ?? TAB_MAP_SHOW[rankTab]
+  const mapShowKey: MapShow = ui.mshow && mapList.includes(ui.mshow)
+    ? ui.mshow
+    : ui.sort && sortKey === ui.sort && mapList.includes(ui.sort)
+      ? ui.sort
+      : VIEW_MAP_DEFAULT[listView] ?? TAB_MAP_DEFAULT[rankTab]
   const mapPlayersLabel = rankTab === 'keepers' ? 'Bramkarze' : listView === 'captaincy' ? 'Kapitanowie' : 'Zawodnicy'
+  const mapLabelOf = (key: MapShow) => (key === 'players' ? mapPlayersLabel : MAP_LABELS[key] ?? mapColumns.find((column) => column.key === key)?.label ?? key)
   const mapMetric: BirthMapMetric = mapShowKey === 'players'
     ? playersMapMetric(mapPlayersLabel)
-    : statMapMetric(mapShowKey, mapColumns.find((column) => column.key === mapShowKey)?.label ?? mapShowKey)
-  const mapShowOptions = [
-    { key: 'players' as MapShow, label: mapPlayersLabel, title: 'Liczba zawodników z listy urodzonych w województwie / kraju' },
-    ...mapColumns.map((column) => ({
-      key: column.key as MapShow,
-      label: column.label,
-      title: `${column.title}${MAP_RATIOS[column.key] ? ' — w województwie liczone łącznie dla wszystkich jego zawodników' : ' — suma zawodników z województwa'}`,
-    })),
-  ]
+    : isMapOnlyKey(mapShowKey)
+      ? mapOnlyMetric(mapShowKey, mapLabelOf(mapShowKey))
+      : statMapMetric(mapShowKey, mapLabelOf(mapShowKey))
+  const mapShowOptions = mapList.map((key) => {
+    const column = mapColumns.find((item) => item.key === key)
+    const title = key === 'players'
+      ? 'Liczba zawodników z listy urodzonych w województwie / kraju'
+      : isMapOnlyKey(key)
+        ? MAP_ONLY_TITLES[key]
+        : `${column?.title ?? mapLabelOf(key)}${MAP_RATIOS[key] ? ' — w województwie liczone łącznie dla wszystkich jego zawodników' : ' — suma zawodników z województwa'}`
+    return { key, label: mapLabelOf(key), title }
+  })
   function selectMapShow(key: MapShow) {
-    if (key === 'players') update({ mshow: 'players' })
-    // Kolumna — także sortowanie tabeli (po powrocie do tabeli lista ułożona według niej).
-    else update({ mshow: key, sort: key, dir: FIRST_DIR[key] ?? 'desc', show: null })
+    // Kolumna tabeli — także sortowanie tabeli (po powrocie do tabeli lista ułożona według niej); „Zawodnicy” i pozycje
+    // tylko na mapie sortowania nie ruszają.
+    if (key !== 'players' && !isMapOnlyKey(key) && mapColumns.some((column) => column.key === key)) {
+      update({ mshow: key, sort: key, dir: FIRST_DIR[key] ?? 'desc', show: null })
+    } else update({ mshow: key })
   }
   // Suma statystyki zawodników z listy (liczby karty w Karnych, Bramkarzach, Samobójczych).
   const sumOf = (key: StatKey) => ranking.reduce((sum, entry) => sum + (entry.stats[key] ?? 0), 0)
@@ -2383,7 +2513,7 @@ export default function PublicPlayersV2({
                 ? [
                     { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy, którzy wchodzili z ławki albo siedzieli na ławce', filters: 'applied' },
                     { value: formatNumber(sumOf('subIn')), label: 'Z ławki', title: 'Wejścia z ławki zawodników z listy (razem)', filters: 'applied' },
-                    { value: formatNumber(sumOf('bench')), label: 'Ławka', title: 'Mecze na ławce bez wejścia zawodników z listy (razem)', filters: 'applied' },
+                    { value: formatNumber(sumOf('bench')), label: 'W kadrze', title: 'Mecze w kadrze meczowej bez wejścia na boisko zawodników z listy (razem)', filters: 'applied' },
                   ]
               : activeTab === 'apps' && listView === 'captaincy'
                 ? [

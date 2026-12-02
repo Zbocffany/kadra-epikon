@@ -412,12 +412,14 @@ function PlaceDetails({
   const people = sortedPeople(group.people, metric)
   const shown = people.slice(0, visible)
   const basis = group.people.length > 0 ? metric.basis(group.people) : null
-  // Lista: przy „Zawodnikach” i „Meczach” — mecze i gole, przy innej mierze — mecze i ta miara.
+  // Lista: przy „Zawodnikach”, „Meczach” i miarach bez wartości zawodnika (na zawodnika, strzelcy) — mecze i gole,
+  // przy innej mierze — mecze i ta miara. Trzecia liczba u góry — miara (poza „Zawodnikami” i „Meczami”).
   const personValue = metric.personValue && metric.key !== 'appearances' ? metric.personValue : null
+  const metricTile = metric.key !== 'players' && metric.key !== 'appearances'
   const tiles: Array<[string, string, string | null]> = [
     ['Zawodnicy', formatNumber(group.people.length), null],
     ['Występy', formatNumber(group.appearances), null],
-    personValue ? [metric.label, value === null ? '–' : metric.format(value), basis] : ['Gole', formatNumber(group.goals), null],
+    metricTile ? [metric.label, value === null ? '–' : metric.format(value), basis] : ['Gole', formatNumber(group.goals), null],
   ]
   return (
     <>
@@ -437,7 +439,7 @@ function PlaceDetails({
           </div>
         ))}
       </dl>
-      {basis && personValue ? <div className="mt-1 text-right text-[12px] text-[var(--kv-text-subtle)]">{metric.label}: {basis}</div> : null}
+      {basis && metricTile ? <div className="mt-1 text-right text-[12px] text-[var(--kv-text-subtle)]">{metric.label}: {basis}</div> : null}
       {group.people.length === 0 ? (
         <p className="mt-4 text-[14px] text-[var(--kv-text-muted)]">Brak zawodników z listy.</p>
       ) : (
@@ -445,7 +447,7 @@ function PlaceDetails({
           <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_3rem_4rem] gap-2 px-2 ${CAPS}`}>
             <span>Zawodnik</span>
             <span className="text-right">Mecze</span>
-            <span className="truncate text-right">{personValue ? metric.label : 'Gole'}</span>
+            <span className="truncate text-right">{personValue ? metric.personLabel ?? metric.label : 'Gole'}</span>
           </div>
           <ul className="mt-1">
             {shown.map((person) => {
@@ -463,7 +465,7 @@ function PlaceDetails({
                   </span>
                   <span className="text-right text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{person.appearances}</span>
                   <span className="text-right text-[15px] tabular-nums text-[var(--kv-text-muted)]">
-                    {personValue ? (own === null ? '–' : metric.format(own)) : person.goals}
+                    {personValue ? (own === null ? '–' : (metric.personFormat ?? metric.format)(own)) : person.goals}
                   </span>
                 </li>
               )
