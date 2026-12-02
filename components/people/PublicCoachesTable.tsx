@@ -9,7 +9,7 @@ import { decodePlayers } from '@/lib/public/players/players'
 
 // Zbiory z rejestru (lib/public/data/registry.ts): katalog meczów + trenerzy (Polska i rywale w jednym, mały zbiór).
 const DATASETS = ['match-catalog', 'coaches'] as const
-// Zawodnicy, Kartki, karne w meczu: piłkarze Polski (debiut, kapitanowie, kartki, karne) — pobierani dopiero po wejściu
+// Zawodnicy, Kartki, karne w meczu, Bramki → Strzelcy: piłkarze Polski (debiut, kapitanowie, kartki, karne) — pobierani dopiero po wejściu
 // na zakładkę, która ich potrzebuje.
 const PLAYER_DATASETS = ['players-poland'] as const
 // Kartki: piłkarze rywali (czerwone kartki rywala) — tylko na tej zakładce.
@@ -19,7 +19,10 @@ const PLAYER_TABS = ['squad', 'cards', 'decide', 'debuts']
 export default function PublicCoachesTable({ version, initialSearch }: { version: number; initialSearch?: string }) {
   const { data, error } = usePublicDatasets(DATASETS, version)
   // Adres z zakładką, która potrzebuje piłkarzy — pobieranie od razu (bez czekania na efekt po pierwszym renderze).
-  const [playersRequested, setPlayersRequested] = useState(() => PLAYER_TABS.includes(new URLSearchParams(initialSearch ?? '').get('tab') ?? ''))
+  const [playersRequested, setPlayersRequested] = useState(() => {
+    const params = new URLSearchParams(initialSearch ?? '')
+    return PLAYER_TABS.includes(params.get('tab') ?? '') || (params.get('tab') === 'goals' && params.get('view') === 'scorers')
+  })
   const [rivalsRequested, setRivalsRequested] = useState(() => new URLSearchParams(initialSearch ?? '').get('tab') === 'cards')
   const playersData = usePublicDatasets(PLAYER_DATASETS, version, playersRequested)
   const rivalsData = usePublicDatasets(RIVAL_DATASETS, version, rivalsRequested)

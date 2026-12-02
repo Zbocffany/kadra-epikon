@@ -16,9 +16,10 @@ export type PlayersMode = 'poland' | 'rivals'
 // [personIdx, matchIdx (katalog), side, flags, goals, assists, yellow, red, minutes, secondYellow]
 export type PlayerFactTuple = [number, number, number, number, number, number, number, number, number, number]
 
-// Liczby rzadkie (migracja 076) — tylko występy, przy których któraś nie jest zerem:
+// Liczby rzadkie (migracja 076, dogrywka — 078) — tylko występy, przy których któraś nie jest zerem:
 // [personIdx, matchIdx, ownGoals, penGoals, penSaved, penMissed, soScored, soSaved, soMissed,
-//  gkConceded, gkPenConceded, gkPenSaved, gkPenMissed, gkSoConceded, gkSoSaved, gkSoMissed]
+//  gkConceded, gkPenConceded, gkPenSaved, gkPenMissed, gkSoConceded, gkSoSaved, gkSoMissed, etGoals, etMinutes]
+// Brakujące pola na końcu (dane sprzed migracji) = 0.
 export type PlayerExtraTuple = number[]
 
 export type PlayersDataset = {
@@ -47,10 +48,13 @@ export type PlayerRowExtras = {
   gkSoConceded: number
   gkSoSaved: number
   gkSoMissed: number
+  // Dogrywka (mecz z dogrywką, także złoty gol): gole po 90. minucie i minuty rozegrane w dogrywce.
+  etGoals: number
+  etMinutes: number
 }
 const EXTRA_KEYS: readonly (keyof PlayerRowExtras)[] = [
   'ownGoals', 'penGoals', 'penSaved', 'penMissed', 'soScored', 'soSaved', 'soMissed',
-  'gkConceded', 'gkPenConceded', 'gkPenSaved', 'gkPenMissed', 'gkSoConceded', 'gkSoSaved', 'gkSoMissed',
+  'gkConceded', 'gkPenConceded', 'gkPenSaved', 'gkPenMissed', 'gkSoConceded', 'gkSoSaved', 'gkSoMissed', 'etGoals', 'etMinutes',
 ]
 const NO_EXTRAS: PlayerRowExtras = Object.fromEntries(EXTRA_KEYS.map((key) => [key, 0])) as PlayerRowExtras
 

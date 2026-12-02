@@ -76,7 +76,7 @@ type Tab = 'general' | 'chronology' | 'goals' | 'squad' | 'cards' | 'decide' | '
 type SortDir = 'asc' | 'desc'
 // Widok = zestaw kolumn albo grupowanie (jak Występy w Piłkarzach): Rywale → Ogólne „Wg reprezentacji”;
 // Zawodnicy — „Wszyscy” / „Debiuty”; Karne i dogrywki — „W meczu” / „Seria karnych” / „Dogrywki”.
-type View = 'all' | 'byteam' | 'captains' | 'debuts' | 'penalties' | 'shootout' | 'extratime'
+type View = 'all' | 'byteam' | 'scorers' | 'captains' | 'debuts' | 'penalties' | 'shootout' | 'extratime'
 // Przełączniki (łączą się z każdym widokiem): Polacy / Zagraniczni (kraj reprezentowany trenera), próg meczów
 // „>1” / „>5” (tylko Polska), w Kartkach „Po 1970”.
 type Nationality = 'all' | 'polish' | 'foreign'
@@ -88,6 +88,7 @@ type SortKey =
   | 'birth' | 'age' | 'span' | 'last'
   | 'debutants' | 'debutGoals' | 'debutsPerMatch'
   | 'scoredPm' | 'concededPm' | 'totalPm' | 'cleanSheets'
+  | 'topScorer' | 'topGoals' | 'topShare'
   | 'players' | 'changesPm' | 'captains' | 'mainCaptain' | 'captainShare'
   | 'yellow' | 'red' | 'cardsPm' | 'rivalRed'
   | 'penTaken' | 'penGoals' | 'penSaved' | 'penMissed' | 'penRate'
@@ -96,7 +97,7 @@ type SortKey =
 
 const SORT_KEYS: readonly SortKey[] = [
   'number', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm', 'winPct', 'start', 'days', 'birth', 'age', 'span', 'last',
-  'debutants', 'debutGoals', 'debutsPerMatch', 'scoredPm', 'concededPm', 'totalPm', 'cleanSheets', 'players', 'changesPm', 'captains', 'captainShare',
+  'debutants', 'debutGoals', 'debutsPerMatch', 'scoredPm', 'concededPm', 'totalPm', 'cleanSheets', 'topGoals', 'topShare', 'players', 'changesPm', 'captains', 'captainShare',
   'yellow', 'red', 'cardsPm', 'rivalRed', 'penTaken', 'penGoals', 'penSaved', 'penMissed', 'penRate', 'shootouts', 'soWon', 'soLost',
   'extraTime', 'etWins', 'etDraws', 'etLosses',
 ]
@@ -130,6 +131,12 @@ function viewOptionsOf(mode: Mode, tab: Tab): Array<{ key: View; label: string; 
       { key: 'all', label: 'Wszyscy', title: 'Zawodnicy w meczach trenera i stabilność składu (zmiany w 1. składzie z meczu na mecz)' },
       { key: 'captains', label: 'Kapitanowie', title: 'Kapitanowie w meczach trenera: ilu różnych, główny kapitan i w ilu meczach nosił opaskę' },
       { key: 'debuts', label: 'Debiuty', title: 'Zawodnicy, którzy zadebiutowali w reprezentacji w meczach trenera' },
+    ]
+  }
+  if (tab === 'goals' && mode === 'poland') {
+    return [
+      { key: 'all', label: 'Wszyscy', title: 'Bramki zdobyte i stracone, średnie na mecz, czyste konta' },
+      { key: 'scorers', label: 'Strzelcy', title: 'Najlepszy strzelec za trenera i jaką część goli drużyny strzelił; po rozwinięciu wszyscy strzelcy' },
     ]
   }
   if (tab === 'decide') {
@@ -171,7 +178,7 @@ type UiState = MatchFilterState & {
 }
 
 const TABS: readonly Tab[] = ['general', 'chronology', 'goals', 'squad', 'cards', 'decide', 'age']
-const VIEWS: readonly View[] = ['all', 'byteam', 'captains', 'debuts', 'penalties', 'shootout', 'extratime']
+const VIEWS: readonly View[] = ['all', 'byteam', 'scorers', 'captains', 'debuts', 'penalties', 'shootout', 'extratime']
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
@@ -360,11 +367,20 @@ const DECIDE_COL: Record<'penTaken' | 'penGoals' | 'penSaved' | 'penMissed' | 'p
 
 type StatGroup = { label: string; columns: CoachColumn[] }
 const MATCHES_GROUP: StatGroup = { label: 'Mecze', columns: [COL.matches] }
+// Strzelcy (tylko Polska): najlepszy strzelec za trenera — remis w golach: więcej goli w meczach o stawkę, potem
+// alfabetycznie; „+X” = ilu jeszcze ma tyle samo goli. % goli = jego gole / wszystkie gole drużyny za trenera (z wyniku,
+// także samobóje rywali i mecze bez wpisanych strzelców).
+const SCORER_COL: Record<'topScorer' | 'topGoals' | 'topShare', CoachColumn> = {
+  topScorer: { key: 'topScorer', label: 'Najlepszy strzelec', title: 'Najlepszy strzelec w meczach trenera (remis: więcej goli w meczach o stawkę, potem alfabetycznie; „+X” — ilu jeszcze ma tyle samo goli)', width: '11rem', filters: 'applied', sortable: false },
+  topGoals: { key: 'topGoals', label: 'Gole', title: 'Gole najlepszego strzelca w meczach trenera', width: '4.5rem', filters: 'applied' },
+  topShare: { key: 'topShare', label: '% goli', title: 'Jaką część wszystkich goli drużyny za trenera strzelił najlepszy strzelec (gole drużyny z wyników — także samobóje rywali)', width: '5rem', filters: 'applied' },
+}
 const GOALS_GROUPS: StatGroup[] = [
   { label: 'Bramki', columns: [COL.matches, COL.scored, COL.conceded, COL.diff] },
   { label: 'Na mecz', columns: [GOAL_COL.scoredPm, GOAL_COL.concededPm, GOAL_COL.totalPm] },
   { label: '', columns: [GOAL_COL.cleanSheets] },
 ]
+const SCORER_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Bramki', columns: [COL.scored] }, { label: '', columns: [SCORER_COL.topScorer, SCORER_COL.topGoals, SCORER_COL.topShare] }]
 const SQUAD_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Zawodnicy', columns: [SQUAD_COL.players] }, { label: 'Stabilność składu', columns: [SQUAD_COL.changesPm] }]
 const CAPTAIN_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Kapitanowie', columns: [SQUAD_COL.captains] }, { label: '', columns: [SQUAD_COL.mainCaptain, SQUAD_COL.captainShare] }]
 const CARD_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Kartki Polski', columns: [CARD_COL.yellow, CARD_COL.red, CARD_COL.cardsPm] }, { label: 'Rywal', columns: [CARD_COL.rivalRed] }]
@@ -374,7 +390,7 @@ const EXTRA_TIME_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Dogrywki', colu
 
 // Kolumny zakładki i widoku (Chronologia i Wiek mają własny układ).
 function groupsOf(tab: Tab, view: View): StatGroup[] {
-  if (tab === 'goals') return GOALS_GROUPS
+  if (tab === 'goals') return view === 'scorers' ? SCORER_GROUPS : GOALS_GROUPS
   if (tab === 'squad') return view === 'debuts' ? DEBUT_GROUPS : view === 'captains' ? CAPTAIN_GROUPS : SQUAD_GROUPS
   if (tab === 'cards') return CARD_GROUPS
   if (tab === 'decide') return view === 'shootout' ? SHOOTOUT_GROUPS : view === 'extratime' ? EXTRA_TIME_GROUPS : PENALTY_GROUPS
@@ -390,7 +406,7 @@ function sortSpecOf(mode: Mode, tab: Tab, view: View): SortSpec {
   const key: SortKey = tab === 'general'
     ? (mode === 'poland' ? 'number' : 'matches')
     : tab === 'goals'
-      ? 'scoredPm'
+      ? (view === 'scorers' ? 'topGoals' : 'scoredPm')
       : tab === 'squad'
         ? (view === 'debuts' ? 'debutants' : view === 'captains' ? 'captains' : 'players')
         : tab === 'cards'
@@ -401,7 +417,7 @@ function sortSpecOf(mode: Mode, tab: Tab, view: View): SortSpec {
 
 // Telefon: kolumna stała Mecze + zmienna — na start główna liczba zakładki / widoku.
 function companionOf(tab: Tab, view: View): SortKey {
-  if (tab === 'goals') return 'scoredPm'
+  if (tab === 'goals') return view === 'scorers' ? 'topShare' : 'scoredPm'
   if (tab === 'squad') return view === 'debuts' ? 'debutants' : view === 'captains' ? 'captains' : 'players'
   if (tab === 'cards') return 'yellow'
   if (tab === 'decide') return view === 'shootout' ? 'shootouts' : view === 'extratime' ? 'extraTime' : 'penTaken'
@@ -442,6 +458,9 @@ const POKAZ_LABELS: Record<SortKey, string> = {
   concededPm: 'Strac./mecz (bramki stracone na mecz)',
   totalPm: 'Gole/mecz (obie drużyny razem)',
   cleanSheets: 'Czyste konta (mecze bez straconego gola)',
+  topScorer: 'Najlepszy strzelec',
+  topGoals: 'Gole (najlepszego strzelca)',
+  topShare: '% goli (najlepszego strzelca)',
   players: 'Zawodnicy (ilu różnych zagrało)',
   changesPm: 'Zmiany/mecz (zmiany w 1. składzie)',
   captains: 'Kapitanowie (ilu różnych)',
@@ -616,6 +635,8 @@ type CoachDebut = { player: PublicPlayer; goals: number; row: CoachRow }
 // Zawodnicy Polski w meczu (zbiór piłkarzy Polski): kto zagrał, kapitanowie, kartki, karne w czasie gry.
 type MatchAgg = {
   players: string[]
+  // Strzelcy Polski w meczu (gole z gry i z karnych, bez samobójczych).
+  scorers: Array<{ player: PublicPlayer; goals: number }>
   // Pierwszy skład (zagrali od początku); pełna jedenastka = 11.
   starters: string[]
   captains: PublicPlayer[]
@@ -656,6 +677,18 @@ type CoachExtra = {
   mainCaptain: PublicPlayer | null
   mainCaptainMatches: number
   captainMatches: number
+  // Strzelcy za trenera: od najwięcej goli; remis — więcej goli w meczach o stawkę, potem alfabetycznie (nazwisko).
+  // place — miejsce wg samych goli (ex aequo: ta sama liczba goli = to samo miejsce).
+  scorers: ScorerTotal[]
+}
+
+type ScorerTotal = { player: PublicPlayer; goals: number; competitive: number; place: number }
+
+function compareScorers(a: ScorerTotal, b: ScorerTotal): number {
+  return b.goals - a.goals
+    || b.competitive - a.competitive
+    || POLISH_COLLATOR.compare(a.player.last_name ?? '', b.player.last_name ?? '')
+    || POLISH_COLLATOR.compare(a.player.first_name ?? '', b.player.first_name ?? '')
 }
 
 // Seria rzutów karnych i dogrywka — z katalogu meczów (złoty gol też jest dogrywką).
@@ -679,12 +712,13 @@ function computeExtra(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchA
   const players = new Set<string>()
   const captains = new Set<string>()
   const captainCount = new Map<string, { player: PublicPlayer; matches: number; last: string }>()
+  const scorerTotals = new Map<string, ScorerTotal>()
   const changesByMatch = new Map<number, string[]>()
   let previous: { starters: ReadonlySet<string>; tenure: string } | null = null
   const extra: CoachExtra = {
     cleanSheets: 0, players: 0, captains: 0, yellow: 0, red: 0, cards: 0, rivalRed: 0, penGoals: 0, penSaved: 0, penMissed: 0,
     shootouts: 0, soWon: 0, soLost: 0, extraTime: 0, etWins: 0, etDraws: 0, etLosses: 0,
-    changes: 0, pairs: 0, changesByMatch, mainCaptain: null, mainCaptainMatches: 0, captainMatches: 0,
+    changes: 0, pairs: 0, changesByMatch, mainCaptain: null, mainCaptainMatches: 0, captainMatches: 0, scorers: [],
   }
   for (const row of rows) {
     if (row.match.finalScore !== null && row.goalsAgainst === 0) extra.cleanSheets += 1
@@ -715,6 +749,16 @@ function computeExtra(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchA
           captainCount.set(captain.id, { player: captain, matches: 1, last: row.match.date })
         }
       }
+      const competitive = row.match.competitionKey !== 'FRIENDLY'
+      for (const { player, goals } of match.scorers) {
+        const total = scorerTotals.get(player.id)
+        if (total) {
+          total.goals += goals
+          if (competitive) total.competitive += goals
+        } else {
+          scorerTotals.set(player.id, { player, goals, competitive: competitive ? goals : 0, place: 0 })
+        }
+      }
       extra.yellow += match.yellow
       extra.red += match.red
       extra.cards += match.yellow + match.redDirect
@@ -738,6 +782,10 @@ function computeExtra(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchA
   }
   extra.players = players.size
   extra.captains = captains.size
+  extra.scorers = [...scorerTotals.values()].sort(compareScorers)
+  extra.scorers.forEach((scorer, index) => {
+    scorer.place = index > 0 && scorer.goals === extra.scorers[index - 1].goals ? extra.scorers[index - 1].place : index + 1
+  })
   for (const count of captainCount.values()) {
     if (count.matches > extra.mainCaptainMatches || (count.matches === extra.mainCaptainMatches && extra.mainCaptain !== null && count.last > (captainCount.get(extra.mainCaptain.id)?.last ?? ''))) {
       extra.mainCaptain = count.player
@@ -859,6 +907,9 @@ function extraValue(entry: CoachEntry, key: SortKey): number | null | undefined 
     case 'captains': return extra.captains
     case 'captainShare': return perMatch(extra.mainCaptainMatches, extra.captainMatches)
     case 'mainCaptain': return null
+    case 'topScorer': return null
+    case 'topGoals': return extra.scorers[0]?.goals ?? 0
+    case 'topShare': return extra.scorers.length > 0 ? perMatch(extra.scorers[0].goals, stats.scored) : null
     case 'yellow': return extra.yellow
     case 'red': return extra.red
     case 'cardsPm': return perMatch(extra.cards, stats.matches)
@@ -883,6 +934,19 @@ function extraValue(entry: CoachEntry, key: SortKey): number | null | undefined 
 function cellOf(entry: CoachEntry, key: SortKey): ReactNode {
   if (key === 'debutants') return formatNumber(entry.debuts.length)
   if (key === 'debutGoals') return formatNumber(debutGoals(entry))
+  if (key === 'topScorer') {
+    const [top, ...rest] = entry.extra.scorers
+    if (!top) return '–'
+    const tied = rest.filter((scorer) => scorer.goals === top.goals)
+    const tooltip = `${displayName(top.player)} — ${top.goals} ${pluralPl(top.goals, 'gol', 'gole', 'goli')} (o stawkę: ${top.competitive})`
+      + (tied.length > 0 ? `. Tyle samo goli: ${tied.map((scorer) => `${displayName(scorer.player)} (o stawkę: ${scorer.competitive})`).join(', ')}` : '')
+    return (
+      <span className="flex min-w-0 items-baseline justify-center gap-1 text-[15px]" data-tooltip={tooltip}>
+        <span className="truncate">{shortDisplayName(top.player)}</span>
+        {tied.length > 0 ? <span className="shrink-0 text-[13px] text-[var(--kv-text-muted)]">+{tied.length}</span> : null}
+      </span>
+    )
+  }
   if (key === 'mainCaptain') {
     const main = entry.extra.mainCaptain
     return main ? (
@@ -895,7 +959,7 @@ function cellOf(entry: CoachEntry, key: SortKey): ReactNode {
     const value = entryValue(entry, key, 'desc')
     return value === null ? '–' : value.toFixed(2).replace('.', ',')
   }
-  if (key === 'penRate' || key === 'captainShare') {
+  if (key === 'penRate' || key === 'captainShare' || key === 'topShare') {
     const value = entryValue(entry, key, 'desc')
     return value === null ? '–' : `${Math.round(value * 100)}%`
   }
@@ -1038,7 +1102,7 @@ export default function PublicCoachesV2({
   const activeTab: Tab = tabAllowed(ui.tab, ui.mode) ? ui.tab : 'general'
   const view: View = viewAllowed(ui.view, ui.mode, activeTab) ? ui.view : defaultViewOf(ui.mode, activeTab)
   // Zbiory piłkarzy dopiero tam, gdzie są potrzebne: Zawodnicy, Kartki, karne w meczu (Polska); Kartki — też rywale.
-  const needsPlayers = activeTab === 'squad' || activeTab === 'cards' || (activeTab === 'decide' && view === 'penalties')
+  const needsPlayers = activeTab === 'squad' || activeTab === 'cards' || (activeTab === 'decide' && view === 'penalties') || (activeTab === 'goals' && view === 'scorers')
   useEffect(() => {
     if (needsPlayers) onPlayersNeeded?.()
   }, [needsPlayers, onPlayersNeeded])
@@ -1056,10 +1120,11 @@ export default function PublicCoachesV2({
         if (!row.isPolandPlayer) continue
         let agg = result.get(row.match.idx)
         if (!agg) {
-          agg = { players: [], starters: [], captains: [], yellow: 0, red: 0, redDirect: 0, penGoals: 0, penSaved: 0, penMissed: 0 }
+          agg = { players: [], scorers: [], starters: [], captains: [], yellow: 0, red: 0, redDirect: 0, penGoals: 0, penSaved: 0, penMissed: 0 }
           result.set(row.match.idx, agg)
         }
         if (row.played) agg.players.push(player.id)
+        if (row.goals > 0) agg.scorers.push({ player, goals: row.goals })
         if (row.played && row.isStarting === true) agg.starters.push(player.id)
         if (row.played && row.isCaptain) agg.captains.push(player)
         agg.yellow += row.yellow + row.secondYellow
@@ -1569,7 +1634,6 @@ export default function PublicCoachesV2({
   }
 
   function renderStats() {
-    const needsPlayers = activeTab === 'squad' || activeTab === 'cards' || (activeTab === 'decide' && view === 'penalties')
     if (needsPlayers && !players) {
       return <KvPanelMessage>{playersError ? 'Nie udało się wczytać zawodników. Odśwież stronę.' : 'Wczytywanie zawodników…'}</KvPanelMessage>
     }
@@ -1670,7 +1734,41 @@ export default function PublicCoachesV2({
       for (const debut of entry.debuts) perMatch.set(debut.row.match.idx, (perMatch.get(debut.row.match.idx) ?? 0) + 1)
       return (debut) => perMatch.get(debut.row.match.idx) ?? 0
     }
-    const expansion = (entry: CoachEntry) => view === 'debuts' ? (
+    const expansion = (entry: CoachEntry) => view === 'scorers' ? (
+      // Strzelcy trenera (jak ranking): miejsce, zawodnik, gole, część goli drużyny za trenera; wiersz — strona zawodnika.
+      <KvExpansion
+        items={entry.extra.scorers}
+        itemKey={(scorer) => scorer.player.id}
+        renderItem={(scorer) => (
+          <SmartPrefetchLink
+            href={`${basePath}/${scorer.player.id}`}
+            className="kv-row grid grid-cols-[2.5rem_minmax(0,1fr)_auto_4rem] items-center gap-3 py-2 pl-6 pr-4 text-[14px] max-md:grid-cols-[2rem_minmax(0,1fr)_auto_3.25rem] max-md:gap-2 max-md:px-2"
+          >
+            <span className="text-right font-semibold tabular-nums text-[var(--kv-text-subtle)]">{scorer.place}.</span>
+            <span className="truncate font-semibold text-[var(--kv-text)]">
+              <span className="md:hidden">{shortDisplayName(scorer.player)}</span>
+              <span className="max-md:hidden">{displayName(scorer.player)}</span>
+            </span>
+            <span
+              className="inline-flex items-center gap-0.5 font-semibold tabular-nums"
+              data-tooltip={`Gole: ${scorer.goals} (o stawkę: ${scorer.competitive}, towarzyskie: ${scorer.goals - scorer.competitive})`}
+            >
+              <GoalIcon className="h-4 w-4" />
+              {scorer.goals}
+            </span>
+            <span
+              className="text-right tabular-nums text-[var(--kv-text-muted)]"
+              data-tooltip={`Część goli drużyny za trenera: ${scorer.goals} z ${entry.stats.scored}`}
+            >
+              {entry.stats.scored > 0 ? `${Math.round((scorer.goals / entry.stats.scored) * 100)}%` : '–'}
+            </span>
+          </SmartPrefetchLink>
+        )}
+        emptyText="Brak goli z wpisanym strzelcem w meczach tego trenera (w zakresie filtrów)."
+        summary={summaryLine(hiddenSummary(entry))}
+        footer={<KvExpansionLink href={`${basePath}/${entry.coach.id}`}>Strona trenera</KvExpansionLink>}
+      />
+    ) : view === 'debuts' ? (
       // Debiutanci trenera (od najnowszego debiutu): mecz debiutu, nazwisko, gole w debiucie. Sortowanie po Debiutantach /
       // Na mecz — na górze mecze z największą liczbą debiutantów; po Golach — debiutanci z golem.
       <KvExpansion
@@ -2094,6 +2192,7 @@ export default function PublicCoachesV2({
     return {
       scoredPm: perMatch(stats.scored, stats.matches),
       concededPm: perMatch(stats.conceded, stats.matches),
+      scored: stats.scored,
       changesPm: perMatch(changes, pairs),
       captainShare: perMatch(mainCaptainMatches, captainMatches),
       extra: computeExtra(rows, matchAgg, rivalRedByMatch),
@@ -2107,7 +2206,13 @@ export default function PublicCoachesV2({
   const decimal = (value: number | null) => (value === null ? '–' : value.toFixed(2).replace('.', ','))
   const totals = frameTotals.extra
   const stats: [FrameStat, FrameStat, FrameStat] =
-    activeTab === 'goals'
+    activeTab === 'goals' && view === 'scorers'
+      ? [
+          coachesStat,
+          { value: playersValue(totals.scorers.length), label: 'Strzelcy', title: 'Różni strzelcy w meczach trenerów z listy', filters: 'applied' },
+          { value: formatNumber(frameTotals.scored), label: 'Gole', title: 'Gole drużyny w meczach trenerów z listy (każdy mecz raz; z wyników — także samobóje rywali)', filters: 'applied' },
+        ]
+    : activeTab === 'goals'
       ? [
           coachesStat,
           { value: decimal(frameTotals.scoredPm), label: 'Zdob./mecz', title: 'Bramki zdobyte na mecz w meczach trenerów z listy (każdy mecz raz)', filters: 'applied' },

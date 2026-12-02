@@ -385,3 +385,8 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   w nawiasie, liczba kartek zawsze przy ikonie.
 - Trenerzy → Zawodnicy: widok Kapitanowie (Kapitanowie · Główny kapitan · Z opaską) i nowa miara „Zmiany/mecz”
   (stabilność składu: zmiany w 1. składzie z meczu na mecz w tej samej kadencji) zamiast Kap./mecz.
+- Piłkarze: zakładka „Karne i dogrywki” z widokiem „Dogrywki” (Dogrywki · Z · R · P · Minuty · Gole w dogrywce).
+  Migracja 078: gole i minuty w dogrywce w `v_player_match_facts` i na końcu tablicy `extras` (zbiór rośnie
+  o kilkadziesiąt wierszy; stary klient pomija nowe pola).
+- Trenerzy → Bramki: widok „Strzelcy” (tylko Polska) — najlepszy strzelec za trenera z „+X” przy remisie, jego gole
+  i % goli drużyny; po rozwinięciu ranking strzelców trenera.

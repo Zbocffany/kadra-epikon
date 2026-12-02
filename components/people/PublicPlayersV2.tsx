@@ -32,7 +32,7 @@ import type { DebutChartGroup } from '@/components/people/DebutsChart'
 import { buildBirthMap, type BirthMapMetric, type BirthMapPerson } from '@/lib/public/players/birthMap'
 import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
-import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KvBadge, kvGridStyle, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels } from '@/components/kadra-v2/KadraV2Table'
+import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KV_TONE_CLASS, KvBadge, kvGridStyle, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels, type KvTone } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -119,6 +119,13 @@ type StatKey =
   | 'gkSoConceded'
   | 'gkSoMissed'
   | 'gkSoSaveRate'
+  // Dogrywki (zakładka Karne i dogrywki): mecze, w których grał w dogrywce, wynik po dogrywce, minuty i gole w dogrywce.
+  | 'etMatches'
+  | 'etWins'
+  | 'etDraws'
+  | 'etLosses'
+  | 'etMinutes'
+  | 'etGoals'
 
 // Wartości, których może nie być (np. „co ile minut” bez goli, skuteczność bez karnych) — zawsze na końcu listy.
 type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct'
@@ -176,6 +183,7 @@ const VIEW_MAP_SHOW: Partial<Record<ListView, MapShow[]>> = {
   owngoals: ['players', 'ownGoals'],
   noyellow: ['players', 'appearances'],
   shootout: ['soTaken', 'soScored', 'soRate'],
+  extratime: ['etMatches', 'etMinutes', 'etGoals'],
   gkpen: ['gkPenFaced', 'gkPenSaved', 'gkPenSaveRate'],
   gkshootout: ['gkSoFaced', 'gkSoSaved', 'gkSoSaveRate'],
 }
@@ -197,6 +205,7 @@ const VIEW_MAP_DEFAULT: Partial<Record<ListView, MapShow>> = {
   owngoals: 'ownGoals',
   noyellow: 'appearances',
   shootout: 'soScored',
+  extratime: 'etMatches',
   gkpen: 'gkPenSaved',
   gkshootout: 'gkSoSaved',
 }
@@ -230,6 +239,9 @@ const MAP_LABELS: Partial<Record<MapShow, string>> = {
   scorersPct: '% strzelców',
   yellowsPerPlayer: 'Żółte na zawodnika',
   goalsPerPlayer: 'Gole na zawodnika',
+  etMatches: 'Dogrywki',
+  etMinutes: 'Minuty w dogrywce',
+  etGoals: 'Gole w dogrywce',
 }
 const MAP_ONLY_TITLES: Record<MapOnlyKey, string> = {
   appsPerPlayer: 'Mecze na zawodnika — występy wszystkich zawodników z województwa ÷ liczba zawodników (średnia długość kariery w kadrze)',
@@ -241,10 +253,10 @@ function isMapOnlyKey(key: string): key is MapOnlyKey {
   return (MAP_ONLY_KEYS as readonly string[]).includes(key)
 }
 
-// Widoki: „all” = Wszyscy (Karne: „W meczu”, Bramkarze: „Ogólne”). Karne i Bramkarze — widoki zmieniają kolumny
-// („Seria karnych”, „Karne w meczu”).
-type ListView = 'all' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'noyellow' | 'nogoal' | 'owngoals' | 'shootout' | 'gkpen' | 'gkshootout'
-const LIST_VIEWS: readonly ListView[] = ['starting', 'subs', 'captaincy', 'zero', 'noyellow', 'nogoal', 'owngoals', 'shootout', 'gkpen', 'gkshootout']
+// Widoki: „all” = Wszyscy (Karne i dogrywki: „W meczu”, Bramkarze: „Ogólne”). Karne i dogrywki oraz Bramkarze — widoki
+// zmieniają kolumny („Seria karnych”, „Dogrywki”, „Karne w meczu”).
+type ListView = 'all' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'noyellow' | 'nogoal' | 'owngoals' | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
+const LIST_VIEWS: readonly ListView[] = ['starting', 'subs', 'captaincy', 'zero', 'noyellow', 'nogoal', 'owngoals', 'shootout', 'extratime', 'gkpen', 'gkshootout']
 // Każdy widok poza „Wszyscy” ma własną listę, kolumny albo kolejność — wejście i wyjście z niego ustawia kolejność od nowa.
 const SPECIAL_VIEWS: readonly ListView[] = LIST_VIEWS
 
@@ -265,6 +277,7 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
     case 'owngoals':
       return tab === 'goals'
     case 'shootout':
+    case 'extratime':
       return tab === 'penalties'
     case 'gkpen':
     case 'gkshootout':
@@ -295,6 +308,7 @@ const STAT_KEYS: readonly StatKey[] = [
   'gkConceded', 'gkConcededPerMatch', 'minutesPerConceded', 'cleanSheets',
   'gkPenFaced', 'gkPenSaved', 'gkPenConceded', 'gkPenMissed', 'gkPenSaveRate',
   'gkSoFaced', 'gkSoSaved', 'gkSoConceded', 'gkSoMissed', 'gkSoSaveRate',
+  'etMatches', 'etWins', 'etDraws', 'etLosses', 'etMinutes', 'etGoals',
 ]
 
 // Debiuty — statystyki, które mogą stać w kolumnie zmiennej na telefonie.
@@ -449,6 +463,15 @@ function computeStats(rows: readonly PlayerRow[]): PlayerStats {
     stats.gkSoSaved += row.gkSoSaved
     stats.gkSoConceded += row.gkSoConceded
     stats.gkSoMissed += row.gkSoMissed
+    // Dogrywka: mecz liczy się, gdy zawodnik był na boisku w dogrywce; wynik — wynik meczu po dogrywce.
+    if (row.etMinutes > 0) {
+      stats.etMatches += 1
+      if (row.outcome === 'W') stats.etWins += 1
+      else if (row.outcome === 'D') stats.etDraws += 1
+      else if (row.outcome === 'L') stats.etLosses += 1
+    }
+    stats.etMinutes += row.etMinutes
+    stats.etGoals += row.etGoals
     if (row.bench) stats.bench += 1
     stats.minutes += row.minutes
     stats.goals += row.goals
@@ -550,7 +573,7 @@ function formatNumber(value: number): string {
 // ---------------------------------------------------------------------------
 
 // width — szerokość kolumny na komputerze w rem (domyślnie COL_WIDTH_REM); węższe tam, gdzie napis jest krótki.
-type StatColumn = { key: StatKey; label: string; title: string; icon: ReactNode; width?: number }
+type StatColumn = { key: StatKey; label: string; title: string; icon: ReactNode; width?: number; tone?: KvTone }
 type StatGroup = { label: string; columns: StatColumn[] }
 
 const ICON = 'h-4 w-4'
@@ -654,6 +677,26 @@ const PENALTY_GROUPS: StatGroup[] = [
     ],
   },
 ]
+// Dogrywki: mecze, w których zawodnik był na boisku w dogrywce (po 90. minucie), wynik meczu po dogrywce,
+// minuty i gole w dogrywce (gole i minuty — migracja 078).
+const EXTRA_TIME_GROUPS: StatGroup[] = [
+  {
+    label: 'Dogrywki',
+    columns: [
+      { key: 'etMatches', label: 'Dogrywki', title: 'Mecze, w których grał w dogrywce (był na boisku po 90. minucie; także złoty gol)', icon: null },
+      { key: 'etWins', label: 'Z', title: 'Zwycięstwa po dogrywce', icon: null, tone: 'win', width: 3 },
+      { key: 'etDraws', label: 'R', title: 'Remisy po dogrywce (dalej seria rzutów karnych)', icon: null, tone: 'draw', width: 3 },
+      { key: 'etLosses', label: 'P', title: 'Porażki po dogrywce', icon: null, tone: 'loss', width: 3 },
+    ],
+  },
+  {
+    label: 'W dogrywce',
+    columns: [
+      { key: 'etMinutes', label: 'Minuty', title: 'Minuty rozegrane w dogrywce (91.–120. minuta)', icon: <ClockIcon className={`${ICON} text-[var(--kv-icon)]`} /> },
+      { key: 'etGoals', label: 'Gole', title: 'Gole w dogrywce (także z karnego; bez samobójczych i serii rzutów karnych)', icon: <GoalIcon className={ICON} /> },
+    ],
+  },
+]
 const SHOOTOUT_GROUPS: StatGroup[] = [
   {
     label: 'Seria rzutów karnych',
@@ -742,13 +785,13 @@ function rankGroupsFor(tab: RankTab, view: ListView): StatGroup[] {
     return view === 'starting' ? APPS_START_GROUPS : view === 'subs' ? APPS_SUB_GROUPS : view === 'captaincy' ? APPS_CAPTAIN_GROUPS : view === 'zero' ? APPS_ZERO_GROUPS : APPS_GROUPS
   }
   if (tab === 'goals') return view === 'owngoals' || view === 'nogoal' ? GOAL_OWN_GROUPS : GOAL_GROUPS
-  if (tab === 'penalties') return view === 'shootout' ? SHOOTOUT_GROUPS : PENALTY_GROUPS
+  if (tab === 'penalties') return view === 'shootout' ? SHOOTOUT_GROUPS : view === 'extratime' ? EXTRA_TIME_GROUPS : PENALTY_GROUPS
   if (tab === 'keepers') return view === 'gkpen' ? GK_PEN_GROUPS : view === 'gkshootout' ? GK_SHOOTOUT_GROUPS : GK_GROUPS
   return RANK_GROUPS[tab]
 }
 // Tabele (nie funkcje) — React Compiler zapamiętuje listę tylko przy wartościach z prostych odczytów.
 // Najpierw według widoku (widoki zmieniające kolumny / kolejność), potem według zakładki.
-const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { shootout: 'soTaken', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
+const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
 const TAB_FIXED: Record<RankTab, StatKey> = { general: 'appearances', apps: 'appearances', goals: 'appearances', penalties: 'penTaken', cards: 'appearances', keepers: 'appearances' }
 const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   starting: 'starts',
@@ -756,6 +799,7 @@ const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   captaincy: 'captain',
   owngoals: 'ownGoals',
   shootout: 'soScored',
+  extratime: 'etMinutes',
   gkpen: 'gkPenSaved',
   gkshootout: 'gkSoSaved',
 }
@@ -769,6 +813,7 @@ const VIEW_DEFAULT_SORT: Partial<Record<ListView, StatKey>> = {
   zero: 'bench',
   owngoals: 'ownGoals',
   shootout: 'soScored',
+  extratime: 'etMatches',
   gkpen: 'gkPenSaved',
   gkshootout: 'gkSoSaved',
 }
@@ -789,6 +834,7 @@ const MOBILE_WIDE_KEYS: readonly StatKey[] = [
   'penSaved', 'penMissed', 'penRate', 'soScored', 'soSaved', 'soMissed', 'soRate',
   'cleanSheets', 'gkConceded', 'gkConcededPerMatch', 'minutesPerConceded',
   'gkPenSaved', 'gkPenConceded', 'gkPenMissed', 'gkPenSaveRate', 'gkSoSaved', 'gkSoConceded', 'gkSoMissed', 'gkSoSaveRate',
+  'etMatches', 'etMinutes',
 ]
 const MOBILE_WIDE_COL_REM = 4.75
 // Pierwszy kierunek po wybraniu statystyki (domyślnie malejąco) i opis kolejności słowami (domyślnie najwięcej / najmniej).
@@ -911,6 +957,12 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   assists: 'Asysty',
   goalsAssists: 'Gole+asysty',
   ownGoals: 'Samob. (gole samobójcze)',
+  etMatches: 'Dogrywki (mecze, w których grał w dogrywce)',
+  etWins: 'Z (zwycięstwa po dogrywce)',
+  etDraws: 'R (remisy po dogrywce)',
+  etLosses: 'P (porażki po dogrywce)',
+  etMinutes: 'Minuty w dogrywce',
+  etGoals: 'Gole w dogrywce',
   penTaken: 'Karne (wykonane)',
   penGoals: 'Gole z karnych',
   penSaved: 'Obronione (przez bramkarza)',
@@ -1014,7 +1066,6 @@ function MinutesMark({ row }: { row: PlayerRow }) {
   )
 }
 
-// Ikona z liczbą (powyżej jednego): ⚽2.
 // Ikona zdarzenia zawsze z liczbą — także „1” (wspólna zasada kart V2).
 function Counted({ count, icon, title }: { count: number; icon: ReactNode; title: string }) {
   if (count <= 0) return null
@@ -1061,6 +1112,25 @@ function PenaltyMarks({ goals, saved, missed, keeper = false }: { goals: number;
   )
 }
 
+// Dogrywka: minuty w dogrywce (strzałka — wszedł w trakcie / zszedł przed końcem) i gole w dogrywce.
+function ExtraTimeMarks({ row }: { row: PlayerRow }) {
+  const subOn = row.isStarting === false && row.minutes <= 30
+  const subOff = row.etMinutes < 30 && !subOn
+  return (
+    <>
+      <span
+        className="inline-flex items-center gap-0.5 whitespace-nowrap text-[var(--kv-text-muted)]"
+        data-tooltip={`W dogrywce — ${row.etMinutes} min${subOn ? ' (wszedł w dogrywce)' : subOff ? ' (zszedł w dogrywce)' : ''}`}
+      >
+        {row.etMinutes}&apos;
+        {subOn ? <KvSubOnArrow /> : null}
+        {subOff ? <KvSubOffArrow /> : null}
+      </span>
+      <Counted count={row.etGoals} icon={<GoalIcon className="h-4 w-4" />} title={`Gole w dogrywce: ${row.etGoals}`} />
+    </>
+  )
+}
+
 // Bramkarz: puszczone gole albo czyste konto.
 function ConcededMark({ row }: { row: PlayerRow }) {
   if (!row.played) return null
@@ -1093,6 +1163,7 @@ function matchCell(row: PlayerRow, tab: Tab, view: ListView): ReactNode {
         </>
       )
     case 'penalties':
+      if (view === 'extratime') return <ExtraTimeMarks row={row} />
       return view === 'shootout'
         ? <PenaltyMarks goals={row.soScored} saved={row.soSaved} missed={row.soMissed} />
         : <PenaltyMarks goals={row.penGoals} saved={row.penSaved} missed={row.penMissed} />
@@ -1125,7 +1196,9 @@ function expansionRows(rows: readonly PlayerRow[], tab: Tab, view: ListView): Pl
   else if (tab === 'penalties') {
     list = view === 'shootout'
       ? rows.filter((row) => row.soScored + row.soSaved + row.soMissed > 0)
-      : rows.filter((row) => row.penGoals + row.penSaved + row.penMissed > 0)
+      : view === 'extratime'
+        ? rows.filter((row) => row.etMinutes > 0)
+        : rows.filter((row) => row.penGoals + row.penSaved + row.penMissed > 0)
   } else if (tab === 'goals' && view === 'owngoals') list = rows.filter((row) => row.ownGoals > 0)
   else if (tab === 'keepers' && view === 'gkpen') list = rows.filter((row) => row.gkPenConceded + row.gkPenSaved + row.gkPenMissed > 0)
   else if (tab === 'keepers' && view === 'gkshootout') list = rows.filter((row) => row.gkSoConceded + row.gkSoSaved + row.gkSoMissed > 0)
@@ -1200,6 +1273,11 @@ function rowValueOf(key: StatKey): ((row: PlayerRow) => number) | null {
     case 'gkSoConceded': return (row) => row.gkSoConceded
     case 'gkSoMissed': return (row) => row.gkSoMissed
     case 'gkSoSaveRate': return (row) => rate(row.gkSoSaved, row.gkSoSaved + row.gkSoConceded + row.gkSoMissed)
+    case 'etWins': return (row) => (row.outcome === 'W' ? 1 : 0)
+    case 'etDraws': return (row) => (row.outcome === 'D' ? 1 : 0)
+    case 'etLosses': return (row) => (row.outcome === 'L' ? 1 : 0)
+    case 'etMinutes': return (row) => row.etMinutes
+    case 'etGoals': return (row) => row.etGoals
     default:
       return null
   }
@@ -1267,6 +1345,7 @@ const LIST_VIEW_LABELS: Record<ListView, string> = {
   nogoal: 'Bez gola',
   owngoals: 'Samobójcze',
   shootout: 'Seria karnych',
+  extratime: 'Dogrywki',
   gkpen: 'Karne w meczu',
   gkshootout: 'Seria karnych',
 }
@@ -1719,7 +1798,7 @@ export default function PublicPlayersV2({
               ? stats.goals + stats.assists > 0
               : stats.appearances > 0 && (listView !== 'nogoal' || stats.goals === 0)
           : activeTab === 'penalties'
-            ? (listView === 'shootout' ? stats.soTaken : stats.penTaken) > 0
+            ? (listView === 'shootout' ? stats.soTaken : listView === 'extratime' ? stats.etMatches : stats.penTaken) > 0
             : activeTab === 'keepers'
               ? (listView === 'gkpen' ? stats.gkPenFaced : listView === 'gkshootout' ? stats.gkSoFaced : stats.appearances) > 0
               : activeTab === 'apps'
@@ -1889,6 +1968,10 @@ export default function PublicPlayersV2({
   }
   // Suma statystyki zawodników z listy (liczby karty w Karnych, Bramkarzach, Samobójczych).
   const sumOf = (key: StatKey) => ranking.reduce((sum, entry) => sum + (entry.stats[key] ?? 0), 0)
+  // Dogrywki w ramce: różne mecze z dogrywką, w których grali zawodnicy z listy (każdy mecz raz).
+  const extraTimeMatches = listView === 'extratime'
+    ? new Set(ranking.flatMap((entry) => entry.filteredRows.filter((row) => row.etMinutes > 0).map((row) => row.match.idx))).size
+    : 0
 
   const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0) + (ui.status !== 'all' ? 1 : 0)
 
@@ -1905,7 +1988,7 @@ export default function PublicPlayersV2({
 
   const TAB_GENERAL: KvTab<Tab> = { key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> }
   const TAB_GOALS: KvTab<Tab> = { key: 'goals', label: 'Gole', icon: (cls) => <GoalIcon className={cls} />, keepIconColors: true }
-  const TAB_PENALTIES: KvTab<Tab> = { key: 'penalties', label: 'Karne', icon: (cls) => <PenaltyGoalIcon className={cls} />, keepIconColors: true }
+  const TAB_PENALTIES: KvTab<Tab> = { key: 'penalties', label: 'Karne i dogrywki', icon: (cls) => <PenaltyGoalIcon className={cls} />, keepIconColors: true }
   const TAB_CARDS: KvTab<Tab> = { key: 'cards', label: 'Kartki', icon: (cls) => <YellowCardIcon className={cls} />, keepIconColors: true }
   const TAB_KEEPERS: KvTab<Tab> = { key: 'keepers', label: 'Bramkarze', icon: (cls) => <SavedPenaltyIcon className={cls} />, keepIconColors: true }
   const tabs: KvTab<Tab>[] = ui.mode === 'poland'
@@ -1925,6 +2008,7 @@ export default function PublicPlayersV2({
     ? [
         { key: 'all', label: 'W meczu', title: 'Karne w czasie meczu (także w dogrywce)' },
         { key: 'shootout', label: 'Seria karnych', title: 'Seria rzutów karnych po meczu' },
+        { key: 'extratime', label: 'Dogrywki', title: 'Mecze z dogrywką (także złoty gol): ile razy grał w dogrywce, wynik po dogrywce, minuty i gole w dogrywce' },
       ]
     : activeTab === 'keepers'
       ? [
@@ -2320,7 +2404,7 @@ export default function PublicPlayersV2({
                 ))}
                 {/* Telefon: kolumna stała i zmienna (sam napis, bez ikon i podpisów grup; znak sortowania przy każdej). */}
                 <KvHeadGroup
-                  columns={mobileColumns.map((column) => ({ key: column.key, label: column.label, title: column.title, filters: 'applied' as const }))}
+                  columns={mobileColumns.map((column) => ({ key: column.key, label: column.label, title: column.title, tone: column.tone, filters: 'applied' as const }))}
                   activeKey={sortKey}
                   dir={ui.dir}
                   onSort={(key) => changeSort(key as StatKey)}
@@ -2356,7 +2440,7 @@ export default function PublicPlayersV2({
                               <Fragment key={column.key}>
                                 {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
                                 <span
-                                  className={`shrink-0 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+                                  className={`shrink-0 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold' : 'font-semibold'} ${column.tone ? KV_TONE_CLASS[column.tone] : column.key === sortKey ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'}`}
                                   style={{ width: `${colWidth(column)}rem` }}
                                 >
                                   {formatStat(entry.stats, column.key)}
@@ -2370,7 +2454,7 @@ export default function PublicPlayersV2({
                             <Fragment key={column.key}>
                               {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
                               <span
-                                className={`flex-1 text-center text-[16px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+                                className={`flex-1 text-center text-[16px] tabular-nums ${column.key === sortKey ? 'font-bold' : 'font-semibold'} ${column.tone ? KV_TONE_CLASS[column.tone] : column.key === sortKey ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'}`}
                               >
                                 {formatStat(entry.stats, column.key)}
                               </span>
@@ -2484,6 +2568,12 @@ export default function PublicPlayersV2({
               },
               { value: formatNumber(debutSummary.goals), label: 'Gole w debiucie', title: 'Gole debiutantów w meczu debiutu', filters: 'applied' },
             ]
+          : activeTab === 'penalties' && listView === 'extratime'
+            ? [
+                { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy, którzy grali w dogrywce (z uwzględnieniem filtrów)', filters: 'applied' },
+                { value: formatNumber(extraTimeMatches), label: 'Dogrywki', title: 'Mecze z dogrywką, w których grali zawodnicy z listy (każdy mecz raz)', filters: 'applied' },
+                { value: formatNumber(sumOf('etGoals')), label: 'Gole w dogr.', title: 'Gole zawodników z listy w dogrywkach', filters: 'applied' },
+              ]
           : activeTab === 'penalties'
             ? [
                 { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Wykonawcy karnych na liście', filters: 'applied' },

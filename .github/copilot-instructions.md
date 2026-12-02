@@ -189,7 +189,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Gole = GOAL + PENALTY_GOAL (bez samobójczych).
   Od migracji 076 w każdej części rzadka tablica `extras` (tylko występy z czymś niezerowym):
   `[personIdx, matchIdx, ownGoals, penGoals, penSaved, penMissed, soScored, soSaved, soMissed, gkConceded,
-  gkPenConceded, gkPenSaved, gkPenMissed, gkSoConceded, gkSoSaved, gkSoMissed]` → pola `PlayerRow` (brak = zera).
+  gkPenConceded, gkPenSaved, gkPenMissed, gkSoConceded, gkSoSaved, gkSoMissed, etGoals, etMinutes]` → pola `PlayerRow`
+  (brak = zera; `etGoals`, `etMinutes` od migracji 078). Dogrywka (mecz `EXTRA_TIME` / `EXTRA_TIME_AND_PENALTIES` /
+  `GOLDEN_GOAL`): gol w dogrywce = minuta > 90 (90 + doliczony czas to 2. połowa), minuty w dogrywce = czas na boisku
+  po 90. minucie (te same zasady co `minute_count`). „Grał w dogrywce” = `etMinutes > 0`; wynik po dogrywce = `outcome`.
   Karny: gol / obroniony / spudłowany — w meczu (`PENALTY_GOAL`, `MATCH_PENALTY_SAVED`, `MATCH_PENALTY_MISSED`)
   i w serii (`PENALTY_SHOOTOUT_*`). `team_id` zdarzenia = drużyna, której zaliczono gola (samobój — przeciwnik
   strzelca), przy karnych — drużyna wykonawcy. Bramkarz (`gk*`): zdarzenia przeciwnika w czasie gry — od wejścia do
@@ -283,12 +286,15 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Chronologia · Bramki ·
   Zawodnicy · Kartki · Karne i dogrywki · Wiek; Rywale — Ogólne · Bramki · Karne i dogrywki · Wiek (bez kartek, karnych
   w meczu i zawodników rywali). Pasek „Widok”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
-  Zawodnicy: Wszyscy · Kapitanowie · Debiuty; Karne i dogrywki: W meczu (tylko Polska) · Seria karnych · Dogrywki; Chronologia: tylko
+  Bramki: Wszyscy · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Kapitanowie · Debiuty; Karne i dogrywki: W meczu (tylko Polska) · Seria karnych · Dogrywki; Chronologia: tylko
   „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni, progi „>1” / „>5” (Rywale bez „>5”),
   w Kartkach „Po 1970”; Chronologia bez przełączników. „Wszyscy” wyłącza przełączniki; zmiana widoku = kolejność domyślna.
   Stare adresy: `tab=debuts` → Zawodnicy / Debiuty, `view=polish|foreign` → przełącznik (`nat=pl|zag`), `view=tenure` → Chronologia.
 - Kolumny: Ogólne — bilans + „% zw.” (zwycięstwa / mecze) obok Pkt/mecz; Bramki — Mecze · + · − · +/− · Zdob./mecz ·
-  Strac./mecz · Gole/mecz (obie drużyny, z wyniku) · Czyste konta; Zawodnicy — Mecze · Zawodnicy (różni, którzy zagrali) ·
+  Strac./mecz · Gole/mecz (obie drużyny, z wyniku) · Czyste konta; Strzelcy — Mecze · + · Najlepszy strzelec (remis w golach:
+  więcej goli w meczach o stawkę, potem alfabetycznie po nazwisku; „+X” = ilu jeszcze ma tyle samo goli) · Gole · % goli
+  (jego gole / gole drużyny z wyników — także samobóje rywali i mecze bez wpisanych strzelców), rozwinięcie — ranking
+  strzelców trenera (miejsce ex aequo wg goli, gole, % goli; wiersz → strona zawodnika), ramka Trenerzy · Strzelcy · Gole; Zawodnicy — Mecze · Zawodnicy (różni, którzy zagrali) ·
   Zmiany/mecz; Kapitanowie — Mecze · Kapitanowie (różni) · Główny kapitan (najczęściej z opaską; remis — ten, który nosił
   ją później) · Z opaską (% meczów z wpisanym kapitanem); Debiuty — Mecze · Debiutanci · Gole (w meczu debiutu) ·
   Na mecz; Kartki — Mecze · Żółte (z drugą żółtą) · Czerwone · Kartki/mecz ((żółte + bezpośrednie czerwone) / mecze) ·
@@ -453,9 +459,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   1. skład · % 1. skład · Zmieniony · Pełne), „Ławka” (Mecze · Z ławki · % z ławki · Ławka), „Kapitan” (Mecze ·
   Kapitan · Gole kap. · % kapitan), „Bez występu” (tylko ławka, w kodzie `zero`). Udziały liczone od wszystkich występów; na start kolejność wg
   liczby (nie procentu).
-  Gole: tylko zawodnicy z występem (Rywale: z golem / asystą); … · Samob.; widok „Samobójcze”. Karne: widoki
-  „W meczu” / „Seria karnych” (różne kolumny: Karne · Gole/Strzelone · Obronione · Spudłowane · Skuteczność; kolumna
-  stała na telefonie — Karne). Bramkarze: tylko występy w bramce; widoki „Ogólne” (Mecze, Minuty, Czyste konta,
+  Gole: tylko zawodnicy z występem (Rywale: z golem / asystą); … · Samob.; widok „Samobójcze”. Karne i dogrywki
+  (do 2026-12-02 „Karne”): widoki „W meczu” / „Seria karnych” (różne kolumny: Karne · Gole/Strzelone · Obronione ·
+  Spudłowane · Skuteczność; kolumna stała na telefonie — Karne) / „Dogrywki” (Dogrywki · Z · R · P · Minuty · Gole —
+  tylko zawodnicy, którzy grali w dogrywce; kolumna stała Dogrywki, zmienna na start Minuty; ramka Zawodnicy ·
+  Dogrywki (mecze, każdy raz) · Gole w dogr.; rozwinięcie: minuty w dogrywce ze strzałką wejścia / zejścia, gole). Bramkarze: tylko występy w bramce; widoki „Ogólne” (Mecze, Minuty, Czyste konta,
   Puszczone, Pusz./mecz, Pusz./min), „Karne w meczu”, „Seria karnych” (Karne · Obronione · Puszczone · Spudłowane ·
   % obron.). Konfiguracja zakładki według widoku: `rankGroupsFor`, `VIEW_*` / `TAB_*` (kolumna stała, zmienna na
   start, kolejność domyślna) — tabele zamiast funkcji, bo React Compiler inaczej nie zapamiętuje listy.

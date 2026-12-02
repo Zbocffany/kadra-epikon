@@ -49,6 +49,22 @@ Ustalenia panelu filtrów (2026-11-30, obowiązują przy przebudowie każdej kar
 - Stały układ w obrębie karty; między kartami wspólne sekcje wyglądają tak samo i są w tej samej kolejności.
 - Sekcja „Rywal” (Reprezentacja + Konfederacja); na karcie Kraje wyszarzona; „Rosja” = także ZSRR.
 
+### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
+
+Kolejność: oś czasu → „Atak i obrona” (ten sam silnik wykresu punktowego od razu w Zawodnikach i Ogólnych).
+
+- **Oś czasu kadencji** (Chronologia → Wykres): poziome paski kadencji na osi lat 1921–dziś, kolor = Pkt/mecz (jedna
+  skala od słabego do dobrego), zastępstwa jako znaczniki; widać „złote okresy”, serie krótkich kadencji, przerwy
+  (wojna). Dymek: daty, długość, bilans; kliknięcie rozwija wiersz kadencji (jak słupek w wykresie Debiutów).
+- **„Atak i obrona”** (Bramki → Wykres): wykres punktowy — oś pozioma Zdob./mecz, pionowa Strac./mecz (odwrócona,
+  „lepiej” u góry), wielkość kropki = mecze, linie średnich dzielą na ćwiartki; podpisy nazwisk przy kropkach.
+  Rywale (266 kropek) — z przełącznikiem „>5”.
+- **Ten sam wykres punktowy**: Zawodnicy — Zmiany/mecz a Pkt/mecz (czy stabilny skład idzie w parze z wynikami);
+  Ogólne — Mecze a Pkt/mecz (długość kadencji a skuteczność).
+- **Mapa** — nie mapa Polski (23 trenerów, część urodzona za granicą — województwa po 0–1). Później, razem z mapą
+  świata z karty Kraje: Rywale → skąd pochodzą trenerzy rywali / bilans Polski przeciw trenerom z danego kraju.
+- **„Wyścig”** (animowany ranking Meczów / Zwycięstw rok po roku) — dodatek, na końcu.
+
 ### 2. Szerokości pośrednie (tablet, wąskie okno, laptop z panelem filtrów)
 
 Dziś trzy układy: poniżej 768 px telefon; 768–1023 px tabela komputerowa bez panelu filtrów (przy ok. 768–850 px
