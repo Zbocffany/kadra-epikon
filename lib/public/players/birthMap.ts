@@ -45,11 +45,30 @@ export function birthPlaceOf(player: PublicPlayer, city: BirthCity | null | unde
   return { kind: 'unknown', key: 'unknown', name: 'Brak danych', fifa: null }
 }
 
+export type BirthMapStats = Readonly<Record<string, number | null>>
+
 export type BirthMapPerson = {
   player: PublicPlayer
   city: BirthCity | null
   appearances: number
   goals: number
+  // Statystyki zawodnika z listy (po filtrach) — z nich mapa liczy wybraną miarę („Pokaż”).
+  stats: BirthMapStats
+}
+
+// Miara mapy („Pokaż”): „Zawodnicy” albo kolumna tabeli. Suma — wartości zawodników dodane; średnia / procent —
+// liczona z sum grupy (np. gole ÷ występy wszystkich zawodników z województwa), nie średnia ze średnich.
+export type BirthMapMetric = {
+  key: string
+  label: string
+  // Wartości całkowite (liczby) — wpływa na podpisy legendy.
+  integer: boolean
+  value: (people: readonly BirthMapPerson[]) => number | null
+  // Wartość jednego zawodnika (lista po wyborze); null = „Zawodnicy” (lista pokazuje wtedy mecze i gole).
+  personValue: ((person: BirthMapPerson) => number | null) | null
+  format: (value: number) => string
+  // Podstawa średniej (np. „z 180 meczów”) — do dymka i panelu; null przy sumach.
+  basis: (people: readonly BirthMapPerson[]) => string | null
 }
 
 export type BirthMapGroup = {
@@ -83,13 +102,13 @@ function byPeople(a: BirthMapGroup, b: BirthMapGroup): number {
 
 // `people` — zawodnicy z listy (z dorobkiem po filtrach); `voivodeshipKeys` — województwa mapy (małe litery).
 export function buildBirthMap(
-  people: ReadonlyArray<{ player: PublicPlayer; appearances: number; goals: number }>,
+  people: ReadonlyArray<{ player: PublicPlayer; appearances: number; goals: number; stats: BirthMapStats }>,
   cities: ReadonlyMap<string, BirthCity>,
   voivodeshipKeys: readonly string[],
 ): BirthMap {
   const groups = new Map<string, BirthMapGroup>()
   for (const key of voivodeshipKeys) groups.set(key, emptyGroup({ key, kind: 'voivodeship', name: capitalize(key), fifa: null }))
-  for (const { player, appearances, goals } of people) {
+  for (const { player, appearances, goals, stats } of people) {
     const city = cities.get(player.id) ?? null
     const place = birthPlaceOf(player, city)
     let group = groups.get(place.key)
@@ -97,7 +116,7 @@ export function buildBirthMap(
       group = emptyGroup(place)
       groups.set(place.key, group)
     }
-    group.people.push({ player, city, appearances, goals })
+    group.people.push({ player, city, appearances, goals, stats })
     group.appearances += appearances
     group.goals += goals
   }
@@ -114,7 +133,7 @@ export function buildBirthMap(
   }
 }
 
-// Klasy koloru (skala jednego odcienia): górne granice przedziałów dla wartości > 0. Do 5 różnych wartości — każda
+// Klasy koloru: górne granice przedziałów dla wartości > 0. Do 5 różnych wartości — każda
 // osobno; więcej — kwantyle (5 klas). Zero ma osobny, neutralny kolor.
 export function birthMapClasses(values: readonly number[]): number[] {
   const nonZero = values.filter((value) => value > 0).sort((a, b) => a - b)
@@ -142,9 +161,13 @@ export function birthMapRampStep(classIndex: number, classCount: number): number
   return RAMP_STEPS[classCount]?.[classIndex - 1] ?? 5
 }
 
-// Podpis klasy w legendzie: „1–12”, „13–19”… albo pojedyncza wartość.
-export function birthMapClassLabel(classIndex: number, bounds: readonly number[]): string {
+// Podpis klasy w legendzie. Liczby całkowite: „1–12”, „13–19”… albo pojedyncza wartość; ułamki i procenty:
+// „do 0,25”, „0,25–0,40”… (granica należy do niższej klasy).
+export function birthMapClassLabel(classIndex: number, bounds: readonly number[], format: (value: number) => string = String, integer = true): string {
   const hi = bounds[classIndex - 1]
-  const lo = classIndex === 1 ? 1 : bounds[classIndex - 2] + 1
-  return lo === hi ? String(hi) : `${lo}–${hi}`
+  if (integer) {
+    const lo = classIndex === 1 ? 1 : bounds[classIndex - 2] + 1
+    return lo === hi ? format(hi) : `${format(lo)}–${format(hi)}`
+  }
+  return classIndex === 1 ? `do ${format(hi)}` : `${format(bounds[classIndex - 2])}–${format(hi)}`
 }

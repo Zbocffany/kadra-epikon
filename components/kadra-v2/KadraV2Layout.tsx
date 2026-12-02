@@ -64,6 +64,7 @@ export function KvViewBar<K extends string>({
   active,
   onChange,
   ariaLabel,
+  label = 'Widok',
   disabled = false,
   toggles,
   presentation,
@@ -74,6 +75,8 @@ export function KvViewBar<K extends string>({
   active: K | null
   onChange: (key: K) => void
   ariaLabel: string
+  // Podpis z lewej (ten sam pasek służy też jako „Pokaż” nad mapą — wybór miary).
+  label?: string
   disabled?: boolean
   // Przełączniki niezależne od widoku — łączą się z każdym (np. „Po 1970” w Kartkach); po kresce, za widokami.
   toggles?: ReadonlyArray<{ key: string; label: string; title?: string; active: boolean; onToggle: () => void }>
@@ -158,7 +161,7 @@ export function KvViewBar<K extends string>({
         aria-label={ariaLabel}
         aria-disabled={disabled || undefined}
       >
-        <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Widok</span>
+        <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{label}</span>
         {items.map((item, index) =>
           shown.has(index) ? (
             <Fragment key={item.key}>
@@ -186,18 +189,21 @@ export function KvViewBar<K extends string>({
           </div>
         ) : null}
       </div>
-      {/* Niewidoczna kopia do pomiaru: „Widok”, wszystkie pozycje, kreska, „+”. */}
-      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex items-center">
-        <span className="text-[12px] font-bold uppercase tracking-wider">Widok</span>
-        {items.map((item) => (
-          <span key={item.key} className={`${VIEW_CHIP_CLASS} border-transparent`}>
-            <span className={VIEW_CHIP_TEXT}>{item.label}</span>
+      {/* Niewidoczna kopia do pomiaru: „Widok”, wszystkie pozycje, kreska, „+”. W pudełku 0×0 z przycinaniem — nie
+          poszerza strony (na telefonie szersza strona wypychała panel filtrów i pasek karty poza ekran). */}
+      <div aria-hidden className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden">
+        <div ref={measureRef} className="flex w-max items-center">
+          <span className="text-[12px] font-bold uppercase tracking-wider">{label}</span>
+          {items.map((item) => (
+            <span key={item.key} className={`${VIEW_CHIP_CLASS} border-transparent`}>
+              <span className={VIEW_CHIP_TEXT}>{item.label}</span>
+            </span>
+          ))}
+          <span className="h-5 w-px max-md:hidden" />
+          <span className={`${VIEW_CHIP_CLASS} border-transparent`}>
+            <span className={VIEW_CHIP_TEXT}>+</span>
           </span>
-        ))}
-        <span className="h-5 w-px max-md:hidden" />
-        <span className={`${VIEW_CHIP_CLASS} border-transparent`}>
-          <span className={VIEW_CHIP_TEXT}>+</span>
-        </span>
+        </div>
       </div>
     </div>
   )

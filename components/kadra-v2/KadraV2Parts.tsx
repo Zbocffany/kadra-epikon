@@ -176,16 +176,19 @@ export function KvTabs<K extends string>({
           </button>
         ) : null}
       </div>
-      {/* Niewidoczna kopia do pomiaru szerokości: wszystkie zakładki + „+”. */}
-      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex">
-        {tabs.map((tab) => (
-          <span key={tab.key} className={TAB_CLASS}>
-            {renderContent(tab, false)}
+      {/* Niewidoczna kopia do pomiaru szerokości: wszystkie zakładki + „+”. W pudełku 0×0 z przycinaniem — nie
+          poszerza strony (na telefonie szersza strona wypychała panel filtrów i pasek karty poza ekran). */}
+      <div aria-hidden className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden">
+        <div ref={measureRef} className="flex w-max">
+          {tabs.map((tab) => (
+            <span key={tab.key} className={TAB_CLASS}>
+              {renderContent(tab, false)}
+            </span>
+          ))}
+          <span className={TAB_MORE_CLASS}>
+            <span className={TAB_MORE_SIGN}>+</span>
           </span>
-        ))}
-        <span className={TAB_MORE_CLASS}>
-          <span className={TAB_MORE_SIGN}>+</span>
-        </span>
+        </div>
       </div>
     </div>
   )

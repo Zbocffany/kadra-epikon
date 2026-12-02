@@ -45,11 +45,11 @@ describe('buildBirthMap', () => {
     ])
     const map = buildBirthMap(
       [
-        { player: player('a', { name: 'Polska' }), appearances: 10, goals: 2 },
-        { player: player('b', { name: 'Polska' }), appearances: 30, goals: 0 },
-        { player: player('c', { name: 'Polska' }), appearances: 5, goals: 1 },
-        { player: player('d'), appearances: 1, goals: 0 },
-        { player: player('e', { name: 'Ukraina' }), appearances: 3, goals: 0 },
+        { player: player('a', { name: 'Polska' }), appearances: 10, goals: 2, stats: {} },
+        { player: player('b', { name: 'Polska' }), appearances: 30, goals: 0, stats: {} },
+        { player: player('c', { name: 'Polska' }), appearances: 5, goals: 1, stats: {} },
+        { player: player('d'), appearances: 1, goals: 0, stats: {} },
+        { player: player('e', { name: 'Ukraina' }), appearances: 3, goals: 0, stats: {} },
       ],
       cities,
       ['śląskie', 'opolskie'],
@@ -80,6 +80,10 @@ describe('klasy koloru', () => {
     expect(birthMapClasses([0, 1, 1, 3])).toEqual([1, 3])
     expect(birthMapClassLabel(2, [1, 3])).toBe('2–3')
     expect(birthMapRampStep(1, 2)).toBe(2)
+    // Ułamki: „do …”, potem przedziały od poprzedniej granicy.
+    const comma = (value: number) => value.toFixed(2).replace('.', ',')
+    expect(birthMapClassLabel(1, [0.25, 0.4], comma, false)).toBe('do 0,25')
+    expect(birthMapClassLabel(2, [0.25, 0.4], comma, false)).toBe('0,25–0,40')
     expect(birthMapRampStep(0, 2)).toBe(0)
   })
 })

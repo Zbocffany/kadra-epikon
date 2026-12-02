@@ -403,6 +403,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Zakładki (`KvTabs`): gdy wszystkie się nie mieszczą (telefon) — tyle, ile się zmieści, i z prawej „+” (po dotknięciu
   wszystkie w kolejnych rzędach i „−”); „+” tylko gdy coś się nie mieści, aktywna zawsze widoczna (zajmuje ostatnie
   miejsce), wybór zakładki zwija listę. Szerokości z niewidocznej kopii, pomiar przy zmianie szerokości.
+  Niewidoczne kopie do pomiaru (`KvTabs`, `KvViewBar`) — zawsze w pudełku 0×0 z `overflow-hidden` (kopia `w-max` w środku):
+  kopia szersza od ekranu poszerzała stronę na telefonie (obszar układu 760 px przy ekranie 390 px), a panel filtrów
+  „od dołu” i elementy `fixed` lądowały poza ekranem (2026-12-02). Test: `document.documentElement.scrollWidth` ==
+  `clientWidth` (nie `innerWidth` — ten rośnie razem ze stroną).
 - Piłkarze — zakładki: Ogólne (domyślna) · Występy · Gole · Karne · Kartki · Bramkarze · Debiuty (Rywale: Ogólne ·
   Gole · Karne · Kartki · Bramkarze). Ogólne = przegląd (Mecze, Minuty, Gole, Asysty, Żółte, Czerwone).
   Występy — widoki z własnymi kolumnami: „Wszyscy” (z występem; Mecze · Minuty · Min/mecz), „1. skład” (Mecze ·
@@ -476,6 +480,15 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Telefon: wybór na mapie przewija do panelu. Komputer: mapa przypięta przy przewijaniu długiej listy. Kształty —
     gotowe ścieżki SVG (`scripts/build-poland-voivodeships-map.mjs` → `lib/public/maps/polandVoivodeships.ts`), bez d3
     w przeglądarce; lekka lista nazw do grupowania — `voivodeshipKeys.ts` (zgodność pilnuje test).
+  * Piłkarze Polski — mapa na każdej zakładce poza Debiutami (2026-12-02); Rywale bez mapy (miejsca urodzenia tylko
+    reprezentantów Polski). Przy mapie pod paskiem „Widok” drugi pasek „Pokaż” (ten sam `KvViewBar`, `label="Pokaż"`,
+    ta sama wysokość, na telefonie z „+”; zawsze, nawet z jednym przyciskiem — zastępuje „Pokaż” tabeli na telefonie):
+    pierwszy przycisk — liczba zawodników z listy („Zawodnicy” / „Bramkarze” / „Kapitanowie”), dalej kolumny tabeli
+    bieżącej zakładki i widoku. „Pokaż” jest wspólne z sortowaniem tabeli: wybór kolumny na mapie ustawia sortowanie
+    (`mshow` + `sort`), sortowanie tabeli zmienia miarę mapy; bez wybranego sortowania — główna liczba zakładki
+    (Ogólne — „Zawodnicy”). Sumy dodają wartości zawodników; średnie i procenty województwa liczone z sum
+    (`MAP_RATIOS`: np. gole ÷ występy wszystkich zawodników z województwa), w dymku i panelu podstawa („z 180 meczów”).
+    Legenda średnich: przedziały o tym samym podpisie scalone.
   * Piłkarze → Ogólne (Polska): mapa „Skąd pochodzą” — zawodnicy z listy (filtry, wyszukiwarka, status, próg) według
     dzisiejszych województw urodzenia; obok „Poza dzisiejszą Polską” w dwóch podsekcjach: urodzeni w ówczesnej Polsce
     (miasto w dniu urodzenia w Polsce, dziś za granicą — Lwów, Wilno; po meczach przedwojennych będzie ich więcej) i urodzeni

@@ -156,7 +156,8 @@ progi „>1” / „>5” jako przełączniki na wszystkich zakładkach, „>0�
 
 - **Przełącznik Tabela / Wykres / Mapa** — mechanizm zrobiony 2026-12-02 (sekcja 18, wzór: Piłkarze → Debiuty,
   wykres Wg lat / Wg dekad). Dalej, po kolei: (1) zrobione 2026-12-02: Piłkarze → Ogólne (Polska) — mapa „Skąd pochodzą”
-  (migracja 077; treść strony Polska); (2) Kraje — mapa świata (strona Statystyki);
+  (migracja 077; treść strony Polska); od 2026-12-02 mapa na każdej zakładce Polski poza Debiutami + pasek „Pokaż”
+  (miara mapy wspólna z sortowaniem tabeli); (2) Kraje — mapa świata (strona Statystyki);
   po (1) i (2) zdjąć Polska i Statystyki z górnej belki; (3) animacja „wyścig” rankingu występów / goli (Ogólne
   albo Gole) — przy dwóch formach w jednym widoku małe menu na telefonie; (4) mniejsze: Kartki — żółte na mecz
   w dekadach (od 1970), średni wiek wyjściowej jedenastki w czasie, wykres punktowy debiutantów (Wszyscy: data × wiek),

@@ -29,7 +29,7 @@ import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { KvExpandChevron, KvExpansion, KvExpansionLink, KvMatchLine, KvSubOffArrow, KvSubOnArrow } from '@/components/kadra-v2/KadraV2Expand'
 import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import type { DebutChartGroup } from '@/components/people/DebutsChart'
-import { buildBirthMap } from '@/lib/public/players/birthMap'
+import { buildBirthMap, type BirthMapMetric, type BirthMapPerson } from '@/lib/public/players/birthMap'
 import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KvBadge, kvGridStyle, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels } from '@/components/kadra-v2/KadraV2Table'
@@ -155,7 +155,12 @@ type UiState = MatchFilterState & {
   // Forma prezentacji (`as=chart` / `as=map`): działa tylko tam, gdzie jest (Debiuty: Wg lat, Wg dekad — wykres;
   // Ogólne Polski — mapa „Skąd pochodzą”); gdzie indziej tabela.
   as: 'table' | 'chart' | 'map'
+  // Mapa — „Pokaż”: wybrana miara (`mshow`): „Zawodnicy” albo kolumna; wybór kolumny ustawia też sortowanie tabeli.
+  // Brak = jak sortowanie tabeli (Ogólne bez wybranego sortowania — „Zawodnicy”).
+  mshow: MapShow | null
 }
+
+type MapShow = 'players' | StatKey
 
 // Widoki: „all” = Wszyscy (Karne: „W meczu”, Bramkarze: „Ogólne”). Karne i Bramkarze — widoki zmieniają kolumny
 // („Seria karnych”, „Karne w meczu”).
@@ -262,6 +267,7 @@ function parseUiState(search: string): UiState {
         : params.get('min') === '0' || params.get('view') === 'played' ? 'gt0' : 'all',
     show: SHOW_KEYS.find((key) => key === params.get('show')) ?? null,
     as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'map' ? 'map' : 'table',
+    mshow: params.get('mshow') === 'players' ? 'players' : STAT_KEYS.find((key) => key === params.get('mshow')) ?? null,
   }
 }
 
@@ -284,6 +290,7 @@ function buildSearch(state: UiState): string {
   if (state.minApps !== 'all') params.set('min', state.minApps === 'gt5' ? '5' : state.minApps === 'gt1' ? '1' : '0')
   if (state.show) params.set('show', state.show)
   if (state.as !== 'table') params.set('as', state.as)
+  if (state.mshow) params.set('mshow', state.mshow)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -397,6 +404,10 @@ function computeStats(rows: readonly PlayerRow[]): PlayerStats {
 function formatStat(stats: PlayerStats, key: StatKey): string {
   const value = stats[key]
   if (value === null) return '–'
+  return formatStatValue(key, value)
+}
+
+function formatStatValue(key: StatKey, value: number): string {
   if (key === 'yellowPerMatch' || key === 'goalsPerMatch' || key === 'gkConcededPerMatch') return value.toFixed(2).replace('.', ',')
   if (key === 'penRate' || key === 'soRate' || key === 'gkPenSaveRate' || key === 'gkSoSaveRate' || key === 'startsPct' || key === 'subInPct' || key === 'captainPct') {
     return `${Math.round(value * 100)}%`
@@ -704,6 +715,59 @@ const MOBILE_WIDE_COL_REM = 4.75
 const FREQUENCY_ORDER: KvOrderLabels = { desc: 'najrzadziej', asc: 'najczęściej' }
 // Bramkarze: Pusz./min — więcej minut = rzadziej (malejąco „najrzadziej”, najlepsi na górze); Pusz./mecz — rosnąco.
 const FIRST_DIR: Partial<Record<StatKey, SortDir>> = { minutesPerYellow: 'asc', minutesPerGoal: 'asc', gkConcededPerMatch: 'asc' }
+
+// Mapa: średnie i procenty województwa liczone z sum (licznik, mianownik, podstawa w dymku) — jak w `computeStats`,
+// ale dla wszystkich zawodników z województwa razem (nie średnia ze średnich).
+const MAP_RATIOS: Partial<Record<StatKey, [StatKey, StatKey, string]>> = {
+  yellowPerMatch: ['yellow', 'appearances', 'meczów'],
+  minutesPerYellow: ['minutes', 'yellow', 'żółtych kartek'],
+  goalsPerMatch: ['goals', 'appearances', 'meczów'],
+  minutesPerGoal: ['minutes', 'goals', 'goli'],
+  minutesPerMatch: ['minutes', 'appearances', 'meczów'],
+  startsPct: ['starts', 'appearances', 'meczów'],
+  subInPct: ['subIn', 'appearances', 'meczów'],
+  captainPct: ['captain', 'appearances', 'meczów'],
+  penRate: ['penGoals', 'penTaken', 'karnych'],
+  soRate: ['soScored', 'soTaken', 'karnych'],
+  gkConcededPerMatch: ['gkConceded', 'appearances', 'meczów'],
+  minutesPerConceded: ['minutes', 'gkConceded', 'puszczonych goli'],
+  gkPenSaveRate: ['gkPenSaved', 'gkPenFaced', 'karnych'],
+  gkSoSaveRate: ['gkSoSaved', 'gkSoFaced', 'karnych'],
+}
+
+function sumStat(people: readonly BirthMapPerson[], key: StatKey): number {
+  let total = 0
+  for (const person of people) total += person.stats[key] ?? 0
+  return total
+}
+
+// Miara mapy dla kolumny tabeli: suma albo średnia z sum (`MAP_RATIOS`).
+function statMapMetric(key: StatKey, label: string): BirthMapMetric {
+  const ratio = MAP_RATIOS[key]
+  return {
+    key,
+    label,
+    integer: !ratio,
+    value: ratio
+      ? (people) => {
+          const den = sumStat(people, ratio[1])
+          return den > 0 ? sumStat(people, ratio[0]) / den : null
+        }
+      : (people) => sumStat(people, key),
+    personValue: (person) => person.stats[key] ?? null,
+    format: (value) => formatStatValue(key, value),
+    basis: ratio
+      ? (people) => {
+          const den = sumStat(people, ratio[1])
+          return den > 0 ? `z ${formatNumber(den)} ${ratio[2]}` : null
+        }
+      : () => null,
+  }
+}
+
+function playersMapMetric(label: string): BirthMapMetric {
+  return { key: 'players', label, integer: true, value: (people) => people.length, personValue: null, format: formatNumber, basis: () => null }
+}
 const ORDER_LABELS: Partial<Record<StatKey, KvOrderLabels>> = {
   minutesPerYellow: FREQUENCY_ORDER,
   minutesPerGoal: FREQUENCY_ORDER,
@@ -1048,7 +1112,7 @@ const BirthMap = dynamic(() => import('@/components/people/BirthMap'), {
     </div>
   ),
 })
-const BIRTH_MAP_TITLE = 'skąd pochodzą zawodnicy z listy (województwa urodzenia; urodzeni za granicą obok mapy)'
+const BIRTH_MAP_TITLE = 'skąd pochodzą zawodnicy z listy (województwa urodzenia; urodzeni za granicą obok mapy); liczbę na mapie wybierasz w „Pokaż”'
 
 export default function PublicPlayersV2({
   data,
@@ -1366,8 +1430,8 @@ export default function PublicPlayersV2({
 
   // Wykres (Wg lat / Wg dekad): te same debiuty co tabela, chronologicznie; nazwiska w kolejności debiutów.
   const debutChartView = DEBUT_CHART_VIEWS.includes(ui.dgroup)
-  // Mapa: Ogólne Polski (każdy widok i przełącznik — ta sama lista co tabela).
-  const birthMapTab = ui.tab === 'general' && ui.mode === 'poland'
+  // Mapa: każda zakładka Polski poza Debiutami (każdy widok i przełącznik — ta sama lista co tabela).
+  const birthMapTab = ui.tab !== 'debuts' && ui.mode === 'poland'
   const presentation: KvPresentation = ui.tab === 'debuts' && ui.mode === 'poland' && ui.as === 'chart' && debutChartView
     ? 'chart'
     : birthMapTab && ui.as === 'map' ? 'map' : 'table'
@@ -1593,11 +1657,36 @@ export default function PublicPlayersV2({
   const birthMap = useMemo(() => {
     if (presentation !== 'map' || !birthplaces) return null
     return buildBirthMap(
-      ranking.map((entry) => ({ player: entry.player, appearances: entry.stats.appearances, goals: entry.stats.goals })),
+      ranking.map((entry) => ({ player: entry.player, appearances: entry.stats.appearances, goals: entry.stats.goals, stats: entry.stats })),
       birthplaces,
       VOIVODESHIP_KEYS,
     )
   }, [presentation, birthplaces, ranking])
+  // Mapa — „Pokaż”: „Zawodnicy” + kolumny tabeli bieżącej zakładki i widoku. Wybór jawny (`mshow`), inaczej jak
+  // sortowanie tabeli; Ogólne bez wybranego sortowania — „Zawodnicy” (mapa „Skąd pochodzą”).
+  const mapColumns = groups.flatMap((group) => group.columns)
+  const mapShowKey: MapShow = ui.mshow === 'players'
+    ? 'players'
+    : ui.mshow && mapColumns.some((column) => column.key === ui.mshow)
+      ? ui.mshow
+      : ui.sort && sortKey === ui.sort ? sortKey : rankTab === 'general' ? 'players' : sortKey
+  const mapPlayersLabel = rankTab === 'keepers' ? 'Bramkarze' : listView === 'captaincy' ? 'Kapitanowie' : 'Zawodnicy'
+  const mapMetric: BirthMapMetric = mapShowKey === 'players'
+    ? playersMapMetric(mapPlayersLabel)
+    : statMapMetric(mapShowKey, mapColumns.find((column) => column.key === mapShowKey)?.label ?? mapShowKey)
+  const mapShowOptions = [
+    { key: 'players' as MapShow, label: mapPlayersLabel, title: 'Liczba zawodników z listy urodzonych w województwie / kraju' },
+    ...mapColumns.map((column) => ({
+      key: column.key as MapShow,
+      label: column.label,
+      title: `${column.title}${MAP_RATIOS[column.key] ? ' — w województwie liczone łącznie dla wszystkich jego zawodników' : ' — suma zawodników z województwa'}`,
+    })),
+  ]
+  function selectMapShow(key: MapShow) {
+    if (key === 'players') update({ mshow: 'players' })
+    // Kolumna — także sortowanie tabeli (po powrocie do tabeli lista ułożona według niej).
+    else update({ mshow: key, sort: key, dir: FIRST_DIR[key] ?? 'desc', show: null })
+  }
   // Suma statystyki zawodników z listy (liczby karty w Karnych, Bramkarzach, Samobójczych).
   const sumOf = (key: StatKey) => ranking.reduce((sum, entry) => sum + (entry.stats[key] ?? 0), 0)
 
@@ -1611,7 +1700,7 @@ export default function PublicPlayersV2({
     const dir: SortDir = key === sortKey ? (ui.dir === 'desc' ? 'asc' : 'desc') : FIRST_DIR[key] ?? 'desc'
     // Sortowanie po kolumnie stałej (Mecze, Karne…): kolumna zmienna zostaje przy tym, co pokazywała.
     const show = key === fixedKey && mobileVariable !== companionKey ? mobileVariable : null
-    update({ sort: key, dir, show })
+    update({ sort: key, dir, show, mshow: null })
   }
 
   const TAB_GENERAL: KvTab<Tab> = { key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> }
@@ -2171,6 +2260,7 @@ export default function PublicPlayersV2({
               since1970: false,
               keepers: 'all',
               as: 'table',
+              mshow: null,
             }, true)
           }}
           options={[
@@ -2365,7 +2455,7 @@ export default function PublicPlayersV2({
         setExpandedPlayerId(null)
         // Widok niedostępny na nowej zakładce albo widok szczególny („0”, „Bez gola”, „Seria karnych”…) — wraca do
         // „Wszyscy” (w Karnych „W meczu”, w Bramkarzach „Ogólne”).
-        update({ tab, sort: null, dir: 'desc', show: null, since1970: false, keepers: 'all', as: 'table', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
+        update({ tab, sort: null, dir: 'desc', show: null, since1970: false, keepers: 'all', as: 'table', mshow: null, ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
       }}
     >
       {/* Pasek widoku na każdej zakładce: sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników
@@ -2386,8 +2476,8 @@ export default function PublicPlayersV2({
             // „Wszyscy” wyłącza też przełączniki. „0”: od razu kolejność wg ławki; „Bez żółtej” / „Bez gola”: wg występów
             // (domyślna). Wyjście z nich — kolejność domyślna.
             const reset = view === 'all' ? { since1970: false, keepers: 'all' as const, minApps: 'all' as const } : {}
-            if (view === 'zero') update({ listView: 'zero', sort: 'bench', dir: 'desc', show: null })
-            else if (SPECIAL_VIEWS.includes(view) || SPECIAL_VIEWS.includes(listView)) update({ listView: view, sort: null, dir: 'desc', show: null, ...reset })
+            if (view === 'zero') update({ listView: 'zero', sort: 'bench', dir: 'desc', show: null, mshow: null })
+            else if (SPECIAL_VIEWS.includes(view) || SPECIAL_VIEWS.includes(listView)) update({ listView: view, sort: null, dir: 'desc', show: null, mshow: null, ...reset })
             else update({ listView: view, ...reset })
           }}
           options={viewOptions}
@@ -2413,6 +2503,15 @@ export default function PublicPlayersV2({
                   },
                 ]
               : [])]}
+        />
+      ) : null}
+      {activeTab !== 'debuts' && presentation === 'map' ? (
+        <KvViewBar<MapShow>
+          label="Pokaż"
+          ariaLabel="Pokaż na mapie"
+          active={mapShowKey}
+          onChange={selectMapShow}
+          options={mapShowOptions}
         />
       ) : null}
       {activeTab === 'debuts' ? (
@@ -2487,7 +2586,7 @@ export default function PublicPlayersV2({
         <KvPanelMessage>Brak zawodników pasujących do filtrów.</KvPanelMessage>
       ) : presentation === 'map' ? (
         birthMap ? (
-          <BirthMap map={birthMap} basePath={basePath} />
+          <BirthMap map={birthMap} metric={mapMetric} basePath={basePath} />
         ) : (
           <KvPanelMessage>{birthplacesStatus === 'error' ? 'Nie udało się wczytać miejsc urodzenia. Odśwież stronę.' : 'Wczytywanie miejsc urodzenia…'}</KvPanelMessage>
         )

@@ -1,12 +1,13 @@
 'use client'
 
-// Mapa „Skąd pochodzą” (Piłkarze → Ogólne, forma „Mapa”) — ładowana dopiero po wybraniu formy.
+// Mapa „Skąd pochodzą” (Piłkarze Polski — każda zakładka poza Debiutami, forma „Mapa”) — ładowana dopiero po wybraniu.
 //
-// Ta sama lista co tabela Ogólne (filtry, wyszukiwarka, status, próg). Układ (szeroki pojemnik — obok siebie,
-// wąski — jeden pod drugim):
-// - mapa dzisiejszych województw: kolor = liczba zawodników (skala jednego odcienia, legenda pod mapą),
-//   liczba w każdym województwie; najechanie — dymek; kliknięcie — wybór;
-// - panel: zestawienie województw (pasek + liczba; to samo co mapa, także dla czytników ekranu i klawiatury),
+// Ta sama lista co tabela zakładki (filtry, wyszukiwarka, status, widok, przełączniki). Miara („Pokaż” nad mapą):
+// „Zawodnicy” albo kolumna tabeli — suma albo średnia liczona z sum województwa (`BirthMapMetric`).
+// Układ (szeroki pojemnik — obok siebie, wąski — jeden pod drugim):
+// - mapa dzisiejszych województw: kolor = miara (skala viridis w klasach, legenda pod mapą), wartość w każdym
+//   województwie; najechanie — dymek (z podstawą średniej); kliknięcie — wybór;
+// - panel: zestawienie województw wg miary (pasek + wartość; to samo co mapa, także dla klawiatury i czytników ekranu),
 //   pod nim „Poza dzisiejszą Polską” w dwóch podsekcjach: urodzeni w ówczesnej Polsce (miasto dziś za granicą, np. Lwów
 //   przed wojną) i urodzeni za granicą — kafelki wg dzisiejszego kraju; na końcu brak danych.
 //   Po wyborze (mapa, wiersz albo kraj) panel pokazuje zawodników stamtąd: liczby, lista z miastem urodzenia.
@@ -24,6 +25,8 @@ import {
   birthMapRampStep,
   type BirthMap as BirthMapData,
   type BirthMapGroup,
+  type BirthMapMetric,
+  type BirthMapPerson,
 } from '@/lib/public/players/birthMap'
 
 const PAGE = 12
@@ -48,7 +51,21 @@ function playersWord(count: number): string {
   return mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'zawodnicy' : 'zawodników'
 }
 
-export default function BirthMap({ map, basePath }: { map: BirthMapData; basePath: string }) {
+// Kolejność: wartość malejąco (brak — na końcu), potem liczba zawodników, nazwa.
+function byValue(valueOf: (group: BirthMapGroup) => number | null) {
+  return (a: BirthMapGroup, b: BirthMapGroup): number => {
+    const va = valueOf(a)
+    const vb = valueOf(b)
+    if (va !== vb) {
+      if (va === null) return 1
+      if (vb === null) return -1
+      return vb - va
+    }
+    return b.people.length - a.people.length || a.name.localeCompare(b.name, 'pl')
+  }
+}
+
+export default function BirthMap({ map, metric, basePath }: { map: BirthMapData; metric: BirthMapMetric; basePath: string }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [hoverKey, setHoverKey] = useState<string | null>(null)
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null)
@@ -67,44 +84,27 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
 
   const groups = new Map<string, BirthMapGroup>()
   for (const group of [...map.voivodeships, ...map.former, ...map.abroad, ...(map.unknown ? [map.unknown] : [])]) groups.set(group.key, group)
+  const values = new Map<string, number | null>()
+  for (const group of groups.values()) values.set(group.key, group.people.length > 0 ? metric.value(group.people) : null)
+  const valueOf = (group: BirthMapGroup) => values.get(group.key) ?? null
+  const show = (value: number | null) => (value === null ? '–' : metric.format(value))
+
   const selected = selectedKey ? groups.get(selectedKey) ?? null : null
   const hovered = hoverKey ? groups.get(hoverKey) ?? null : null
+  const voivodeships = [...map.voivodeships].sort(byValue(valueOf))
+  const former = [...map.former].sort(byValue(valueOf))
+  const abroad = [...map.abroad].sort(byValue(valueOf))
 
-  const bounds = birthMapClasses(map.voivodeships.map((group) => group.people.length))
-  const stepOf = (count: number) => birthMapRampStep(birthMapClassOf(count, bounds), bounds.length)
-  const maxCount = Math.max(1, ...map.voivodeships.map((group) => group.people.length))
+  const regionValues = map.voivodeships.map((group) => valueOf(group) ?? 0)
+  // Granice klas o tym samym podpisie (np. 0,108 i 0,112 → „0,11”) scalone — legenda bez „0,11–0,11”.
+  const bounds = birthMapClasses(regionValues).filter((bound, index, all) => index === all.length - 1 || metric.format(bound) !== metric.format(all[index + 1]))
+  const stepOf = (value: number | null) => birthMapRampStep(birthMapClassOf(value ?? 0, bounds), bounds.length)
+  const maxValue = Math.max(0, ...regionValues)
   const inPoland = map.voivodeships.reduce((sum, group) => sum + group.people.length, 0)
   const countOf = (list: readonly BirthMapGroup[]) => list.reduce((sum, group) => sum + group.people.length, 0)
   const formerCount = countOf(map.former)
   const abroadCount = countOf(map.abroad)
-
-  // Kafelek kraju (podsekcje „Poza dzisiejszą Polską”).
-  const countryChip = (group: BirthMapGroup) => {
-    const cities = citiesOf(group)
-    return (
-      <button
-        key={group.key}
-        type="button"
-        onClick={() => select(group.key)}
-        className="kv-side-item inline-flex items-center gap-1.5 rounded-md px-2 py-1"
-        data-tooltip-info={cities ? `Miasta urodzenia: ${cities}` : undefined}
-      >
-        <CountryFlag fifaCode={group.fifa} countryName={group.name} glossy className="h-[12px] w-[18px] shrink-0" />
-        <span className="whitespace-nowrap text-[13px] font-semibold">{group.name}</span>
-        <span className="text-[13px] font-bold tabular-nums">{group.people.length}</span>
-      </button>
-    )
-  }
-  const subsection = (title: string, note: string, count: number, list: readonly BirthMapGroup[]) => (
-    <div className="mt-2.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[13px] font-semibold text-[var(--kv-text-muted)]" data-tooltip-info={note}>{title}</span>
-        <span className="text-[12px] tabular-nums text-[var(--kv-text-subtle)]">{formatNumber(count)}</span>
-      </div>
-      <div className="mt-1.5 flex flex-wrap gap-1.5">{list.map(countryChip)}</div>
-    </div>
-  )
-  const hasZero = map.voivodeships.some((group) => group.people.length === 0)
+  const hasZero = regionValues.some((value) => value <= 0)
   // Napisy w jednostkach mapy — tak, żeby na ekranie miały ~12–13 px niezależnie od szerokości.
   const unitsPerPx = POLAND_MAP_WIDTH / Math.max(mapWidth, 1)
   const labelSize = 12.5 * unitsPerPx
@@ -131,8 +131,37 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
     if (box) setTip({ x: event.clientX - box.left, y: event.clientY - box.top })
   }
 
+  // Kafelek kraju (podsekcje „Poza dzisiejszą Polską”): wartość miary, w dymku miasta i liczba zawodników.
+  const countryChip = (group: BirthMapGroup) => {
+    const cities = citiesOf(group)
+    return (
+      <button
+        key={group.key}
+        type="button"
+        onClick={() => select(group.key)}
+        className="kv-side-item inline-flex items-center gap-1.5 rounded-md px-2 py-1"
+        data-tooltip-info={`${formatNumber(group.people.length)} ${playersWord(group.people.length)}${cities ? ` · miasta urodzenia: ${cities}` : ''}`}
+      >
+        <CountryFlag fifaCode={group.fifa} countryName={group.name} glossy className="h-[12px] w-[18px] shrink-0" />
+        <span className="whitespace-nowrap text-[13px] font-semibold">{group.name}</span>
+        <span className="text-[13px] font-bold tabular-nums">{show(valueOf(group))}</span>
+      </button>
+    )
+  }
+  const subsection = (title: string, note: string, count: number, list: readonly BirthMapGroup[]) => (
+    <div className="mt-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] font-semibold text-[var(--kv-text-muted)]" data-tooltip-info={note}>{title}</span>
+        <span className="text-[12px] tabular-nums text-[var(--kv-text-subtle)]">{formatNumber(count)} {playersWord(count)}</span>
+      </div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">{list.map(countryChip)}</div>
+    </div>
+  )
+
   const dimOthers = selected !== null
   const outlined = [...new Set([selectedKey, hoverKey].filter((key): key is string => key !== null))]
+  const hoveredValue = hovered ? valueOf(hovered) : null
+  const hoveredBasis = hovered && hovered.people.length > 0 ? metric.basis(hovered.people) : null
 
   return (
     <div className="@container">
@@ -140,7 +169,7 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
         {/* Mapa */}
         <section className={`${PANEL} p-3 @3xl:sticky @3xl:top-28 @3xl:self-start`} aria-label="Mapa województw urodzenia">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className={CAPS}>Miejsce urodzenia</h3>
+            <h3 className={CAPS}>Miejsce urodzenia · {metric.label}</h3>
             <span className="text-[12px] text-[var(--kv-text-subtle)]">dzisiejsze województwa</span>
           </div>
           <div ref={mapBoxRef} className="relative mt-2" onPointerLeave={() => { setHoverKey(null); setTip(null) }}>
@@ -148,16 +177,16 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
               viewBox={`0 0 ${POLAND_MAP_WIDTH} ${POLAND_MAP_HEIGHT}`}
               className="block h-auto w-full touch-manipulation select-none"
               role="img"
-              aria-label={`Mapa: ${formatNumber(inPoland)} z ${formatNumber(map.total)} zawodników z listy urodziło się w dzisiejszych województwach; te same liczby w zestawieniu obok mapy.`}
+              aria-label={`Mapa województw urodzenia: ${metric.label}. ${formatNumber(inPoland)} z ${formatNumber(map.total)} zawodników z listy urodziło się w dzisiejszych województwach; te same liczby w zestawieniu obok mapy.`}
             >
               {VOIVODESHIP_SHAPES.map((shape) => {
-                const count = groups.get(shape.name)?.people.length ?? 0
+                const group = groups.get(shape.name)
                 const isDim = dimOthers && selectedKey !== shape.name
                 return (
                   <path
                     key={shape.name}
                     d={shape.d}
-                    fill={`var(--kv-map-${stepOf(count)})`}
+                    fill={`var(--kv-map-${stepOf(group ? valueOf(group) : null)})`}
                     stroke="var(--kv-row-bg)"
                     strokeWidth={1.6 * unitsPerPx}
                     strokeLinejoin="round"
@@ -183,9 +212,10 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
                   />
                 ) : null
               })}
-              {/* Liczba zawodników w województwie (napis w kolorze dobranym do wypełnienia). */}
+              {/* Wartość w województwie (napis w kolorze dobranym do wypełnienia). */}
               {VOIVODESHIP_SHAPES.map((shape) => {
-                const count = groups.get(shape.name)?.people.length ?? 0
+                const group = groups.get(shape.name)
+                const value = group ? valueOf(group) : null
                 const isDim = dimOthers && selectedKey !== shape.name
                 return (
                   <text
@@ -194,33 +224,34 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
                     y={shape.cy}
                     textAnchor="middle"
                     dominantBaseline="central"
-                    fill={`var(--kv-map-ink-${stepOf(count)})`}
+                    fill={`var(--kv-map-ink-${stepOf(value)})`}
                     fontSize={labelSize}
                     opacity={isDim ? 0.45 : 1}
                     className="pointer-events-none font-bold tabular-nums"
                   >
-                    {count}
+                    {show(value)}
                   </text>
                 )
               })}
             </svg>
 
-            {/* Dymek (mysz): liczby, potem trzy nazwiska z największą liczbą występów. */}
+            {/* Dymek (mysz): wartość miary z podstawą, zawodnicy i występy, trzy nazwiska. */}
             {hovered && tip ? (
               <div
-                className="kv-panel pointer-events-none absolute z-10 w-56 rounded-lg px-3 py-2 text-[13px] shadow-lg"
-                style={{ left: Math.min(tip.x + 14, Math.max(mapWidth - 224, 0)), top: Math.max(tip.y - 10, 0) }}
+                className="kv-panel pointer-events-none absolute z-10 w-60 rounded-lg px-3 py-2 text-[13px] shadow-lg"
+                style={{ left: Math.min(tip.x + 14, Math.max(mapWidth - 240, 0)), top: Math.max(tip.y - 10, 0) }}
               >
                 <div className="text-[15px] font-bold text-[var(--kv-text)]">{hovered.name}</div>
                 <div className="font-semibold text-[var(--kv-text)]">
-                  {formatNumber(hovered.people.length)} {playersWord(hovered.people.length)}
+                  {metric.label}: {show(hoveredValue)}
+                  {hoveredBasis ? <span className="font-normal text-[var(--kv-text-muted)]"> ({hoveredBasis})</span> : null}
                 </div>
                 <div className="text-[var(--kv-text-muted)]">
-                  {formatNumber(hovered.appearances)} występów · {formatNumber(hovered.goals)} goli
+                  {formatNumber(hovered.people.length)} {playersWord(hovered.people.length)} · {formatNumber(hovered.appearances)} występów
                 </div>
                 {hovered.people.length > 0 ? (
                   <div className="mt-1 text-[12px] leading-snug text-[var(--kv-text-muted)]">
-                    {hovered.people.slice(0, 3).map((person) => displayName(person.player)).join(', ')}
+                    {sortedPeople(hovered.people, metric).slice(0, 3).map((person) => displayName(person.player)).join(', ')}
                     {hovered.people.length > 3 ? '…' : ''}
                   </div>
                 ) : null}
@@ -229,18 +260,19 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
             ) : null}
           </div>
 
-          {/* Legenda: kolor = liczba zawodników urodzonych w województwie. */}
+          {/* Legenda: kolor = wartość miary w województwie. */}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--kv-text-muted)]">
-            <span className="text-[var(--kv-text-subtle)]">Zawodnicy:</span>
+            <span className="text-[var(--kv-text-subtle)]">{metric.label}:</span>
             {hasZero ? (
               <span className="inline-flex items-center gap-1">
-                <span className="h-3 w-3 rounded-sm border border-[var(--kv-bar-border)]" style={{ background: 'var(--kv-map-0)' }} />0
+                <span className="h-3 w-3 rounded-sm border border-[var(--kv-bar-border)]" style={{ background: 'var(--kv-map-0)' }} />
+                {metric.integer ? '0' : '0 / brak'}
               </span>
             ) : null}
             {bounds.map((_, index) => (
               <span key={index} className="inline-flex items-center gap-1 tabular-nums">
                 <span className="h-3 w-3 rounded-sm" style={{ background: `var(--kv-map-${birthMapRampStep(index + 1, bounds.length)})` }} />
-                {birthMapClassLabel(index + 1, bounds)}
+                {birthMapClassLabel(index + 1, bounds, metric.format, metric.integer)}
               </span>
             ))}
           </div>
@@ -251,6 +283,8 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
           {selected ? (
             <PlaceDetails
               group={selected}
+              metric={metric}
+              value={valueOf(selected)}
               visible={visible}
               onMore={() => setVisible((count) => count + PAGE)}
               onBack={() => setSelectedKey(null)}
@@ -259,14 +293,15 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
           ) : (
             <>
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className={CAPS}>Województwa</h3>
+                <h3 className={CAPS}>Województwa · {metric.label}</h3>
                 <span className="text-[12px] tabular-nums text-[var(--kv-text-subtle)]">
-                  {formatNumber(inPoland)} z {formatNumber(map.total)} {playersWord(map.total)}
+                  {formatNumber(inPoland)} z {formatNumber(map.total)} {map.total === 1 ? 'zawodnika' : 'zawodników'}
                 </span>
               </div>
               <ul className="mt-1.5">
-                {map.voivodeships.map((group) => {
-                  const count = group.people.length
+                {voivodeships.map((group) => {
+                  const value = valueOf(group)
+                  const empty = value === null || value <= 0
                   return (
                     <li key={group.key}>
                       <button
@@ -276,37 +311,40 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
                         onMouseLeave={() => setHoverKey(null)}
                         onFocus={() => setHoverKey(group.key)}
                         onBlur={() => setHoverKey(null)}
-                        className={`grid w-full grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-md px-2 py-[3px] text-left transition-colors hover:bg-[var(--kv-row-bg-hover)] focus-visible:bg-[var(--kv-row-bg-hover)] ${hoverKey === group.key ? 'bg-[var(--kv-row-bg-hover)]' : ''}`}
+                        className={`grid w-full grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3.5rem] items-center gap-2 rounded-md px-2 py-[3px] text-left transition-colors hover:bg-[var(--kv-row-bg-hover)] focus-visible:bg-[var(--kv-row-bg-hover)] ${hoverKey === group.key ? 'bg-[var(--kv-row-bg-hover)]' : ''}`}
                       >
-                        <span className={`truncate text-[14px] font-semibold ${count === 0 ? 'text-[var(--kv-text-subtle)]' : 'text-[var(--kv-text)]'}`}>{group.name}</span>
+                        <span className={`truncate text-[14px] font-semibold ${empty ? 'text-[var(--kv-text-subtle)]' : 'text-[var(--kv-text)]'}`}>{group.name}</span>
                         <span className="h-2 overflow-hidden rounded-full bg-[var(--kv-chart-grid)]">
-                          <span className="block h-full rounded-full" style={{ width: `${(count / maxCount) * 100}%`, background: `var(--kv-map-${stepOf(count)})` }} />
+                          <span
+                            className="block h-full rounded-full"
+                            style={{ width: `${maxValue > 0 && value !== null ? (Math.max(value, 0) / maxValue) * 100 : 0}%`, background: `var(--kv-map-${stepOf(value)})` }}
+                          />
                         </span>
-                        <span className={`text-right text-[14px] font-bold tabular-nums ${count === 0 ? 'text-[var(--kv-text-subtle)]' : 'text-[var(--kv-text)]'}`}>{count}</span>
+                        <span className={`text-right text-[14px] font-bold tabular-nums ${empty ? 'text-[var(--kv-text-subtle)]' : 'text-[var(--kv-text)]'}`}>{show(value)}</span>
                       </button>
                     </li>
                   )
                 })}
               </ul>
 
-              {map.former.length > 0 || map.abroad.length > 0 || map.unknown ? (
+              {former.length > 0 || abroad.length > 0 || map.unknown ? (
                 <div className="mt-3 border-t border-[var(--kv-chart-grid)] pt-3">
-                  {map.former.length > 0 || map.abroad.length > 0 ? (
+                  {former.length > 0 || abroad.length > 0 ? (
                     <>
                       <div className="flex items-baseline justify-between gap-2">
                         <h3 className={CAPS}>Poza dzisiejszą Polską</h3>
-                        <span className="text-[12px] tabular-nums text-[var(--kv-text-subtle)]">{formatNumber(formerCount + abroadCount)}</span>
+                        <span className="text-[12px] tabular-nums text-[var(--kv-text-subtle)]">{formatNumber(formerCount + abroadCount)} {playersWord(formerCount + abroadCount)}</span>
                       </div>
-                      {map.former.length > 0
+                      {former.length > 0
                         ? subsection(
                             'Urodzeni w ówczesnej Polsce',
                             'Miasto należało do Polski w dniu urodzenia, dziś leży w innym kraju (np. Lwów, Wilno) — kafelki według dzisiejszego kraju',
                             formerCount,
-                            map.former,
+                            former,
                           )
                         : null}
-                      {map.abroad.length > 0
-                        ? subsection('Urodzeni za granicą', 'W dniu urodzenia poza Polską — kafelki według dzisiejszego kraju', abroadCount, map.abroad)
+                      {abroad.length > 0
+                        ? subsection('Urodzeni za granicą', 'W dniu urodzenia poza Polską — kafelki według dzisiejszego kraju', abroadCount, abroad)
                         : null}
                     </>
                   ) : null}
@@ -315,10 +353,10 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
                       type="button"
                       onClick={() => select('unknown')}
                       className="mt-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-[var(--kv-text-muted)] hover:bg-[var(--kv-row-bg-hover)]"
-                      data-tooltip-info="Brak miasta urodzenia albo województwa w danych"
+                      data-tooltip-info={`Brak miasta urodzenia albo województwa w danych — ${formatNumber(map.unknown.people.length)} ${playersWord(map.unknown.people.length)}`}
                     >
                       Brak danych o miejscu urodzenia
-                      <span className="font-bold tabular-nums text-[var(--kv-text)]">{map.unknown.people.length}</span>
+                      <span className="font-bold tabular-nums text-[var(--kv-text)]">{show(valueOf(map.unknown))}</span>
                     </button>
                   ) : null}
                 </div>
@@ -331,14 +369,34 @@ export default function BirthMap({ map, basePath }: { map: BirthMapData; basePat
   )
 }
 
+// Zawodnicy grupy wg miary (brak wartości — na końcu), potem wg występów.
+function sortedPeople(people: readonly BirthMapPerson[], metric: BirthMapMetric): BirthMapPerson[] {
+  const personValue = metric.personValue
+  if (!personValue) return [...people]
+  return [...people].sort((a, b) => {
+    const va = personValue(a)
+    const vb = personValue(b)
+    if (va !== vb) {
+      if (va === null) return 1
+      if (vb === null) return -1
+      return vb - va
+    }
+    return b.appearances - a.appearances
+  })
+}
+
 function PlaceDetails({
   group,
+  metric,
+  value,
   visible,
   onMore,
   onBack,
   basePath,
 }: {
   group: BirthMapGroup
+  metric: BirthMapMetric
+  value: number | null
   visible: number
   onMore: () => void
   onBack: () => void
@@ -351,7 +409,16 @@ function PlaceDetails({
       : group.kind === 'abroad'
         ? 'urodzeni za granicą'
         : 'brak miasta urodzenia albo województwa w danych'
-  const shown = group.people.slice(0, visible)
+  const people = sortedPeople(group.people, metric)
+  const shown = people.slice(0, visible)
+  const basis = group.people.length > 0 ? metric.basis(group.people) : null
+  // Lista: przy „Zawodnikach” i „Meczach” — mecze i gole, przy innej mierze — mecze i ta miara.
+  const personValue = metric.personValue && metric.key !== 'appearances' ? metric.personValue : null
+  const tiles: Array<[string, string, string | null]> = [
+    ['Zawodnicy', formatNumber(group.people.length), null],
+    ['Występy', formatNumber(group.appearances), null],
+    personValue ? [metric.label, value === null ? '–' : metric.format(value), basis] : ['Gole', formatNumber(group.goals), null],
+  ]
   return (
     <>
       <button type="button" onClick={onBack} className="kv-side-item rounded-md px-2 py-0.5">
@@ -363,50 +430,48 @@ function PlaceDetails({
       </div>
       <div className="text-[12px] text-[var(--kv-text-subtle)]">{subtitle}</div>
       <dl className="mt-3 grid grid-cols-3 gap-2 rounded-lg border border-[var(--kv-chart-grid)] py-2 text-center">
-        {([
-          ['Zawodnicy', group.people.length],
-          ['Występy', group.appearances],
-          ['Gole', group.goals],
-        ] as Array<[string, number]>).map(([label, value]) => (
-          <div key={label} className="flex flex-col-reverse">
-            <dt className="text-[12px] text-[var(--kv-text-muted)]">{label}</dt>
-            <dd className="text-[20px] font-bold text-[var(--kv-text)]">{formatNumber(value)}</dd>
+        {tiles.map(([label, shownValue, note]) => (
+          <div key={label} className="flex flex-col-reverse" data-tooltip-info={note ?? undefined}>
+            <dt className="truncate px-1 text-[12px] text-[var(--kv-text-muted)]">{label}</dt>
+            <dd className="text-[20px] font-bold text-[var(--kv-text)]">{shownValue}</dd>
           </div>
         ))}
       </dl>
+      {basis && personValue ? <div className="mt-1 text-right text-[12px] text-[var(--kv-text-subtle)]">{metric.label}: {basis}</div> : null}
       {group.people.length === 0 ? (
         <p className="mt-4 text-[14px] text-[var(--kv-text-muted)]">Brak zawodników z listy.</p>
       ) : (
         <>
-          <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_3rem_3rem] gap-2 px-2 ${CAPS}`}>
+          <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_3rem_4rem] gap-2 px-2 ${CAPS}`}>
             <span>Zawodnik</span>
             <span className="text-right">Mecze</span>
-            <span className="text-right">Gole</span>
+            <span className="truncate text-right">{personValue ? metric.label : 'Gole'}</span>
           </div>
           <ul className="mt-1">
-            {shown.map((person) => (
-              <li key={person.player.id} className="grid grid-cols-[minmax(0,1fr)_3rem_3rem] items-center gap-2 border-t border-[var(--kv-chart-grid)] px-2 py-1.5">
-                <span className="min-w-0">
-                  <SmartPrefetchLink
-                    href={`${basePath}/${person.player.id}`}
-                    className="kv-name block truncate text-[15px] font-bold hover:text-[var(--kv-green-bright)]"
-                  >
-                    {displayName(person.player)}
-                  </SmartPrefetchLink>
-                  {person.city ? (
-                    <span className="block truncate text-[12px] text-[var(--kv-text-subtle)]">
-                      {person.city.name}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-right text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{person.appearances}</span>
-                <span className="text-right text-[15px] tabular-nums text-[var(--kv-text-muted)]">{person.goals}</span>
-              </li>
-            ))}
+            {shown.map((person) => {
+              const own = personValue ? personValue(person) : null
+              return (
+                <li key={person.player.id} className="grid grid-cols-[minmax(0,1fr)_3rem_4rem] items-center gap-2 border-t border-[var(--kv-chart-grid)] px-2 py-1.5">
+                  <span className="min-w-0">
+                    <SmartPrefetchLink
+                      href={`${basePath}/${person.player.id}`}
+                      className="kv-name block truncate text-[15px] font-bold hover:text-[var(--kv-green-bright)]"
+                    >
+                      {displayName(person.player)}
+                    </SmartPrefetchLink>
+                    {person.city ? <span className="block truncate text-[12px] text-[var(--kv-text-subtle)]">{person.city.name}</span> : null}
+                  </span>
+                  <span className="text-right text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{person.appearances}</span>
+                  <span className="text-right text-[15px] tabular-nums text-[var(--kv-text-muted)]">
+                    {personValue ? (own === null ? '–' : metric.format(own)) : person.goals}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
-          {group.people.length > shown.length ? (
+          {people.length > shown.length ? (
             <button type="button" onClick={onMore} className="kv-tab mt-2 w-full rounded-lg py-1.5 text-[14px] font-semibold">
-              Pokaż więcej ({Math.min(PAGE, group.people.length - shown.length)} z {group.people.length - shown.length})
+              Pokaż więcej ({Math.min(PAGE, people.length - shown.length)} z {people.length - shown.length})
             </button>
           ) : null}
         </>
