@@ -26,7 +26,7 @@ import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/Ka
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { activeFilterChips, FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
-import { KvExpandChevron, KvExpansion, KvExpansionLink, KvMatchLine, KvSubOffArrow, KvSubOnArrow } from '@/components/kadra-v2/KadraV2Expand'
+import { KvExpandChevron, KvExpansion, KvExpansionLink, KvMatchLine, kvOrderExpansion, KvSubOffArrow, KvSubOnArrow } from '@/components/kadra-v2/KadraV2Expand'
 import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import type { DebutChartGroup } from '@/components/people/DebutsChart'
 import { buildBirthMap, type BirthMapMetric, type BirthMapPerson } from '@/lib/public/players/birthMap'
@@ -1015,12 +1015,13 @@ function MinutesMark({ row }: { row: PlayerRow }) {
 }
 
 // Ikona z liczbą (powyżej jednego): ⚽2.
+// Ikona zdarzenia zawsze z liczbą — także „1” (wspólna zasada kart V2).
 function Counted({ count, icon, title }: { count: number; icon: ReactNode; title: string }) {
   if (count <= 0) return null
   return (
     <span className="inline-flex items-center gap-0.5" data-tooltip={title}>
       {icon}
-      {count > 1 ? <span>{count}</span> : null}
+      <span>{count}</span>
     </span>
   )
 }
@@ -1137,6 +1138,75 @@ function expansionRows(rows: readonly PlayerRow[], tab: Tab, view: ListView): Pl
   else if (tab === 'general' || tab === 'debuts') list = [...rows]
   else list = rows.filter((row) => row.played)
   return list.sort((a, b) => b.match.date.localeCompare(a.match.date))
+}
+
+// Rozwinięcie według sortowania (kvOrderExpansion): wartość sortowanej statystyki w jednym meczu — na górze mecze
+// z największą. Kolumny „co ile minut” i „na mecz” — zdarzenie, które liczą (gole, żółte, puszczone gole), skuteczność —
+// skuteczność w meczu. null = brak odpowiednika w meczu (Mecze): kolejność od najnowszego.
+function rowValueOf(key: StatKey): ((row: PlayerRow) => number) | null {
+  switch (key) {
+    case 'minutes':
+    case 'minutesPerMatch':
+      return (row) => row.minutes
+    case 'bench': return (row) => (row.bench ? 1 : 0)
+    case 'goals':
+    case 'goalsPerMatch':
+    case 'minutesPerGoal':
+      return (row) => row.goals
+    case 'assists': return (row) => row.assists
+    case 'goalsAssists': return (row) => row.goals + row.assists
+    case 'yellow':
+    case 'yellowPerMatch':
+    case 'minutesPerYellow':
+      return (row) => row.yellow + row.secondYellow
+    case 'red': return (row) => row.red
+    case 'redDirect': return (row) => Math.max(0, row.red - row.secondYellow)
+    case 'redSecondYellow': return (row) => row.secondYellow
+    case 'starts':
+    case 'startsPct':
+      return (row) => (row.played && row.isStarting === true ? 1 : 0)
+    case 'subIn':
+    case 'subInPct':
+      return (row) => (row.played && row.isStarting === false ? 1 : 0)
+    case 'subOff': return (row) => (row.played && row.isStarting === true && row.minutes < regularEnd(row.match) ? 1 : 0)
+    case 'fullMatches': return (row) => (row.played && row.isStarting === true && row.minutes >= regularEnd(row.match) && row.red === 0 ? 1 : 0)
+    case 'captain':
+    case 'captainPct':
+      return (row) => (row.played && row.isCaptain ? 1 : 0)
+    case 'captainGoals': return (row) => (row.played && row.isCaptain ? row.goals : 0)
+    case 'ownGoals': return (row) => row.ownGoals
+    case 'penTaken': return (row) => row.penGoals + row.penSaved + row.penMissed
+    case 'penGoals': return (row) => row.penGoals
+    case 'penSaved': return (row) => row.penSaved
+    case 'penMissed': return (row) => row.penMissed
+    case 'penRate': return (row) => rate(row.penGoals, row.penGoals + row.penSaved + row.penMissed)
+    case 'soTaken': return (row) => row.soScored + row.soSaved + row.soMissed
+    case 'soScored': return (row) => row.soScored
+    case 'soSaved': return (row) => row.soSaved
+    case 'soMissed': return (row) => row.soMissed
+    case 'soRate': return (row) => rate(row.soScored, row.soScored + row.soSaved + row.soMissed)
+    case 'gkConceded':
+    case 'gkConcededPerMatch':
+    case 'minutesPerConceded':
+      return (row) => row.gkConceded
+    case 'cleanSheets': return (row) => (row.played && row.position === 'GK' && row.gkConceded === 0 ? 1 : 0)
+    case 'gkPenFaced': return (row) => row.gkPenSaved + row.gkPenConceded + row.gkPenMissed
+    case 'gkPenSaved': return (row) => row.gkPenSaved
+    case 'gkPenConceded': return (row) => row.gkPenConceded
+    case 'gkPenMissed': return (row) => row.gkPenMissed
+    case 'gkPenSaveRate': return (row) => rate(row.gkPenSaved, row.gkPenSaved + row.gkPenConceded + row.gkPenMissed)
+    case 'gkSoFaced': return (row) => row.gkSoSaved + row.gkSoConceded + row.gkSoMissed
+    case 'gkSoSaved': return (row) => row.gkSoSaved
+    case 'gkSoConceded': return (row) => row.gkSoConceded
+    case 'gkSoMissed': return (row) => row.gkSoMissed
+    case 'gkSoSaveRate': return (row) => rate(row.gkSoSaved, row.gkSoSaved + row.gkSoConceded + row.gkSoMissed)
+    default:
+      return null
+  }
+}
+
+function rate(part: number, total: number): number {
+  return total > 0 ? part / total : 0
 }
 
 // ---------------------------------------------------------------------------
@@ -1959,17 +2029,17 @@ export default function PublicPlayersV2({
         <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)] ${mobileOnlyIf('age')}`}>{entry.age !== null ? formatAge(entry.age) : '–'}</span>
         <span className={`flex items-center justify-center gap-0.5 ${mobileOnlyIf('goals')}`} data-tooltip={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
           {entry.debutGoals === 0 ? <span className="text-[var(--kv-text-subtle)] md:hidden">–</span> : null}
-          {entry.debutGoals > 2 ? (
+          {entry.debutGoals > 0 ? (
             <>
               <GoalIcon className="h-4 w-4" />
-              <span className="text-[13px] font-bold">×{entry.debutGoals}</span>
+              <span className="text-[13px] font-bold tabular-nums">{entry.debutGoals}</span>
             </>
-          ) : Array.from({ length: entry.debutGoals }, (_, i) => <GoalIcon key={i} className="h-4 w-4" />)}
+          ) : null}
         </span>
-        <span className={`flex items-center justify-center gap-0.5 ${mobileOnlyIf('cards')}`}>
-          {entry.debutYellow + entry.debutRed === 0 ? <span className="text-[var(--kv-text-subtle)] md:hidden">–</span> : null}
-          {Array.from({ length: entry.debutYellow }, (_, i) => <YellowCardIcon key={`y${i}`} className="h-4 w-4" />)}
-          {Array.from({ length: entry.debutRed }, (_, i) => <RedCardIcon key={`r${i}`} className="h-4 w-4" />)}
+        <span className={`flex items-center justify-center gap-1.5 text-[13px] font-bold tabular-nums ${mobileOnlyIf('cards')}`}>
+          {entry.debutYellow + entry.debutRed === 0 ? <span className="font-normal text-[var(--kv-text-subtle)] md:hidden">–</span> : null}
+          <Counted count={entry.debutYellow} icon={<YellowCardIcon className="h-4 w-4" />} title={`Żółte kartki w debiucie: ${entry.debutYellow}`} />
+          <Counted count={entry.debutRed} icon={<RedCardIcon className="h-4 w-4" />} title={`Czerwone kartki w debiucie: ${entry.debutRed}`} />
         </span>
         <span className="flex justify-center max-md:hidden"><ScoreWithFlags row={entry.debut} /></span>
         <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums max-md:hidden" data-tooltip-info="Dorobek w reprezentacji: mecze / gole">
@@ -2182,12 +2252,12 @@ export default function PublicPlayersV2({
           </span>
           <span className="flex justify-center max-md:hidden"><ScoreWithFlags row={match} /></span>
           <span className="flex items-center justify-center gap-0.5" data-tooltip={`Gole debiutantów: ${group.goals}`}>
-            {group.goals > 3 ? (
+            {group.goals > 0 ? (
               <>
                 <GoalIcon className="h-4 w-4" />
-                <span className="text-[13px] font-bold">×{group.goals}</span>
+                <span className="text-[13px] font-bold tabular-nums">{group.goals}</span>
               </>
-            ) : Array.from({ length: group.goals }, (_, i) => <GoalIcon key={i} className="h-4 w-4" />)}
+            ) : null}
           </span>
           <KvChevronCircle />
         </summary>
@@ -2310,9 +2380,11 @@ export default function PublicPlayersV2({
                       </div>
                       {isExpanded ? (
                         // Mecze zawodnika (wspólna zasada rozwinięcia — KadraV2Expand): komórka zakładki, w zakładkach
-                        // „zdarzeń” tylko mecze ze zdarzeniem, 10 na start, na dole odnośnik do strony zawodnika.
+                        // „zdarzeń” tylko mecze ze zdarzeniem, od najnowszego — przy sortowaniu po statystyce z odpowiednikiem
+                        // w meczu na górze mecze z największą wartością; 10 na start, na dole odnośnik do strony zawodnika.
                         <KvExpansion
-                          items={expansionRows(entry.filteredRows, activeTab, listView)}
+                          key={sortKey}
+                          items={kvOrderExpansion(expansionRows(entry.filteredRows, activeTab, listView), rowValueOf(sortKey))}
                           itemKey={(row) => row.match.id}
                           renderItem={(row) => <KvMatchLine match={row.match} score={<ScoreWithFlags row={row} compact />} cell={matchCell(row, activeTab, listView)} />}
                           summary={

@@ -1,16 +1,30 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import PublicCoachesV2, { type CoachesData } from '@/components/people/PublicCoachesV2'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import { decodeCoaches } from '@/lib/public/coaches/coaches'
 import { decodeMatchCatalog } from '@/lib/public/matches/catalog'
+import { decodePlayers } from '@/lib/public/players/players'
 
 // Zbiory z rejestru (lib/public/data/registry.ts): katalog meczów + trenerzy (Polska i rywale w jednym, mały zbiór).
 const DATASETS = ['match-catalog', 'coaches'] as const
+// Zawodnicy, Kartki, karne w meczu: piłkarze Polski (debiut, kapitanowie, kartki, karne) — pobierani dopiero po wejściu
+// na zakładkę, która ich potrzebuje.
+const PLAYER_DATASETS = ['players-poland'] as const
+// Kartki: piłkarze rywali (czerwone kartki rywala) — tylko na tej zakładce.
+const RIVAL_DATASETS = ['players-rivals'] as const
+const PLAYER_TABS = ['squad', 'cards', 'decide', 'debuts']
 
 export default function PublicCoachesTable({ version, initialSearch }: { version: number; initialSearch?: string }) {
   const { data, error } = usePublicDatasets(DATASETS, version)
+  // Adres z zakładką, która potrzebuje piłkarzy — pobieranie od razu (bez czekania na efekt po pierwszym renderze).
+  const [playersRequested, setPlayersRequested] = useState(() => PLAYER_TABS.includes(new URLSearchParams(initialSearch ?? '').get('tab') ?? ''))
+  const [rivalsRequested, setRivalsRequested] = useState(() => new URLSearchParams(initialSearch ?? '').get('tab') === 'cards')
+  const playersData = usePublicDatasets(PLAYER_DATASETS, version, playersRequested)
+  const rivalsData = usePublicDatasets(RIVAL_DATASETS, version, rivalsRequested)
+  const requestPlayers = useCallback(() => setPlayersRequested(true), [])
+  const requestRivals = useCallback(() => setRivalsRequested(true), [])
 
   const decoded = useMemo<CoachesData | null>(() => {
     if (!data) return null
@@ -18,6 +32,28 @@ export default function PublicCoachesTable({ version, initialSearch }: { version
     return { matches, coaches: decodeCoaches(data.coaches, matches) }
   }, [data])
 
+  const players = useMemo(
+    () => (decoded && playersData.data ? decodePlayers(playersData.data['players-poland'], decoded.matches) : null),
+    [decoded, playersData.data]
+  )
+  const rivalPlayers = useMemo(
+    () => (decoded && rivalsData.data ? decodePlayers(rivalsData.data['players-rivals'], decoded.matches) : null),
+    [decoded, rivalsData.data]
+  )
+
   // Szkielet karty od razu (ten sam układ co po wczytaniu) — komunikat „Wczytywanie…” pojawia się w panelu treści.
-  return <PublicCoachesV2 data={decoded} error={error} initialSearch={initialSearch ?? ''} basePath="/people" />
+  return (
+    <PublicCoachesV2
+      data={decoded}
+      error={error}
+      players={players}
+      playersError={playersData.error}
+      onPlayersNeeded={requestPlayers}
+      rivalPlayers={rivalPlayers}
+      rivalPlayersError={rivalsData.error}
+      onRivalPlayersNeeded={requestRivals}
+      initialSearch={initialSearch ?? ''}
+      basePath="/people"
+    />
+  )
 }

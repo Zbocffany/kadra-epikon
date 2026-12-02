@@ -4,7 +4,9 @@
 // - rozwinięcie pokazuje to, z czego powstały liczby wiersza (te same filtry, widok i przełączniki); w zakładkach
 //   „zdarzeń” (kartki, karne, samobóje…) tylko mecze ze zdarzeniem;
 // - jeden mecz w jednej linijce: data · mecz · wynik · komórka zakładki (to, co w tej zakładce ważne — także na telefonie);
-// - od najnowszego meczu; pierwsze KV_EXPAND_PAGE pozycji, dalej „Pokaż więcej”;
+// - od najnowszego meczu; pierwsze KV_EXPAND_PAGE pozycji, dalej „Pokaż więcej”. Lista posortowana po statystyce, która
+//   ma odpowiednik w meczu (gole, kartki, karne, zwycięstwa…): na górze mecze z największą wartością (kvOrderExpansion);
+//   lista jest ta sama, zmienia się tylko kolejność;
 // - na dole odnośnik do strony osoby / pozycji (na telefonie łatwo pomylić dotknięcie nazwiska z dotknięciem wiersza);
 // - przy nazwie wiersza strzałka (▾ / ▴), że wiersz się rozwija; jeden wiersz rozwinięty naraz.
 
@@ -16,6 +18,19 @@ import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldSh
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 
 export const KV_EXPAND_PAGE = 10
+
+// Kolejność rozwinięcia według sortowania tabeli: na górze pozycje z największą wartością statystyki w meczu — zawsze
+// „najwięcej na górze”, bez względu na kierunek strzałki (przy ▲ na górze byłyby mecze bez zdarzenia). Przy równych
+// wartościach kolejność wejściowa (od najnowszego). value = null — statystyka bez odpowiednika w meczu (Mecze, wiek,
+// liczba różnych zawodników…): kolejność bez zmian. Rozwinięcie dostaje key = klucz sortowania (zmiana sortowania
+// wraca do pierwszych KV_EXPAND_PAGE pozycji).
+export function kvOrderExpansion<T>(items: readonly T[], value: ((item: T) => number) | null): T[] {
+  if (!value) return [...items]
+  return items
+    .map((item, index) => ({ item, index, value: value(item) }))
+    .sort((a, b) => b.value - a.value || a.index - b.index)
+    .map((entry) => entry.item)
+}
 
 // Strzałka przy nazwie wiersza: wiersz się rozwija (obrót po rozwinięciu).
 export function KvExpandChevron({ open }: { open: boolean }) {

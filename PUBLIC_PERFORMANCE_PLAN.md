@@ -352,3 +352,36 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Indeks nazw `search-index`: 5,6 tys. osób, 1,2 tys. klubów, 2,9 tys. miast, 178 stadionów, 226 krajów; ok. 300 KB br
   (głównie identyfikatory, których nie da się skompresować). Pobierany tylko po otwarciu wyszukiwarki (i „na zamiar”
   przy najechaniu na przycisk), raz na wersję danych. Zapytanie: 0,16 s (plan i czas sprawdzone przed migracją).
+
+## [2026-12-02] Karta Piłkarze — wzór kart V2 (migracje 075–077)
+
+- Zakładki Polska: Ogólne · Występy · Gole · Karne · Kartki · Bramkarze · Debiuty; Rywale bez Występów i Debiutów.
+  Widoki z własnymi kolumnami (1. skład, Ławka, Kapitan, Bez występu, Bez gola, Samobójcze, Seria karnych, karne
+  bramkarzy…), progi „>0” / „>1” / „>5” i przełączniki („Po 1970”, „Bez bramkarzy”) jako przełączniki paska „Widok”.
+  Dane: pozycja w meczu (075), rzadka tablica karnych, samobójów i liczb bramkarzy (076) — zbiór prawie nie urósł.
+- Telefon: „Pokaż” + kolumna stała + jedna zmienna, inicjał imienia, nazwisko w jednej linijce; zakładki i „Widok”
+  z „+”; rozwijane wiersze (mecze, z których powstały liczby wiersza; `KadraV2Expand`).
+- Liczby karty zgodne z kartą Mecze: walkowery poza wszystkimi statystykami, mecze i gole drużyny z katalogu
+  (z samobójami, także mecze bez składu rywala).
+- Formy prezentacji (przełącznik w pasku „Widok”, kod ładowany po wyborze): wykres Debiutów (Wg lat / Wg dekad) i mapa
+  „Skąd pochodzą” na każdej zakładce Polski poza Debiutami — skala viridis, pasek „Pokaż” z osobną listą dla mapy,
+  średnie z sum województwa, urodzeni w ówczesnej Polsce i za granicą osobno (077: województwo i dzisiejszy kraj
+  miasta w zbiorze miejsc urodzenia). Ścieżki województw jako gotowy moduł SVG (45 KB, bez d3 w przeglądarce).
+- Poprawka telefonu: niewidoczne kopie do pomiaru szerokości poszerzały stronę (760 px przy ekranie 390 px),
+  przez co panel filtrów „od dołu” lądował pod ekranem — kopie w pudełku 0×0 z przycinaniem.
+
+## [2026-12-02] Karta Trenerzy — przebudowa na wzór Piłkarzy
+
+- Zakładki Polska: Ogólne · Chronologia · Bramki · Zawodnicy (Wszyscy / Debiuty) · Kartki · Karne i dogrywki
+  (W meczu / Seria karnych / Dogrywki) · Wiek; Rywale: Ogólne (Wszyscy / Wg reprezentacji) · Bramki · Karne
+  i dogrywki (Seria karnych / Dogrywki) · Wiek. Polacy / Zagraniczni, progi „>1” / „>5” i „Po 1970” jako przełączniki.
+- Dane bez nowych migracji: bilans, bramki, serie i dogrywki z `coaches` + katalogu meczów; zawodnicy, kapitanowie,
+  kartki i karne z `players-poland` (pobierany dopiero na zakładkach, które go potrzebują), czerwone rywala
+  z `players-rivals` (tylko Kartki). Ramka: sumy z różnych meczów, każdy mecz raz (wspólne prowadzenie).
+- Telefon: Nr · nazwisko · Mecze · zmienna z „Pokaż”; rozwinięcie `KvExpansion` z komórką meczu według zakładki
+  (kapitan, kartki, karne, wynik serii, rodzaj dogrywki). Chronologia: długość kadencji w latach i dniach.
+- Rozwinięcia wierszy (Trenerzy i Piłkarze) według sortowania tabeli: na górze mecze z największą wartością sortowanej
+  statystyki (lista bez zmian, tylko kolejność; wspólne `kvOrderExpansion`). Kartki rywala w rozwinięciu Trenerów
+  w nawiasie, liczba kartek zawsze przy ikonie.
+- Trenerzy → Zawodnicy: widok Kapitanowie (Kapitanowie · Główny kapitan · Z opaską) i nowa miara „Zmiany/mecz”
+  (stabilność składu: zmiany w 1. składzie z meczu na mecz w tej samej kadencji) zamiast Kap./mecz.

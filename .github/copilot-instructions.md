@@ -280,6 +280,46 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   bez powtórzeń trenera”. Rywale: z lewej „Ostatni” (rok ostatniego meczu przeciw Polsce, sortowanie po dacie), data
   urodzenia przy nazwisku, grupa „Przeciw Polsce”: Mecze i Rozpiętość (jeden mecz = „–”, na końcu).
 - Dymek na nazwisku trenera (wszystkie zakładki): data i kraj urodzenia (historyczny, z dopiskiem obecnego), data śmierci.
+- Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Chronologia · Bramki ·
+  Zawodnicy · Kartki · Karne i dogrywki · Wiek; Rywale — Ogólne · Bramki · Karne i dogrywki · Wiek (bez kartek, karnych
+  w meczu i zawodników rywali). Pasek „Widok”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
+  Zawodnicy: Wszyscy · Kapitanowie · Debiuty; Karne i dogrywki: W meczu (tylko Polska) · Seria karnych · Dogrywki; Chronologia: tylko
+  „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni, progi „>1” / „>5” (Rywale bez „>5”),
+  w Kartkach „Po 1970”; Chronologia bez przełączników. „Wszyscy” wyłącza przełączniki; zmiana widoku = kolejność domyślna.
+  Stare adresy: `tab=debuts` → Zawodnicy / Debiuty, `view=polish|foreign` → przełącznik (`nat=pl|zag`), `view=tenure` → Chronologia.
+- Kolumny: Ogólne — bilans + „% zw.” (zwycięstwa / mecze) obok Pkt/mecz; Bramki — Mecze · + · − · +/− · Zdob./mecz ·
+  Strac./mecz · Gole/mecz (obie drużyny, z wyniku) · Czyste konta; Zawodnicy — Mecze · Zawodnicy (różni, którzy zagrali) ·
+  Zmiany/mecz; Kapitanowie — Mecze · Kapitanowie (różni) · Główny kapitan (najczęściej z opaską; remis — ten, który nosił
+  ją później) · Z opaską (% meczów z wpisanym kapitanem); Debiuty — Mecze · Debiutanci · Gole (w meczu debiutu) ·
+  Na mecz; Kartki — Mecze · Żółte (z drugą żółtą) · Czerwone · Kartki/mecz ((żółte + bezpośrednie czerwone) / mecze) ·
+  Czerw. rywala; Karne w meczu — Karne · Gole · Obronione · Spudłowane · Skuteczność; Seria karnych — Serie · Wygrane ·
+  Przegrane; Dogrywki — Dogrywki · Z · R (dalej karne) · P. Wszystko wg filtrów.
+- Źródła: bilans, bramki, serie i dogrywki — zbiór `coaches` + katalog meczów (seria = `PENALTIES` / `EXTRA_TIME_AND_PENALTIES`,
+  wynik serii z `homeShootoutGoals`/`awayShootoutGoals` po stronie trenera; dogrywka = `EXTRA_TIME` /
+  `EXTRA_TIME_AND_PENALTIES` / `GOLDEN_GOAL`, Z/R/P z wyniku meczu). Zawodnicy, kapitanowie, kartki i karne w meczu —
+  `players-poland` (pobierany dopiero na Zawodnikach, Kartkach i „W meczu”); czerwone rywala — `players-rivals` (tylko
+  Kartki). Debiut = pierwszy występ zawodnika (jak karta Piłkarze, bez filtrów), przypisany trenerowi(-om) meczu debiutu.
+  W widokach Karne i dogrywki lista tylko trenerów z co najmniej jednym zdarzeniem.
+- Trzy liczby: Ogólne Polski — Trenerzy · Polacy · Zagraniczni; Rywale → Ogólne — Trenerzy · Reprezentacje · Polacy;
+  Chronologia — Kadencje · Zastępstwa · średnia długość; Bramki — Trenerzy · Zdob./mecz · Strac./mecz; Zawodnicy —
+  Trenerzy · Zawodnicy · Zmiany/mecz (Kapitanowie: Trenerzy · Kapitanowie · Z opaską gł. kap.; Debiuty: Trenerzy · Debiutanci · Gole w debiucie); Kartki — Trenerzy · Żółte ·
+  Czerwone; Karne — Trenerzy · Karne · Gole; Serie — Trenerzy · Serie · Wygrane; Dogrywki — Trenerzy · Dogrywki ·
+  Zwycięstwa; Wiek — Trenerzy · średni wiek w 1. i w ostatnim meczu. Sumy z różnych meczów: każdy mecz raz (wspólne prowadzenie).
+- Telefon: Nr (Rywale: Lp) · nazwisko · Mecze (stała) · zmienna z „Pokaż” (na start: Ogólne — Pkt/mecz, Bramki — Zdob./mecz,
+  Zawodnicy — Zawodnicy, Kapitanowie — Kapitanowie, Debiuty — Debiutanci, Kartki — Żółte, Karne / Serie / Dogrywki — Karne / Serie / Dogrywki);
+  Wiek — Wiek (stała) · zmienna; Chronologia — Okres · Długość (lata i dni, oba dni włącznie). Pozostałe liczby — linijka
+  nad meczami w rozwinięciu.
+- Rozwinięcie: mecze trenera (`KvExpansion` / `KvMatchLine`), odnośnik „Strona trenera”. Komórka meczu według zakładki:
+  wspólnie / „Z”, wiek (Wiek), zmiany w 1. składzie z nazwiskami w dymku (Zawodnicy → Wszyscy), kapitan
+  (Kapitanowie), kartki Polski i czerwona rywala (Kartki), ikony karnych (W meczu),
+  „wygrana” / „przegrana” (Seria karnych — wynik serii w dymku), „dogrywka” / „dogr. + karne” / „złoty gol” (Dogrywki).
+  W widokach z kartkami i karnymi — tylko mecze ze zdarzeniem; Debiuty — debiutanci z meczem debiutu.
+- Stabilność składu (Zmiany/mecz, 2026-12-02): ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera;
+  średnia z par kolejnych meczów (wg filtrów) w tej samej kadencji (`buildPolandTenures`), oba z pełną jedenastką.
+  Nie zależy od liczby meczów (w odróżnieniu od „zawodnicy / mecze”), liczy tylko 1. skład (liczba zmienników zależy
+  od przepisów epoki). Jeden mecz — „–” (na końcu). Pierwsze kliknięcie — od najmniejszej (najstabilniejszy skład).
+  Ramka: średnia ważona parami meczów. Uwaga: przy 1–2 meczach Zmiany/mecz i Z opaską są przypadkowe — przełącznik „>5”.
+- Później: oś czasu kadencji (wykres).
 
 ## 13) Miasta i stadiony (karta V2, migracja 069)
 
@@ -441,8 +481,18 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * jeden mecz w jednej linijce (`KvMatchLine`): data · mecz (telefon: skróty FIFA) · wynik · rozgrywki (od `lg`) ·
     **komórka zakładki** — to, co w tej zakładce ważne, widoczna także na telefonie (np. minuty z zieloną strzałką
     w górę — wszedł, czerwoną w dół — zszedł; gole, gol z karnego — piłka z „K”, kartki, karne, puszczone / ✓);
+    ikona zdarzenia zawsze z liczbą obok, także „1” (2026-12-02; dotyczy też komórek tabel, np. Debiuty — zamiast
+    powtarzanych ikon); zdarzenia rywala w nawiasie, za zdarzeniami drużyny (Trenerzy → Kartki: „(rywal 🟥 1)”, na
+    telefonie bez słowa „rywal”);
     na telefonie wynik na końcu linijki, o stałej szerokości (ramki jedna pod drugą);
   * od najnowszego; `KvExpansion`: pierwsze 10, dalej „Pokaż więcej”; na dole `KvExpansionLink` do strony osoby;
+  * kolejność według sortowania tabeli (2026-12-02, `kvOrderExpansion`): gdy sortowana kolumna ma odpowiednik w meczu,
+    na górze mecze z największą wartością (Żółte → najwięcej żółtych, Czerwone → mecze z czerwoną, P → porażki,
+    Czyste konta → mecze bez straconego gola, „na mecz” / „co ile minut” → zdarzenie, które liczą, skuteczność →
+    skuteczność w meczu), przy równych — od najnowszego. Lista ta sama, zmienia się tylko kolejność; zawsze „najwięcej
+    na górze”, bez względu na strzałkę ▲ / ▼; zmiana sortowania — znów pierwsze 10 (`key` = klucz sortowania). Bez
+    odpowiednika w meczu (Mecze, numer, wiek, okres, liczba różnych zawodników / kapitanów, Serie, Dogrywki) — po dacie.
+    Funkcja „wartość w meczu” obok kolumn karty (`matchValueOf` — Trenerzy, `rowValueOf` — Piłkarze);
   * przy nazwie wiersza `KvExpandChevron` (▾ / ▴); jeden wiersz rozwinięty naraz; nazwisko — odnośnik do strony osoby,
     dotknięcie wiersza — rozwinięcie (także Debiuty: mecz debiutu + dorobek);
   * telefon: nad listą linijka z liczbami z kolumn, które się nie mieszczą.
