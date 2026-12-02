@@ -55,6 +55,7 @@ export function KvModeSwitch<K extends string>({
 // Zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze): gdy przyciski się nie mieszczą (telefon) —
 // tyle, ile się zmieści, i z prawej „+” (po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki (`KvTabs`).
 // Wybrany widok i włączone przełączniki zawsze widoczne. Szerokości z niewidocznej kopii, pomiar przy zmianie szerokości.
+// Z prawej (opcjonalnie) przełącznik form prezentacji (`KvPresentationSwitch`) — zawsze widoczny, widoki mieszczą się obok.
 const VIEW_CHIP_CLASS = 'kv-side-item rounded-md border px-2 py-0.5'
 const VIEW_CHIP_TEXT = 'block whitespace-nowrap text-[13px] font-semibold'
 
@@ -65,6 +66,7 @@ export function KvViewBar<K extends string>({
   ariaLabel,
   disabled = false,
   toggles,
+  presentation,
 }: {
   // title — opis w szarym dymku (np. co pokazuje „>1”).
   options: ReadonlyArray<{ key: K; label: string; title?: string }>
@@ -75,9 +77,12 @@ export function KvViewBar<K extends string>({
   disabled?: boolean
   // Przełączniki niezależne od widoku — łączą się z każdym (np. „Po 1970” w Kartkach); po kresce, za widokami.
   toggles?: ReadonlyArray<{ key: string; label: string; title?: string; active: boolean; onToggle: () => void }>
+  // Ikonki form prezentacji (Tabela / Wykres / Mapa) — prawy koniec paska.
+  presentation?: ReactNode
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
+  const endRef = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState<{ available: number; gap: number; label: number; items: number[]; divider: number; more: number } | null>(null)
   const [expanded, setExpanded] = useState(false)
   const items = [
@@ -95,6 +100,7 @@ export function KvViewBar<K extends string>({
     ...(toggles ?? []).map((toggle) => ({ key: `t:${toggle.key}`, label: toggle.label, title: toggle.title, active: toggle.active, toggle: true, onClick: toggle.onToggle })),
   ]
   const itemsKey = items.map((item) => `${item.key}:${item.label}`).join('|')
+  const hasPresentation = Boolean(presentation)
 
   useLayoutEffect(() => {
     const row = rowRef.current
@@ -103,10 +109,12 @@ export function KvViewBar<K extends string>({
     const observer = new ResizeObserver(() => {
       const style = getComputedStyle(row)
       const widths = [...measure.children].map((child) => child.getBoundingClientRect().width)
-      // Kopia: „Widok”, pozycje, kreska (na telefonie 0), „+”.
+      const gap = parseFloat(style.columnGap) || 0
+      const end = endRef.current?.getBoundingClientRect().width ?? 0
+      // Kopia: „Widok”, pozycje, kreska (na telefonie 0), „+”. Przełącznik form z prawej zabiera swoją szerokość.
       setFit({
-        available: row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-        gap: parseFloat(style.columnGap) || 0,
+        available: row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (end > 0 ? end + gap : 0),
+        gap,
         label: widths[0] ?? 0,
         items: widths.slice(1, -2),
         divider: widths[widths.length - 2] ?? 0,
@@ -114,8 +122,9 @@ export function KvViewBar<K extends string>({
       })
     })
     observer.observe(row)
+    if (endRef.current) observer.observe(endRef.current)
     return () => observer.disconnect()
-  }, [itemsKey])
+  }, [itemsKey, hasPresentation])
 
   // Szerokość rzędu z wybranymi pozycjami (kreska przed pierwszym przełącznikiem).
   const rowWidth = (indices: readonly number[]) => {
@@ -170,6 +179,11 @@ export function KvViewBar<K extends string>({
           >
             <span className={VIEW_CHIP_TEXT}>{expanded ? '−' : '+'}</span>
           </button>
+        ) : null}
+        {presentation ? (
+          <div ref={endRef} className="ml-auto flex shrink-0 items-center">
+            {presentation}
+          </div>
         ) : null}
       </div>
       {/* Niewidoczna kopia do pomiaru: „Widok”, wszystkie pozycje, kreska, „+”. */}

@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import {
@@ -26,6 +27,11 @@ import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, K
 import { activeFilterChips, FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { KvExpandChevron, KvExpansion, KvExpansionLink, KvMatchLine, KvSubOffArrow, KvSubOnArrow } from '@/components/kadra-v2/KadraV2Expand'
+import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
+import type { DebutChartGroup } from '@/components/people/DebutsChart'
+import { buildBirthMap } from '@/lib/public/players/birthMap'
+import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
+import type { BirthCity } from '@/lib/public/venues/birthplaces'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KvBadge, kvGridStyle, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
@@ -146,6 +152,9 @@ type UiState = MatchFilterState & {
   // Telefon: statystyka w kolumnie zmiennej, gdy „Pokaż” wskazuje kolumnę stałą (Mecze, Data debiutu, Rok…) —
   // ostatnio wybrana, żeby kolumna nie skakała; brak = domyślna dla zakładki.
   show: ShowKey | null
+  // Forma prezentacji (`as=chart` / `as=map`): działa tylko tam, gdzie jest (Debiuty: Wg lat, Wg dekad — wykres;
+  // Ogólne Polski — mapa „Skąd pochodzą”); gdzie indziej tabela.
+  as: 'table' | 'chart' | 'map'
 }
 
 // Widoki: „all” = Wszyscy (Karne: „W meczu”, Bramkarze: „Ogólne”). Karne i Bramkarze — widoki zmieniają kolumny
@@ -181,7 +190,9 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
 // Gole: przełączniki pozycji (łączą się z każdym widokiem) — liczone tylko mecze w polu albo tylko w bramce.
 type Keepers = 'all' | 'outfield' | 'only'
 // Próg występów (przełącznik): „>1” / „>5” (tylko reprezentanci Polski).
-type MinApps = 'all' | 'gt1' | 'gt5'
+// „>0” (co najmniej jeden występ — bez zawodników tylko z ławką) tylko w Ogólnych Polski: na innych zakładkach lista
+// i tak ma wyłącznie zawodników z występem, u Rywali nie ma danych o ławce.
+type MinApps = 'all' | 'gt0' | 'gt1' | 'gt5'
 
 // Kartki: żółte i czerwone kartki od 31 maja 1970 r. (MŚ w Meksyku) — „Po 1970” liczy tylko mecze od tego dnia.
 const CARDS_SINCE = '1970-05-31'
@@ -243,8 +254,14 @@ function parseUiState(search: string): UiState {
     since1970: params.get('since1970') === '1',
     keepers: params.get('gk') === 'outfield' ? 'outfield' : params.get('gk') === 'only' ? 'only' : 'all',
     // Dawne adresy `view=multi` / `view=over5` (gdy „>1” / „>5” były widokami).
-    minApps: params.get('min') === '5' || params.get('view') === 'over5' ? 'gt5' : params.get('min') === '1' || params.get('view') === 'multi' ? 'gt1' : 'all',
+    // Dawne adresy: `view=played` (gdy „>0” był widokiem Ogólnych), `view=multi` / `view=over5`.
+    minApps: params.get('min') === '5' || params.get('view') === 'over5'
+      ? 'gt5'
+      : params.get('min') === '1' || params.get('view') === 'multi'
+        ? 'gt1'
+        : params.get('min') === '0' || params.get('view') === 'played' ? 'gt0' : 'all',
     show: SHOW_KEYS.find((key) => key === params.get('show')) ?? null,
+    as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'map' ? 'map' : 'table',
   }
 }
 
@@ -264,8 +281,9 @@ function buildSearch(state: UiState): string {
   if (state.listView !== 'all') params.set('view', state.listView)
   if (state.since1970) params.set('since1970', '1')
   if (state.keepers !== 'all') params.set('gk', state.keepers)
-  if (state.minApps !== 'all') params.set('min', state.minApps === 'gt5' ? '5' : '1')
+  if (state.minApps !== 'all') params.set('min', state.minApps === 'gt5' ? '5' : state.minApps === 'gt1' ? '1' : '0')
   if (state.show) params.set('show', state.show)
+  if (state.as !== 'table') params.set('as', state.as)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -1008,10 +1026,37 @@ function viewLabel(view: ListView, tab: Tab): string {
 const KEEPERS_LABELS: Record<Keepers, string> = { all: '', outfield: 'Bez bramkarzy', only: 'Bramkarze' }
 const DEBUT_VIEW_LABELS: Record<DebutGrouping, string> = { none: 'Wszyscy', year: 'Wg lat', decade: 'Wg dekad', match: 'Wg meczu' }
 
+// Wykres Debiutów — kod pobierany dopiero po wybraniu formy „Wykres” (tabela nie robi się cięższa).
+const DebutsChart = dynamic(() => import('@/components/people/DebutsChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie wykresu…
+    </div>
+  ),
+})
+// Widoki Debiutów z wykresem.
+const DEBUT_CHART_VIEWS: readonly DebutGrouping[] = ['year', 'decade']
+const DEBUT_CHART_TITLE = 'w widokach Wg lat i Wg dekad: liczba debiutantów i średni wiek'
+
+// Mapa „Skąd pochodzą” (Ogólne, Polska) — kod i ścieżki województw pobierane dopiero po wybraniu formy „Mapa”.
+const BirthMap = dynamic(() => import('@/components/people/BirthMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie mapy…
+    </div>
+  ),
+})
+const BIRTH_MAP_TITLE = 'skąd pochodzą zawodnicy z listy (województwa urodzenia; urodzeni za granicą obok mapy)'
+
 export default function PublicPlayersV2({
   data,
   dataStatus,
   onModeNeeded,
+  birthplaces = null,
+  birthplacesStatus = 'loading',
+  onBirthplacesNeeded,
   initialSearch,
   basePath = '/people',
 }: {
@@ -1020,6 +1065,10 @@ export default function PublicPlayersV2({
   dataStatus: Record<Mode, PlayersDataStatus>
   // Sygnał, że dane danego trybu będą potrzebne (przełączenie lub najechanie na przełącznik).
   onModeNeeded?: (mode: Mode) => void
+  // Miasta urodzenia (mapa „Skąd pochodzą”) — pobierane dopiero po wybraniu mapy (`onBirthplacesNeeded`).
+  birthplaces?: ReadonlyMap<string, BirthCity> | null
+  birthplacesStatus?: PlayersDataStatus
+  onBirthplacesNeeded?: () => void
   initialSearch: string
   basePath?: string
 }) {
@@ -1125,9 +1174,11 @@ export default function PublicPlayersV2({
   const goalKeepers: Keepers = ui.mode === 'poland' && ui.tab === 'goals' ? ui.keepers : 'all'
   // Bramkarze: liczą się tylko występy w bramce.
   const keepersTab = ui.tab === 'keepers'
-  // Próg występów: Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski; bez progu w widoku „0”.
+  // Próg występów: Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski; „>0” tylko Ogólne Polski;
+  // bez progu w widoku „0”.
   const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && ui.listView !== 'zero'
-  const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') ? 'all' : ui.minApps
+  const gt0Tab = ui.tab === 'general' && ui.mode === 'poland'
+  const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') || (ui.minApps === 'gt0' && !gt0Tab) ? 'all' : ui.minApps
   // Czy działa któryś przełącznik paska „Widok” (łączący się z widokiem).
   const viewToggleOn = cardsSince1970 || goalKeepers !== 'all' || minApps !== 'all'
   const entries = useMemo<PlayerEntry[]>(() => {
@@ -1313,6 +1364,50 @@ export default function PublicPlayersV2({
     })
   }, [sortedDebuts, ui.dgroup, debutSortKey, debutSortDir])
 
+  // Wykres (Wg lat / Wg dekad): te same debiuty co tabela, chronologicznie; nazwiska w kolejności debiutów.
+  const debutChartView = DEBUT_CHART_VIEWS.includes(ui.dgroup)
+  // Mapa: Ogólne Polski (każdy widok i przełącznik — ta sama lista co tabela).
+  const birthMapTab = ui.tab === 'general' && ui.mode === 'poland'
+  const presentation: KvPresentation = ui.tab === 'debuts' && ui.mode === 'poland' && ui.as === 'chart' && debutChartView
+    ? 'chart'
+    : birthMapTab && ui.as === 'map' ? 'map' : 'table'
+  useEffect(() => {
+    if (presentation === 'map') onBirthplacesNeeded?.()
+  }, [presentation, onBirthplacesNeeded])
+  const debutChartGroups = useMemo<DebutChartGroup[]>(() => {
+    if (ui.dgroup !== 'year' && ui.dgroup !== 'decade') return []
+    const byStart = new Map<number, { count: number; ageSum: number; ageCount: number; names: string[] }>()
+    // `debuts` — od najnowszych; od końca = kolejność debiutów.
+    for (let index = debuts.length - 1; index >= 0; index -= 1) {
+      const entry = debuts[index]
+      const year = entry.debut.match.year
+      const start = ui.dgroup === 'decade' ? Math.floor((year - 1) / 10) * 10 + 1 : year
+      const group = byStart.get(start) ?? { count: 0, ageSum: 0, ageCount: 0, names: [] }
+      group.count += 1
+      if (entry.ageDays !== null) {
+        group.ageSum += entry.ageDays
+        group.ageCount += 1
+      }
+      group.names.push(getPersonDisplayName(entry.player))
+      byStart.set(start, group)
+    }
+    return [...byStart.entries()]
+      .map(([start, group]) => ({ start, count: group.count, avgAgeDays: group.ageCount > 0 ? group.ageSum / group.ageCount : null, names: group.names }))
+      .sort((a, b) => a.start - b.start)
+  }, [debuts, ui.dgroup])
+
+  // Słupek wykresu → tabela w tym samym widoku (Wg lat / Wg dekad) z rozwiniętą belką tego roku / dekady,
+  // przewiniętą na środek ekranu. Filtry bez zmian. Wstecz w przeglądarce — z powrotem wykres.
+  function selectDebutPeriod(start: number) {
+    const key = `${ui.dgroup}-${start}`
+    setOpenBars((prev) => new Set(prev).add(key))
+    update({ as: 'table' }, true)
+    // Po narysowaniu tabeli (dwie klatki — React zdąży podmienić wykres na tabelę).
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelector(`[data-bar="${key}"]`)?.scrollIntoView({ block: 'center' })
+    }))
+  }
+
   // Dwa stany: kliknięcie nowej kolumny = jej pierwszy kierunek, kolejne = odwrócenie.
   function changeDebutSort(key: DebutSortKey) {
     const firstDir: SortDir = key === 'age' ? 'asc' : 'desc'
@@ -1388,6 +1483,7 @@ export default function PublicPlayersV2({
                         ? stats.rows > 0 && stats.appearances === 0
                         : stats.appearances > 0
                 : stats.rows > 0)
+      && (minApps !== 'gt0' || stats.appearances > 0)
       && (minApps !== 'gt1' || stats.appearances > 1)
       && (minApps !== 'gt5' || stats.appearances > 5)
     )
@@ -1463,7 +1559,7 @@ export default function PublicPlayersV2({
   // Lista niezawężona (cała drużyna w zakresie filtrów: bez wyszukiwania, statusu, progu, przełączników i widoku):
   // Mecze i Gole w ramce to liczby drużyny — zgodne z bilansem karty Mecze. Zawężona: liczby zawodników z listy.
   const teamScope = (activeTab === 'general' || activeTab === 'apps' || activeTab === 'goals')
-    && listView === 'all' && !ui.q.trim() && ui.status === 'all' && minApps === 'all' && goalKeepers === 'all'
+    && listView === 'all' && !ui.q.trim() && ui.status === 'all' && (minApps === 'all' || minApps === 'gt0') && goalKeepers === 'all'
   const teamGoals = ui.mode === 'rivals' ? scopeStats.goalsConceded : scopeStats.goalsScored
   const goalsAverage = teamScope
     ? (scopeStats.totalMatches > 0 ? { goals: teamGoals, matches: scopeStats.totalMatches } : null)
@@ -1493,6 +1589,15 @@ export default function PublicPlayersV2({
           : 'Gole zawodników z listy (także z karnych; bez samobójczych i serii rzutów karnych)',
         filters: 'applied' as const,
       }
+  // Mapa „Skąd pochodzą”: zawodnicy z listy Ogólnych z dorobkiem po filtrach, według miejsca urodzenia.
+  const birthMap = useMemo(() => {
+    if (presentation !== 'map' || !birthplaces) return null
+    return buildBirthMap(
+      ranking.map((entry) => ({ player: entry.player, appearances: entry.stats.appearances, goals: entry.stats.goals })),
+      birthplaces,
+      VOIVODESHIP_KEYS,
+    )
+  }, [presentation, birthplaces, ranking])
   // Suma statystyki zawodników z listy (liczby karty w Karnych, Bramkarzach, Samobójczych).
   const sumOf = (key: StatKey) => ranking.reduce((sum, entry) => sum + (entry.stats[key] ?? 0), 0)
 
@@ -1562,6 +1667,15 @@ export default function PublicPlayersV2({
   // Przełączniki paska „Widok”: próg występów (wszędzie, gdzie liczą się występy) + przełączniki zakładki.
   const thresholdToggles = thresholdTab && (activeTab === 'general' || activeTab === 'apps' || activeTab === 'goals' || activeTab === 'cards' || activeTab === 'keepers')
     ? [
+        ...(gt0Tab
+          ? [{
+              key: 'gt0',
+              label: '>0',
+              title: 'Tylko zawodnicy z co najmniej jednym występem — bez tych, którzy byli tylko na ławce (z uwzględnieniem filtrów). Łączy się z każdym widokiem i z mapą.',
+              active: minApps === 'gt0',
+              onToggle: () => update({ minApps: minApps === 'gt0' ? 'all' : 'gt0' }),
+            }]
+          : []),
         {
           key: 'gt1',
           label: '>1',
@@ -1775,6 +1889,7 @@ export default function PublicPlayersV2({
     return (
       <details key={group.key} open={isOpen} className="group">
         <summary
+          data-bar={group.key}
           onClick={(event) => {
             event.preventDefault()
             toggleBar(group.key)
@@ -2018,15 +2133,16 @@ export default function PublicPlayersV2({
       shortTitle="Piłkarze"
       view={
         activeTab === 'debuts'
-          ? { label: DEBUT_VIEW_LABELS[ui.dgroup], isDefault: ui.dgroup === 'none' }
+          ? { label: [DEBUT_VIEW_LABELS[ui.dgroup], kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: ui.dgroup === 'none' }
           : {
               label: [
                 listView !== 'all' || !viewToggleOn ? viewLabel(listView, activeTab) : null,
-                minApps === 'gt1' ? '>1' : minApps === 'gt5' ? '>5' : null,
+                minApps === 'gt0' ? '>0' : minApps === 'gt1' ? '>1' : minApps === 'gt5' ? '>5' : null,
                 cardsSince1970 ? 'Po 1970' : null,
                 goalKeepers !== 'all' ? KEEPERS_LABELS[goalKeepers] : null,
+                kvPresentationLabel(presentation),
               ].filter(Boolean).join(' · '),
-              isDefault: listView === 'all' && !viewToggleOn,
+              isDefault: listView === 'all' && !viewToggleOn && presentation === 'table',
             }
       }
       activeFilters={[
@@ -2048,12 +2164,13 @@ export default function PublicPlayersV2({
               mode,
               ...tabPatch,
               ...(keepView ? {} : { listView: 'all' as const }),
-              ...(mode === 'rivals' && ui.minApps === 'gt5' ? { minApps: 'all' as const } : {}),
+              ...(mode === 'rivals' && (ui.minApps === 'gt5' || ui.minApps === 'gt0') ? { minApps: 'all' as const } : {}),
               sort: keepView && listView === 'zero' ? 'bench' : null,
               dir: 'desc',
               show: null,
               since1970: false,
               keepers: 'all',
+              as: 'table',
             }, true)
           }}
           options={[
@@ -2248,7 +2365,7 @@ export default function PublicPlayersV2({
         setExpandedPlayerId(null)
         // Widok niedostępny na nowej zakładce albo widok szczególny („0”, „Bez gola”, „Seria karnych”…) — wraca do
         // „Wszyscy” (w Karnych „W meczu”, w Bramkarzach „Ogólne”).
-        update({ tab, sort: null, dir: 'desc', show: null, since1970: false, keepers: 'all', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
+        update({ tab, sort: null, dir: 'desc', show: null, since1970: false, keepers: 'all', as: 'table', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
       }}
     >
       {/* Pasek widoku na każdej zakładce: sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników
@@ -2256,6 +2373,13 @@ export default function PublicPlayersV2({
       {activeTab !== 'debuts' ? (
         <KvViewBar<ListView>
           ariaLabel="Widok listy zawodników"
+          presentation={birthMapTab ? (
+            <KvPresentationSwitch
+              active={presentation}
+              options={[{ key: 'map', available: true, title: BIRTH_MAP_TITLE }]}
+              onChange={(next) => update({ as: next === 'map' ? 'map' : 'table' })}
+            />
+          ) : undefined}
           // „Wszyscy” = lista bez żadnych ograniczeń: przy włączonym przełączniku („Po 1970”, „Bez bramkarzy”…) nie świeci się.
           active={listView === 'all' && viewToggleOn ? null : listView}
           onChange={(view) => {
@@ -2295,7 +2419,16 @@ export default function PublicPlayersV2({
         <KvViewBar
           ariaLabel="Widok listy debiutów"
           active={ui.dgroup}
-          onChange={(dgroup) => update({ dgroup })}
+          // Widok bez wykresu (Wszyscy, Wg meczu) — wraca tabela.
+          onChange={(dgroup) => update({ dgroup, ...(DEBUT_CHART_VIEWS.includes(dgroup) ? {} : { as: 'table' as const }) })}
+          presentation={
+            <KvPresentationSwitch
+              active={presentation}
+              options={[{ key: 'chart', available: debutChartView, title: debutChartView ? DEBUT_CHART_TITLE : `Wykres — ${DEBUT_CHART_TITLE} (kliknij, aby przejść do Wg lat)` }]}
+              // Przygaszona ikonka (Wszyscy, Wg meczu): od razu Wg lat z wykresem.
+              onChange={(next) => update(next === 'chart' ? { as: 'chart', ...(debutChartView ? {} : { dgroup: 'year' as const }) } : { as: 'table' })}
+            />
+          }
           options={[
             { key: 'none', label: 'Wszyscy' },
             { key: 'year', label: 'Wg lat' },
@@ -2314,6 +2447,8 @@ export default function PublicPlayersV2({
       ) : activeTab === 'debuts' ? (
         debuts.length === 0 ? (
           <KvPanelMessage>Brak debiutów pasujących do filtrów.</KvPanelMessage>
+        ) : presentation === 'chart' && (ui.dgroup === 'year' || ui.dgroup === 'decade') ? (
+          <DebutsChart grouping={ui.dgroup} groups={debutChartGroups} onSelect={selectDebutPeriod} />
         ) : (
           <>
           <KvMobileSort
@@ -2350,6 +2485,12 @@ export default function PublicPlayersV2({
         )
       ) : ranking.length === 0 ? (
         <KvPanelMessage>Brak zawodników pasujących do filtrów.</KvPanelMessage>
+      ) : presentation === 'map' ? (
+        birthMap ? (
+          <BirthMap map={birthMap} basePath={basePath} />
+        ) : (
+          <KvPanelMessage>{birthplacesStatus === 'error' ? 'Nie udało się wczytać miejsc urodzenia. Odśwież stronę.' : 'Wczytywanie miejsc urodzenia…'}</KvPanelMessage>
+        )
       ) : (
         renderRanking()
       )}

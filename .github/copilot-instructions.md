@@ -129,8 +129,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Tabela / Wykres / Mapa. „>1” = tylko pozycje z więcej niż jednym wystąpieniem głównej liczby zakładki (mecze —
     trenerzy, sędziowie, kraje, miasta, stadiony; występy — piłkarze; zawodnicy — kluby), po filtrach; stan w URL
     (`view=multi`); bez przycisku tam, gdzie zawsze jest 1 (Debiuty). Widok nie liczy się do „Skasuj filtry”.
-    Piłkarze / Ogólne mają kolejno: Wszyscy | >1 | >0 (`view=played`, co najmniej jeden występ) | 0 (`view=zero`:
-    bez występu, ale w kadrze meczowej — na ławce; od razu ułożeni wg ławki; trzy liczby: Zawodnicy · Mecze · Ławka).
+    Piłkarze: progi to przełączniki (sekcja 18) — Ogólne Polski: „>0” (`min=0`, co najmniej jeden występ — bez tylko
+    ławki; dawne `view=played`), „>1”, „>5”; „Bez występu” (`view=zero`) jest widokiem Występów.
     Niezaznaczone przyciski paska „Widok” mają szare tło (`.kv-view-bar`, bez ramki), żeby było widać, że są klikalne.
   * trzy liczby ramki statystyk **według zakładki**: pierwsza = liczba pozycji na liście poniżej (po filtrach i „>1”),
     dwie pozostałe — najważniejsze dla zakładki; dodatkowe informacje w dymku liczby. Bez podsumowań w belce
@@ -290,6 +290,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   meczu (Moskwa raz pod ZSRR, raz pod Rosją). Katalog od formatu 2 ma kod FIFA kraju rozegrania.
 - Zakładka Urodzeni (tylko Miasta): zbiór `player-birthplaces` + piłkarze Polski, pobierane dopiero po wejściu na zakładkę;
   kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
+  Format 2 (077): miasto `[id, name, voivodeship, countryName, countryFifa]` — województwo (dzisiejsze, np. 'Śląskie')
+  i dzisiejszy kraj miasta (tylko gdy brak województwa, np. Lwów → Ukraina); używa go mapa „Skąd pochodzą” w Piłkarzach.
 - Widok: Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).
 
 ## 14) Kraje (karta V2, migracja 070)
@@ -392,7 +394,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   „Wszyscy” się nie świeci (`active={null}`; w pasku karty sam przełącznik, np. „Widok: Bez bramkarzy”).
   Progi występów „>1” / „>5” to przełączniki (od 2026-12-01, wcześniej widoki) — łączą się z każdym widokiem
   (np. „Kapitan + >5”, „Bez gola + >5”); Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski;
-  bez progu w widoku „Bez występu”. Zasada: widok decyduje, co pokazuje lista (podzbiór, kolumny), przełącznik ogranicza zestaw.
+  bez progu w widoku „Bez występu”. „>0” (2026-12-02) tylko w Ogólnych Polski (tam lista ma też zawodników tylko
+  z ławką; gdzie indziej i u Rywali nic by nie zmieniał); kolejność rosnąco „>0 >1 >5”. „>0” nie zawęża liczb drużyny
+  w ramce (Mecze, Gole zostają jak na karcie Mecze — nie usuwa żadnego meczu ani strzelca); działa też na mapę. Zasada: widok decyduje, co pokazuje lista (podzbiór, kolumny), przełącznik ogranicza zestaw.
   Piłkarze: „Bez występu” tylko Występy Polski; „Bez żółtej” i „Po 1970” tylko Kartki;
   „Bez gola” oraz przełączniki „Bez bramkarzy” / „Bramkarze” (pozycja w meczu — liczone tylko mecze w polu / w bramce)
   tylko Gole.
@@ -438,9 +442,50 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * przy nazwie wiersza `KvExpandChevron` (▾ / ▴); jeden wiersz rozwinięty naraz; nazwisko — odnośnik do strony osoby,
     dotknięcie wiersza — rozwinięcie (także Debiuty: mecz debiutu + dorobek);
   * telefon: nad listą linijka z liczbami z kolumn, które się nie mieszczą.
+- Formy prezentacji — Tabela / Wykres / Mapa / Animacja (zasada ustalona 2026-12-02, wzór: Piłkarze → Debiuty;
+  `components/kadra-v2/KadraV2Presentation.tsx`, ikonki w `KadraV2Icons`):
+  * ta sama lista w innej formie: zakładka, widok i filtry te same; wybrana forma zastępuje tabelę (ramka liczb,
+    pasek „Widok” i filtry zostają). Forma w adresie (`as=chart`); kod wykresu ładowany dopiero po wybraniu
+    (`next/dynamic`, `ssr: false`).
+  * ikonki z prawej strony paska „Widok” (`KvViewBar presentation`, przyciski widoków mieszczą się obok). Tylko formy,
+    które są gdzieś w tej zakładce; brak innej formy niż tabela — brak przełącznika. Forma w bieżącym widoku — zwykła
+    ikonka; w innym widoku tej zakładki — przygaszona, ale klikalna: kliknięcie przechodzi do właściwego widoku z tą
+    formą (dymek mówi, w których widokach jest). Ikonka stoi zawsze w tym samym miejscu — nic nie skacze.
+  * ikonki mają dokładnie wysokość przycisków widoków (`FilterChip`) — pasek „Widok” ma tę samą wysokość na każdej
+    zakładce, z ikonkami i bez (wcześniej 28 px ikonki podnosiły pasek o 2,5 px i treść przeskakiwała). Każdy nowy element
+    wspólnego paska: zmierzyć wysokość paska i położenie elementów pod nim na wszystkich zakładkach (komputer i telefon).
+  * komputer: ikonka tabeli + ikonki form (wybrana podświetlona); telefon: jedna ikonka — przy tabeli ikonka formy,
+    przy formie ikonka tabeli (przy dwóch i więcej formach — małe menu, do zrobienia przy pierwszym takim widoku).
+  * zmiana widoku na widok bez tej formy, zakładki albo trybu — wraca tabela; pasek karty: „Wg lat · Wykres”.
+  * ikonka w widokach, w których forma pokazuje te same dane co tabela — zwykle w widokach grupujących (Wg lat,
+    Wg dekad); dodatkowych przełączników na samym wykresie nie ma (grupowanie wybiera „Widok”).
+  * wykres (zasady dataviz): dwie miary o różnych skalach = dwa panele ze wspólną osią, nigdy dwie osie Y; jedna
+    seria w panelu — bez legendy, tytuł panelu; słupki ≤ 24 px z zaokrąglonym końcem, linia 2 px, siatka włoskowata;
+    kolory `--kv-chart-*` (sprawdzone walidatorem palety w obu motywach). Najechanie — dymek obok kreski celownika;
+    telefon — liczby w stałym polu pod wykresem (pierwsze dotknięcie), drugie dotknięcie = akcja; klawiatura:
+    strzałki i Enter. Kliknięcie słupka — tabela w tym samym widoku z rozwiniętą belką tego okresu, przewiniętą na
+    środek (filtry bez zmian — przejście do innego widoku z nałożonym filtrem okazało się nieczytelne); Wstecz — wykres.
+  * Piłkarze → Debiuty: wykres w Wg lat / Wg dekad (Debiutanci — słupki; Średni wiek debiutanta — linia).
+  * mapa (zasady dataviz): skala viridis w klasach (`--kv-map-0..5`: 0 = neutralny, 1–5 = kwantyle, do 5 różnych
+    wartości — każda osobno; ciemny motyw — więcej = jaśniej: granat → żółty; jasny — więcej = ciemniej: zieleń →
+    fiolet; wybrana przez użytkownika z porównania z zielenią i „ciepłem” — najlepiej rozróżnialne klasy, bezpieczna
+    przy daltonizmie; zieleń → czerwień odrzucona: daltonizm i „czerwony = źle”), legenda pod mapą, liczba w każdym obszarze (kolor napisu
+    `--kv-map-ink-N` wg kontrastu), granice w kolorze tła (bez obwódek). Obok (wąsko — pod) panel z zestawieniem tych
+    samych liczb (paski) — to także dostęp dla klawiatury i czytników; najechanie na wiersz podświetla obszar.
+    Wybór (obszar, wiersz, kraj) — panel pokazuje listę zawodników stamtąd, reszta mapy przygaszona; „← Wszystkie” wraca.
+    Telefon: wybór na mapie przewija do panelu. Komputer: mapa przypięta przy przewijaniu długiej listy. Kształty —
+    gotowe ścieżki SVG (`scripts/build-poland-voivodeships-map.mjs` → `lib/public/maps/polandVoivodeships.ts`), bez d3
+    w przeglądarce; lekka lista nazw do grupowania — `voivodeshipKeys.ts` (zgodność pilnuje test).
+  * Piłkarze → Ogólne (Polska): mapa „Skąd pochodzą” — zawodnicy z listy (filtry, wyszukiwarka, status, próg) według
+    dzisiejszych województw urodzenia; obok „Poza dzisiejszą Polską” w dwóch podsekcjach: urodzeni w ówczesnej Polsce
+    (miasto w dniu urodzenia w Polsce, dziś za granicą — Lwów, Wilno; po meczach przedwojennych będzie ich więcej) i urodzeni
+    za granicą — obie wg dzisiejszego kraju miasta (ten sam kraj może być w obu, np. Ukraina: Lwów 1930 i Kowel 1991);
+    na końcu „brak danych” (`lib/public/players/birthMap.ts`). Rywale — bez mapy (bez ikonki).
+    Kolejne pomysły: Kraje — mapa świata (strona Statystyki); animacja „wyścig” rankingu występów / goli.
 - Nowa zakładka / widok na telefon — co ustalić z użytkownikiem przed wdrożeniem: (1) kolumna rozpoznawcza (nazwisko,
   data, rok, mecz…); (2) kolumna stała; (3) statystyki w „Pokaż” — pełna nazwa na liście, krótka w nagłówku;
   (4) kolumna zmienna na start i domyślna kolejność; (5) opis kolejności słowami; (6) trzy liczby paska karty;
-  (7) Widok — „>1”, grupowania; (8) co pokazuje rozwinięcie wiersza.
+  (7) Widok — „>1”, grupowania; (8) co pokazuje rozwinięcie wiersza; (9) inne formy — wykres / mapa / animacja:
+  w których widokach i co pokazują.
 - Test w przeglądarce: prawdziwe zdarzenia (kółko myszy, `Input.dispatchMouseEvent`), nie `.click()` — pasek karty
   schowany leży pod belką z `pointer-events: none`, a przyciski belki muszą dalej działać.

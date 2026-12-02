@@ -16,7 +16,8 @@ export const PUBLIC_DATASETS = {
   // Sędziowie meczów Polski: osoby + fakty „sędzia w meczu” z numerami meczów z katalogu.
   referees: { format: 1 },
   // Miasta urodzenia reprezentantów Polski (zakładka Urodzeni): [personId, cityIdx] + słownik miast.
-  'player-birthplaces': { format: 1 },
+  // Format 2 (077): miasto z województwem i dzisiejszym krajem.
+  'player-birthplaces': { format: 2 },
   // Klub zawodnika w meczu (karta Kluby, migracja 072): [personIdx, matchIdx, clubIdx] + kluby i ich dawne nazwy.
   // Dwie części jak piłkarze: Polska (od razu) i rywale (po przełączeniu).
   'player-clubs-poland': { format: 1 },

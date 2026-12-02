@@ -154,8 +154,13 @@ progi „>1” / „>5” jako przełączniki na wszystkich zakładkach, „>0�
 
 ## Później
 
-- **Przełącznik Tabela / Wykres / Mapa** w wybranych widokach (np. frekwencja według lat). Tu trafi treść obecnych
-  stron Polska i Statystyki — docelowo nie będą osobnymi kartami (znikną też ich pozycje w górnej belce).
+- **Przełącznik Tabela / Wykres / Mapa** — mechanizm zrobiony 2026-12-02 (sekcja 18, wzór: Piłkarze → Debiuty,
+  wykres Wg lat / Wg dekad). Dalej, po kolei: (1) zrobione 2026-12-02: Piłkarze → Ogólne (Polska) — mapa „Skąd pochodzą”
+  (migracja 077; treść strony Polska); (2) Kraje — mapa świata (strona Statystyki);
+  po (1) i (2) zdjąć Polska i Statystyki z górnej belki; (3) animacja „wyścig” rankingu występów / goli (Ogólne
+  albo Gole) — przy dwóch formach w jednym widoku małe menu na telefonie; (4) mniejsze: Kartki — żółte na mecz
+  w dekadach (od 1970), średni wiek wyjściowej jedenastki w czasie, wykres punktowy debiutantów (Wszyscy: data × wiek),
+  rozkład goli wg minut (wymaga danych o minutach w zbiorze). Inne karty: np. frekwencja według lat (Mecze).
 - **Strony pojedyncze** (osoba, klub, miasto, kraj, mecz…) — duża przebudowa koncepcyjna na wzór kart V2.
   Strona osoby: pierwsze wejście bez cache ok. 7 s (kilkanaście zapytań zamiast zbioru danych).
 - **Kolejne zakładki** na kartach, które mają jedną (Kraje, Kluby).

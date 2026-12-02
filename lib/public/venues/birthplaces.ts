@@ -1,19 +1,29 @@
-// Miasta urodzenia reprezentantów Polski (karta Miasta i stadiony, zakładka Urodzeni).
-// Zbiór „player-birthplaces” (migracja 069) wiąże osobę z miastem; występy i gole pochodzą ze zbioru piłkarzy Polski,
-// kraj urodzenia — z krotki osoby (historyczny, z dnia urodzenia: np. Lwów 1930 = Polska).
+// Miasta urodzenia reprezentantów Polski (karta Miasta i stadiony — zakładka Urodzeni; Piłkarze — mapa „Skąd pochodzą”).
+// Zbiór „player-birthplaces” (migracja 069, format 2 od 077) wiąże osobę z miastem; występy i gole pochodzą ze zbioru
+// piłkarzy Polski, kraj urodzenia — z krotki osoby (historyczny, z dnia urodzenia: np. Lwów 1930 = Polska).
+// Od 077 miasto ma też województwo (dzisiejsze) i — gdy leży poza dzisiejszą Polską — dzisiejszy kraj.
 
 import type { PublicPlayer } from '@/lib/public/players/players'
 import type { VenueFlag } from '@/lib/public/venues/venues'
 
 export type BirthplacesDataset = {
   version: number
-  // [id, name]
-  cities: Array<[string, string]>
+  // [id, name, voivodeship, countryName, countryFifa] — trzy ostatnie od 077 (starsze dane: tylko [id, name]).
+  // voivodeship np. 'Śląskie'; countryName / countryFifa tylko dla miast bez województwa (dzisiejszy kraj miasta).
+  cities: Array<[string, string, (string | null)?, (string | null)?, (string | null)?]>
   // [personId, cityIdx]
   people: Array<[string, number]>
 }
 
-export type BirthCity = { id: string; name: string }
+export type BirthCity = {
+  id: string
+  name: string
+  // Dzisiejsze województwo (null = poza dzisiejszą Polską albo nie wpisane).
+  voivodeship: string | null
+  // Dzisiejszy kraj miasta — tylko dla miast bez województwa (np. Lwów → Ukraina).
+  countryName: string | null
+  countryFifa: string | null
+}
 
 const decoded = new WeakMap<BirthplacesDataset, Map<string, BirthCity>>()
 
@@ -21,7 +31,13 @@ const decoded = new WeakMap<BirthplacesDataset, Map<string, BirthCity>>()
 export function decodeBirthplaces(dataset: BirthplacesDataset): Map<string, BirthCity> {
   const cached = decoded.get(dataset)
   if (cached) return cached
-  const cities = dataset.cities.map(([id, name]) => ({ id, name }))
+  const cities = dataset.cities.map(([id, name, voivodeship, countryName, countryFifa]): BirthCity => ({
+    id,
+    name,
+    voivodeship: voivodeship ?? null,
+    countryName: countryName ?? null,
+    countryFifa: countryFifa ?? null,
+  }))
   const result = new Map<string, BirthCity>()
   for (const [personId, cityIdx] of dataset.people) {
     const city = cities[cityIdx]
