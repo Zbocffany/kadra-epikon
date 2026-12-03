@@ -10,7 +10,6 @@
 // Kliknięcie filtra niczego nie przesuwa: bez list i napisów pojawiających się nad kontrolkami.
 
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react'
-import { ChevronDownIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import {
   activeMatchFilters,
@@ -257,9 +256,17 @@ export function FilterPanelSection({
             <span aria-hidden className="text-[15px] font-bold leading-none">×</span>
           </button>
         ) : null}
+        {/* „Rozwiń” / „Zwiń” zielonym tekstem (kolor odnośników) zamiast strzałki — 2026-12-03. Stała szerokość — nagłówek
+            nie przeskakuje przy zmianie napisu. */}
         {collapsible ? (
-          <button type="button" tabIndex={-1} aria-hidden onClick={() => toggleOpenSection(id)} className="inline-flex h-5 w-4 shrink-0 items-center justify-center">
-            <ChevronDownIcon className={`h-3.5 w-3.5 text-[var(--kv-text-subtle)] transition-transform ${open ? 'rotate-180' : ''}`} />
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            onClick={() => toggleOpenSection(id)}
+            className="inline-flex h-5 w-[3.25rem] shrink-0 items-center justify-end text-[12px] font-semibold text-[var(--kv-green-bright)] hover:underline"
+          >
+            {open ? 'Zwiń' : 'Rozwiń'}
           </button>
         ) : null}
       </div>

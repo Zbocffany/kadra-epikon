@@ -115,7 +115,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * sekcja = `FilterPanelSection`: jednolinijkowy nagłówek; podsumowanie wyboru tylko gdy coś działa (bez „wszystkie” /
     „wszyscy”; zielone; pełne w dymku;
     klik zwija / rozwija, stan pamiętany w przeglądarce wspólnie dla kart; „×” przy działającym filtrze czyści sekcję
-    — `onClear`), pod nim `primary` zawsze widoczne, reszta po rozwinięciu (także na telefonie). Na wierzchu:
+    — `onClear`), pod nim `primary` zawsze widoczne, reszta po rozwinięciu (także na telefonie) — z prawej w nagłówku zielony napis
+    „Rozwiń” / „Zwiń” (2026-12-03, zamiast małej strzałki: przy widocznych przyciskach sekcja wyglądała na kompletną). Na wierzchu:
     Rozgrywki — O stawkę / Towarzyskie, Rywal — lista Reprezentacja, Miejsce — Dom / Wyjazd / Neutralny; Okres
     w całości w rozwinięciu. Włączony filtr z części rozwijanej → sekcja otwarta bez możliwości zwinięcia (`forceOpen`);
   * „Rywal” (`opp`, kraj-następca jak karta Kraje — „Rosja (w tym ZSRR)”) w obu perspektywach i na każdej karcie
@@ -436,7 +437,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Widoki, w których kolumna zmienna byłaby same zera (Ogólne „0” — liczy się ławka; Kartki „Bez żółtej” — liczą
     się występy): jedna kolumna (Ławka / Mecze), druga dopiero po wybraniu w „Pokaż” innej statystyki.
 - Pasek „Widok” (`KvViewBar`): zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze); gdy przyciski
-  się nie mieszczą — tyle, ile się zmieści, i „+” (po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
+  się nie mieszczą — tyle, ile się zmieści, i „+N” (ile ukrytych, zielony tekst; po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
   wybrany widok i włączone przełączniki zawsze widoczne; wybór widoku zwija pasek.
   `toggles` — przełączniki łączące się z każdym widokiem, za kreską (na telefonie bez kreski), np. Kartki „Po 1970”:
   tylko mecze od 31 maja 1970 r. (kartki wprowadzone na MŚ 1970; napis na przycisku — sam rok, data w dymku).
@@ -450,8 +451,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Piłkarze: „Bez występu” tylko Występy Polski; „Bez żółtej” i „Po 1970” tylko Kartki;
   „Bez gola” oraz przełączniki „Bez bramkarzy” / „Bramkarze” (pozycja w meczu — liczone tylko mecze w polu / w bramce)
   tylko Gole.
-- Zakładki (`KvTabs`): gdy wszystkie się nie mieszczą (telefon) — tyle, ile się zmieści, i z prawej „+” (po dotknięciu
-  wszystkie w kolejnych rzędach i „−”); „+” tylko gdy coś się nie mieści, aktywna zawsze widoczna (zajmuje ostatnie
+- Zakładki (`KvTabs`): gdy wszystkie się nie mieszczą (telefon) — tyle, ile się zmieści, i z prawej „+N” — ile ukrytych,
+  zielonym tekstem bez ramki i tła, żeby nie mylił się z wybraną zakładką (2026-12-03; po dotknięciu wszystkie
+  w kolejnych rzędach i „−”); „+N” tylko gdy coś się nie mieści, aktywna zawsze widoczna (zajmuje ostatnie
   miejsce), wybór zakładki zwija listę. Szerokości z niewidocznej kopii, pomiar przy zmianie szerokości.
   Niewidoczne kopie do pomiaru (`KvTabs`, `KvViewBar`) — zawsze w pudełku 0×0 z `overflow-hidden` (kopia `w-max` w środku):
   kopia szersza od ekranu poszerzała stronę na telefonie (obszar układu 760 px przy ekranie 390 px), a panel filtrów

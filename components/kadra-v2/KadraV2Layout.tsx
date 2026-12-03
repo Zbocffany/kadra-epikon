@@ -53,7 +53,8 @@ export function KvModeSwitch<K extends string>({
 
 // Pasek „Widok” nad listą: sposób ułożenia (grupowanie). Filtry są w lewym panelu, sortowanie w nagłówkach.
 // Zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze): gdy przyciski się nie mieszczą (telefon) —
-// tyle, ile się zmieści, i z prawej „+” (po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki (`KvTabs`).
+// tyle, ile się zmieści, i z prawej „+N” — ile ukrytych, zielonym tekstem (po dotknięciu wszystkie w kolejnych rzędach
+// i „−”), jak zakładki (`KvTabs`).
 // Wybrany widok i włączone przełączniki zawsze widoczne. Szerokości z niewidocznej kopii, pomiar przy zmianie szerokości.
 // Z prawej (opcjonalnie) przełącznik form prezentacji (`KvPresentationSwitch`) — zawsze widoczny, widoki mieszczą się obok.
 const VIEW_CHIP_CLASS = 'kv-side-item rounded-md border px-2 py-0.5'
@@ -176,11 +177,11 @@ export function KvViewBar<K extends string>({
           <button
             type="button"
             aria-expanded={expanded}
-            aria-label={expanded ? 'Zwiń przyciski widoku' : `Pokaż wszystkie przyciski widoku (${items.length})`}
+            aria-label={expanded ? 'Zwiń przyciski widoku' : `Pokaż wszystkie przyciski widoku (jeszcze ${items.length - shown.size})`}
             onClick={() => setExpanded((value) => !value)}
-            className={`${VIEW_CHIP_CLASS} shrink-0 border-transparent`}
+            className="shrink-0 rounded-md border border-transparent px-2 py-0.5 text-[var(--kv-green-bright)] hover:underline"
           >
-            <span className={VIEW_CHIP_TEXT}>{expanded ? '−' : '+'}</span>
+            <span className={`${VIEW_CHIP_TEXT} font-bold`}>{expanded ? '−' : `+${items.length - shown.size}`}</span>
           </button>
         ) : null}
         {presentation ? (
@@ -200,8 +201,8 @@ export function KvViewBar<K extends string>({
             </span>
           ))}
           <span className="h-5 w-px max-md:hidden" />
-          <span className={`${VIEW_CHIP_CLASS} border-transparent`}>
-            <span className={VIEW_CHIP_TEXT}>+</span>
+          <span className="rounded-md border border-transparent px-2 py-0.5">
+            <span className={`${VIEW_CHIP_TEXT} font-bold`}>+8</span>
           </span>
         </div>
       </div>

@@ -73,11 +73,12 @@ export type KvTab<K extends string> = {
 
 const TAB_CLASS = 'kv-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-0 px-3 py-3 text-[17px] font-semibold transition-colors sm:px-5'
 const TAB_MORE_CLASS = 'kv-tab relative inline-flex shrink-0 items-center justify-center border-b-0 px-2.5 py-3 transition-colors'
-// Znak „+” / „−” na spanie (globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>); wysokość jak zakładka.
-const TAB_MORE_SIGN = 'inline-block w-4 text-center text-[24px] font-bold leading-6'
+// „+N” / „−” na spanie (globalne `button { font: inherit }` nadpisuje klasy tekstu na <button>); wysokość jak zakładka.
+// Zielony tekst (kolor odnośników — „klikalne”), bez ramki i tła — nie myli się z wybraną zakładką (2026-12-03).
+const TAB_MORE_SIGN = 'inline-block min-w-4 whitespace-nowrap text-center text-[20px] font-bold leading-6 text-[var(--kv-green-bright)]'
 
-// Zakładki karty. Gdy wszystkie się nie mieszczą (telefon): tyle, ile się zmieści, i z prawej „+” — po dotknięciu
-// wszystkie (w kolejnych rzędach) i „−” do zwinięcia. „+” tylko wtedy, gdy coś się nie mieści; aktywna zakładka
+// Zakładki karty. Gdy wszystkie się nie mieszczą (telefon): tyle, ile się zmieści, i z prawej „+N” (ile ukrytych) — po
+// dotknięciu wszystkie (w kolejnych rzędach) i „−” do zwinięcia. „+N” tylko wtedy, gdy coś się nie mieści; aktywna zakładka
 // zawsze widoczna (zajmuje ostatnie miejsce, jeśli wypadłaby za „+”). Szerokości z niewidocznej kopii, pomiar przy
 // zmianie szerokości (ResizeObserver).
 export function KvTabs<K extends string>({
@@ -168,11 +169,11 @@ export function KvTabs<K extends string>({
           <button
             type="button"
             aria-expanded={expanded}
-            aria-label={expanded ? 'Zwiń zakładki' : `Pokaż wszystkie zakładki (${tabs.length})`}
+            aria-label={expanded ? 'Zwiń zakładki' : `Pokaż wszystkie zakładki (jeszcze ${tabs.length - shown.length})`}
             onClick={() => setExpanded((value) => !value)}
             className={`${TAB_MORE_CLASS} rounded-tr-xl`}
           >
-            <span className={TAB_MORE_SIGN}>{expanded ? '−' : '+'}</span>
+            <span className={TAB_MORE_SIGN}>{expanded ? '−' : `+${tabs.length - shown.length}`}</span>
           </button>
         ) : null}
       </div>
@@ -185,8 +186,9 @@ export function KvTabs<K extends string>({
               {renderContent(tab, false)}
             </span>
           ))}
+          {/* „+8” — szerokość zapasu na najszerszą liczbę ukrytych. */}
           <span className={TAB_MORE_CLASS}>
-            <span className={TAB_MORE_SIGN}>+</span>
+            <span className={TAB_MORE_SIGN}>+8</span>
           </span>
         </div>
       </div>
