@@ -47,8 +47,8 @@ SEKCJA 2 – SKŁADY
 Polska – zawsze pierwsza jedenastka oraz wszyscy zawodnicy powołani na ten mecz (nie tylko ci, którzy zagrali od początku lub weszli z ławki), w czterech tabelach:
 1. pierwsza jedenastka
 2. zawodnicy rezerwowi (z dodatkową kolumną Udział: wszedł / nie wszedł)
-3. powołani, ale nie znaleźli się w kadrze meczowej
-4. powołani, ale wycofani lub niezdolni do gry
+3. powołani, ale nie znaleźli się w kadrze meczowej — także powołani o niepewnym statusie (nie wiadomo, czy byli na ławce); przy nich dopisek „status niepewny”
+4. powołani, ale wycofani lub niezdolni do gry — tylko gdy wiadomo, że nie mogli być w kadrze meczowej (kontuzja, choroba, nie dotarli na zgrupowanie, odesłani)
 Pod każdą tabelą podsumowanie (np. 7 rezerwowych, 8 poza ławką, ale powołanych). Na końcu podaj liczbę powołanych i liczbę tych, którzy faktycznie byli na zgrupowaniu, w formacie X/Y.
 
 Rywal – tylko zawodnicy, którzy faktycznie zagrali, w dwóch tabelach: pierwsza jedenastka oraz rezerwowi, którzy weszli.
@@ -212,8 +212,8 @@ SEKCJE
 - [MIASTA] – każda miejscowość z pliku (miejsca urodzenia wszystkich osób, miasta klubów, miasto stadionu) dokładnie raz, pod tą samą nazwą co w pozostałych sekcjach. Województwo: dzisiejsze województwo dla miejscowości w Polsce (małymi literami, np. opolskie, śląskie, kujawsko-pomorskie); dla miejscowości poza Polską „-”.
 - [POLSKA – PIERWSZY SKŁAD]
 - [POLSKA – ŁAWKA] – wszyscy rezerwowi, także ci, którzy nie weszli.
-- [POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ]
-- [POLSKA – WYCOFANI] – powołani, ale wycofani lub niezdolni do gry.
+- [POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ] – powołani, którzy nie znaleźli się w kadrze meczowej, ORAZ powołani o niepewnym statusie (nie wiadomo, czy byli na ławce) — przy nich linia „# status niepewny: …” z wyjaśnieniem. Nie wpisuj takich zawodników do [UWAGI].
+- [POLSKA – WYCOFANI] – tylko powołani, o których wiadomo, że nie mogli być w kadrze meczowej (kontuzja, choroba, nie dotarli na zgrupowanie, odesłani).
 - [RYWAL – PIERWSZY SKŁAD]
 - [RYWAL – WESZLI Z ŁAWKI] – tylko ci, którzy weszli na boisko.
 - [ZDARZENIA] – chronologicznie; w tej samej minucie w kolejności, w jakiej się wydarzyły.
