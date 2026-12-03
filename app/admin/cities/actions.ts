@@ -6,6 +6,8 @@ import { createServiceRoleClient } from '@/lib/supabase/server'
 import { publicDataChanged } from '@/lib/actions/publicData'
 import type { InlineCreateState } from '@/lib/types/admin'
 import { requireAdminAccess } from '@/lib/auth/admin'
+import { fetchAllRows } from '@/lib/db/pagination'
+import { groupCityHistoryPatterns, type CityHistoryPattern } from '@/lib/db/cityHistoryPatterns'
 import {
   getTrimmedNullable,
   getTrimmedString,
@@ -50,6 +52,32 @@ type DraftPeriodInput = {
   valid_from: string | null
   valid_to: string | null
   description: string | null
+}
+
+/**
+ * Gotowe historie przynależności (ciągi okresów, które mają już miasta w bazie) — lista do wyboru
+ * w `CityPeriodsBuilder` przy zakładaniu miasta. Liczone na bieżąco: ok. 1,7 tys. okresów
+ * i 3 tys. miast (kilka zapytań stronicowanych), wołane dopiero po kliknięciu „Gotowa historia”.
+ */
+export async function getCityHistoryPatterns(): Promise<CityHistoryPattern[]> {
+  await requireAdminAccess()
+  const supabase = createServiceRoleClient()
+  type PeriodRow = { city_id: string; country_id: string; valid_from: string | null; valid_to: string | null }
+  type CityRow = { id: string; city_name: string | null }
+  const [periods, cities] = await Promise.all([
+    fetchAllRows<PeriodRow>((from, to) =>
+      supabase
+        .from('tbl_City_Country_Periods')
+        .select('city_id, country_id, valid_from, valid_to')
+        .order('id', { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllRows<CityRow>((from, to) =>
+      supabase.from('tbl_Cities').select('id, city_name').order('id', { ascending: true }).range(from, to)
+    ),
+  ])
+  const names = new Map(cities.map((city) => [city.id, city.city_name ?? '']))
+  return groupCityHistoryPatterns(periods, names)
 }
 
 /**

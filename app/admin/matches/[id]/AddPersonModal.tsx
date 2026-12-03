@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AdminPersonBirthCityOption, DuplicatePerson } from '@/lib/db/people'
 import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
@@ -14,6 +14,13 @@ import { VOIVODESHIP_OPTIONS } from '@/lib/constants/voivodeships'
 import { formatCityWithFifa } from '@/lib/utils/cityLabel'
 
 const MATCH_CITY_CREATED_EVENT = 'match:city-created'
+
+// Okienko „Nowe miasto” znika z drzewa po zamknięciu — wtedy czyścimy zapamiętany kraj nowego miasta,
+// żeby przy następnym otwarciu gotowe historie nie były zawężone do kraju z poprzedniej próby.
+function ClearOnUnmount({ onClear }: { onClear: () => void }) {
+  useEffect(() => onClear, [onClear])
+  return null
+}
 
 function isYoungerThan(birthDate: string, years: number): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return false
@@ -57,6 +64,8 @@ export default function AddPersonModal({
   const [cityOptions, setCityOptions] = useState<AdminPersonBirthCityOption[]>(cities)
   const [countryOptions, setCountryOptions] = useState<AdminCountryOption[]>(countries)
   const pendingCityCountryIdRef = useRef('')
+  // Ten sam kraj jako stan — zawęża gotowe historie w edytorze okresów nowego miasta (CityPeriodsBuilder).
+  const [pendingCityCountryId, setPendingCityCountryId] = useState('')
   const [isActive, setIsActive] = useState(false)
   const [isActiveTouched, setIsActiveTouched] = useState(false)
 
@@ -167,7 +176,13 @@ export default function AddPersonModal({
 
   const handlePendingCityCountryChange = (countryId: string) => {
     pendingCityCountryIdRef.current = countryId
+    setPendingCityCountryId(countryId)
   }
+
+  const clearPendingCityCountry = useCallback(() => {
+    pendingCityCountryIdRef.current = ''
+    setPendingCityCountryId('')
+  }, [])
 
   const handleBirthCountryChange = (countryId: string) => {
     setSelectedCountryId(countryId)
@@ -420,6 +435,7 @@ export default function AddPersonModal({
               }
 
               pendingCityCountryIdRef.current = ''
+              setPendingCityCountryId('')
             }}
             inlineForm={(
               <div className="space-y-3">
@@ -535,10 +551,12 @@ export default function AddPersonModal({
                   </select>
                 </div>
 
+                <ClearOnUnmount onClear={clearPendingCityCountry} />
                 <CityPeriodsBuilder
                   scope="add_person_city"
                   countries={countryOptions}
                   federations={federations}
+                  currentCountryId={pendingCityCountryId}
                   onCountryOptionCreated={(option) => {
                     const createdCountry = { id: option.id, name: option.label ?? '—' }
                     setCountryOptions((prev) => {
