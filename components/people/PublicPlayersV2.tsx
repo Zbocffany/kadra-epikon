@@ -55,9 +55,9 @@ import type { PlayerRow, PlayersMode, PublicPlayer } from '@/lib/public/players/
 // ---------------------------------------------------------------------------
 
 type Mode = PlayersMode
-// Kolejność zakładek: Ogólne (domyślna), Występy, Gole, Karne, Kartki, Bramkarze, Debiuty
-// (Rywale: Ogólne, Gole, Karne, Kartki, Bramkarze).
-type Tab = 'general' | 'apps' | 'goals' | 'penalties' | 'cards' | 'keepers' | 'debuts'
+// Kolejność zakładek (2026-12-03): Ogólne (domyślna), Występy, Gole, Wiek, Kartki, Debiuty, Bramkarze, Karne i ET
+// (Rywale: Ogólne, Gole, Wiek, Kartki, Bramkarze, Karne i ET).
+type Tab = 'general' | 'apps' | 'goals' | 'penalties' | 'cards' | 'keepers' | 'age' | 'debuts'
 type RankTab = Exclude<Tab, 'debuts'>
 type SortDir = 'asc' | 'desc'
 
@@ -119,7 +119,7 @@ type StatKey =
   | 'gkSoConceded'
   | 'gkSoMissed'
   | 'gkSoSaveRate'
-  // Dogrywki (zakładka Karne i dogrywki): mecze, w których grał w dogrywce, wynik po dogrywce, minuty i gole w dogrywce.
+  // Dogrywki (zakładka Karne i ET): mecze, w których grał w dogrywce, wynik po dogrywce, minuty i gole w dogrywce.
   | 'etMatches'
   | 'etWins'
   | 'etDraws'
@@ -142,16 +142,14 @@ type StatKey =
   // pierwszego do ostatniego meczu (dni; jeden mecz = brak, na końcu).
   | 'period'
   | 'span'
-  // Wiek (Rywale → Ogólne): kolumna Wiek (▲ wiek w pierwszym meczu przeciw Polsce, ▼ w ostatnim) i Mecz (bez
-  // sortowania) — wartości z ageFirst / ageLast (dni od urodzenia; brak daty urodzenia = na końcu).
+  // Wiek (zakładka Wiek): kolumna Wiek (▲ przy pierwszym takim meczu, ▼ przy ostatnim) i Mecz (bez sortowania) —
+  // wartości z rekordu zawodnika (ageInfo), nie ze statystyk.
   | 'age'
   | 'ageMatch'
-  | 'ageFirst'
-  | 'ageLast'
 
 // Wartości, których może nie być (np. „co ile minut” bez goli, skuteczność bez karnych) — zawsze na końcu listy.
-type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'age' | 'ageMatch' | 'ageFirst' | 'ageLast'
-const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'age', 'ageMatch', 'ageFirst', 'ageLast']
+type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'age' | 'ageMatch'
+const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'age', 'ageMatch']
 // firstDay / lastDay — pierwszy i ostatni zagrany mecz (dzień od 1970-01-01; okres, rozpiętość) — liczby, jak reszta (mapa).
 type PlayerStats = Record<Exclude<StatKey, NullableStat>, number> & Record<NullableStat, number | null> & { rows: number; firstDay: number | null; lastDay: number | null }
 const DAY_MS = 86_400_000
@@ -222,6 +220,8 @@ const TAB_MAP_SHOW: Record<RankTab, MapShow[]> = {
   penalties: ['penTaken', 'penGoals', 'penRate'],
   cards: ['yellow', 'yellowPerMatch', 'red'],
   keepers: ['players', 'appearances', 'cleanSheets', 'gkConcededPerMatch'],
+  // Wiek — bez mapy (rekordy, nie rozkład).
+  age: ['players'],
 }
 // Mapa na start (gdy sortowanie tabeli nie wskazuje pozycji z listy mapy) — zawsze z listy powyżej.
 const VIEW_MAP_DEFAULT: Partial<Record<ListView, MapShow>> = {
@@ -238,7 +238,7 @@ const VIEW_MAP_DEFAULT: Partial<Record<ListView, MapShow>> = {
   gkpen: 'gkPenSaved',
   gkshootout: 'gkSoSaved',
 }
-const TAB_MAP_DEFAULT: Record<RankTab, MapShow> = { general: 'players', apps: 'appearances', goals: 'goals', penalties: 'penGoals', cards: 'yellow', keepers: 'appearances' }
+const TAB_MAP_DEFAULT: Record<RankTab, MapShow> = { general: 'players', apps: 'appearances', goals: 'goals', penalties: 'penGoals', cards: 'yellow', keepers: 'appearances', age: 'players' }
 // Nazwy na mapie (przycisk „Pokaż”, nagłówek, legenda) — pełniejsze niż skróty z nagłówków tabeli, żeby legenda
 // mówiła, co znaczy kolor (np. „Śr. na mecz” w Kartkach = „Żółte na mecz”). Brak — nazwa kolumny.
 const MAP_LABELS: Partial<Record<MapShow, string>> = {
@@ -283,10 +283,10 @@ function isMapOnlyKey(key: string): key is MapOnlyKey {
   return (MAP_ONLY_KEYS as readonly string[]).includes(key)
 }
 
-// Widoki: „all” = Wszyscy (Karne i dogrywki: „W meczu”, Bramkarze: „Ogólne”). Karne i dogrywki oraz Bramkarze — widoki
+// Widoki: „all” = Wszyscy (Karne i ET: „W meczu”, Bramkarze: „Ogólne”). Karne i ET oraz Bramkarze — widoki
 // zmieniają kolumny („Seria karnych”, „Dogrywki”, „Karne w meczu”).
-type ListView = 'all' | 'balance' | 'span' | 'age' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'noyellow' | 'nogoal' | 'owngoals' | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
-const LIST_VIEWS: readonly ListView[] = ['balance', 'span', 'age', 'starting', 'subs', 'captaincy', 'zero', 'noyellow', 'nogoal', 'owngoals', 'shootout', 'extratime', 'gkpen', 'gkshootout']
+type ListView = 'all' | 'balance' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'noyellow' | 'nogoal' | 'owngoals' | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
+const LIST_VIEWS: readonly ListView[] = ['balance', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'starting', 'subs', 'captaincy', 'zero', 'noyellow', 'nogoal', 'owngoals', 'shootout', 'extratime', 'gkpen', 'gkshootout']
 // Każdy widok poza „Wszyscy” ma własną listę, kolumny albo kolejność — wejście i wyjście z niego ustawia kolejność od nowa.
 const SPECIAL_VIEWS: readonly ListView[] = LIST_VIEWS
 
@@ -298,8 +298,13 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
     case 'balance':
       return tab === 'general'
     case 'span':
-    case 'age':
-      return tab === 'general' && mode === 'rivals'
+    case 'ageScorers':
+    case 'ageKeepers':
+      return tab === 'age'
+    case 'ageFull':
+    case 'ageCaptains':
+    case 'ageRed':
+      return tab === 'age' && mode === 'poland'
     case 'starting':
     case 'subs':
     case 'captaincy':
@@ -319,6 +324,28 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
       return tab === 'keepers'
   }
 }
+// Wiek — rodzaj rekordu: które zagrane mecze się liczą (Wszyscy — każdy). Jeden wiersz na zawodnika: ▲ wiek przy
+// pierwszym takim meczu, ▼ przy ostatnim. 90 minut = co najmniej 90 minut na boisku (w dogrywce wystarczy 90).
+const AGE_EVENTS: Partial<Record<ListView, (row: PlayerRow) => boolean>> = {
+  ageScorers: (row) => row.goals > 0,
+  ageKeepers: (row) => row.position === 'GK',
+  ageFull: (row) => row.minutes >= 90,
+  ageCaptains: (row) => row.isCaptain,
+  ageRed: (row) => row.red > 0,
+}
+function ageEvent(view: ListView, row: PlayerRow): boolean {
+  return row.played && (AGE_EVENTS[view]?.(row) ?? true)
+}
+// Rekordy w ramce i dymkach: „najmłodszy …” według widoku.
+const AGE_RECORD_WORDS: Partial<Record<ListView, string>> = {
+  all: 'zawodnik (występ)',
+  ageScorers: 'strzelec gola',
+  ageKeepers: 'bramkarz',
+  ageFull: 'zawodnik z 90 minutami',
+  ageCaptains: 'kapitan',
+  ageRed: 'zawodnik z czerwoną kartką',
+}
+
 // Gole: przełączniki pozycji (łączą się z każdym widokiem) — liczone tylko mecze w polu albo tylko w bramce.
 type Keepers = 'all' | 'outfield' | 'only'
 // Próg występów (przełącznik): „>1” / „>5” (tylko reprezentanci Polski).
@@ -344,7 +371,7 @@ const STAT_KEYS: readonly StatKey[] = [
   'gkPenFaced', 'gkPenSaved', 'gkPenConceded', 'gkPenMissed', 'gkPenSaveRate',
   'gkSoFaced', 'gkSoSaved', 'gkSoConceded', 'gkSoMissed', 'gkSoSaveRate',
   'etMatches', 'etWins', 'etDraws', 'etLosses', 'etMinutes', 'etGoals',
-  'wins', 'draws', 'losses', 'decided', 'points', 'ppm', 'winPct', 'pitchFor', 'pitchAgainst', 'pitchDiff', 'period', 'span', 'age', 'ageMatch', 'ageFirst', 'ageLast',
+  'wins', 'draws', 'losses', 'decided', 'points', 'ppm', 'winPct', 'pitchFor', 'pitchAgainst', 'pitchDiff', 'period', 'span', 'age', 'ageMatch',
 ]
 
 // Debiuty — statystyki, które mogą stać w kolumnie zmiennej na telefonie.
@@ -365,11 +392,15 @@ function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
   const mode: Mode = params.get('playerMode') === 'rivals' ? 'rivals' : 'poland'
   const rawTab = params.get('tab')
-  // Rywale: bez Występów i Debiutów.
-  const tab: Tab = rawTab === 'goals' || rawTab === 'penalties' || rawTab === 'cards' || rawTab === 'keepers'
-    || ((rawTab === 'apps' || rawTab === 'debuts') && mode === 'poland')
-    ? rawTab
-    : 'general'
+  // Rywale: bez Występów i Debiutów. Dawne adresy Rywale → Ogólne → Wiek / Rozpiętość (2026-12-02) — zakładka Wiek.
+  const rawView = params.get('view')
+  const legacyAge = (rawTab === null || rawTab === 'general') && (rawView === 'age' || rawView === 'span')
+  const tab: Tab = legacyAge
+    ? 'age'
+    : rawTab === 'goals' || rawTab === 'penalties' || rawTab === 'cards' || rawTab === 'keepers' || rawTab === 'age'
+      || ((rawTab === 'apps' || rawTab === 'debuts') && mode === 'poland')
+      ? rawTab
+      : 'general'
   const rawSort = params.get('sort')
   return {
     ...readMatchFilters(params),
@@ -384,7 +415,7 @@ function parseUiState(search: string): UiState {
     dsort: parseList(params.get('dsort'), DEBUT_SORT_KEYS)[0] ?? null,
     ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
     dgroup: (['year', 'decade', 'match'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
-    listView: LIST_VIEWS.find((view) => view === params.get('view')) ?? 'all',
+    listView: legacyAge && rawView === 'age' ? 'all' : LIST_VIEWS.find((view) => view === rawView) ?? 'all',
     since1970: params.get('since1970') === '1',
     keepers: params.get('gk') === 'outfield' ? 'outfield' : params.get('gk') === 'only' ? 'only' : 'all',
     // Dawne adresy `view=multi` / `view=over5` (gdy „>1” / „>5” były widokami).
@@ -459,15 +490,6 @@ function emptyStats(): PlayerStats {
 }
 
 // Koniec meczu w minutach: 120 po dogrywce, inaczej 90.
-// Wiek w pierwszym i ostatnim zagranym meczu (dni od urodzenia) — do sortowania widoku Wiek.
-function withAges(stats: PlayerStats, birthDate: string | null): PlayerStats {
-  if (!birthDate || stats.firstDay === null || stats.lastDay === null) return stats
-  const birth = dayOf(birthDate)
-  stats.ageFirst = stats.firstDay - birth
-  stats.ageLast = stats.lastDay - birth
-  return stats
-}
-
 function regularEnd(match: PublicMatch): number {
   return match.resultType === 'EXTRA_TIME' || match.resultType === 'EXTRA_TIME_AND_PENALTIES' || match.resultType === 'GOLDEN_GOAL' ? 120 : 90
 }
@@ -754,25 +776,25 @@ const PENALTY_GROUPS: StatGroup[] = [
     ],
   },
 ]
-// Wiek (Rywale → Ogólne): wiek w lata i dni (▲ najmłodsi — w pierwszym meczu przeciw Polsce, ▼ najstarsi — w ostatnim)
-// i mecz, którego dotyczy (data, wynik); jak zakładka Wiek u Trenerów.
+// Wiek: wiek w latach i dniach (▲ najmłodsi — przy pierwszym takim meczu, ▼ najstarsi — przy ostatnim) i mecz,
+// którego dotyczy (data, wynik); jak zakładka Wiek u Trenerów.
 const AGE_GROUPS: StatGroup[] = [
   {
     label: '',
     columns: [
-      { key: 'age', label: 'Wiek', title: 'Wiek w meczu przeciw Polsce: ▲ najmłodsi — wiek w pierwszym meczu, ▼ najstarsi — w ostatnim', icon: null, width: 8.5 },
+      { key: 'age', label: 'Wiek', title: 'Wiek w meczu: ▲ najmłodsi — przy pierwszym takim meczu, ▼ najstarsi — przy ostatnim', icon: null, width: 8.5 },
       { key: 'ageMatch', label: 'Mecz', title: 'Mecz, w którym zawodnik miał wiek z kolumny obok (data, wynik)', icon: null, width: 14, sortable: false },
     ],
   },
 ]
-// Rozpiętość (Rywale → Ogólne): okres występów przeciw Polsce (bez sortowania) i rozpiętość — jak u trenerów rywali.
+// Rozpiętość (Wiek): okres gry — lata pierwszego i ostatniego meczu (bez sortowania) — i rozpiętość, jak u trenerów rywali.
 const SPAN_GROUPS: StatGroup[] = [
   { label: 'Występy', columns: [COL_APPEARANCES] },
   {
-    label: 'Przeciw Polsce',
+    label: 'Okres gry',
     columns: [
-      { key: 'period', label: 'Okres', title: 'Lata pierwszego i ostatniego meczu przeciw Polsce', icon: null, width: 7, sortable: false },
-      { key: 'span', label: 'Rozpiętość', title: 'Od pierwszego do ostatniego meczu przeciw Polsce (lata i dni; jeden mecz — „–”, na końcu)', icon: null, width: 8.5 },
+      { key: 'period', label: 'Okres', title: 'Lata pierwszego i ostatniego meczu (Rywale — przeciw Polsce)', icon: null, width: 7, sortable: false },
+      { key: 'span', label: 'Rozpiętość', title: 'Od pierwszego do ostatniego meczu (lata i dni; jeden mecz — „–”, na końcu)', icon: null, width: 8.5 },
     ],
   },
 ]
@@ -899,6 +921,7 @@ const RANK_GROUPS: Record<RankTab, StatGroup[]> = {
   penalties: PENALTY_GROUPS,
   cards: CARD_GROUPS,
   keepers: GK_GROUPS,
+  age: AGE_GROUPS,
 }
 
 // Kolumny, kolumna stała (telefon), kolumna zmienna na start i kolejność domyślna — według zakładki i widoku.
@@ -908,16 +931,15 @@ function rankGroupsFor(tab: RankTab, view: ListView): StatGroup[] {
   }
   if (tab === 'goals') return view === 'owngoals' || view === 'nogoal' ? GOAL_OWN_GROUPS : GOAL_GROUPS
   if (tab === 'general' && view === 'balance') return BALANCE_GROUPS
-  if (tab === 'general' && view === 'span') return SPAN_GROUPS
-  if (tab === 'general' && view === 'age') return AGE_GROUPS
+  if (tab === 'age') return view === 'span' ? SPAN_GROUPS : AGE_GROUPS
   if (tab === 'penalties') return view === 'shootout' ? SHOOTOUT_GROUPS : view === 'extratime' ? EXTRA_TIME_GROUPS : PENALTY_GROUPS
   if (tab === 'keepers') return view === 'gkpen' ? GK_PEN_GROUPS : view === 'gkshootout' ? GK_SHOOTOUT_GROUPS : GK_GROUPS
   return RANK_GROUPS[tab]
 }
 // Tabele (nie funkcje) — React Compiler zapamiętuje listę tylko przy wartościach z prostych odczytów.
 // Najpierw według widoku (widoki zmieniające kolumny / kolejność), potem według zakładki.
-const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { balance: 'appearances', span: 'appearances', age: 'age', shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
-const TAB_FIXED: Record<RankTab, StatKey> = { general: 'appearances', apps: 'appearances', goals: 'appearances', penalties: 'penTaken', cards: 'appearances', keepers: 'appearances' }
+const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { balance: 'appearances', span: 'appearances', shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
+const TAB_FIXED: Record<RankTab, StatKey> = { general: 'appearances', apps: 'appearances', goals: 'appearances', penalties: 'penTaken', cards: 'appearances', keepers: 'appearances', age: 'age' }
 const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   starting: 'starts',
   subs: 'subIn',
@@ -927,11 +949,10 @@ const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   extratime: 'etMinutes',
   balance: 'wins',
   span: 'span',
-  age: 'ageMatch',
   gkpen: 'gkPenSaved',
   gkshootout: 'gkSoSaved',
 }
-const TAB_COMPANION: Record<RankTab, StatKey> = { general: 'goals', apps: 'minutes', goals: 'goals', penalties: 'penGoals', cards: 'yellow', keepers: 'cleanSheets' }
+const TAB_COMPANION: Record<RankTab, StatKey> = { general: 'goals', apps: 'minutes', goals: 'goals', penalties: 'penGoals', cards: 'yellow', keepers: 'cleanSheets', age: 'ageMatch' }
 const VIEW_DEFAULT_SORT: Partial<Record<ListView, StatKey>> = {
   starting: 'starts',
   subs: 'subIn',
@@ -944,11 +965,10 @@ const VIEW_DEFAULT_SORT: Partial<Record<ListView, StatKey>> = {
   extratime: 'etMatches',
   balance: 'wins',
   span: 'span',
-  age: 'age',
   gkpen: 'gkPenSaved',
   gkshootout: 'gkSoSaved',
 }
-const TAB_DEFAULT_SORT: Record<RankTab, StatKey> = { general: 'appearances', apps: 'appearances', goals: 'goals', penalties: 'penGoals', cards: 'yellow', keepers: 'appearances' }
+const TAB_DEFAULT_SORT: Record<RankTab, StatKey> = { general: 'appearances', apps: 'appearances', goals: 'goals', penalties: 'penGoals', cards: 'yellow', keepers: 'appearances', age: 'age' }
 
 // Ikona obok napisu w jednej linii (np. „Czerwone ▼”) — kolumna 5,5 rem.
 const COL_WIDTH_REM = 5.5
@@ -1102,10 +1122,8 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   pitchAgainst: '− (gole przeciwnika, gdy grał)',
   pitchDiff: '+/− (bramki, gdy grał)',
   period: 'Okres',
-  age: 'Wiek (w meczu przeciw Polsce)',
+  age: 'Wiek (w meczu)',
   ageMatch: 'Mecz',
-  ageFirst: 'Wiek w pierwszym meczu',
-  ageLast: 'Wiek w ostatnim meczu',
   span: 'Rozpiętość (od pierwszego do ostatniego meczu)',
   etMatches: 'Dogrywki (mecze, w których grał w dogrywce)',
   etWins: 'Z (zwycięstwa po dogrywce)',
@@ -1309,11 +1327,20 @@ function PitchMark({ row }: { row: PlayerRow }) {
 }
 
 function matchCell(row: PlayerRow, tab: Tab, view: ListView, birthDate: string | null = null): ReactNode {
-  if (tab === 'general' && view === 'age') {
+  if (tab === 'age') {
     const age = ageAt(birthDate, row.match.date)
+    const mark = view === 'ageScorers'
+      ? <GoalMarks row={row} />
+      : view === 'ageKeepers'
+        ? <ConcededMark row={row} />
+        : view === 'ageRed'
+          ? <CardMarks row={row} />
+          : view === 'ageCaptains'
+            ? <KvBadge tooltip="Kapitan">C</KvBadge>
+            : <MinutesMark row={row} />
     return (
       <>
-        <MinutesMark row={row} />
+        {mark}
         <span className="whitespace-nowrap text-[var(--kv-text-muted)]" data-tooltip="Wiek w dniu meczu">{age ? formatAge(age) : '–'}</span>
       </>
     )
@@ -1388,6 +1415,8 @@ function expansionRows(rows: readonly PlayerRow[], tab: Tab, view: ListView): Pl
   else if (tab === 'apps' && view === 'captaincy') list = rows.filter((row) => row.played && row.isCaptain)
   else if (tab === 'apps' && view === 'zero') list = rows.filter((row) => row.bench)
   // Ogólne — także mecze na ławce (lista obejmuje zawodników tylko z ławką); pozostałe — tylko mecze zagrane.
+  // Wiek — mecze danego rodzaju (Rozpiętość — wszystkie zagrane).
+  else if (tab === 'age') list = rows.filter((row) => ageEvent(view === 'span' ? 'all' : view, row))
   // Bilans — tylko mecze zagrane (wynik drużyny i bramki w czasie gry).
   else if (tab === 'general' && view === 'balance') list = rows.filter((row) => row.played)
   else if (tab === 'general' || tab === 'debuts') list = [...rows]
@@ -1539,7 +1568,11 @@ const LIST_VIEW_LABELS: Record<ListView, string> = {
   owngoals: 'Samobójcze',
   balance: 'Bilans',
   span: 'Rozpiętość',
-  age: 'Wiek',
+  ageScorers: 'Strzelcy',
+  ageKeepers: 'Bramkarze',
+  ageFull: '90 minut',
+  ageCaptains: 'Kapitanowie',
+  ageRed: 'Czerwone kartki',
   shootout: 'Seria karnych',
   extratime: 'Dogrywki',
   gkpen: 'Karne w meczu',
@@ -1702,7 +1735,7 @@ export default function PublicPlayersV2({
   const keepersTab = ui.tab === 'keepers'
   // Próg występów: Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski; „>0” tylko Ogólne Polski;
   // bez progu w widoku „0”.
-  const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && ui.listView !== 'zero'
+  const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && ui.tab !== 'age' && ui.listView !== 'zero'
   // „>0” — tylko Ogólne Polski bez widoku Bilans (tam lista i tak ma tylko zawodników z występem).
   const gt0Tab = ui.tab === 'general' && ui.mode === 'poland' && ui.listView !== 'balance'
   const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') || (ui.minApps === 'gt0' && !gt0Tab) ? 'all' : ui.minApps
@@ -1727,7 +1760,7 @@ export default function PublicPlayersV2({
         player,
         modeRows,
         filteredRows,
-        stats: withAges(computeStats(filteredRows), player.birth_date),
+        stats: computeStats(filteredRows),
         teams: [...teams.entries()].map(([name, fifa]) => ({ name, fifa })),
       }
     })
@@ -1894,7 +1927,7 @@ export default function PublicPlayersV2({
   // Wykres (Wg lat / Wg dekad): te same debiuty co tabela, chronologicznie; nazwiska w kolejności debiutów.
   const debutChartView = DEBUT_CHART_VIEWS.includes(ui.dgroup)
   // Mapa: każda zakładka Polski poza Debiutami (każdy widok i przełącznik — ta sama lista co tabela).
-  const birthMapTab = ui.tab !== 'debuts' && ui.mode === 'poland'
+  const birthMapTab = ui.tab !== 'debuts' && ui.tab !== 'age' && ui.mode === 'poland'
   const presentation: KvPresentation = ui.tab === 'debuts' && ui.mode === 'poland' && ui.as === 'chart' && debutChartView
     ? 'chart'
     : birthMapTab && ui.as === 'map' ? 'map' : 'table'
@@ -1977,7 +2010,32 @@ export default function PublicPlayersV2({
     ? ui.sort
     : VIEW_DEFAULT_SORT[listView] ?? TAB_DEFAULT_SORT[rankTab]
   // Kierunek: Wiek na start od najmłodszego (▲), jak Wiek u Trenerów; pozostałe — z adresu (domyślnie malejąco).
-  const sortDir: SortDir = ui.sort ? ui.dir : listView === 'age' ? 'asc' : ui.dir
+  const ageTab = activeTab === 'age' && listView !== 'span'
+  const sortDir: SortDir = ui.sort ? ui.dir : ageTab ? 'asc' : ui.dir
+  // Wiek: rekord zawodnika w widoku — pierwszy i ostatni taki mecz (w zakresie filtrów) i wiek w nich (dni; brak
+  // daty urodzenia = null, na końcu). Zawodnicy bez takiego meczu — poza listą.
+  const ageInfo = useMemo(() => {
+    const result = new Map<string, { first: PlayerRow; last: PlayerRow; ageFirst: number | null; ageLast: number | null }>()
+    if (!ageTab) return result
+    for (const entry of entries) {
+      let first: PlayerRow | null = null
+      let last: PlayerRow | null = null
+      for (const row of entry.filteredRows) {
+        if (!ageEvent(listView, row)) continue
+        if (!first || row.match.date < first.match.date) first = row
+        if (!last || row.match.date > last.match.date) last = row
+      }
+      if (!first || !last) continue
+      const birth = entry.player.birth_date ? dayOf(entry.player.birth_date) : null
+      result.set(entry.player.id, {
+        first,
+        last,
+        ageFirst: birth === null ? null : dayOf(first.match.date) - birth,
+        ageLast: birth === null ? null : dayOf(last.match.date) - birth,
+      })
+    }
+    return result
+  }, [entries, ageTab, listView])
   // Telefon: kolumna zmienna — statystyka z „Pokaż”; przy sortowaniu po kolumnie stałej ostatnio wybrana (`show`).
   const mobileVariable: StatKey = sortKey !== fixedKey
     ? sortKey
@@ -1985,8 +2043,10 @@ export default function PublicPlayersV2({
 
   const ranking = useMemo(() => {
     if (activeTab === 'debuts') return []
-    const list = entries.filter(({ stats }) =>
-      (activeTab === 'cards'
+    const list = entries.filter(({ stats, player }) =>
+      (activeTab === 'age'
+        ? listView === 'span' ? stats.appearances > 0 : ageInfo.has(player.id)
+        : activeTab === 'cards'
         ? listView === 'noyellow' ? stats.appearances > 0 && stats.yellow === 0 : stats.yellow + stats.red > 0
         : activeTab === 'goals'
           // Gole: tylko zawodnicy z co najmniej jednym występem; „Samobójcze” — z co najmniej jednym samobójem.
@@ -2011,7 +2071,7 @@ export default function PublicPlayersV2({
                       : listView === 'zero'
                         ? stats.rows > 0 && stats.appearances === 0
                         : stats.appearances > 0
-                : activeTab === 'general' && (listView === 'balance' || listView === 'span' || listView === 'age')
+                : activeTab === 'general' && listView === 'balance'
                   ? stats.appearances > 0
                   : stats.rows > 0)
       && (minApps !== 'gt0' || stats.appearances > 0)
@@ -2019,12 +2079,16 @@ export default function PublicPlayersV2({
       && (minApps !== 'gt5' || stats.appearances > 5)
     )
     const factor = sortDir === 'asc' ? 1 : -1
-    // Wiek: ▲ — wiek w pierwszym meczu, ▼ — w ostatnim.
-    const valueKey: StatKey = sortKey === 'age' ? (sortDir === 'asc' ? 'ageFirst' : 'ageLast') : sortKey
-    // Brak wartości (Żółta/min bez żółtych) — zawsze na końcu.
+    // Wiek: ▲ — wiek przy pierwszym takim meczu, ▼ — przy ostatnim (rekord z ageInfo).
+    const valueOf = (entry: PlayerEntry): number | null => {
+      if (sortKey !== 'age') return entry.stats[sortKey]
+      const info = ageInfo.get(entry.player.id)
+      return info ? (sortDir === 'asc' ? info.ageFirst : info.ageLast) : null
+    }
+    // Brak wartości (Żółta/min bez żółtych, wiek bez daty urodzenia) — zawsze na końcu.
     const compare = (a: PlayerEntry, b: PlayerEntry) => {
-      const va = a.stats[valueKey]
-      const vb = b.stats[valueKey]
+      const va = valueOf(a)
+      const vb = valueOf(b)
       if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1
       return factor * (va - vb)
     }
@@ -2033,7 +2097,7 @@ export default function PublicPlayersV2({
       || b.stats.appearances - a.stats.appearances
       || getPersonDisplayName(a.player).localeCompare(getPersonDisplayName(b.player), 'pl')
     )
-  }, [entries, activeTab, sortKey, sortDir, listView, ui.mode, minApps])
+  }, [entries, activeTab, sortKey, sortDir, listView, ui.mode, minApps, ageInfo])
 
   // Trzy liczby ramki statystyk — dla listy w aktywnej zakładce (pierwsza = liczba pozycji na liście).
   const listSummary = useMemo(() => {
@@ -2092,17 +2156,52 @@ export default function PublicPlayersV2({
   // Lista niezawężona (cała drużyna w zakresie filtrów: bez wyszukiwania, statusu, progu, przełączników i widoku):
   // Mecze i Gole w ramce to liczby drużyny — zgodne z bilansem karty Mecze. Zawężona: liczby zawodników z listy.
   const teamScope = (activeTab === 'general' || activeTab === 'apps' || activeTab === 'goals')
-    && (listView === 'all' || listView === 'balance' || listView === 'span') && !ui.q.trim() && ui.status === 'all' && (minApps === 'all' || minApps === 'gt0') && goalKeepers === 'all'
+    && (listView === 'all' || listView === 'balance') && !ui.q.trim() && ui.status === 'all' && (minApps === 'all' || minApps === 'gt0') && goalKeepers === 'all'
   const teamGoals = ui.mode === 'rivals' ? scopeStats.goalsConceded : scopeStats.goalsScored
   const goalsAverage = teamScope
     ? (scopeStats.totalMatches > 0 ? { goals: teamGoals, matches: scopeStats.totalMatches } : null)
     : (teamGoalsSummary.matches > 0 ? teamGoalsSummary : null)
   const teamSideName = ui.mode === 'rivals' ? 'rywala' : 'Polski'
-  // Wiek w ramce: średnia z zawodników z listy z datą urodzenia (lata z jednym miejscem po przecinku).
-  const averageAge = (key: 'ageFirst' | 'ageLast') => {
-    const values = ranking.map((entry) => entry.stats[key]).filter((value): value is number => value !== null)
-    return values.length > 0 ? `${(values.reduce((sum, value) => sum + value, 0) / values.length / 365.2425).toFixed(1).replace('.', ',')} l.` : '–'
+  // Wiek w ramce (wersja A, 2026-12-03): rekordy — najmłodszy (▲, przy pierwszym takim meczu) i najstarszy (▼, przy
+  // ostatnim) z listy; nazwisko, data i rywal w dymku.
+  const ageRecord = (kind: 'young' | 'old') => {
+    let best: { entry: PlayerEntry; row: PlayerRow; days: number } | null = null
+    for (const entry of ranking) {
+      const info = ageInfo.get(entry.player.id)
+      const days = kind === 'young' ? info?.ageFirst : info?.ageLast
+      if (!info || days === null || days === undefined) continue
+      if (!best || (kind === 'young' ? days < best.days : days > best.days)) best = { entry, row: kind === 'young' ? info.first : info.last, days }
+    }
+    if (!best) return { value: '–', title: '' }
+    const age = ageAt(best.entry.player.birth_date, best.row.match.date)
+    const rival = teamNameOfSide(best.row.match, best.row.side === 1 ? 2 : 1)
+    return {
+      value: age ? formatAge(age) : '–',
+      title: `${getPersonDisplayName(best.entry.player)} — ${formatDate(best.row.match.date)}${rival ? `, mecz z: ${rival}` : ''}`,
+    }
   }
+  const youngest = ageTab ? ageRecord('young') : { value: '–', title: '' }
+  const oldest = ageTab ? ageRecord('old') : { value: '–', title: '' }
+  const recordWord = AGE_RECORD_WORDS[listView] ?? 'zawodnik'
+  // Rozpiętość w ramce: najdłuższa (nazwisko w dymku) i średnia (zawodnicy z co najmniej dwoma meczami).
+  const spanRecord = (() => {
+    if (activeTab !== 'age' || listView !== 'span') return { longest: '–', title: '', average: '–' }
+    let best: PlayerEntry | null = null
+    let total = 0
+    let count = 0
+    for (const entry of ranking) {
+      const span = entry.stats.span
+      if (span === null) continue
+      total += span
+      count += 1
+      if (!best || span > (best.stats.span ?? -1)) best = entry
+    }
+    return {
+      longest: best ? formatStat(best.stats, 'span') : '–',
+      title: best ? `${getPersonDisplayName(best.player)} — ${formatStat(best.stats, 'period')}` : '',
+      average: count > 0 ? `${(total / count / 365.2425).toFixed(1).replace('.', ',')} l.` : '–',
+    }
+  })()
   // Bilans w ramce: drużyna (Polska; u Rywali — rywale przeciw Polsce) — mecze w zakresie filtrów, przy liście
   // zawężonej — mecze zagrane przez zawodników z listy.
   const teamBalance = (() => {
@@ -2207,23 +2306,39 @@ export default function PublicPlayersV2({
 
   const TAB_GENERAL: KvTab<Tab> = { key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> }
   const TAB_GOALS: KvTab<Tab> = { key: 'goals', label: 'Gole', icon: (cls) => <GoalIcon className={cls} />, keepIconColors: true }
-  const TAB_PENALTIES: KvTab<Tab> = { key: 'penalties', label: 'Karne i dogrywki', icon: (cls) => <PenaltyGoalIcon className={cls} />, keepIconColors: true }
+  const TAB_PENALTIES: KvTab<Tab> = { key: 'penalties', label: 'Karne i ET', icon: (cls) => <PenaltyGoalIcon className={cls} />, keepIconColors: true }
   const TAB_CARDS: KvTab<Tab> = { key: 'cards', label: 'Kartki', icon: (cls) => <YellowCardIcon className={cls} />, keepIconColors: true }
   const TAB_KEEPERS: KvTab<Tab> = { key: 'keepers', label: 'Bramkarze', icon: (cls) => <SavedPenaltyIcon className={cls} />, keepIconColors: true }
+  const TAB_AGE: KvTab<Tab> = { key: 'age', label: 'Wiek', icon: (cls) => <ClockIcon className={cls} /> }
   const tabs: KvTab<Tab>[] = ui.mode === 'poland'
     ? [
         TAB_GENERAL,
         { key: 'apps', label: 'Występy', icon: (cls) => <StartingElevenIcon className={cls} />, keepIconColors: true },
         TAB_GOALS,
-        TAB_PENALTIES,
+        TAB_AGE,
         TAB_CARDS,
-        TAB_KEEPERS,
         { key: 'debuts', label: 'Debiuty', icon: (cls) => <ShirtIcon className={cls} /> },
+        TAB_KEEPERS,
+        TAB_PENALTIES,
       ]
-    : [TAB_GENERAL, TAB_GOALS, TAB_PENALTIES, TAB_CARDS, TAB_KEEPERS]
+    : [TAB_GENERAL, TAB_GOALS, TAB_AGE, TAB_CARDS, TAB_KEEPERS, TAB_PENALTIES]
 
   // Przyciski paska „Widok” według zakładki.
-  const viewOptions: Array<{ key: ListView; label: string; title?: string }> = activeTab === 'penalties'
+  const viewOptions: Array<{ key: ListView; label: string; title?: string }> = activeTab === 'age'
+    ? [
+        { key: 'all', label: 'Wszyscy', title: 'Wiek w meczu: ▲ najmłodsi — w pierwszym meczu (debiut w zakresie filtrów), ▼ najstarsi — w ostatnim' },
+        { key: 'ageScorers', label: 'Strzelcy', title: 'Wiek przy golu: ▲ najmłodsi — przy pierwszym golu, ▼ najstarsi — przy ostatnim' },
+        { key: 'ageKeepers', label: 'Bramkarze', title: 'Wiek w meczu w bramce: ▲ najmłodsi, ▼ najstarsi' },
+        ...(ui.mode === 'poland'
+          ? [
+              { key: 'ageFull' as const, label: '90 minut', title: 'Wiek w meczu, w którym grał co najmniej 90 minut (w dogrywce wystarczy 90)' },
+              { key: 'ageCaptains' as const, label: 'Kapitanowie', title: 'Wiek w meczu z opaską kapitana' },
+              { key: 'ageRed' as const, label: 'Czerwone kartki', title: 'Wiek w meczu z czerwoną kartką' },
+            ]
+          : []),
+        { key: 'span', label: 'Rozpiętość', title: 'Okres i rozpiętość gry — od pierwszego do ostatniego meczu (Rywale — przeciw Polsce)' },
+      ]
+    : activeTab === 'penalties'
     ? [
         { key: 'all', label: 'W meczu', title: 'Karne w czasie meczu (także w dogrywce)' },
         { key: 'shootout', label: 'Seria karnych', title: 'Seria rzutów karnych po meczu' },
@@ -2239,12 +2354,6 @@ export default function PublicPlayersV2({
           { key: 'all', label: 'Wszyscy' },
           ...(activeTab === 'general'
             ? [{ key: 'balance' as const, label: 'Bilans', title: 'Wynik drużyny w meczach, w których zawodnik zagrał (Z / R / P, Pkt/mecz, % zwycięstw) i bramki, gdy był na boisku (+ / − / +/−)' }]
-            : []),
-          ...(activeTab === 'general' && ui.mode === 'rivals'
-            ? [
-                { key: 'span' as const, label: 'Rozpiętość', title: 'Okres i rozpiętość występów przeciw Polsce — od pierwszego do ostatniego meczu (jak u trenerów rywali)' },
-                { key: 'age' as const, label: 'Wiek', title: 'Wiek w meczach przeciw Polsce: ▲ najmłodsi — wiek w pierwszym meczu, ▼ najstarsi — w ostatnim (jak Wiek u Trenerów)' },
-              ]
             : []),
           ...(activeTab === 'apps' && ui.mode === 'poland'
             ? [
@@ -2598,17 +2707,13 @@ export default function PublicPlayersV2({
   const mobileHidden = allColumns.filter((column) => !mobileKeys.includes(column.key))
   const mobileColRem = mobileKeys.some((key) => MOBILE_WIDE_KEYS.includes(key)) ? MOBILE_WIDE_COL_REM : MOBILE_COL_REM
   // Wiek: na telefonie kolumny różnej szerokości (wiek w latach i dniach, rok meczu).
-  const mobileWidths: Partial<Record<StatKey, number>> | null = listView === 'age' ? { age: 6.25, ageMatch: 3.5 } : null
+  const mobileWidths: Partial<Record<StatKey, number>> | null = ageTab ? { age: 6.25, ageMatch: 3.5 } : null
   const mobileTotalRem = mobileWidths ? mobileColumns.reduce((sum, column) => sum + (mobileWidths[column.key] ?? MOBILE_COL_REM), 0) : mobileColumns.length * mobileColRem
   const gridStyle = kvGridStyle(gridTemplate, `1.75rem minmax(0,1fr) ${mobileTotalRem}rem`)
-  // Mecz, którego dotyczy Wiek: ▲ — pierwszy zagrany mecz w zakresie filtrów, ▼ — ostatni.
+  // Mecz, którego dotyczy Wiek: ▲ — pierwszy taki mecz w zakresie filtrów, ▼ — ostatni.
   const ageRow = (entry: PlayerEntry): PlayerRow | null => {
-    let found: PlayerRow | null = null
-    for (const row of entry.filteredRows) {
-      if (!row.played) continue
-      if (!found || (sortDir === 'asc' ? row.match.date < found.match.date : row.match.date > found.match.date)) found = row
-    }
-    return found
+    const info = ageInfo.get(entry.player.id)
+    return info ? (sortDir === 'asc' ? info.first : info.last) : null
   }
   const cellText = (entry: PlayerEntry, key: StatKey, compact = false): ReactNode => {
     if (key === 'age') {
@@ -2735,8 +2840,11 @@ export default function PublicPlayersV2({
                         // „zdarzeń” tylko mecze ze zdarzeniem, od najnowszego — przy sortowaniu po statystyce z odpowiednikiem
                         // w meczu na górze mecze z największą wartością; 10 na start, na dole odnośnik do strony zawodnika.
                         <KvExpansion
-                          key={sortKey}
-                          items={kvOrderExpansion(expansionRows(entry.filteredRows, activeTab, listView), rowValueOf(sortKey))}
+                          key={`${sortKey}:${sortDir}`}
+                          // Wiek ▲ (najmłodsi): od najstarszego meczu — mecz z rekordem na górze (▼ — od najnowszego).
+                          items={ageTab && sortDir === 'asc'
+                            ? expansionRows(entry.filteredRows, activeTab, listView).reverse()
+                            : kvOrderExpansion(expansionRows(entry.filteredRows, activeTab, listView), rowValueOf(sortKey))}
                           itemKey={(row) => row.match.id}
                           renderItem={(row) => <KvMatchLine match={row.match} score={<ScoreWithFlags row={row} compact />} cell={matchCell(row, activeTab, listView, entry.player.birth_date)} />}
                           summary={
@@ -2922,11 +3030,17 @@ export default function PublicPlayersV2({
                 { value: formatNumber(listSummary.yellow), label: 'Żółte', title: 'Żółte kartki zawodników z listy (także druga żółta)', filters: 'applied' },
                 { value: formatNumber(listSummary.red), label: 'Czerwone', title: 'Czerwone kartki zawodników z listy', filters: 'applied' },
               ]
-            : activeTab === 'general' && listView === 'age'
+            : activeTab === 'age' && listView === 'span'
               ? [
-                  { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy, którzy grali przeciw Polsce (z uwzględnieniem filtrów); bez daty urodzenia — na końcu listy', filters: 'applied' },
-                  { value: averageAge('ageFirst'), label: 'Śr. wiek 1. mecz', title: 'Średni wiek w pierwszym meczu przeciw Polsce (zawodnicy z listy z datą urodzenia)', filters: 'applied' },
-                  { value: averageAge('ageLast'), label: 'Śr. wiek ost. mecz', title: 'Średni wiek w ostatnim meczu przeciw Polsce (zawodnicy z listy z datą urodzenia)', filters: 'applied' },
+                  { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym meczem (z uwzględnieniem filtrów)', filters: 'applied' },
+                  { value: spanRecord.longest, label: 'Najdłuższa', title: `Najdłuższa rozpiętość: ${spanRecord.title}`, filters: 'applied' },
+                  { value: spanRecord.average, label: 'Średnia', title: 'Średnia rozpiętość zawodników z co najmniej dwoma meczami', filters: 'applied' },
+                ]
+            : activeTab === 'age'
+              ? [
+                  { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy na liście (z uwzględnieniem filtrów); bez daty urodzenia — na końcu listy', filters: 'applied' },
+                  { value: youngest.value, label: 'Najmłodszy', title: `Najmłodszy ${recordWord}: ${youngest.title}`, filters: 'applied' },
+                  { value: oldest.value, label: 'Najstarszy', title: `Najstarszy ${recordWord}: ${oldest.title}`, filters: 'applied' },
                 ]
             : activeTab === 'general' && listView === 'balance'
               ? [

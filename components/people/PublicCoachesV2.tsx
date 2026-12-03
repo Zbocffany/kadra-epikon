@@ -3,8 +3,8 @@
 // Karta Trenerzy (Kadra V2) na wspólnym szkielecie KvCardLayout — według wzoru karty Piłkarze (sekcje 7 i 18 dokumentacji).
 // Polska: Ogólne (bilans, numer trenera) · Chronologia (kadencje i zastępstwa) · Bramki (na mecz, czyste konta) ·
 // Zawodnicy (zawodnicy i kapitanowie; widok Debiuty — debiut = pierwszy występ, przy wspólnym prowadzeniu każdemu) ·
-// Kartki (Polski i czerwone rywala, „Po 1970”) · Karne i dogrywki (karne w meczu, serie karnych, dogrywki) · Wiek.
-// Rywale: Ogólne (widok „Wg reprezentacji”) · Bramki · Karne i dogrywki (serie, dogrywki) · Wiek.
+// Kartki (Polski i czerwone rywala, „Po 1970”) · Karne i ET (karne w meczu, serie karnych, dogrywki) · Wiek.
+// Rywale: Ogólne (widok „Wg reprezentacji”) · Bramki · Karne i ET (serie, dogrywki) · Wiek.
 // Pasek „Widok”: widoki zmieniają kolumny; przełączniki Polacy / Zagraniczni, progi „>1” / „>5”. Telefon: „Pokaż” + kolumna
 // stała + jedna zmienna, inicjał imienia; rozwinięcie wiersza — mecze trenera (KadraV2Expand).
 // Zasady liczenia (wspólne prowadzenie, zastępstwa, numer) — lib/public/coaches (sekcja 12 dokumentacji).
@@ -70,12 +70,12 @@ import type { PublicPlayer } from '@/lib/public/players/players'
 // ---------------------------------------------------------------------------
 
 type Mode = CoachesMode
-// Zakładki: Polska — Ogólne · Chronologia · Bramki · Zawodnicy · Kartki · Karne i dogrywki · Wiek;
-// Rywale — Ogólne · Bramki · Karne i dogrywki · Wiek (kartki, karne w meczu, zawodnicy rywali — później).
+// Zakładki: Polska — Ogólne · Chronologia · Bramki · Zawodnicy · Kartki · Karne i ET · Wiek;
+// Rywale — Ogólne · Bramki · Karne i ET · Wiek (kartki, karne w meczu, zawodnicy rywali — później).
 type Tab = 'general' | 'chronology' | 'goals' | 'squad' | 'cards' | 'decide' | 'age'
 type SortDir = 'asc' | 'desc'
 // Widok = zestaw kolumn albo grupowanie (jak Występy w Piłkarzach): Rywale → Ogólne „Wg reprezentacji”;
-// Zawodnicy — „Wszyscy” / „Debiuty”; Karne i dogrywki — „W meczu” / „Seria karnych” / „Dogrywki”.
+// Zawodnicy — „Wszyscy” / „Debiuty”; Karne i ET — „W meczu” / „Seria karnych” / „Dogrywki”.
 type View = 'all' | 'byteam' | 'scorers' | 'captains' | 'debuts' | 'penalties' | 'shootout' | 'extratime'
 // Przełączniki (łączą się z każdym widokiem): Polacy / Zagraniczni (kraj reprezentowany trenera), próg meczów
 // „>1” / „>5” (tylko Polska), w Kartkach „Po 1970”.
@@ -648,7 +648,7 @@ type MatchAgg = {
   penMissed: number
 }
 
-// Liczby trenera spoza bilansu (zakładki Bramki, Zawodnicy, Kartki, Karne i dogrywki).
+// Liczby trenera spoza bilansu (zakładki Bramki, Zawodnicy, Kartki, Karne i ET).
 type CoachExtra = {
   cleanSheets: number
   players: number
@@ -1296,7 +1296,7 @@ export default function PublicCoachesV2({
         extra: computeExtra(filteredRows, matchAgg, rivalRedByMatch, tenureIndex.get(coach.id)),
       })
     }
-    // Karne i dogrywki: tylko trenerzy z co najmniej jednym zdarzeniem widoku (jak Karne w Piłkarzach).
+    // Karne i ET: tylko trenerzy z co najmniej jednym zdarzeniem widoku (jak Karne w Piłkarzach).
     const shown = activeTab !== 'decide'
       ? list
       : list.filter((entry) => (view === 'shootout' ? entry.extra.shootouts : view === 'extratime' ? entry.extra.extraTime : entry.extra.penGoals + entry.extra.penSaved + entry.extra.penMissed) > 0)
@@ -1598,7 +1598,7 @@ export default function PublicCoachesV2({
 
 
   // -------------------------------------------------------------------------
-  // Render: zakładki z kolumnami liczb (Ogólne, Bramki, Zawodnicy, Kartki, Karne i dogrywki)
+  // Render: zakładki z kolumnami liczb (Ogólne, Bramki, Zawodnicy, Kartki, Karne i ET)
   // -------------------------------------------------------------------------
 
   // Mecze w rozwinięciu: w zakładkach „zdarzeń” tylko mecze ze zdarzeniem (kartki, karne, serie, dogrywki).
@@ -2174,7 +2174,7 @@ export default function PublicCoachesV2({
     return { debutants: seen.size, goals }
   }, [entries])
 
-  // Bramki, Zawodnicy, Kartki, Karne i dogrywki: sumy z meczów trenerów z listy — każdy mecz raz (wspólne prowadzenie).
+  // Bramki, Zawodnicy, Kartki, Karne i ET: sumy z meczów trenerów z listy — każdy mecz raz (wspólne prowadzenie).
   const frameTotals = useMemo(() => {
     const seen = new Map<number, CoachRow>()
     for (const entry of entries) for (const row of entry.filteredRows) if (!seen.has(row.match.idx)) seen.set(row.match.idx, row)
@@ -2344,7 +2344,7 @@ export default function PublicCoachesV2({
           { key: 'cards' as const, label: 'Kartki', icon: (cls: string) => <YellowCardIcon className={cls} />, keepIconColors: true },
         ]
       : []),
-    { key: 'decide', label: 'Karne i dogrywki', icon: (cls) => <PenaltyGoalIcon className={cls} />, keepIconColors: true },
+    { key: 'decide', label: 'Karne i ET', icon: (cls) => <PenaltyGoalIcon className={cls} />, keepIconColors: true },
     { key: 'age', label: 'Wiek', icon: (cls) => <ClockIcon className={cls} /> },
   ]
 

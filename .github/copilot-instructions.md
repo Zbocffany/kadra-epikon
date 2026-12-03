@@ -286,9 +286,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   urodzenia przy nazwisku, grupa „Przeciw Polsce”: Mecze i Rozpiętość (jeden mecz = „–”, na końcu).
 - Dymek na nazwisku trenera (wszystkie zakładki): data i kraj urodzenia (historyczny, z dopiskiem obecnego), data śmierci.
 - Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Chronologia · Bramki ·
-  Zawodnicy · Kartki · Karne i dogrywki · Wiek; Rywale — Ogólne · Bramki · Karne i dogrywki · Wiek (bez kartek, karnych
+  Zawodnicy · Kartki · Karne i ET · Wiek; Rywale — Ogólne · Bramki · Karne i ET · Wiek (bez kartek, karnych
   w meczu i zawodników rywali). Pasek „Widok”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
-  Bramki: Wszyscy · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Kapitanowie · Debiuty; Karne i dogrywki: W meczu (tylko Polska) · Seria karnych · Dogrywki; Chronologia: tylko
+  Bramki: Wszyscy · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Kapitanowie · Debiuty; Karne i ET: W meczu (tylko Polska) · Seria karnych · Dogrywki; Chronologia: tylko
   „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni, progi „>1” / „>5” (Rywale bez „>5”),
   w Kartkach „Po 1970”; Chronologia bez przełączników; Rywale — bez Polaków / Zagranicznych (2026-12-02). „Wszyscy” wyłącza przełączniki; zmiana widoku = kolejność domyślna.
   Stare adresy: `tab=debuts` → Zawodnicy / Debiuty, `view=polish|foreign` → przełącznik (`nat=pl|zag`), `view=tenure` → Chronologia.
@@ -307,7 +307,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   `EXTRA_TIME_AND_PENALTIES` / `GOLDEN_GOAL`, Z/R/P z wyniku meczu). Zawodnicy, kapitanowie, kartki i karne w meczu —
   `players-poland` (pobierany dopiero na Zawodnikach, Kartkach i „W meczu”); czerwone rywala — `players-rivals` (tylko
   Kartki). Debiut = pierwszy występ zawodnika (jak karta Piłkarze, bez filtrów), przypisany trenerowi(-om) meczu debiutu.
-  W widokach Karne i dogrywki lista tylko trenerów z co najmniej jednym zdarzeniem.
+  W widokach Karne i ET lista tylko trenerów z co najmniej jednym zdarzeniem.
 - Trzy liczby: Ogólne Polski — Trenerzy · Polacy · Zagraniczni; Rywale → Ogólne — Trenerzy · Reprezentacje · Polacy;
   Chronologia — Kadencje · Zastępstwa · średnia długość; Bramki — Trenerzy · Zdob./mecz · Strac./mecz; Zawodnicy —
   Trenerzy · Zawodnicy · Zmiany/mecz (Kapitanowie: Trenerzy · Kapitanowie · Z opaską gł. kap.; Debiuty: Trenerzy · Debiutanci · Gole w debiucie); Kartki — Trenerzy · Żółte ·
@@ -455,24 +455,29 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   kopia szersza od ekranu poszerzała stronę na telefonie (obszar układu 760 px przy ekranie 390 px), a panel filtrów
   „od dołu” i elementy `fixed` lądowały poza ekranem (2026-12-02). Test: `document.documentElement.scrollWidth` ==
   `clientWidth` (nie `innerWidth` — ten rośnie razem ze stroną).
-- Piłkarze — zakładki: Ogólne (domyślna) · Występy · Gole · Karne i dogrywki · Kartki · Bramkarze · Debiuty (Rywale:
-  Ogólne · Gole · Karne i dogrywki · Kartki · Bramkarze). Ogólne = przegląd (Mecze, Minuty, Gole, Asysty, Żółte, Czerwone);
-  widok „Bilans” (Polska i Rywale, 2026-12-02): Mecze · Z · R · P · Pkt/mecz · % zw. (wynik drużyny zawodnika w meczach,
-  w których zagrał; seria karnych = remis; średnie z meczów z wynikiem) · bramki na boisku + · − · +/− (migracja 079);
-  lista — zawodnicy z występem, na start kolejność wg Z, telefon: Mecze + Z; ramka Zawodnicy · Mecze · Pkt/mecz drużyny
-  (Rywale — rywali przeciw Polsce); rozwinięcie — mecze zagrane: minuty i „+2 −1” (bramki, gdy był na boisku).
-  Widok „Rozpiętość” (tylko Rywale, jak u trenerów rywali): Mecze · Okres (lata pierwszego i ostatniego meczu przeciw
-  Polsce, bez sortowania) · Rozpiętość (lata i dni; telefon — lata z jednym miejscem po przecinku, poniżej roku dni;
-  jeden mecz — „–”, na końcu); na start najdłuższa.
-  Widok „Wiek” (tylko Rywale, jak Wiek u Trenerów): Wiek (lata i dni; jedyna sortowalna — ▲ wiek w pierwszym meczu
-  przeciw Polsce, na start; ▼ w ostatnim) · Mecz (data, wynik z flagami; telefon — rok); bez daty urodzenia — „–”,
-  na końcu; ramka Zawodnicy · średni wiek w 1. i w ostatnim meczu; rozwinięcie — mecze z wiekiem w dniu meczu.
-  Zalążek zakładki Wiek (TODO punkt 0).
+- Piłkarze — zakładki (kolejność 2026-12-03): Ogólne (domyślna) · Występy · Gole · Wiek · Kartki · Debiuty · Bramkarze ·
+  Karne i ET (Rywale: Ogólne · Gole · Wiek · Kartki · Bramkarze · Karne i ET). Ogólne = przegląd (Mecze, Minuty, Gole, Asysty,
+  Żółte, Czerwone); widok „Bilans” (Polska i Rywale, 2026-12-02): Mecze · Z · R · P · Pkt/mecz · % zw. (wynik drużyny
+  zawodnika w meczach, w których zagrał; seria karnych = remis; średnie z meczów z wynikiem) · bramki na boisku + · − ·
+  +/− (migracja 079); lista — zawodnicy z występem, na start kolejność wg Z, telefon: Mecze + Z; ramka Zawodnicy · Mecze ·
+  Pkt/mecz drużyny (Rywale — rywali przeciw Polsce); rozwinięcie — mecze zagrane: minuty i „+2 −1”.
+  Wiek (2026-12-03; rekordy — statystyka punktowa, nie trend): widoki = rodzaj rekordu — Wszyscy (występ) · Strzelcy
+  (gol) · Bramkarze (występ w bramce) · 90 minut (co najmniej 90 minut na boisku; w dogrywce wystarczy 90) · Kapitanowie ·
+  Czerwone kartki (te trzy tylko Polska) · Rozpiętość. Jeden wiersz na zawodnika: kolumny Wiek (lata i dni; jedyna
+  sortowalna — ▲ najmłodsi, na start: wiek przy pierwszym takim meczu; ▼ najstarsi: przy ostatnim) · Mecz (data, wynik
+  z flagami; telefon — rok); bez daty urodzenia — „–”, na końcu; rekord z `ageInfo` (`AGE_EVENTS` — które mecze się
+  liczą). Bez progów „>1” / „>5” i bez mapy; filtry meczów działają (np. najmłodszy strzelec w meczach o stawkę).
+  Ramka (wersja A): Zawodnicy · Najmłodszy · Najstarszy (wiek; nazwisko, data i rywal w dymku). Rozwinięcie — mecze
+  tego rodzaju z wiekiem w każdym i znakiem widoku (gole, puszczone, kartka, „C”, minuty); przy ▲ od najstarszego meczu
+  (rekord na górze), przy ▼ od najnowszego. Rozpiętość: Mecze · Okres (lata pierwszego i ostatniego meczu, bez
+  sortowania) · Rozpiętość (lata i dni; telefon — lata z jednym miejscem po przecinku, poniżej roku dni; jeden mecz —
+  „–”, na końcu); ramka Zawodnicy · Najdłuższa · Średnia. Dawne adresy Rywale → Ogólne → Wiek / Rozpiętość prowadzą do
+  zakładki Wiek.
   Występy — widoki z własnymi kolumnami: „Wszyscy” (z występem; Mecze · Minuty · Min/mecz), „1. skład” (Mecze ·
   1. skład · % 1. skład · Zmieniony · Pełne), „Ławka” (Mecze · Z ławki · % z ławki · Ławka), „Kapitan” (Mecze ·
   Kapitan · Gole kap. · % kapitan), „Bez występu” (tylko ławka, w kodzie `zero`). Udziały liczone od wszystkich występów; na start kolejność wg
   liczby (nie procentu).
-  Gole: tylko zawodnicy z występem (Rywale: z golem / asystą); … · Samob.; widok „Samobójcze”. Karne i dogrywki
+  Gole: tylko zawodnicy z występem (Rywale: z golem / asystą); … · Samob.; widok „Samobójcze”. Karne i ET
   (do 2026-12-02 „Karne”): widoki „W meczu” / „Seria karnych” (różne kolumny: Karne · Gole/Strzelone · Obronione ·
   Spudłowane · Skuteczność; kolumna stała na telefonie — Karne) / „Dogrywki” (Dogrywki · Z · R · P · Minuty · Gole —
   tylko zawodnicy, którzy grali w dogrywce; kolumna stała Dogrywki, zmienna na start Minuty; ramka Zawodnicy ·

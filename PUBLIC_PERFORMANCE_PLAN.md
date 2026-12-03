@@ -396,3 +396,11 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   bez przełączników Polacy / Zagraniczni; poprawka nagłówka zakładki Wiek u Rywali (brakowała pusta komórka nad „Lp”).
 - Piłkarze → Rywale → Ogólne: widok „Wiek” (Wiek ▲ w pierwszym / ▼ w ostatnim meczu przeciw Polsce, Mecz z datą).
   Ujawnił 7 błędnych dat urodzenia rywali (np. rok 0982) — do poprawy w danych.
+
+## [2026-12-03] Piłkarze — zakładka Wiek (rekordy)
+
+- Polska i Rywale: Wszyscy · Strzelcy · Bramkarze · (Polska: 90 minut · Kapitanowie · Czerwone kartki) · Rozpiętość.
+  Jeden wiersz na zawodnika — Wiek (▲ przy pierwszym takim meczu, ▼ przy ostatnim) i Mecz; ramka z rekordami
+  (Najmłodszy / Najstarszy, nazwisko w dymku). Bez progów i mapy, filtry meczów działają. Widoki Wiek i Rozpiętość
+  z Rywale → Ogólne przeniesione do zakładki (dawne adresy przekierowane). Przy wdrożeniu wyszły błędne dane rywali
+  (Harry Wilson zamiast Marca Wilsona w meczu z Irlandią 2013, daty urodzenia m.in. B. Silvy i M. Al-Deayei).
