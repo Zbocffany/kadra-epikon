@@ -50,6 +50,7 @@ import {
   type Perspective,
 } from '@/lib/public/filters/matchFilters'
 import { teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { polandGlobalStats } from '@/lib/public/matches/stats'
 import {
   coachStats,
   partnersOf,
@@ -1025,9 +1026,24 @@ function matchesQuery(coach: PublicCoach, query: string): boolean {
   return !query || normalizeText(displayName(coach)).includes(query) || normalizeText(coach.nickname ?? '').includes(query)
 }
 
-function averageDays(values: ReadonlyArray<PersonAge | null>): number | null {
-  const known = values.filter((value): value is PersonAge => value !== null)
-  return known.length > 0 ? known.reduce((sum, value) => sum + value.totalDays, 0) / known.length : null
+// Wiek — rekordy z listy (ramka, 2026-12-03): najmłodszy w pierwszym meczu (▲) i najstarszy w ostatnim (▼).
+function ageRecords(entries: readonly CoachEntry[]): { youngest: CoachEntry | null; oldest: CoachEntry | null } {
+  const key = (age: PersonAge) => age.totalDays
+  let youngest: CoachEntry | null = null
+  let oldest: CoachEntry | null = null
+  for (const entry of entries) {
+    if (entry.ageFirst && (!youngest?.ageFirst || key(entry.ageFirst) < key(youngest.ageFirst))) youngest = entry
+    if (entry.ageLast && (!oldest?.ageLast || key(entry.ageLast) > key(oldest.ageLast))) oldest = entry
+  }
+  return { youngest, oldest }
+}
+
+// Dymek rekordu: trener, data i rywal meczu.
+function ageRecordTitle(entry: CoachEntry | null, row: 'first' | 'last'): string {
+  if (!entry) return ''
+  const match = entry[row]
+  const rival = teamNameOfSide(match.match, match.side === 1 ? 2 : 1)
+  return `${displayName(entry.coach)} — ${formatDate(match.match.date)}${rival ? `, mecz z: ${rival}` : ''}`
 }
 
 // ---------------------------------------------------------------------------
@@ -2160,10 +2176,15 @@ export default function PublicCoachesV2({
       polish,
       foreign: entries.length - polish,
       teams: teams.size,
-      avgFirst: averageDays(entries.map((entry) => entry.ageFirst)),
-      avgLast: averageDays(entries.map((entry) => entry.ageLast)),
+      // Mecze trenerów z listy (każdy mecz raz) — przy liście zawężonej (szukaj, próg, przełączniki).
+      matches: new Set(entries.flatMap((entry) => entry.filteredRows.map((row) => row.match.idx))).size,
+      ...ageRecords(entries),
     }
   }, [entries])
+  // Mecze w zakresie filtrów z katalogu (rozegrane, statystyczne, bez walkowerów — jak karta Mecze).
+  const scopeMatches = useMemo(() => polandGlobalStats(catalog.filter((match) => allowed[match.idx] === 1)).totalMatches, [catalog, allowed])
+  // Lista zawężona (wyszukiwarka, próg) — liczby trenerów z listy zamiast zakresu filtrów.
+  const listNarrowed = query !== '' || toggleOn
 
   // Debiuty: debiutanci trenerów z listy — każdy zawodnik raz (przy wspólnym prowadzeniu debiut ma dwóch trenerów).
   const debutTotals = useMemo(() => {
@@ -2286,8 +2307,18 @@ export default function PublicCoachesV2({
       : activeTab === 'age'
         ? [
             { value: formatNumber(listStats.total), label: 'Trenerzy', title: 'Trenerzy na liście (z co najmniej jednym meczem w zakresie filtrów)', filters: 'applied' },
-            { value: formatYears(listStats.avgFirst), label: 'Śr. wiek 1. mecz', title: `Średni wiek trenerów z listy w pierwszym meczu${isPoland ? '' : ' przeciw Polsce'} (wg filtrów)`, filters: 'applied' },
-            { value: formatYears(listStats.avgLast), label: 'Śr. wiek ost. mecz', title: `Średni wiek trenerów z listy w ostatnim meczu${isPoland ? '' : ' przeciw Polsce'} (wg filtrów)`, filters: 'applied' },
+            {
+              value: listStats.youngest?.ageFirst ? formatAge(listStats.youngest.ageFirst) : '–',
+              label: 'Najmłodszy',
+              title: `Najmłodszy trener w pierwszym meczu${isPoland ? '' : ' przeciw Polsce'} (wg filtrów): ${ageRecordTitle(listStats.youngest, 'first')}`,
+              filters: 'applied',
+            },
+            {
+              value: listStats.oldest?.ageLast ? formatAge(listStats.oldest.ageLast) : '–',
+              label: 'Najstarszy',
+              title: `Najstarszy trener w ostatnim meczu${isPoland ? '' : ' przeciw Polsce'} (wg filtrów): ${ageRecordTitle(listStats.oldest, 'last')}`,
+              filters: 'applied',
+            },
           ]
         : isPoland
           ? [
@@ -2298,7 +2329,10 @@ export default function PublicCoachesV2({
           : [
               { value: formatNumber(listStats.total), label: 'Trenerzy', title: 'Trenerzy rywali z co najmniej jednym meczem przeciw Polsce na liście', filters: 'applied' },
               { value: formatNumber(listStats.teams), label: 'Reprezentacje', title: 'Reprezentacje, które trenerzy z listy prowadzili przeciw Polsce', filters: 'applied' },
-              { value: formatNumber(listStats.polish), label: 'Polacy', title: 'Polacy na liście — trenerzy rywali Polski, których kraje reprezentowane obejmują Polskę', filters: 'applied' },
+              // Mecze: lista niezawężona — mecze w zakresie filtrów (jak karta Mecze); zawężona — mecze trenerów z listy.
+              listNarrowed
+                ? { value: formatNumber(listStats.matches), label: 'Mecze', title: 'Mecze trenerów z listy (każdy mecz raz)', filters: 'applied' }
+                : { value: formatNumber(scopeMatches), label: 'Mecze', title: 'Mecze z Polską w zakresie filtrów — bez walkowerów, jak na karcie Mecze', filters: 'applied' },
             ]
 
   const viewOptions = viewOptionsOf(ui.mode, activeTab)

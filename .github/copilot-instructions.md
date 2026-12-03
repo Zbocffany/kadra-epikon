@@ -308,11 +308,13 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   `players-poland` (pobierany dopiero na Zawodnikach, Kartkach i „W meczu”); czerwone rywala — `players-rivals` (tylko
   Kartki). Debiut = pierwszy występ zawodnika (jak karta Piłkarze, bez filtrów), przypisany trenerowi(-om) meczu debiutu.
   W widokach Karne i ET lista tylko trenerów z co najmniej jednym zdarzeniem.
-- Trzy liczby: Ogólne Polski — Trenerzy · Polacy · Zagraniczni; Rywale → Ogólne — Trenerzy · Reprezentacje · Polacy;
+- Trzy liczby: Ogólne Polski — Trenerzy · Polacy · Zagraniczni; Rywale → Ogólne — Trenerzy · Reprezentacje · Mecze (zamiast „Polacy”, 2026-12-03:
+  bez zawężenia listy — mecze w zakresie filtrów jak karta Mecze, przy wyszukiwarce / progu — mecze trenerów z listy);
   Chronologia — Kadencje · Zastępstwa · średnia długość; Bramki — Trenerzy · Zdob./mecz · Strac./mecz; Zawodnicy —
   Trenerzy · Zawodnicy · Zmiany/mecz (Kapitanowie: Trenerzy · Kapitanowie · Z opaską gł. kap.; Debiuty: Trenerzy · Debiutanci · Gole w debiucie); Kartki — Trenerzy · Żółte ·
   Czerwone; Karne — Trenerzy · Karne · Gole; Serie — Trenerzy · Serie · Wygrane; Dogrywki — Trenerzy · Dogrywki ·
-  Zwycięstwa; Wiek — Trenerzy · średni wiek w 1. i w ostatnim meczu. Sumy z różnych meczów: każdy mecz raz (wspólne prowadzenie).
+  Zwycięstwa; Wiek — Trenerzy · Najmłodszy (w 1. meczu) · Najstarszy (w ostatnim; 2026-12-03, jak zakładka Wiek
+  w Piłkarzach — nazwisko, data i rywal w dymku). Sumy z różnych meczów: każdy mecz raz (wspólne prowadzenie).
 - Telefon: Nr (Rywale: Lp) · nazwisko · Mecze (stała) · zmienna z „Pokaż” (na start: Ogólne — Pkt/mecz, Bramki — Zdob./mecz,
   Zawodnicy — Zawodnicy, Kapitanowie — Kapitanowie, Debiuty — Debiutanci, Kartki — Żółte, Karne / Serie / Dogrywki — Karne / Serie / Dogrywki);
   Wiek — Wiek (stała) · zmienna; Chronologia — Okres · Długość (lata i dni, oba dni włącznie). Pozostałe liczby — linijka
