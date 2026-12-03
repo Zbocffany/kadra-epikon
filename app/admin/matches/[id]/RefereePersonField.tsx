@@ -6,6 +6,8 @@ import type { AdminPersonBirthCityOption } from '@/lib/db/people'
 import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
 import PersonPickerField, { MATCH_PERSON_CREATED_EVENT } from './PersonPickerField'
+import { MATCH_IMPORT_APPLY_EVENT, type ImportApplyPayload, type PendingPerson } from '@/lib/matchImport/apply'
+import { ImportPendingPerson } from './ImportPending'
 
 type RefereePersonFieldProps = {
   name: string
@@ -28,6 +30,8 @@ export default function RefereePersonField({
 }: RefereePersonFieldProps) {
   const [people, setPeople] = useState<AdminMatchParticipantPersonOption[]>(initialPeople)
   const [selectedPersonId, setSelectedPersonId] = useState(value)
+  // Sędzia z importu pliku, którego nie ma w bazie albo jest kilku kandydatów (2026-12-03).
+  const [pending, setPending] = useState<PendingPerson | null>(null)
 
   useEffect(() => {
     setPeople(initialPeople)
@@ -59,6 +63,36 @@ export default function RefereePersonField({
     window.addEventListener(MATCH_PERSON_CREATED_EVENT, handlePersonCreated)
     return () => window.removeEventListener(MATCH_PERSON_CREATED_EVENT, handlePersonCreated)
   }, [])
+
+  useEffect(() => {
+    function handleImport(event: Event) {
+      const slot = (event as CustomEvent<ImportApplyPayload>).detail?.referee
+      if (!slot) return
+      if (slot.option) handlePeopleUpdate(slot.option)
+      setSelectedPersonId(slot.personId ?? '')
+      setPending(slot.pending)
+    }
+    window.addEventListener(MATCH_IMPORT_APPLY_EVENT, handleImport)
+    return () => window.removeEventListener(MATCH_IMPORT_APPLY_EVENT, handleImport)
+  }, [])
+
+  if (pending) {
+    return (
+      <ImportPendingPerson
+        pending={pending}
+        hiddenName={name}
+        onResolve={(option) => {
+          handlePeopleUpdate(option)
+          setSelectedPersonId(option.id)
+          setPending(null)
+        }}
+        onManual={() => setPending(null)}
+        cities={cities}
+        countries={countries}
+        federations={federations}
+      />
+    )
+  }
 
   return (
     <PersonPickerField

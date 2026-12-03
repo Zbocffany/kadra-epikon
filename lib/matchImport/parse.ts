@@ -4,6 +4,9 @@
  * kwadratowych, pola rozdzielone „|”, „?” = nie wiadomo, „-” = nie dotyczy, linie „#” = uwagi do
  * linii powyżej (np. inne wersje, źródła). Plik kończy linia „KONIEC”.
  *
+ * Opcjonalnie (2026-12-03, zgodnie wstecz): kolumna „Data śm.” po „Data ur.” przy osobach i sekcja [MIASTA]
+ * (nazwa | kraj dziś | województwo | link) — województwo nowych miast w Polsce.
+ *
  * Błędy (`errors`) zatrzymują import — nic nie jest dopasowywane ani wypełniane. Ostrzeżenia
  * (`warnings`) to niezgodności w danych (np. suma kontrolna, zmiana w 45. minucie) — podgląd je pokazuje.
  * Funkcja jest czysta (bez bazy) — testy w `parse.test.ts` na prawdziwych plikach z ChatGPT.
@@ -22,6 +25,8 @@ export type ImportPerson = {
   /** Data ISO (RRRR-MM-DD) albo null; gdy znany tylko rok — `birthYear`. */
   birthDate: string | null
   birthYear: number | null
+  /** Data śmierci ISO albo null (żyje / nie wiadomo / brak kolumny). */
+  deathDate: string | null
   birthPlace: string | null
   birthPlaceCountry: string | null
   link: string | null
@@ -36,6 +41,8 @@ export type ImportPlayer = ImportPerson & {
   position: ImportPosition | null
 }
 export type ImportClub = { line: number; name: string; city: string | null; country: string | null; link: string | null; notes: string[] }
+/** Miasto z sekcji [MIASTA] — województwo dla miast w Polsce. */
+export type ImportCity = { line: number; name: string; country: string | null; voivodeship: string | null; link: string | null }
 
 export const IMPORT_EVENT_TYPES = [
   'gol',
@@ -92,6 +99,7 @@ export type ParsedImport = {
   referee: ImportReferee | null
   coaches: ImportCoach[]
   clubs: ImportClub[]
+  cities: ImportCity[]
   players: ImportPlayer[]
   events: ImportEvent[]
   remarks: string[]
@@ -104,6 +112,7 @@ const SECTIONS = [
   'SĘDZIA',
   'TRENERZY',
   'KLUBY',
+  'MIASTA',
   'POLSKA – PIERWSZY SKŁAD',
   'POLSKA – ŁAWKA',
   'POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ',
@@ -115,6 +124,8 @@ const SECTIONS = [
   'UWAGI',
 ] as const
 type SectionName = (typeof SECTIONS)[number]
+// Sekcje opcjonalne (dodane później — starsze pliki ich nie mają).
+const OPTIONAL_SECTIONS: ReadonlySet<SectionName> = new Set(['MIASTA'])
 
 const SQUAD_SECTIONS: Record<string, { team: ImportTeam; section: ImportSection }> = {
   'POLSKA – PIERWSZY SKŁAD': { team: 'Polska', section: 'starting' },
@@ -214,21 +225,28 @@ export function parseKadraImport(text: string): ParseResult {
     }
     sections.get(current)?.push({ line: n, text: line, notes: [] })
   }
-  for (const name of SECTIONS) if (!sections.has(name)) errors.push({ line: null, message: `brak sekcji [${name}]` })
+  for (const name of SECTIONS) {
+    if (!sections.has(name) && !OPTIONAL_SECTIONS.has(name)) errors.push({ line: null, message: `brak sekcji [${name}]` })
+  }
   const expectedOrder = SECTIONS.filter((s) => sections.has(s))
   if (order.join('|') !== expectedOrder.join('|')) warnings.push({ line: null, message: 'sekcje są w innej kolejności niż w opisie formatu' })
 
   const entries = (name: SectionName) => sections.get(name) ?? []
-  const columns = (entry: Entry, count: number, sectionName: string) => {
+  const columns = (entry: Entry, count: number | number[], sectionName: string) => {
     const parts = entry.text.split('|').map((p) => p.trim())
-    if (parts.length !== count) {
-      errors.push({ line: entry.line, message: `[${sectionName}]: ${parts.length} kolumn zamiast ${count}` })
+    const allowed = Array.isArray(count) ? count : [count]
+    if (!allowed.includes(parts.length)) {
+      errors.push({ line: entry.line, message: `[${sectionName}]: ${parts.length} kolumn zamiast ${allowed.join(' albo ')}` })
       return null
     }
     return parts
   }
-  const person = (parts: string[], entry: Entry): ImportPerson => {
+  // Osoba: Imię | Nazwisko | Pseudonim | Data ur. | [Data śm.] | Miejsce ur. | Kraj miejsca ur. | …
+  // withDeath — wiersz ma kolumnę „Data śm.” (dalsze kolumny przesunięte o 1).
+  const person = (parts: string[], entry: Entry, withDeath: boolean): ImportPerson => {
     const { date, year } = parseDate(parts[3], entry.line, errors)
+    const death = withDeath ? parseDate(parts[4], entry.line, errors).date : null
+    const shift = withDeath ? 1 : 0
     return {
       line: entry.line,
       firstName: value(parts[0]),
@@ -236,8 +254,9 @@ export function parseKadraImport(text: string): ParseResult {
       nickname: value(parts[2]),
       birthDate: date,
       birthYear: year,
-      birthPlace: value(parts[4]),
-      birthPlaceCountry: value(parts[5]),
+      deathDate: death,
+      birthPlace: value(parts[4 + shift]),
+      birthPlaceCountry: value(parts[5 + shift]),
       link: null,
       notes: entry.notes,
     }
@@ -296,21 +315,23 @@ export function parseKadraImport(text: string): ParseResult {
   // [SĘDZIA], [TRENERZY], [KLUBY]
   let referee: ImportReferee | null = null
   for (const entry of entries('SĘDZIA')) {
-    const parts = columns(entry, 8, 'SĘDZIA')
+    const parts = columns(entry, [8, 9], 'SĘDZIA')
     if (!parts) continue
     if (referee) errors.push({ line: entry.line, message: '[SĘDZIA]: więcej niż jeden sędzia' })
-    referee = { ...person(parts, entry), refereeCountry: value(parts[6]), link: value(parts[7]) }
+    const shift = parts.length === 9 ? 1 : 0
+    referee = { ...person(parts, entry, shift === 1), refereeCountry: value(parts[6 + shift]), link: value(parts[7 + shift]) }
   }
   const coaches: ImportCoach[] = []
   for (const entry of entries('TRENERZY')) {
-    const parts = columns(entry, 8, 'TRENERZY')
+    const parts = columns(entry, [8, 9], 'TRENERZY')
     if (!parts) continue
+    const shift = parts.length === 9 ? 1 : 0
     const team = parts[0]
     if (team !== 'Polska' && team !== 'Rywal') {
       errors.push({ line: entry.line, message: `[TRENERZY]: drużyna „${team}” — oczekiwano Polska albo Rywal` })
       continue
     }
-    coaches.push({ ...person(parts.slice(1), entry), team, link: value(parts[7]) })
+    coaches.push({ ...person(parts.slice(1), entry, shift === 1), team, link: value(parts[7 + shift]) })
   }
   const clubs: ImportClub[] = []
   for (const entry of entries('KLUBY')) {
@@ -319,28 +340,35 @@ export function parseKadraImport(text: string): ParseResult {
     if (clubs.some((c) => c.name === parts[0])) warnings.push({ line: entry.line, message: `klub „${parts[0]}” występuje w [KLUBY] drugi raz` })
     clubs.push({ line: entry.line, name: parts[0], city: value(parts[1]), country: value(parts[2]), link: value(parts[3]), notes: entry.notes })
   }
+  const cities: ImportCity[] = []
+  for (const entry of entries('MIASTA')) {
+    const parts = columns(entry, 4, 'MIASTA')
+    if (!parts) continue
+    cities.push({ line: entry.line, name: parts[0], country: value(parts[1]), voivodeship: value(parts[2]), link: value(parts[3]) })
+  }
 
   // Składy
   const players: ImportPlayer[] = []
   for (const [sectionName, meta] of Object.entries(SQUAD_SECTIONS)) {
     for (const entry of entries(sectionName as SectionName)) {
-      const parts = columns(entry, 9, sectionName)
+      const parts = columns(entry, [9, 10], sectionName)
       if (!parts) continue
-      const position = value(parts[7])
+      const shift = parts.length === 10 ? 1 : 0
+      const position = value(parts[7 + shift])
       if (position && !['B', 'O', 'P', 'N'].includes(position)) {
         errors.push({ line: entry.line, message: `pozycja „${position}” — oczekiwano B, O, P, N albo ?` })
       }
-      const club = value(parts[6])
+      const club = value(parts[6 + shift])
       if (club && club.toLowerCase() !== 'brak klubu' && !clubs.some((c) => c.name === club)) {
         errors.push({ line: entry.line, message: `klubu „${club}” nie ma w sekcji [KLUBY]` })
       }
       players.push({
-        ...person(parts, entry),
+        ...person(parts, entry, shift === 1),
         team: meta.team,
         section: meta.section,
         club,
         position: position && ['B', 'O', 'P', 'N'].includes(position) ? (position as ImportPosition) : null,
-        link: value(parts[8]),
+        link: value(parts[8 + shift]),
       })
     }
   }
@@ -460,7 +488,7 @@ export function parseKadraImport(text: string): ParseResult {
   check('zmiany', counts.Polska.get('zmiana') ?? 0, counts.Rywal.get('zmiana') ?? 0)
 
   return {
-    data: { match, referee, coaches, clubs, players, events, remarks },
+    data: { match, referee, coaches, clubs, cities, players, events, remarks },
     errors,
     warnings,
   }

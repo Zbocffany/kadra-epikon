@@ -82,6 +82,24 @@ export function similarNames(a: string, b: string, maxDistance = 1): boolean {
   return ka === kb || levenshtein(ka, kb) <= maxDistance
 }
 
+// Konwencja bazy (2026-12-03): nazwy osób, miast, klubów i stadionów tylko polskimi literami —
+// polskie znaki zostają, inne tracą znaki diakrytyczne („Sušić” → „Susić”, „Döschner” → „Doschner”).
+const POLISH_LETTERS = new Set('ąćęłńóśźżĄĆĘŁŃÓŚŹŻ')
+const FOREIGN_LETTERS: Record<string, string> = {
+  ß: 'ss', æ: 'ae', Æ: 'Ae', ø: 'o', Ø: 'O', đ: 'd', Đ: 'D', ð: 'd', Ð: 'D', ı: 'i', œ: 'oe', Œ: 'Oe', þ: 'th', Þ: 'Th',
+}
+
+/** Tylko polskie litery: polskie znaki bez zmian, pozostałe litery bez znaków diakrytycznych. */
+export function toPolishLetters(value: string): string {
+  let out = ''
+  for (const ch of value.normalize('NFC')) {
+    if (POLISH_LETTERS.has(ch)) out += ch
+    else if (FOREIGN_LETTERS[ch]) out += FOREIGN_LETTERS[ch]
+    else out += ch.normalize('NFD').replace(/\p{Diacritic}/gu, '')
+  }
+  return out
+}
+
 /** Nazwa bez dopisku w nawiasie: „Duszniki (Wielkopolska)” → „Duszniki”. */
 export function withoutQualifier(value: string): string {
   return value.replace(/\s*\([^)]*\)\s*$/, '').trim()

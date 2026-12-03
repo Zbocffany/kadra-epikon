@@ -18,6 +18,9 @@ type CityCountryHistoryFieldsProps = {
   countries: AdminCountryOption[]
   federations: AdminFederation[]
   onCountryOptionCreated?: (option: InlineCreatedOption) => void
+  /** Import z pliku: kraj i województwo wpisane wstępnie. */
+  initialCountryId?: string
+  initialVoivodeship?: string
 }
 
 /**
@@ -31,8 +34,10 @@ export default function CityCountryHistoryFields({
   countries,
   federations,
   onCountryOptionCreated,
+  initialCountryId = '',
+  initialVoivodeship = '',
 }: CityCountryHistoryFieldsProps) {
-  const [countryId, setCountryId] = useState('')
+  const [countryId, setCountryId] = useState(initialCountryId)
 
   return (
     <>
@@ -40,6 +45,7 @@ export default function CityCountryHistoryFields({
         name="country_id"
         label="Kraj"
         required
+        selectedId={initialCountryId || undefined}
         options={countries.map((country) => ({ id: country.id, label: country.name }))}
         displayKey="label"
         placeholder="Wpisz, aby filtrować kraje..."
@@ -105,6 +111,7 @@ export default function CityCountryHistoryFields({
         <select
           id={`${scope}_city_voivodeship`}
           name="voivodeship"
+          defaultValue={initialVoivodeship}
           className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
         >
           <option value="">- brak -</option>

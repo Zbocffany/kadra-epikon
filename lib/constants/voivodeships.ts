@@ -18,3 +18,10 @@ export const VOIVODESHIP_OPTIONS = [
 ] as const
 
 export type VoivodeshipValue = typeof VOIVODESHIP_OPTIONS[number]['value']
+
+/** Województwo z tekstu (np. z pliku importu: „opolskie”, „woj. śląskie”) → wartość listy albo ''. */
+export function voivodeshipFromText(text: string | null | undefined): VoivodeshipValue | '' {
+  if (!text) return ''
+  const wanted = text.trim().toLowerCase().replace(/^(woj\.?|województwo)\s+/, '')
+  return VOIVODESHIP_OPTIONS.find((option) => option.value.toLowerCase() === wanted)?.value ?? ''
+}

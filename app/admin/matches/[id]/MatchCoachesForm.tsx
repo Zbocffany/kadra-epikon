@@ -6,8 +6,11 @@ import type { AdminPersonBirthCityOption } from '@/lib/db/people'
 import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
 import PersonPickerField, { MATCH_PERSON_CREATED_EVENT } from './PersonPickerField'
+import { MATCH_IMPORT_APPLY_EVENT, type ImportApplyPayload, type PendingPerson } from '@/lib/matchImport/apply'
+import { ImportPendingPerson } from './ImportPending'
 
-type CoachRow = { personId: string; substitute: boolean }
+// pending: trener z importu pliku, którego nie ma w bazie albo jest kilku kandydatów (2026-12-03).
+type CoachRow = { personId: string; substitute: boolean; pending?: PendingPerson | null }
 
 function buildInitialRows(coaches: AdminMatchParticipant[]): CoachRow[] {
   const rows = coaches
@@ -62,6 +65,19 @@ export default function MatchCoachesForm({
     return () => window.removeEventListener(MATCH_PERSON_CREATED_EVENT, handlePersonCreated)
   }, [])
 
+  // Import z pliku: trenerzy tej strony meczu (wg prefiksu pól).
+  const side = namePrefix === 'home_' ? 'home' : 'away'
+  useEffect(() => {
+    function handleImport(event: Event) {
+      const team = (event as CustomEvent<ImportApplyPayload>).detail?.[side]
+      if (!team || !team.coaches.length) return
+      for (const slot of team.coaches) if (slot.option) handlePeopleUpdate(slot.option)
+      setRows(team.coaches.map((slot) => ({ personId: slot.personId ?? '', substitute: false, pending: slot.pending })))
+    }
+    window.addEventListener(MATCH_IMPORT_APPLY_EVENT, handleImport)
+    return () => window.removeEventListener(MATCH_IMPORT_APPLY_EVENT, handleImport)
+  }, [side])
+
   function updateRow(index: number, patch: Partial<CoachRow>) {
     setRows((prev) => prev.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)))
   }
@@ -81,6 +97,20 @@ export default function MatchCoachesForm({
     <div className="space-y-3 rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
       {rows.map((row, index) => (
         <div key={`coach-row-${index}`} className="space-y-1.5">
+          {row.pending ? (
+            <ImportPendingPerson
+              pending={row.pending}
+              hiddenName={`${namePrefix}coach_person_id`}
+              onResolve={(option) => {
+                handlePeopleUpdate(option)
+                updateRow(index, { personId: option.id, pending: null })
+              }}
+              onManual={() => updateRow(index, { pending: null })}
+              cities={cities}
+              countries={countries}
+              federations={federations}
+            />
+          ) : (
           <PersonPickerField
             name={`${namePrefix}coach_person_id`}
             value={row.personId}
@@ -96,6 +126,7 @@ export default function MatchCoachesForm({
             countries={countries}
             federations={federations}
           />
+          )}
           {/* Mecz liczy się temu trenerowi, ale nie przerywa kadencji trenera, którego zastępował (karta Trenerzy). */}
           <label
             className={`inline-flex items-center gap-2 text-sm ${row.personId ? 'cursor-pointer text-neutral-300' : 'cursor-not-allowed text-neutral-600'}`}

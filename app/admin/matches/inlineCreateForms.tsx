@@ -19,6 +19,8 @@ type CreateCityInlineFormProps = {
   countries: AdminCountryOption[]
   federations: AdminFederation[]
   onCountryOptionCreated?: (option: InlineCreatedOption) => void
+  /** Import z pliku: nazwa, kraj i województwo nowego miasta wpisane wstępnie (2026-12-03). */
+  prefill?: { name?: string | null; countryId?: string | null; voivodeship?: string | null }
 }
 
 export function renderCreateCityInlineForm({
@@ -26,6 +28,7 @@ export function renderCreateCityInlineForm({
   countries,
   federations,
   onCountryOptionCreated,
+  prefill,
 }: CreateCityInlineFormProps) {
   return (
     <div className="space-y-3">
@@ -38,6 +41,7 @@ export function renderCreateCityInlineForm({
           name="city_name"
           type="text"
           required
+          defaultValue={prefill?.name ?? ''}
           className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
         />
       </div>
@@ -47,6 +51,8 @@ export function renderCreateCityInlineForm({
         countries={countries}
         federations={federations}
         onCountryOptionCreated={onCountryOptionCreated}
+        initialCountryId={prefill?.countryId ?? ''}
+        initialVoivodeship={prefill?.voivodeship ?? ''}
       />
     </div>
   )

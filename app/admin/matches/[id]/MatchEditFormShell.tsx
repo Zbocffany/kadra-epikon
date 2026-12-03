@@ -37,6 +37,17 @@ export default function MatchEditFormShell({ matchId, initialErrors, initialPlai
     // React/browser handle that server action natively — don't intercept.
     if (submitter && submitter.getAttribute('formaction')) return
     event.preventDefault()
+    // Import z pliku (2026-12-03): ramki „do wyboru / do założenia”, których admin nie załatwił. Osoba bez decyzji
+    // blokuje zapis (wiersz z pozycją, ale bez zawodnika serwer i tak odrzuci); klub bez decyzji — pytanie.
+    const pendingPeople = event.currentTarget.querySelectorAll('[data-import-pending="person"]').length
+    if (pendingPeople > 0) {
+      window.alert(`Zapis wstrzymany: ${pendingPeople} osób z importu czeka na wybór lub dodanie (ramki „do wyboru / do założenia”). Wybierz kandydata, dodaj osobę albo kliknij „Wybierz ręcznie”.`)
+      return
+    }
+    const pendingClubs = event.currentTarget.querySelectorAll('[data-import-pending="club"]').length
+    if (pendingClubs > 0 && !window.confirm(`W ${pendingClubs} wierszach klub z pliku nie jest wybrany ani dodany. Zapisać tych zawodników bez klubu?`)) {
+      return
+    }
     const formData = new FormData(event.currentTarget)
     if (submitter?.name) formData.append(submitter.name, submitter.value ?? '')
     pendingConfirmationData.current = formData

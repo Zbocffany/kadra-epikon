@@ -38,7 +38,8 @@ export type DbPerson = {
   countryCodes: string[]
 }
 export type DbCity = { id: string; name: string; countryName: string | null }
-export type DbClub = { id: string; name: string; cityId: string | null; otherNames: string[] }
+/** teamId: drużyna klubowa (tbl_Teams) — tej używa skład meczu. */
+export type DbClub = { id: string; name: string; cityId: string | null; otherNames: string[]; teamId: string | null }
 export type DbStadium = { id: string; name: string; cityId: string | null }
 /** Występ zawodnika z klubem (do porównania klubu z poprzednim i następnym meczem). */
 export type DbClubAppearance = { personId: string; date: string; clubId: string | null }
@@ -55,6 +56,9 @@ export type MatchContext = {
   competitionName: string | null
   finalScore: string | null
   existingParticipants: number
+  /** Kraje drużyn meczu (reprezentowany kraj nowych osób). */
+  homeCountryId: string | null
+  awayCountryId: string | null
 }
 
 export type ImportDb = {
@@ -65,10 +69,12 @@ export type ImportDb = {
   appearances: DbClubAppearance[]
 }
 
-export type Candidate = { id: string; label: string; reason: string }
+export type PersonData = { firstName: string | null; lastName: string | null; nickname: string | null; birthDate: string | null }
+/** Kandydat: osoba (person — dane do etykiety w formularzu), klub (teamId — drużyna klubowa) albo miasto. */
+export type Candidate = { id: string; label: string; reason: string; teamId?: string | null; person?: PersonData }
 
 export type PlaceMatch = { mark: Mark; fileValue: string | null; dbValue: string | null; cityId: string | null; note: string | null; candidates: Candidate[] }
-export type ClubMatch = { mark: Mark; fileValue: string | null; clubId: string | null; dbLabel: string | null; note: string | null; candidates: Candidate[] }
+export type ClubMatch = { mark: Mark; fileValue: string | null; clubId: string | null; clubTeamId: string | null; dbLabel: string | null; note: string | null; candidates: Candidate[] }
 
 export type PersonPreview = {
   line: number
@@ -79,6 +85,17 @@ export type PersonPreview = {
   birth: string | null
   mark: Mark
   personId: string | null
+  /** Dane osoby z bazy (przy ✓) — etykieta w formularzu. */
+  dbPerson: PersonData | null
+  /** Dane z pliku — wypełniają okno „Dodaj osobę” dla nowych. */
+  file: PersonData & {
+    birthYear: number | null
+    deathDate: string | null
+    birthPlace: string | null
+    birthPlaceCountry: string | null
+    /** Województwo miasta urodzenia z sekcji [MIASTA] (nowe miasta w Polsce). */
+    birthPlaceVoivodeship: string | null
+  }
   /** Opis osoby z bazy przy dopasowaniu (np. inna pisownia). */
   note: string | null
   candidates: Candidate[]
@@ -90,7 +107,14 @@ export type PersonPreview = {
 }
 
 export type FieldPreview = { label: string; fileValue: string | null; dbValue: string | null; mark: Mark; note: string | null }
-export type ClubPreview = ClubMatch & { line: number; city: string | null; usedBy: number }
+export type ClubPreview = ClubMatch & {
+  line: number
+  city: string | null
+  country: string | null
+  cityId: string | null
+  cityVoivodeship: string | null
+  usedBy: number
+}
 export type NewCity = { name: string; country: string | null; usedBy: string[] }
 
 export type ImportPreview = {
@@ -104,6 +128,11 @@ export type ImportPreview = {
   warnings: ImportIssue[]
   remarks: string[]
   counts: { found: number; choose: number; new: number; clubsFound: number; clubsChoose: number; clubsNew: number; newCities: number }
+  /** Strona Polski i kraje drużyn (reprezentowany kraj nowych osób). */
+  teams: { polandSide: 'home' | 'away'; polandCountryId: string | null; rivalCountryId: string | null }
+  /** Pola meczu do uzupełnienia (tylko puste w bazie) — etap 2b. */
+  apply: { matchTime: string | null; attendance: number | null; stadiumId: string | null; cityId: string | null; newStadium: { name: string; city: string | null } | null }
+  existingParticipants: number
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -160,7 +189,13 @@ export function matchPerson(
   const add = (p: IndexedPerson, reason: string, score: number) => {
     if (seen.has(p.id)) return
     seen.add(p.id)
-    candidates.push({ id: p.id, label: personLabel(p, cityName), reason, score })
+    candidates.push({
+      id: p.id,
+      label: personLabel(p, cityName),
+      reason,
+      score,
+      person: { firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, birthDate: p.birthDate },
+    })
   }
   if (exact.length > 1) exact.forEach((p) => add(p, 'ta sama osoba w bazie więcej niż raz', 0))
 
@@ -188,7 +223,7 @@ export function matchPerson(
 
   if (!candidates.length) return { mark: 'new', personId: null, note: null, candidates: [] }
   candidates.sort((a, b) => a.score - b.score || a.label.localeCompare(b.label, 'pl'))
-  return { mark: 'choose', personId: null, note: null, candidates: candidates.slice(0, 5).map((c) => ({ id: c.id, label: c.label, reason: c.reason })) }
+  return { mark: 'choose', personId: null, note: null, candidates: candidates.slice(0, 5).map((c) => ({ id: c.id, label: c.label, reason: c.reason, person: c.person })) }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -244,8 +279,8 @@ export function matchClub(club: ImportClub, clubs: readonly DbClub[], cityName: 
   if (foldText(club.name) === 'brak klubu') {
     const none = clubs.find((c) => foldText(c.name) === 'brak klubu')
     return none
-      ? { mark: 'found', fileValue, clubId: none.id, dbLabel: none.name, note: null, candidates: [] }
-      : { mark: 'new', fileValue, clubId: null, dbLabel: null, note: 'w bazie nie ma klubu „brak klubu”', candidates: [] }
+      ? { mark: 'found', fileValue, clubId: none.id, clubTeamId: none.teamId, dbLabel: none.name, note: null, candidates: [] }
+      : { mark: 'new', fileValue, clubId: null, clubTeamId: null, dbLabel: null, note: 'w bazie nie ma klubu „brak klubu”', candidates: [] }
   }
   const label = (c: DbClub) => (cityName(c.cityId) ? `${c.name} (${cityName(c.cityId)})` : c.name)
   const fold = foldText(club.name)
@@ -253,7 +288,7 @@ export function matchClub(club: ImportClub, clubs: readonly DbClub[], cityName: 
   if (byName.length === 1) {
     const c = byName[0]
     const note = foldText(c.name) !== fold ? `w bazie: ${c.name} (dawna nazwa: ${club.name})` : c.name !== club.name ? `w bazie: ${c.name}` : null
-    return { mark: 'found', fileValue, clubId: c.id, dbLabel: label(c), note, candidates: [] }
+    return { mark: 'found', fileValue, clubId: c.id, clubTeamId: c.teamId, dbLabel: label(c), note, candidates: [] }
   }
 
   const fileCity = club.city ? foldText(club.city) : null
@@ -270,14 +305,14 @@ export function matchClub(club: ImportClub, clubs: readonly DbClub[], cityName: 
   }
   if (coreEqual.length === 1 && byName.length === 0) {
     const c = coreEqual[0]
-    return { mark: 'found', fileValue, clubId: c.id, dbLabel: label(c), note: `w bazie: ${c.name}`, candidates: [] }
+    return { mark: 'found', fileValue, clubId: c.id, clubTeamId: c.teamId, dbLabel: label(c), note: `w bazie: ${c.name}`, candidates: [] }
   }
   const candidates: Candidate[] = []
   const seen = new Set<string>()
   const add = (c: DbClub, reason: string) => {
     if (seen.has(c.id)) return
     seen.add(c.id)
-    candidates.push({ id: c.id, label: label(c), reason })
+    candidates.push({ id: c.id, label: label(c), reason, teamId: c.teamId })
   }
   byName.forEach((c) => add(c, 'ta sama nazwa'))
   coreEqual.forEach((c) => add(c, 'ta sama nazwa bez przedrostków'))
@@ -290,12 +325,12 @@ export function matchClub(club: ImportClub, clubs: readonly DbClub[], cityName: 
   if (!fileCity) coreOverlap.slice(0, 3).forEach((c) => add(c, 'podobna nazwa'))
   // „?” tylko przy podobnej nazwie albo skrócie. Inne kluby z tego miasta to sama podpowiedź przy „+ nowe”
   // (żeby przy zakładaniu nie powstał duplikat), nie kandydaci — 2026-12-03.
-  if (candidates.length) return { mark: 'choose', fileValue, clubId: null, dbLabel: null, note: null, candidates: candidates.slice(0, 10) }
+  if (candidates.length) return { mark: 'choose', fileValue, clubId: null, clubTeamId: null, dbLabel: null, note: null, candidates: candidates.slice(0, 10) }
   const cityClubs = fileCity ? clubs.filter(sameCity).map((c) => c.name).sort((a, b) => a.localeCompare(b, 'pl')) : []
   const note = cityClubs.length
     ? `w tym mieście w bazie: ${cityClubs.slice(0, 6).join(', ')}${cityClubs.length > 6 ? ` i ${cityClubs.length - 6} innych` : ''}`
     : null
-  return { mark: 'new', fileValue, clubId: null, dbLabel: null, note, candidates: [] }
+  return { mark: 'new', fileValue, clubId: null, clubTeamId: null, dbLabel: null, note, candidates: [] }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -309,11 +344,19 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
   }
   const clubById = new Map(db.clubs.map((c) => [c.id, c]))
   const warnings: ImportIssue[] = [...parseWarnings]
+  // Województwo z sekcji [MIASTA] (opcjonalnej) — dla nowych miast w Polsce.
+  const voivodeshipOf = (name: string | null, country: string | null) =>
+    name
+      ? parsed.cities.find(
+          (c) => foldText(c.name) === foldText(name) && (!country || !c.country || foldText(c.country) === foldText(country))
+        )?.voivodeship ?? null
+      : null
 
   // Kluby z [KLUBY] — każdy dopasowany raz.
   const clubMatches = new Map<string, ClubPreview>()
   for (const club of parsed.clubs) {
-    clubMatches.set(club.name, { ...matchClub(club, db.clubs, cityName), line: club.line, city: club.city, usedBy: 0 })
+    const city = matchCity(club.city, club.country, db.cities)
+    clubMatches.set(club.name, { ...matchClub(club, db.clubs, cityName), line: club.line, city: club.city, country: club.country, cityId: city.cityId, cityVoivodeship: voivodeshipOf(club.city, club.country), usedBy: 0 })
   }
 
   const appearancesByPerson = new Map<string, DbClubAppearance[]>()
@@ -332,6 +375,11 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
     const entry = newCities.get(key) ?? { name, country, usedBy: [] }
     entry.usedBy.push(usedBy)
     newCities.set(key, entry)
+  }
+
+  for (const club of parsed.clubs) {
+    const entry = clubMatches.get(club.name)
+    if (entry?.mark === 'new') noteNewCity(matchCity(club.city, club.country, db.cities), club.city, club.country, `klub ${club.name}`)
   }
 
   const previewPerson = (
@@ -368,12 +416,12 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
     if (role === 'player' && club && !clubMatches.has(club)) {
       // „brak klubu” nie musi być w [KLUBY] — dopasowujemy osobno (raz).
       const synthetic: ImportClub = { line: file.line, name: club, city: null, country: null, link: null, notes: [] }
-      clubMatches.set(club, { ...matchClub(synthetic, db.clubs, cityName), line: file.line, city: null, usedBy: 0 })
+      clubMatches.set(club, { ...matchClub(synthetic, db.clubs, cityName), line: file.line, city: null, country: null, cityId: null, cityVoivodeship: null, usedBy: 0 })
     }
     if (role === 'player') {
       const base: ClubMatch = club
-        ? clubMatches.get(club) ?? { mark: 'missing', fileValue: club, clubId: null, dbLabel: null, note: null, candidates: [] }
-        : { mark: 'missing', fileValue: null, clubId: null, dbLabel: null, note: null, candidates: [] }
+        ? clubMatches.get(club) ?? { mark: 'missing', fileValue: club, clubId: null, clubTeamId: null, dbLabel: null, note: null, candidates: [] }
+        : { mark: 'missing', fileValue: null, clubId: null, clubTeamId: null, dbLabel: null, note: null, candidates: [] }
       const entry = club ? clubMatches.get(club) : undefined
       if (entry) entry.usedBy += 1
       const history = matched ? (appearancesByPerson.get(matched.id) ?? []).slice().sort((a, b) => a.date.localeCompare(b.date)) : []
@@ -396,6 +444,20 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
       birth: file.birthDate ? formatDay(file.birthDate) : file.birthYear ? String(file.birthYear) : null,
       mark: person.mark,
       personId: person.personId,
+      dbPerson: matched
+        ? { firstName: matched.firstName, lastName: matched.lastName, nickname: matched.nickname, birthDate: matched.birthDate }
+        : null,
+      file: {
+        firstName: file.firstName,
+        lastName: file.lastName,
+        nickname: file.nickname,
+        birthDate: file.birthDate,
+        birthYear: file.birthYear,
+        deathDate: file.deathDate,
+        birthPlace: file.birthPlace,
+        birthPlaceCountry: file.birthPlaceCountry,
+        birthPlaceVoivodeship: voivodeshipOf(file.birthPlace, file.birthPlaceCountry),
+      },
       note: person.note,
       candidates: person.candidates,
       birthPlace,
@@ -422,6 +484,13 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
   }
 
   const m = parsed.match
+  const apply: ImportPreview['apply'] = {
+    matchTime: m.time && !ctx.matchTime ? m.time : null,
+    attendance: m.attendance !== null && ctx.attendance === null ? m.attendance : null,
+    stadiumId: null,
+    cityId: null,
+    newStadium: null,
+  }
   compare('Data', formatDay(m.date), formatDay(ctx.matchDate), m.date === ctx.matchDate)
   if (m.date && m.date !== ctx.matchDate) {
     warnings.push({ line: null, message: `data w pliku (${formatDay(m.date)}) różni się od daty meczu (${formatDay(ctx.matchDate)}) — czy to plik do tego meczu?` })
@@ -451,11 +520,14 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
       field('Stadion', fileStadium, `${dbStadium.name}${cityName(dbStadium.cityId) ? ` (${cityName(dbStadium.cityId)})` : ''}`, same ? 'found' : 'different', same ? null : 'import nie nadpisze bez potwierdzenia')
     } else if (exact.length === 1) {
       field('Stadion', fileStadium, null, 'new', `w bazie puste — stadion jest w bazie: ${exact[0].name}`)
+      apply.stadiumId = exact[0].id
     } else {
+      apply.newStadium = { name: m.stadium.name, city: m.stadium.city }
       const inCity = stadiums.map((s) => s.name).join(', ')
       field('Stadion', fileStadium, null, 'new', `stadionu nie ma w bazie${inCity ? ` (w tym mieście: ${inCity})` : ''} — trzeba będzie go dodać`)
     }
     compare('Miasto meczu', city.fileValue, cityLabel(ctx.cityId), Boolean(city.cityId) && city.cityId === ctx.cityId)
+    if (!ctx.cityId && city.cityId) apply.cityId = city.cityId
   } else {
     field('Stadion', null, ctx.stadiumId ? db.stadiums.find((s) => s.id === ctx.stadiumId)?.name ?? null : null, 'missing')
   }
@@ -494,6 +566,13 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
     },
     warnings,
     remarks: parsed.remarks,
+    teams: {
+      polandSide: polandHome ? 'home' : 'away',
+      polandCountryId: polandHome ? ctx.homeCountryId : ctx.awayCountryId,
+      rivalCountryId: polandHome ? ctx.awayCountryId : ctx.homeCountryId,
+    },
+    apply,
+    existingParticipants: ctx.existingParticipants,
     counts: {
       found: everyone.filter((p) => p.mark === 'found').length,
       choose: everyone.filter((p) => p.mark === 'choose').length,

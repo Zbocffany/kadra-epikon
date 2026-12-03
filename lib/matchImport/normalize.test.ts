@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { foldText, levenshtein, phoneticKey, similarNames, withoutQualifier } from './normalize'
+import { foldText, levenshtein, phoneticKey, similarNames, toPolishLetters, withoutQualifier } from './normalize'
 
 describe('normalize', () => {
   it('foldText: bez znaków diakrytycznych, także ł, đ, ß', () => {
@@ -22,6 +22,17 @@ describe('normalize', () => {
     expect(similarNames('Stanojkowiḱ', 'Stanojković')).toBe(true)
     expect(similarNames('Dziekanowski', 'Rijkaard')).toBe(false)
     expect(similarNames('Marcin', 'Michał')).toBe(false)
+  })
+
+  it('toPolishLetters: polskie litery zostają, obce bez znaków diakrytycznych', () => {
+    expect(toPolishLetters('Sušić')).toBe('Susić')
+    expect(toPolishLetters('Döschner')).toBe('Doschner')
+    expect(toPolishLetters('Rüdersdorf bei Berlin')).toBe('Rudersdorf bei Berlin')
+    expect(toPolishLetters('Kalaznó')).toBe('Kalaznó')
+    expect(toPolishLetters('Hadžibegić')).toBe('Hadzibegić')
+    expect(toPolishLetters('Stanojkowiḱ')).toBe('Stanojkowik')
+    expect(toPolishLetters('Søren Rıza Straße')).toBe('Soren Riza Strasse')
+    expect(toPolishLetters('Łódź Źródło Żółć')).toBe('Łódź Źródło Żółć')
   })
 
   it('levenshtein i withoutQualifier', () => {

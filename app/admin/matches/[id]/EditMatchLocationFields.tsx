@@ -9,6 +9,7 @@ import type { AdminFederation } from '@/lib/db/countries'
 import type { AdminCityOption, AdminStadiumOption } from '@/lib/db/matches'
 import { renderCreateCityInlineForm, renderCreateStadiumInlineForm } from '../inlineCreateForms'
 import { formatCityWithFifa } from '@/lib/utils/cityLabel'
+import { MATCH_IMPORT_APPLY_EVENT, type ImportApplyPayload } from '@/lib/matchImport/apply'
 
 type EditMatchLocationFieldsProps = {
   initialStadiumId: string | null
@@ -33,6 +34,24 @@ export default function EditMatchLocationFields({
   const [selectedStadiumId, setSelectedStadiumId] = useState(initialStadiumId ?? '')
   const [selectedCityId, setSelectedCityId] = useState(initialCityId ?? '')
   const [pendingStadiumCityId, setPendingStadiumCityId] = useState('')
+  // Import z pliku: stadionu z pliku nie ma w bazie — podpowiedź nad polem (2026-12-03).
+  const [newStadiumHint, setNewStadiumHint] = useState<{ name: string; city: string | null } | null>(null)
+
+  useEffect(() => {
+    function handleImport(event: Event) {
+      const match = (event as CustomEvent<ImportApplyPayload>).detail?.match
+      if (!match) return
+      if (match.stadiumId) {
+        setSelectedStadiumId(match.stadiumId)
+        const stadium = stadiums.find((item) => item.id === match.stadiumId)
+        if (stadium?.stadium_city_id) setSelectedCityId(stadium.stadium_city_id)
+      }
+      if (match.cityId) setSelectedCityId(match.cityId)
+      setNewStadiumHint(match.newStadium)
+    }
+    window.addEventListener(MATCH_IMPORT_APPLY_EVENT, handleImport)
+    return () => window.removeEventListener(MATCH_IMPORT_APPLY_EVENT, handleImport)
+  }, [stadiums])
 
   useEffect(() => {
     setStadiumOptions(stadiums)
@@ -71,6 +90,12 @@ export default function EditMatchLocationFields({
     <>
       <div className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
         <p className="text-xs uppercase tracking-wide text-neutral-500">Stadion</p>
+        {newStadiumHint && !selectedStadiumId ? (
+          <div data-import-pending="stadium" className="mt-2 rounded-md border border-sky-700/70 bg-sky-950/30 px-2 py-1.5 text-xs text-sky-200">
+            + do założenia: <b>{newStadiumHint.name}</b>
+            {newStadiumHint.city ? ` (${newStadiumHint.city})` : ''} — nie ma w bazie. Wpisz nazwę w polu i kliknij „Dodaj stadion”.
+          </div>
+        ) : null}
         <div className="mt-2">
           <AdminSelectField
             name="match_stadium_id"

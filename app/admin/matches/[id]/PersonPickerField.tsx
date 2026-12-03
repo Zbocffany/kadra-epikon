@@ -149,6 +149,8 @@ export default function PersonPickerField({
     const found = peoplePool.find((p) => p.id === personId)
     if (found && !knownPeople.some((p) => p.id === personId)) {
       setKnownPeople((prev) => [...prev, found].sort((a, b) => a.label.localeCompare(b.label, 'pl')))
+      // Rodzic też zna etykietę (np. lista kapitana w składzie, 2026-12-03).
+      onPeopleUpdate(found)
     }
     onChange(personId)
     setSearchText('')

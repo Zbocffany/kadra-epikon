@@ -20,6 +20,7 @@ const filePerson = (over: Partial<ImportPerson>): ImportPerson => ({
   nickname: null,
   birthDate: null,
   birthYear: null,
+  deathDate: null,
   birthPlace: null,
   birthPlaceCountry: null,
   link: null,
@@ -94,12 +95,12 @@ describe('matchClub', () => {
   const cityNames: Record<string, string> = { bel: 'Belgrad', liz: 'Lizbona', lodz: 'Łódź', par: 'Paryż' }
   const cityName = (id: string | null) => (id ? cityNames[id] ?? null : null)
   const clubs: DbClub[] = [
-    { id: 'partizan', name: 'Partizan Belgrad', cityId: 'bel', otherNames: [] },
-    { id: 'sporting', name: 'Sporting Lizbona', cityId: 'liz', otherNames: [] },
-    { id: 'widzew', name: 'Widzew', cityId: 'lodz', otherNames: [] },
-    { id: 'psg', name: 'PSG', cityId: 'par', otherNames: [] },
-    { id: 'parisfc', name: 'Paris FC', cityId: 'par', otherNames: [] },
-    { id: 'none', name: 'brak klubu', cityId: null, otherNames: [] },
+    { id: 'partizan', name: 'Partizan Belgrad', cityId: 'bel', otherNames: [], teamId: null },
+    { id: 'sporting', name: 'Sporting Lizbona', cityId: 'liz', otherNames: [], teamId: null },
+    { id: 'widzew', name: 'Widzew', cityId: 'lodz', otherNames: [], teamId: null },
+    { id: 'psg', name: 'PSG', cityId: 'par', otherNames: [], teamId: null },
+    { id: 'parisfc', name: 'Paris FC', cityId: 'par', otherNames: [], teamId: null },
+    { id: 'none', name: 'brak klubu', cityId: null, otherNames: [], teamId: null },
   ]
   const club = (name: string, city: string | null) => ({ line: 1, name, city, country: null, link: null, notes: [] })
 
@@ -115,8 +116,8 @@ describe('matchClub', () => {
   })
   it('inne kluby z tego samego miasta to nie kandydaci: „+ nowe” z podpowiedzią', () => {
     const berlin: DbClub[] = [
-      { id: 'union', name: 'Union Berlin', cityId: 'ber', otherNames: [] },
-      { id: 'hertha', name: 'Hertha Berlin', cityId: 'ber', otherNames: [] },
+      { id: 'union', name: 'Union Berlin', cityId: 'ber', otherNames: [], teamId: null },
+      { id: 'hertha', name: 'Hertha Berlin', cityId: 'ber', otherNames: [], teamId: null },
     ]
     const r = matchClub(club('Dynamo Berlin', 'Berlin'), berlin, (id) => (id === 'ber' ? 'Berlin' : null))
     expect(r).toMatchObject({ mark: 'new', candidates: [], note: 'w tym mieście w bazie: Hertha Berlin, Union Berlin' })
@@ -143,8 +144,8 @@ describe('buildImportPreview — mecz NRD 1987 na małej bazie', () => {
       { id: 'lub', name: 'Lubin', countryName: 'Polska' },
     ],
     clubs: [
-      { id: 'gornik', name: 'Górnik Zabrze', cityId: 'zab', otherNames: [] },
-      { id: 'osasuna', name: 'Osasuna', cityId: null, otherNames: [] },
+      { id: 'gornik', name: 'Górnik Zabrze', cityId: 'zab', otherNames: [], teamId: null },
+      { id: 'osasuna', name: 'Osasuna', cityId: null, otherNames: [], teamId: null },
     ],
     stadiums: [{ id: 'arena', name: 'Zagłębie Arena', cityId: 'lub' }],
     appearances: [
@@ -164,6 +165,8 @@ describe('buildImportPreview — mecz NRD 1987 na małej bazie', () => {
     competitionName: 'Towarzyski',
     finalScore: null,
     existingParticipants: 0,
+    homeCountryId: 'pol',
+    awayCountryId: 'gdr',
   }
   const preview = parsed.data ? buildImportPreview(parsed.data, parsed.warnings, db, ctx) : null
 

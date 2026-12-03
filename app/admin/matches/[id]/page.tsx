@@ -421,6 +421,7 @@ function MatchTeamParticipantsSection({
               namePrefix={namePrefix}
               people={people}
               players={players}
+              initialCaptainPersonId={players.find((player) => player.is_captain)?.person_id ?? ''}
               clubTeams={clubTeams}
               latestPlayerClubTeamByPersonId={latestPlayerClubTeamByPersonId}
               latestPlayerPositionByPersonId={latestPlayerPositionByPersonId}
@@ -446,34 +447,7 @@ function MatchTeamParticipantsSection({
             </div>
           </div>
 
-          <div className="mt-6">
-            <label
-              htmlFor={`${namePrefix}captain_person_id`}
-              className="text-xs font-semibold uppercase tracking-widest text-neutral-500"
-            >
-              Kapitan
-            </label>
-            <div className="mt-3">
-              <select
-                id={`${namePrefix}captain_person_id`}
-                name={`${namePrefix}captain_person_id`}
-                defaultValue={players.find((player) => player.is_captain)?.person_id ?? ''}
-                className="w-full max-w-md rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100"
-              >
-                <option value="">Brak danych</option>
-                {players
-                  .filter((player) => player.squad_role === 'STARTING')
-                  .map((player) => (
-                    <option key={player.person_id} value={player.person_id}>
-                      {player.person_name}
-                    </option>
-                  ))}
-              </select>
-              <p className="mt-1 text-xs text-neutral-500">
-                Kapitan musi być zawodnikiem pierwszego składu. Zmieniasz skład — najpierw zapisz mecz, potem wybierz kapitana.
-              </p>
-            </div>
-          </div>
+          {/* Kapitan jest w formularzu składu (MatchSquadForm) — lista z bieżącego pierwszego składu. */}
         </>
       ) : (
         <MatchTeamParticipantsView participants={participants} events={events} />

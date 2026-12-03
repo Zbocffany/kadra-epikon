@@ -36,8 +36,8 @@ SEKCJA 1 – DANE OGÓLNE (tabela: Informacja | Dane)
 - mecz, wynik i wynik do przerwy; sposób rozstrzygnięcia (90 minut, dogrywka, rzuty karne, złoty gol, walkower); rozgrywki i etap
 - stadion (nazwa z dnia meczu) i miasto
 - data i godzina: czas polski + czas lokalny miejsca meczu (sprawdź, czy w danym dniu obowiązywał czas letni)
-- sędzia główny: kraj, data i miejsce urodzenia
-- trenerzy obu drużyn (także trener Polski): data i miejsce urodzenia
+- sędzia główny: kraj, data i miejsce urodzenia (oraz data śmierci, jeśli nie żyje)
+- trenerzy obu drużyn (także trener Polski): data i miejsce urodzenia (oraz data śmierci, jeśli nie żyje)
 - kapitanowie obu drużyn – sprawdzeni w wielu źródłach
 - frekwencja – sprawdzona w wielu źródłach
 - rzuty karne w meczu (trafione, nietrafione i obronione) oraz ewentualna seria rzutów karnych
@@ -54,7 +54,7 @@ Pod każdą tabelą podsumowanie (np. 7 rezerwowych, 8 poza ławką, ale powoła
 Rywal – tylko zawodnicy, którzy faktycznie zagrali, w dwóch tabelach: pierwsza jedenastka oraz rezerwowi, którzy weszli.
 
 Kolumny tabel (obie drużyny):
-Zawodnik | Pozycja (B – bramkarz, O – obrońca, P – pomocnik, N – napastnik) | Data urodzenia | Miejsce urodzenia (kraj dziś; kraj w dniu urodzenia, jeśli inny) | Klub w dniu meczu (miasto, kraj)
+Zawodnik | Pozycja (B – bramkarz, O – obrońca, P – pomocnik, N – napastnik) | Data urodzenia | Data śmierci (jeśli nie żyje) | Miejsce urodzenia (kraj dziś; kraj w dniu urodzenia, jeśli inny; województwo dla miejscowości w Polsce) | Klub w dniu meczu (miasto, kraj)
 
 SEKCJA 3 – ZDARZENIA
 Tabela: Minuta | Drużyna | Typ zdarzenia | Uczestniczący zawodnicy (np. „X za Y” przy zmianie, „X, asysta Y” przy golu). Przy każdym zdarzeniu pokazuj ikonę zdarzenia. Nie grupuj zdarzeń – każda zmiana, kartka i gol to osobny wiersz.
@@ -193,7 +193,7 @@ REGUŁY UKŁADU
 3. W nazwach sekcji i w kolumnie Drużyna zawsze „Polska” albo „Rywal” – nie nazwa kraju rywala.
 4. Pola w linii rozdziela znak „|”. Zawsze wszystkie kolumny, w tej samej kolejności, także gdy wartość jest nieznana.
 5. „?” = nie wiadomo. „-” = nie dotyczy (np. brak pseudonimu, gol bez asysty).
-6. Daty: DD.MM.RRRR. Jeśli znany jest tylko rok: RRRR. Liczby bez spacji (8000, nie 8 000).
+6. Daty: DD.MM.RRRR. Jeśli znany jest tylko rok: RRRR. Data śmierci: „-” = osoba żyje, „?” = nie wiadomo. Liczby bez spacji (8000, nie 8 000).
 7. W każdym polu tylko jedna wartość. Wartości alternatywne, źródła, wątpliwości, oryginalny zapis nazwiska, dzielnica, klub macierzysty, kraj w dniu urodzenia itp. – w osobnej linii zaczynającej się od „# ”, bezpośrednio pod linią, której dotyczą.
 8. Osoby w polach „Kapitan” i w sekcji ZDARZENIA zapisuj dokładnie tak jak w składach: imię i nazwisko (albo sam pseudonim, jeśli go podano).
 9. Każdy klub ze składów musi wystąpić w sekcji KLUBY pod identyczną nazwą (każdy klub tylko raz).
@@ -209,6 +209,7 @@ SEKCJE
 - [SĘDZIA] – sędzia główny.
 - [TRENERZY] – trenerzy obu drużyn.
 - [KLUBY] – wszystkie kluby zawodników z tego meczu (obu drużyn). Kraj: dzisiejszy kraj miasta klubu.
+- [MIASTA] – każda miejscowość z pliku (miejsca urodzenia wszystkich osób, miasta klubów, miasto stadionu) dokładnie raz, pod tą samą nazwą co w pozostałych sekcjach. Województwo: dzisiejsze województwo dla miejscowości w Polsce (małymi literami, np. opolskie, śląskie, kujawsko-pomorskie); dla miejscowości poza Polską „-”.
 - [POLSKA – PIERWSZY SKŁAD]
 - [POLSKA – ŁAWKA] – wszyscy rezerwowi, także ci, którzy nie weszli.
 - [POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ]
@@ -258,13 +259,13 @@ Mecz oficjalny: tak
 # PZPN i UEFA: mecz towarzyski; brak potwierdzenia statusu w FIFA, nic nie podważa oficjalności
 
 [SĘDZIA]
-# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Kraj sędziego | Link
-Bertrand | Layec | - | 03.07.1965 | Vannes | Francja | Francja | https://fr.wikipedia.org/wiki/…
+# Imię | Nazwisko | Pseudonim | Data ur. | Data śm. | Miejsce ur. | Kraj miejsca ur. | Kraj sędziego | Link
+Bertrand | Layec | - | 03.07.1965 | ? | Vannes | Francja | Francja | https://fr.wikipedia.org/wiki/…
 
 [TRENERZY]
-# Drużyna | Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Link
-Polska | Zbigniew | Boniek | - | 03.03.1956 | Bydgoszcz | Polska | https://pl.wikipedia.org/wiki/…
-Rywal | Mick | Waitt | - | 25.06.1960 | Hexham | Anglia | https://en.wikipedia.org/wiki/…
+# Drużyna | Imię | Nazwisko | Pseudonim | Data ur. | Data śm. | Miejsce ur. | Kraj miejsca ur. | Link
+Polska | Zbigniew | Boniek | - | 03.03.1956 | - | Bydgoszcz | Polska | https://pl.wikipedia.org/wiki/…
+Rywal | Mick | Waitt | - | 25.06.1960 | ? | Hexham | Anglia | https://en.wikipedia.org/wiki/…
 
 [KLUBY]
 # Nazwa w dniu meczu | Miasto | Kraj miasta (dziś) | Link
@@ -273,25 +274,38 @@ Excelsior Mouscron | Mouscron | Belgia | https://pl.wikipedia.org/wiki/…
 Anderlecht | Bruksela | Belgia | https://pl.wikipedia.org/wiki/…
 Glenfield Rovers | Auckland | Nowa Zelandia | https://en.wikipedia.org/wiki/…
 
+[MIASTA]
+# Nazwa | Kraj (dziś) | Województwo (tylko Polska) | Link
+Ostrowiec Świętokrzyski | Polska | świętokrzyskie | https://pl.wikipedia.org/wiki/…
+Bydgoszcz | Polska | kujawsko-pomorskie | https://pl.wikipedia.org/wiki/…
+Kraków | Polska | małopolskie | https://pl.wikipedia.org/wiki/…
+Poznań | Polska | wielkopolskie | https://pl.wikipedia.org/wiki/…
+Warszawa | Polska | mazowieckie | https://pl.wikipedia.org/wiki/…
+Vannes | Francja | - | https://pl.wikipedia.org/wiki/…
+Hexham | Anglia | - | https://pl.wikipedia.org/wiki/…
+Mouscron | Belgia | - | https://pl.wikipedia.org/wiki/…
+Bruksela | Belgia | - | https://pl.wikipedia.org/wiki/…
+Auckland | Nowa Zelandia | - | https://pl.wikipedia.org/wiki/…
+
 [POLSKA – PIERWSZY SKŁAD]
-# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
-Maciej | Żurawski | - | 12.09.1976 | Poznań | Polska | Wisła Kraków | N | https://pl.wikipedia.org/wiki/…
+# Imię | Nazwisko | Pseudonim | Data ur. | Data śm. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Maciej | Żurawski | - | 12.09.1976 | - | Poznań | Polska | Wisła Kraków | N | https://pl.wikipedia.org/wiki/…
 
 [POLSKA – ŁAWKA]
-# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
-Marcin | Żewłakow | - | 22.04.1976 | Warszawa | Polska | Excelsior Mouscron | N | https://pl.wikipedia.org/wiki/…
-Michał | Żewłakow | - | 22.04.1976 | Warszawa | Polska | Anderlecht | O | https://pl.wikipedia.org/wiki/…
+# Imię | Nazwisko | Pseudonim | Data ur. | Data śm. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Marcin | Żewłakow | - | 22.04.1976 | - | Warszawa | Polska | Excelsior Mouscron | N | https://pl.wikipedia.org/wiki/…
+Michał | Żewłakow | - | 22.04.1976 | - | Warszawa | Polska | Anderlecht | O | https://pl.wikipedia.org/wiki/…
 
 [POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ]
 
 [POLSKA – WYCOFANI]
 
 [RYWAL – PIERWSZY SKŁAD]
-# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
-Jason | Batty | - | 23.03.1971 | ? | ? | Glenfield Rovers | B | https://en.wikipedia.org/wiki/…
+# Imię | Nazwisko | Pseudonim | Data ur. | Data śm. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Jason | Batty | - | 23.03.1971 | ? | ? | ? | Glenfield Rovers | B | https://en.wikipedia.org/wiki/…
 
 [RYWAL – WESZLI Z ŁAWKI]
-# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+# Imię | Nazwisko | Pseudonim | Data ur. | Data śm. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
 
 [ZDARZENIA]
 # Minuta | Drużyna | Typ | Zawodnik | Drugi zawodnik

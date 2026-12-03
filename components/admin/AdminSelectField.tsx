@@ -276,7 +276,9 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
     if (!id) {
       setQuery('')
     } else {
-      const selected = allOptions.find((opt) => opt.id === id)
+      // Także w nowych opcjach z tego samego renderu: wartość i opcja przychodzą czasem razem
+      // (import meczu z pliku, 2026-12-03), a allOptions dogania prop dopiero w następnym renderze.
+      const selected = allOptions.find((opt) => opt.id === id) ?? options.find((opt) => opt.id === id)
       if (selected) setQuery(getDisplayLabel(selected))
     }
     // Celowo tylko selectedId (patrz komentarz nad efektem).

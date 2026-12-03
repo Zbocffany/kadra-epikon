@@ -17,6 +17,15 @@ import PersonPickerField, { MATCH_PERSON_CREATED_EVENT } from './PersonPickerFie
 import { compareByPlayerPosition } from '../playerPositionSort'
 import { renderCreateClubInlineForm } from '../inlineCreateForms'
 import { formatCityWithFifa } from '@/lib/utils/cityLabel'
+import {
+  MATCH_IMPORT_APPLY_EVENT,
+  MATCH_IMPORT_CLUB_CREATED_EVENT,
+  type ImportApplyPayload,
+  type ImportPlayerSlot,
+  type PendingClub,
+  type PendingPerson,
+} from '@/lib/matchImport/apply'
+import { ImportPendingClub, ImportPendingPerson, type ClubCreatedDetail } from './ImportPending'
 
 const STARTERS_COUNT = 11
 const BENCH_BASE_COUNT = 5
@@ -34,7 +43,14 @@ type SquadRow = {
   position: PlayerPosition | ''
   clubTeamId: string
   squadRole: SquadRole
+  // Import z pliku (2026-12-03): klucz wiersza i ramki „do wyboru / do założenia” (osoba, klub).
+  importKey?: string
+  pending?: PendingPerson | null
+  pendingClub?: PendingClub | null
 }
+
+// Kapitan z importu, którego osoba jeszcze nie jest wybrana: „pending:<klucz wiersza>”.
+const PENDING_CAPTAIN = 'pending:'
 
 function emptyRow(squadRole: SquadRole): SquadRow {
   return { personId: '', position: '', clubTeamId: '', squadRole }
@@ -92,6 +108,7 @@ export default function MatchSquadForm({
   namePrefix,
   people: initialPeople,
   players,
+  initialCaptainPersonId,
   clubTeams: initialClubTeams,
   latestPlayerClubTeamByPersonId,
   latestPlayerPositionByPersonId,
@@ -104,6 +121,7 @@ export default function MatchSquadForm({
   namePrefix: string
   people: AdminMatchParticipantPersonOption[]
   players: AdminMatchParticipant[]
+  initialCaptainPersonId: string
   clubTeams: AdminTeamOption[]
   latestPlayerClubTeamByPersonId: Record<string, string | null>
   latestPlayerPositionByPersonId: Record<string, PlayerPosition | null>
@@ -120,6 +138,8 @@ export default function MatchSquadForm({
   const [countryOptions, setCountryOptions] = useState<AdminCountryOption[]>(countries)
   const [isTouched, setIsTouched] = useState(false)
   const [dragOverSection, setDragOverSection] = useState<SquadRole | null>(null)
+  const [captainId, setCaptainId] = useState(initialCaptainPersonId)
+  const side = namePrefix === 'home_' ? 'home' : 'away'
 
   const prioritizedClubTeams = useMemo(() => {
     const normalizedNoClubLabel = 'brak klubu'
@@ -282,6 +302,60 @@ export default function MatchSquadForm({
     return () => window.removeEventListener(MATCH_PERSON_CREATED_EVENT, handlePersonCreated)
   }, [])
 
+  // Import z pliku: składy z paczki (strona meczu wg prefiksu pól). Wiersze z bazy od razu, reszta w ramkach.
+  useEffect(() => {
+    function handleImport(event: Event) {
+      const payload = (event as CustomEvent<ImportApplyPayload>).detail
+      const team = payload?.[side]
+      if (!team || !team.players.length) return
+      const toRow = (slot: ImportPlayerSlot): SquadRow => ({
+        personId: slot.personId ?? '',
+        position: slot.position,
+        clubTeamId: slot.clubTeamId ?? '',
+        squadRole: slot.squadRole,
+        importKey: slot.key,
+        pending: slot.pending,
+        pendingClub: slot.pendingClub,
+      })
+      const starting = team.players.filter((p) => p.squadRole === 'STARTING').map(toRow)
+      while (starting.length < STARTERS_COUNT) starting.push(emptyRow('STARTING'))
+      const bench = team.players.filter((p) => p.squadRole === 'BENCH').map(toRow)
+      const calledUp = team.players.filter((p) => p.squadRole === 'CALLED_UP').map(toRow)
+      setRows([...starting, ...bench, ...calledUp])
+      for (const slot of team.players) if (slot.option) handlePeopleUpdate(slot.option)
+      setClubTeams((prev) => {
+        const known = new Set(prev.map((t) => t.id))
+        const added = team.players
+          .filter((p) => p.clubTeamId && p.clubLabel && !known.has(p.clubTeamId))
+          .map((p) => ({ id: p.clubTeamId as string, label: p.clubLabel as string }))
+        const unique = added.filter((t, i) => added.findIndex((x) => x.id === t.id) === i)
+        return unique.length ? [...prev, ...unique].sort((a, b) => a.label.localeCompare(b.label, 'pl')) : prev
+      })
+      const captain = team.captainKey ? team.players.find((p) => p.key === team.captainKey) : undefined
+      setCaptainId(captain ? captain.personId ?? `${PENDING_CAPTAIN}${captain.key}` : '')
+      setIsTouched(true)
+    }
+    function handleClubCreated(event: Event) {
+      const detail = (event as CustomEvent<ClubCreatedDetail>).detail
+      if (!detail) return
+      resolveClub(detail.key, detail.option.id, detail.option.label)
+    }
+    window.addEventListener(MATCH_IMPORT_APPLY_EVENT, handleImport)
+    window.addEventListener(MATCH_IMPORT_CLUB_CREATED_EVENT, handleClubCreated)
+    return () => {
+      window.removeEventListener(MATCH_IMPORT_APPLY_EVENT, handleImport)
+      window.removeEventListener(MATCH_IMPORT_CLUB_CREATED_EVENT, handleClubCreated)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [side])
+
+  // Klub wybrany / założony z ramki: uzupełnia wszystkie wiersze z tym samym klubem z pliku.
+  function resolveClub(key: string, teamId: string, label: string) {
+    handleClubOptionCreated({ id: teamId, label })
+    setIsTouched(true)
+    setRows((prev) => prev.map((row) => (row.pendingClub?.key === key ? { ...row, clubTeamId: teamId, pendingClub: null } : row)))
+  }
+
   function handleClubOptionCreated(newClubTeam: AdminTeamOption) {
     setClubTeams((prev) => {
       if (prev.some((team) => team.id === newClubTeam.id)) return prev
@@ -378,6 +452,22 @@ export default function MatchSquadForm({
         <td className="bg-neutral-950 px-2 py-2">
           {/* Hidden input z squad_role — parallel array do person_id/position/club_team_id */}
           <input type="hidden" name={`${namePrefix}player_squad_role`} value={row.squadRole} />
+          {row.pending ? (
+            <ImportPendingPerson
+              pending={row.pending}
+              hiddenName={`${namePrefix}player_person_id`}
+              onResolve={(option) => {
+                handlePeopleUpdate(option)
+                updateRow(index, { personId: option.id, pending: null })
+                if (captainId === `${PENDING_CAPTAIN}${row.importKey}`) setCaptainId(option.id)
+              }}
+              onManual={() => updateRow(index, { pending: null })}
+              cities={cityOptions}
+              countries={countryOptions}
+              federations={federations}
+              autoActivateYoungPlayer
+            />
+          ) : (
           <PersonPickerField
             autoActivateYoungPlayer
             name={`${namePrefix}player_person_id`}
@@ -394,6 +484,7 @@ export default function MatchSquadForm({
             countries={countries}
             federations={federations}
           />
+          )}
         </td>
         <td className="border-l border-neutral-800 bg-neutral-950 px-2 py-2">
           <select
@@ -409,6 +500,17 @@ export default function MatchSquadForm({
           </select>
         </td>
         <td className="border-l border-neutral-800 bg-neutral-950 px-2 py-2">
+          {row.pendingClub ? (
+            <ImportPendingClub
+              pending={row.pendingClub}
+              hiddenName={`${namePrefix}player_club_team_id`}
+              onResolve={(teamId, label) => resolveClub(row.pendingClub?.key ?? '', teamId, label)}
+              onManual={() => updateRow(index, { pendingClub: null })}
+              cityOptions={cityOptions}
+              countries={countryOptions}
+              federations={federations}
+            />
+          ) : (
           <AdminSelectField
             name={`${namePrefix}player_club_team_id`}
             label="Klub"
@@ -434,10 +536,21 @@ export default function MatchSquadForm({
               onCountryOptionCreated: handleCountryOptionCreated,
             })}
           />
+          )}
         </td>
       </tr>
     )
   }
+
+  // Kapitan: wybór z bieżącego pierwszego składu; „pending:<klucz>” = kapitan z importu bez wybranej osoby.
+  const labelOf = (personId: string) => people.find((person) => person.id === personId)?.label ?? 'Zawodnik (wybrany w polu)'
+  const starterOptions = rows
+    .filter((row) => row.squadRole === 'STARTING' && row.personId)
+    .map((row) => ({ id: row.personId, label: labelOf(row.personId) }))
+  const captainRow = captainId.startsWith(PENDING_CAPTAIN) ? rows.find((row) => row.importKey === captainId.slice(PENDING_CAPTAIN.length)) : undefined
+  const effectiveCaptain = captainRow ? captainRow.personId : captainId
+  const captainValue = starterOptions.some((option) => option.id === effectiveCaptain) ? effectiveCaptain : ''
+  const pendingCaptain = captainRow && !captainRow.personId ? captainRow.pending?.name ?? null : null
 
   // Podziel wiersze na sekcje wg squadRole zachowując oryginalny index (potrzebny do drag&drop)
   type IndexedRow = { row: SquadRow; index: number }
@@ -592,6 +705,35 @@ export default function MatchSquadForm({
           >
             −
           </button>
+        </div>
+      </div>
+
+      {/* Kapitan (2026-12-03: przeniesiony ze strony meczu) — lista z bieżącego pierwszego składu, więc
+          można go wybrać przed zapisaniem meczu (też dla składu z importu). */}
+      <div>
+        <label htmlFor={`${namePrefix}captain_person_id`} className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
+          Kapitan
+        </label>
+        <div className="mt-3">
+          <select
+            id={`${namePrefix}captain_person_id`}
+            name={`${namePrefix}captain_person_id`}
+            value={captainValue}
+            onChange={(event) => setCaptainId(event.target.value)}
+            className="w-full max-w-md rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100"
+          >
+            <option value="">Brak danych</option>
+            {starterOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {pendingCaptain ? (
+            <p className="mt-1 text-xs text-amber-200">Kapitan z pliku: {pendingCaptain} — zaznaczy się po wybraniu lub dodaniu tej osoby.</p>
+          ) : (
+            <p className="mt-1 text-xs text-neutral-500">Kapitan musi być zawodnikiem pierwszego składu.</p>
+          )}
         </div>
       </div>
 

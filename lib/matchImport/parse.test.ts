@@ -51,6 +51,20 @@ describe('parseKadraImport — prawdziwe pliki z ChatGPT', () => {
   })
 })
 
+describe('parseKadraImport — przykład z prompta (data śmierci, sekcja [MIASTA])', () => {
+  const prompt = fs.readFileSync(new URL('../../scripts/import_matches/PROMPT_CHATGPT_KADRA_IMPORT.txt', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+  const example = prompt.split('=== POCZĄTEK PRZYKŁADU ===\n')[1].split('=== KONIEC PRZYKŁADU ===')[0]
+
+  it('wczytuje się bez błędów (przykład jest skrócony — ostrzeżenia o sumach są dopuszczalne)', () => {
+    const { data, errors } = parseKadraImport(example)
+    expect(errors).toEqual([])
+    expect(data?.coaches.find((c) => c.lastName === 'Boniek')).toMatchObject({ birthDate: '1956-03-03', deathDate: null, birthPlace: 'Bydgoszcz' })
+    expect(data?.players.find((p) => p.lastName === 'Żurawski')).toMatchObject({ club: 'Wisła Kraków', position: 'N', birthPlace: 'Poznań' })
+    expect(data?.cities.find((c) => c.name === 'Ostrowiec Świętokrzyski')).toMatchObject({ country: 'Polska', voivodeship: 'świętokrzyskie' })
+    expect(data?.cities.find((c) => c.name === 'Vannes')?.voivodeship).toBeNull()
+  })
+})
+
 describe('parseKadraImport — błędy i ostrzeżenia', () => {
   const base = fixture('1990-03-28_jugoslawia.txt')
 

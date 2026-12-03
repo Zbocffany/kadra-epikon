@@ -10,15 +10,20 @@ import { createCityInline } from '@/app/admin/cities/actions'
 import { createCountryInline } from '@/app/admin/countries/actions'
 import AdminSelectField from '@/components/admin/AdminSelectField'
 import CityPeriodsBuilder from '@/app/admin/matches/CityPeriodsBuilder'
-import { VOIVODESHIP_OPTIONS } from '@/lib/constants/voivodeships'
+import { VOIVODESHIP_OPTIONS, voivodeshipFromText } from '@/lib/constants/voivodeships'
 import { formatCityWithFifa } from '@/lib/utils/cityLabel'
+import { foldText } from '@/lib/matchImport/normalize'
+import type { PersonPrefill } from '@/lib/matchImport/apply'
 
 const MATCH_CITY_CREATED_EVENT = 'match:city-created'
 
-// Okienko „Nowe miasto” znika z drzewa po zamknięciu — wtedy czyścimy zapamiętany kraj nowego miasta,
-// żeby przy następnym otwarciu gotowe historie nie były zawężone do kraju z poprzedniej próby.
-function ClearOnUnmount({ onClear }: { onClear: () => void }) {
-  useEffect(() => onClear, [onClear])
+// Okienko „Nowe miasto” jest w drzewie tylko, gdy otwarte. Przy otwarciu ustawiamy kraj z pliku importu
+// (gotowe historie zawężone do tego kraju), przy zamknięciu czyścimy — kolejna próba zaczyna od nowa.
+function PendingCountryScope({ initialCountryId, onChange }: { initialCountryId: string; onChange: (countryId: string) => void }) {
+  useEffect(() => {
+    if (initialCountryId) onChange(initialCountryId)
+    return () => onChange('')
+  }, [initialCountryId, onChange])
   return null
 }
 
@@ -41,6 +46,8 @@ type AddPersonModalProps = {
   federations: AdminFederation[]
   // Formularz otwarty przy dodawaniu piłkarza do meczu: pole „Aktywna osoba” zaznacza się samo, gdy piłkarz ma mniej niż 42 lata.
   autoActivateYoungPlayer?: boolean
+  // Import meczu z pliku (2026-12-03): dane z pliku wpisane w pola przy otwarciu — do sprawdzenia i poprawy.
+  prefill?: PersonPrefill | null
 }
 
 export default function AddPersonModal({
@@ -51,6 +58,7 @@ export default function AddPersonModal({
   countries,
   federations,
   autoActivateYoungPlayer = false,
+  prefill = null,
 }: AddPersonModalProps) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -174,15 +182,48 @@ export default function AddPersonModal({
     }
   }
 
-  const handlePendingCityCountryChange = (countryId: string) => {
+  const handlePendingCityCountryChange = useCallback((countryId: string) => {
     pendingCityCountryIdRef.current = countryId
     setPendingCityCountryId(countryId)
-  }
-
-  const clearPendingCityCountry = useCallback(() => {
-    pendingCityCountryIdRef.current = ''
-    setPendingCityCountryId('')
   }, [])
+
+  // --- import z pliku: wypełnienie pól przy otwarciu (raz na otwarcie) ---
+  const countryIdByName = (name: string | null) =>
+    name ? countryOptions.find((country) => foldText(country.name) === foldText(name))?.id ?? '' : ''
+  const findCity = (name: string | null, countryName: string | null) => {
+    if (!name) return ''
+    const sameName = cityOptions.filter((city) => foldText(city.city_name.replace(/\s*\([^)]*\)\s*$/, '')) === foldText(name) || foldText(city.city_name) === foldText(name))
+    const inCountry = countryName ? sameName.filter((city) => foldText(city.current_country_name ?? '') === foldText(countryName)) : sameName
+    return inCountry.length === 1 ? inCountry[0].id : ''
+  }
+  const prefillCityId = prefill ? prefill.birthCityId ?? findCity(prefill.birthCityName, prefill.birthCityCountry) : ''
+  const prefillNewCity = Boolean(prefill?.birthCityName) && !prefillCityId
+  const prefillCityCountryId = prefill ? countryIdByName(prefill.birthCityCountry) : ''
+  const appliedPrefillRef = useRef<PersonPrefill | null>(null)
+  useEffect(() => {
+    if (!isOpen) {
+      appliedPrefillRef.current = null
+      return
+    }
+    if (!prefill || appliedPrefillRef.current === prefill) return
+    appliedPrefillRef.current = prefill
+    setFirstName(prefill.firstName)
+    setLastName(prefill.lastName)
+    setNickname(prefill.nickname)
+    setBirthDate(prefill.birthDate)
+    setDeathDate(prefill.deathDate)
+    setSelectedCityId(prefillCityId)
+    // Kraj z miasta z bazy; gdy miasto nie ma kraju albo jest nowe — kraj z pliku.
+    const birthCountry = (prefillCityId ? cityCountryMap.get(prefillCityId) ?? '' : '') || prefillCityCountryId
+    setSelectedCountryId(birthCountry)
+    setSelectedRepresentedCountryId(prefill.representedCountryId ?? birthCountry)
+    setIsRepresentedCountryTouched(Boolean(prefill.representedCountryId))
+    if (autoActivateYoungPlayer) setIsActive(isYoungerThan(prefill.birthDate, 42) && !prefill.deathDate)
+    setIsActiveTouched(false)
+    setError('')
+    // Celowo tylko przy otwarciu / nowych danych z pliku — zmiany list opcji nie nadpisują poprawek admina.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, prefill])
 
   const handleBirthCountryChange = (countryId: string) => {
     setSelectedCountryId(countryId)
@@ -234,6 +275,18 @@ export default function AddPersonModal({
 
   async function handleAddPerson() {
     if (submittingRef.current) return
+    // Import z pliku: przypomnienie o mieście urodzenia (2026-12-03) — łatwo dodać osobę i zapomnieć o nowym mieście.
+    if (
+      prefill?.birthCityName &&
+      !selectedCityId &&
+      !window.confirm(
+        `Nie wybrano miasta urodzenia (z pliku: ${prefill.birthCityName}${prefill.birthCityCountry ? `, ${prefill.birthCityCountry}` : ''}).${
+          prefillNewCity ? ' Nie ma go w bazie — dodaj je okrągłym „+” w polu „Miasto urodzenia”.' : ''
+        } Dodać osobę bez miasta urodzenia?`
+      )
+    ) {
+      return
+    }
     submittingRef.current = true
     setError('')
 
@@ -299,6 +352,22 @@ export default function AddPersonModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-900 p-6 shadow-xl">
         <h2 className="mb-4 text-lg font-semibold text-neutral-100">Dodaj nową osobę</h2>
+        {prefill ? (
+          <div className="mb-4 space-y-1 rounded-md border border-sky-800 bg-sky-950/40 p-3 text-xs text-sky-200">
+            <p>
+              Dane z pliku importu — sprawdź i popraw przed dodaniem.
+              {prefill.link ? (
+                <>
+                  {' '}
+                  <a href={prefill.link} target="_blank" rel="noreferrer" className="underline">
+                    Wikipedia
+                  </a>
+                </>
+              ) : null}
+            </p>
+            {prefill.notes.length ? <p className="text-sky-300/80"># {prefill.notes.join(' # ')}</p> : null}
+          </div>
+        ) : null}
 
         <div className="space-y-4">
           {/* Imię, Nazwisko, Przydomek */}
@@ -448,6 +517,7 @@ export default function AddPersonModal({
                     name="city_name"
                     type="text"
                     required
+                    defaultValue={prefillNewCity ? prefill?.birthCityName ?? '' : ''}
                     className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
                   />
                 </div>
@@ -456,6 +526,7 @@ export default function AddPersonModal({
                   name="country_id"
                   label="Kraj"
                   required
+                  selectedId={prefillNewCity ? prefillCityCountryId || null : undefined}
                   options={countryOptions.map((country) => ({ id: country.id, label: country.name }))}
                   displayKey="label"
                   placeholder="Wpisz, aby filtrować kraje..."
@@ -540,6 +611,7 @@ export default function AddPersonModal({
                   <select
                     id="inline_add_person_city_voivodeship"
                     name="voivodeship"
+                    defaultValue={prefillNewCity ? voivodeshipFromText(prefill?.birthCityVoivodeship) : ''}
                     className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
                   >
                     <option value="">- brak -</option>
@@ -551,7 +623,7 @@ export default function AddPersonModal({
                   </select>
                 </div>
 
-                <ClearOnUnmount onClear={clearPendingCityCountry} />
+                <PendingCountryScope initialCountryId={prefillNewCity ? prefillCityCountryId : ''} onChange={handlePendingCityCountryChange} />
                 <CityPeriodsBuilder
                   scope="add_person_city"
                   countries={countryOptions}
@@ -575,6 +647,16 @@ export default function AddPersonModal({
               </div>
             )}
           />
+
+          {prefill?.birthCityName && !selectedCityId ? (
+            <div className="rounded-md border border-amber-600/70 bg-amber-950/40 p-2 text-xs text-amber-200">
+              Miasto urodzenia z pliku: <b>{prefill.birthCityName}</b>
+              {prefill.birthCityCountry ? ` (${prefill.birthCityCountry})` : ''} —{' '}
+              {prefillNewCity
+                ? 'nie ma go w bazie. Kliknij w pole „Miasto urodzenia” i w nim okrągły „+” po prawej (Dodaj miasto): nazwa, kraj i województwo są już wpisane, historię dodasz przyciskiem „Gotowa historia”.'
+                : 'wybierz je w polu „Miasto urodzenia”.'}
+            </div>
+          ) : null}
 
           {/* Kraj urodzenia */}
           <div className="flex flex-col gap-1.5">

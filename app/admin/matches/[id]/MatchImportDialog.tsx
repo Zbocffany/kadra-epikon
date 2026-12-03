@@ -5,11 +5,13 @@ import { createPortal } from 'react-dom'
 import { analyzeMatchImport, type AnalyzeImportResult } from './importActions'
 import type { Candidate, ClubPreview, FieldPreview, ImportPreview, Mark, PersonPreview } from '@/lib/matchImport/match'
 import type { ImportIssue } from '@/lib/matchImport/parse'
+import { buildApplyPayload, MATCH_IMPORT_APPLY_EVENT, type ImportApplySummary } from '@/lib/matchImport/apply'
 
 /**
- * Import danych meczu z pliku od ChatGPT — etap 2a (2026-12-03): PODGLĄD. Plik jest czytany i dopasowany
- * do bazy (osoby, miasta, kluby, stadion, pola meczu) z ocenami ✓ ? + ∅ ≠. Nic nie zmienia się ani
- * w formularzu, ani w bazie (wypełnianie formularza — etap 2b).
+ * Import danych meczu z pliku od ChatGPT (2026-12-03). Etap 2a: PODGLĄD — plik czytany i dopasowany do bazy
+ * (osoby, miasta, kluby, stadion, pola meczu) z ocenami ✓ ? + ∅ ≠. Etap 2b/3: „Wypełnij formularz” — paczka
+ * (lib/matchImport/apply.ts) trafia zdarzeniem do formularza: osoby i kluby z bazy od razu, reszta w ramkach
+ * „do wyboru / do założenia” z oknami wypełnionymi danymi z pliku. Do bazy nic nie trafia przed „Zapisz”.
  * Okno jest renderowane w <body> (portal), poza formularzem meczu: wpisywanie tutaj nie oznacza
  * formularza jako zmienionego (EditMatchFormWrapper nasłuchuje zdarzeń w swoim kontenerze).
  */
@@ -345,6 +347,33 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
   const [result, setResult] = useState<AnalyzeImportResult | null>(null)
   const [requestError, setRequestError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [applied, setApplied] = useState<ImportApplySummary | null>(null)
+
+  // Wypełnienie formularza danymi z podglądu. Pola meczu (godzina, frekwencja) to zwykłe pola strony —
+  // ustawiamy je tylko, gdy są puste; resztę odbierają komponenty formularza (MATCH_IMPORT_APPLY_EVENT).
+  function fillForm() {
+    if (!result?.ok) return
+    const { payload, summary } = buildApplyPayload(result.preview)
+    if (
+      result.preview.existingParticipants > 0 &&
+      !window.confirm('Mecz ma już w bazie skład, trenerów lub sędziego. Zastąpić je w formularzu danymi z pliku? (Do bazy trafi to dopiero po „Zapisz”.)')
+    ) {
+      return
+    }
+    const setEmptyField = (id: string, value: string | number | null) => {
+      const input = document.getElementById(id) as HTMLInputElement | null
+      if (!input || value === null || input.value) return
+      input.value = String(value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    setEmptyField('match_time', payload.match.matchTime)
+    setEmptyField('attendance', payload.match.attendance)
+    window.dispatchEvent(new CustomEvent(MATCH_IMPORT_APPLY_EVENT, { detail: payload }))
+    // Formularz ma niezapisane zmiany (ostrzeżenie przy wyjściu ze strony).
+    document.getElementById('match_time')?.dispatchEvent(new Event('change', { bubbles: true }))
+    setApplied(summary)
+    setOpen(false)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -437,7 +466,24 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
             <Issues title="Do sprawdzenia" items={result.warnings} tone="warning" />
           </>
         ) : null}
-        {result && result.ok ? <PreviewView preview={result.preview} /> : null}
+        {result && result.ok ? (
+          <>
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-800 bg-emerald-950/30 p-3">
+              <button
+                type="button"
+                onClick={fillForm}
+                className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+              >
+                Wypełnij formularz
+              </button>
+              <p className="text-xs text-emerald-200/90">
+                Osoby i kluby z bazy trafią do formularza od razu. Pozostałe dostaną w wierszach ramkę „do wyboru / do założenia”
+                z kandydatami i oknem wypełnionym danymi z pliku. Wycofanych import pomija. Do bazy nic nie trafi przed „Zapisz”.
+              </p>
+            </div>
+            <PreviewView preview={result.preview} />
+          </>
+        ) : null}
       </div>
     </div>
   ) : null
@@ -451,6 +497,12 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
       >
         Importuj z pliku
       </button>
+      {applied ? (
+        <span className="text-xs text-emerald-300">
+          Wypełniono z pliku: {applied.found} z bazy, {applied.pendingPeople} osób i {applied.pendingClubs} klubów w ramkach „do wyboru / do
+          założenia”{applied.skipped ? `, ${applied.skipped} wycofanych pominięto` : ''}. Uzupełnij ramki i zapisz.
+        </span>
+      ) : null}
       {dialog ? createPortal(dialog, document.body) : null}
     </>
   )

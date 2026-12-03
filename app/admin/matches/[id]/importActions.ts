@@ -101,7 +101,14 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
   }))
   const otherNames = new Map<string, string[]>()
   for (const n of clubNames) otherNames.set(n.club_id, [...(otherNames.get(n.club_id) ?? []), n.name])
-  const clubs = clubRows.map((c) => ({ id: c.id, name: c.name ?? '', cityId: c.club_city_id, otherNames: otherNames.get(c.id) ?? [] }))
+  const teamByClub = new Map(teamRows.map((t) => [t.club_id, t.id]))
+  const clubs = clubRows.map((c) => ({
+    id: c.id,
+    name: c.name ?? '',
+    cityId: c.club_city_id,
+    otherNames: otherNames.get(c.id) ?? [],
+    teamId: teamByClub.get(c.id) ?? null,
+  }))
   const stadiums = stadiumRows.map((s) => ({ id: s.id, name: s.name ?? '', cityId: s.stadium_city_id }))
 
   // Występy (z klubem) tylko dla zawodników dopasowanych pewnie — do porównania klubu z sąsiednimi meczami.
@@ -134,6 +141,9 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
   }
 
   const db: ImportDb = { people, cities, clubs, stadiums, appearances }
+  // Kraje drużyn meczu — reprezentowany kraj nowych osób.
+  const { data: matchTeams } = await supabase.from('tbl_Teams').select('id, country_id').in('id', [match.home_team_id, match.away_team_id])
+  const countryIdOfTeam = new Map((matchTeams ?? []).map((t) => [t.id as string, (t.country_id as string | null) ?? null]))
   const stadium = match.match_stadium_id ? stadiums.find((s) => s.id === match.match_stadium_id) : undefined
   const preview = buildImportPreview(parsed.data, parsed.warnings, db, {
     matchDate: match.match_date,
@@ -147,6 +157,8 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
     competitionName: match.competition_name,
     finalScore: (eventsCount.count ?? 0) > 0 ? match.final_score : null,
     existingParticipants: participantsCount.count ?? 0,
+    homeCountryId: countryIdOfTeam.get(match.home_team_id) ?? null,
+    awayCountryId: countryIdOfTeam.get(match.away_team_id) ?? null,
   })
   return { ok: true, preview }
 }
