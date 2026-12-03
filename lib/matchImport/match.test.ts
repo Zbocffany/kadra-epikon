@@ -167,6 +167,8 @@ describe('buildImportPreview — mecz NRD 1987 na małej bazie', () => {
     existingParticipants: 0,
     homeCountryId: 'pol',
     awayCountryId: 'gdr',
+    homeTeamId: 'team-pl',
+    awayTeamId: 'team-gdr',
   }
   const preview = parsed.data ? buildImportPreview(parsed.data, parsed.warnings, db, ctx) : null
 
@@ -196,5 +198,8 @@ describe('buildImportPreview — mecz NRD 1987 na małej bazie', () => {
     expect(newCities).not.toContain('Gnaschwitz')
     expect(newCities).not.toContain('Walentynowo')
     expect(preview?.events).toEqual({ total: 10, polska: 6, rywal: 4 })
+    // Zdarzenia i drużyny do formularza zdarzeń (Polska gospodarzem).
+    expect(preview?.eventList).toHaveLength(10)
+    expect(preview?.teams).toMatchObject({ polandSide: 'home', polandTeamId: 'team-pl', rivalTeamId: 'team-gdr' })
   })
 })

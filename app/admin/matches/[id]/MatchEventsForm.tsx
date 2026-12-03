@@ -1,9 +1,20 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { AdminMatchEvent, AdminMatchParticipantPersonOption, AdminTeamOption, MatchEventType } from '@/lib/db/matches'
 import { Icon } from '@/components/icons'
+import {
+  buildEventRows,
+  collectFormSquadRows,
+  formResolver,
+  MATCH_IMPORT_LOADED_EVENT,
+  MATCH_IMPORT_SQUAD_STATUS,
+  type EventPreview,
+  type FormSquadRow,
+  type ImportLoadedDetail,
+} from '@/lib/matchImport/events'
+import { parseImportItem, readImportRaw } from '@/lib/matchImport/storage'
 
 export type MatchEventPersonOption = Pick<AdminMatchParticipantPersonOption, 'id' | 'label'> & {
   teamIds: string[]
@@ -61,7 +72,8 @@ const NO_SECONDARY_PERSON_TYPES = new Set<MatchEventType>([
   'MATCH_PENALTY_MISSED',
 ])
 
-const EXTRA_TIME_ALLOWED_MINUTES = new Set(['45', '90', '115', '120'])
+// Doliczony czas: koniec połowy (45, 90) i połowy dogrywki (105, 120). Wcześniej było „115” — literówka (2026-12-03).
+const EXTRA_TIME_ALLOWED_MINUTES = new Set(['45', '90', '105', '120'])
 
 const UNKNOWN_MINUTE = '?'
 
@@ -284,11 +296,110 @@ function EventPersonPicker({
   )
 }
 
+const FILE_TYPE_LABEL: Record<EventPreview['type'], string> = {
+  gol: 'gol',
+  'gol karny': 'gol z karnego',
+  'gol samobójczy': 'gol samobójczy',
+  'karny niewykorzystany': 'nietrafiony karny',
+  'karny obroniony': 'obroniony karny',
+  żółta: 'żółta kartka',
+  'druga żółta': 'druga żółta kartka',
+  czerwona: 'czerwona kartka',
+  zmiana: 'zmiana',
+  'zejście bez zmiennika': 'zejście bez zmiennika',
+  'seria karnych gol': 'karny pomeczowy — gol',
+  'seria karnych pudło': 'karny pomeczowy — pudło',
+  'seria karnych obroniony': 'karny pomeczowy — obroniony',
+}
+
+// Paczka zdarzeń: okno importu zapisuje ją w przeglądarce i ogłasza MATCH_IMPORT_LOADED_EVENT.
+function subscribeImportLoaded(onChange: () => void) {
+  window.addEventListener(MATCH_IMPORT_LOADED_EVENT, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(MATCH_IMPORT_LOADED_EVENT, onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+
+// Ramki „do wyboru / do założenia” w składach: formularze składów ogłaszają każdą zmianę wierszy.
+function subscribeSquadStatus(onChange: () => void) {
+  window.addEventListener(MATCH_IMPORT_SQUAD_STATUS, onChange)
+  return () => window.removeEventListener(MATCH_IMPORT_SQUAD_STATUS, onChange)
+}
+const countPendingInSquads = () => collectFormSquadRows().filter((row) => row.pending).length
+
+const formatSavedAt = (ms: number) =>
+  new Date(ms).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
+/**
+ * Zdarzenia z pliku importu (etap 4, 2026-12-03). Plik wczytany w oknie „Importuj z pliku” (paczka
+ * MATCH_IMPORT_LOADED_EVENT, pamiętana w przeglądarce 7 dni). Dopasowanie do składu, który JEST W FORMULARZU
+ * (także niezapisanego): wiersze z importu po kluczu, reszta po nazwisku. Zablokowane, dopóki w składach są
+ * ramki „do wyboru / do założenia”. Jedno „Zapisz” zapisuje składy i zdarzenia.
+ */
+function ImportEventsBox({
+  loaded,
+  pendingCount,
+  report,
+  onFill,
+}: {
+  loaded: { detail: ImportLoadedDetail; savedAt: number }
+  pendingCount: number
+  report: EventPreview[] | null
+  onFill: () => void
+}) {
+  const problems = report?.filter((e) => !e.ok) ?? []
+  const describe = (e: EventPreview) =>
+    [e.player, e.other]
+      .filter((ref) => ref && ref.problem)
+      .map((ref) => `${ref!.fileName} — ${ref!.problem}`)
+      .join('; ')
+  return (
+    <div className="space-y-2 rounded-lg border border-sky-800 bg-sky-950/30 p-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onFill}
+          disabled={pendingCount > 0}
+          className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Wypełnij zdarzenia z pliku
+        </button>
+        <p className="text-xs text-sky-200/90">
+          {pendingCount > 0
+            ? `Najpierw załatw ramki osób w składach („do wyboru / do założenia”): ${pendingCount === 1 ? 'została 1 osoba' : `zostało ${pendingCount} osób`}.`
+            : `Plik z importu (wczytany ${formatSavedAt(loaded.savedAt)}): ${loaded.detail.events.length} zdarzeń. Dopasuję je do składów w formularzu; do bazy trafią po „Zapisz”.`}
+        </p>
+      </div>
+      {report ? (
+        <div className="text-xs">
+          <p className={problems.length ? 'font-semibold text-amber-200' : 'text-emerald-300'}>
+            Wypełniono {report.length} zdarzeń z pliku
+            {problems.length ? ` — ${problems.length} z pustym polem osoby do uzupełnienia:` : ' — wszystkie z osobami. Sprawdź je i zapisz.'}
+          </p>
+          {problems.length ? (
+            <ul className="mt-1 space-y-0.5 text-amber-200/90">
+              {problems.map((e) => (
+                <li key={e.line}>
+                  • {e.minute === 'K' ? 'seria karnych' : `${e.minute}'`} {FILE_TYPE_LABEL[e.type]} ({e.team === 'Polska' ? 'Polska' : 'rywal'}): {describe(e) || 'brak drugiej osoby'}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export default function MatchEventsForm({
+  matchId,
   events,
   people,
   teams,
 }: {
+  matchId: string
   events: AdminMatchEvent[]
   people: MatchEventPersonOption[]
   teams: AdminTeamOption[]
@@ -297,10 +408,68 @@ export default function MatchEventsForm({
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [isTouched, setIsTouched] = useState(false)
 
-  const peopleOptions = useMemo(
-    () => [...people].sort((a, b) => a.label.localeCompare(b.label, 'pl')),
-    [people]
-  )
+  // Import z pliku: paczka z okna importu (zapisana w przeglądarce — przetrwa zapis meczu i odświeżenie),
+  // liczba ramek w składach (formularze składów), raport ostatniego wypełnienia.
+  const loadedRaw = useSyncExternalStore(subscribeImportLoaded, () => readImportRaw('events', matchId), () => null)
+  const loaded = useMemo(() => {
+    const entry = parseImportItem<ImportLoadedDetail>(loadedRaw)
+    return entry ? { detail: entry.value, savedAt: entry.savedAt } : null
+  }, [loadedRaw])
+  const pendingCount = useSyncExternalStore(subscribeSquadStatus, countPendingInSquads, () => 0)
+  const [report, setReport] = useState<{ savedAt: number; events: EventPreview[] } | null>(null)
+  const [squadPeople, setSquadPeople] = useState<MatchEventPersonOption[]>([])
+
+  function fillFromFile() {
+    if (!loaded) return
+    const { detail } = loaded
+    const squadRows: FormSquadRow[] = collectFormSquadRows()
+    if (squadRows.some((row) => row.pending)) return
+    if (
+      rows.length > 0 &&
+      !window.confirm(
+        `W formularzu jest już ${rows.length} zdarzeń. Zastąpić je zdarzeniami z pliku (${detail.events.length})? Do bazy trafi to dopiero po „Zapisz”.`
+      )
+    ) {
+      return
+    }
+    const { polandSide, polandTeamId, rivalTeamId } = detail.teams
+    const teamIdOfSide = (side: 'home' | 'away') => (side === polandSide ? polandTeamId : rivalTeamId)
+    const built = buildEventRows(detail.events, formResolver(detail.players, squadRows, detail.teams), {
+      polska: polandTeamId,
+      rywal: rivalTeamId,
+    })
+    // Osoby ze składu w formularzu (także niezapisane) — do list wyboru w wierszach zdarzeń.
+    setSquadPeople(
+      squadRows
+        .filter((row) => row.personId && row.label)
+        .map((row) => ({ id: row.personId, label: row.label, teamIds: [teamIdOfSide(row.side)] }))
+    )
+    setRows(
+      built.events.map(({ row }) => ({
+        minute: row.minute,
+        eventType: row.eventType,
+        teamId: row.teamId,
+        primaryPersonId: row.primaryPersonId,
+        secondaryPersonId: row.secondaryPersonId,
+        minuteExtra: row.minuteExtra,
+        group: resolveGroup(row.eventType),
+      }))
+    )
+    setIsTouched(true)
+    setReport({ savedAt: loaded.savedAt, events: built.events })
+  }
+
+  const peopleOptions = useMemo(() => {
+    const byId = new Map(people.map((person) => [person.id, person]))
+    for (const person of squadPeople) {
+      const existing = byId.get(person.id)
+      byId.set(
+        person.id,
+        existing ? { ...existing, teamIds: [...new Set([...existing.teamIds, ...person.teamIds])] } : person
+      )
+    }
+    return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label, 'pl'))
+  }, [people, squadPeople])
   const eventCounts = useMemo(() => {
     const counts = { firstHalf: 0, secondHalf: 0, extraTime: 0, shootout: 0, unknown: 0 }
 
@@ -367,6 +536,7 @@ export default function MatchEventsForm({
   return (
     <div className="space-y-4">
       <input type="hidden" name="events_touched" value={isTouched ? '1' : '0'} />
+      {loaded ? <ImportEventsBox loaded={loaded} pendingCount={pendingCount} report={report?.savedAt === loaded.savedAt ? report.events : null} onFill={fillFromFile} /> : null}
       <div className="overflow-visible rounded-lg border border-neutral-800">
         <div className="overflow-x-auto overflow-y-hidden">
         <table className="w-full table-auto">

@@ -18,6 +18,7 @@
 import { foldText, levenshtein, phoneticKey, withoutQualifier } from './normalize'
 import {
   type ImportClub,
+  type ImportEvent,
   type ImportPerson,
   type ImportSection,
   type ImportTeam,
@@ -59,6 +60,9 @@ export type MatchContext = {
   /** Kraje drużyn meczu (reprezentowany kraj nowych osób). */
   homeCountryId: string | null
   awayCountryId: string | null
+  /** Drużyny meczu (zdarzenia z pliku w formularzu zdarzeń). */
+  homeTeamId: string
+  awayTeamId: string
 }
 
 export type ImportDb = {
@@ -125,11 +129,13 @@ export type ImportPreview = {
   clubs: ClubPreview[]
   newCities: NewCity[]
   events: { total: number; polska: number; rywal: number }
+  /** Zdarzenia z pliku — formularz zdarzeń dopasowuje je do składu w formularzu (etap 4). */
+  eventList: ImportEvent[]
   warnings: ImportIssue[]
   remarks: string[]
   counts: { found: number; choose: number; new: number; clubsFound: number; clubsChoose: number; clubsNew: number; newCities: number }
   /** Strona Polski i kraje drużyn (reprezentowany kraj nowych osób). */
-  teams: { polandSide: 'home' | 'away'; polandCountryId: string | null; rivalCountryId: string | null }
+  teams: { polandSide: 'home' | 'away'; polandCountryId: string | null; rivalCountryId: string | null; polandTeamId: string; rivalTeamId: string }
   /** Pola meczu do uzupełnienia (tylko puste w bazie) — etap 2b. */
   apply: { matchTime: string | null; attendance: number | null; stadiumId: string | null; cityId: string | null; newStadium: { name: string; city: string | null } | null }
   existingParticipants: number
@@ -564,12 +570,15 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
       polska: parsed.events.filter((e) => e.team === 'Polska').length,
       rywal: parsed.events.filter((e) => e.team === 'Rywal').length,
     },
+    eventList: parsed.events,
     warnings,
     remarks: parsed.remarks,
     teams: {
       polandSide: polandHome ? 'home' : 'away',
       polandCountryId: polandHome ? ctx.homeCountryId : ctx.awayCountryId,
       rivalCountryId: polandHome ? ctx.awayCountryId : ctx.homeCountryId,
+      polandTeamId: polandHome ? ctx.homeTeamId : ctx.awayTeamId,
+      rivalTeamId: polandHome ? ctx.awayTeamId : ctx.homeTeamId,
     },
     apply,
     existingParticipants: ctx.existingParticipants,

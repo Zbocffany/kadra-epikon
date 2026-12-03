@@ -38,6 +38,8 @@ const ctx: MatchContext = {
   existingParticipants: 0,
   homeCountryId: 'pol',
   awayCountryId: 'gdr',
+  homeTeamId: 'team-pl',
+  awayTeamId: 'team-gdr',
 }
 
 describe('buildApplyPayload — data śmierci i województwo z nowego formatu', () => {

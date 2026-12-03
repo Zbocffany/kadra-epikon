@@ -26,6 +26,12 @@ import {
   type PendingPerson,
 } from '@/lib/matchImport/apply'
 import { ImportPendingClub, ImportPendingPerson, type ClubCreatedDetail } from './ImportPending'
+import {
+  MATCH_IMPORT_SQUAD_REQUEST,
+  MATCH_IMPORT_SQUAD_STATUS,
+  type SquadRequestDetail,
+  type SquadStatusDetail,
+} from '@/lib/matchImport/events'
 
 const STARTERS_COUNT = 11
 const BENCH_BASE_COUNT = 5
@@ -348,6 +354,32 @@ export default function MatchSquadForm({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [side])
+
+  // Zdarzenia z pliku (sekcja „Zdarzenia meczowe”) dopasowuje się do składu W FORMULARZU: na prośbę
+  // formularza zdarzeń oddajemy bieżące wiersze (klucz wiersza importu, osoba, etykieta, ramka).
+  useEffect(() => {
+    function handleRequest(event: Event) {
+      const detail = (event as CustomEvent<SquadRequestDetail>).detail
+      if (!detail) return
+      for (const row of rows) {
+        if (!row.personId && !row.pending && !row.importKey) continue
+        detail.rows.push({
+          side,
+          importKey: row.importKey ?? null,
+          personId: row.personId,
+          label: people.find((person) => person.id === row.personId)?.label ?? '',
+          pending: Boolean(row.pending),
+        })
+      }
+    }
+    window.addEventListener(MATCH_IMPORT_SQUAD_REQUEST, handleRequest)
+    return () => window.removeEventListener(MATCH_IMPORT_SQUAD_REQUEST, handleRequest)
+  }, [rows, people, side])
+
+  const pendingCount = rows.filter((row) => row.pending).length
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent<SquadStatusDetail>(MATCH_IMPORT_SQUAD_STATUS, { detail: { side, pending: pendingCount } }))
+  }, [rows, people, side, pendingCount])
 
   // Klub wybrany / założony z ramki: uzupełnia wszystkie wiersze z tym samym klubem z pliku.
   function resolveClub(key: string, teamId: string, label: string) {

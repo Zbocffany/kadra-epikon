@@ -159,6 +159,9 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
     existingParticipants: participantsCount.count ?? 0,
     homeCountryId: countryIdOfTeam.get(match.home_team_id) ?? null,
     awayCountryId: countryIdOfTeam.get(match.away_team_id) ?? null,
+    homeTeamId: match.home_team_id,
+    awayTeamId: match.away_team_id,
   })
+  // Zdarzenia (etap 4) dopasowuje formularz zdarzeń — do składu w formularzu, nie do zapisanego.
   return { ok: true, preview }
 }

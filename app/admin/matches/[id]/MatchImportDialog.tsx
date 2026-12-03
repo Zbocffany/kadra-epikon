@@ -4,8 +4,10 @@ import { useEffect, useState, useTransition, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { analyzeMatchImport, type AnalyzeImportResult } from './importActions'
 import type { Candidate, ClubPreview, FieldPreview, ImportPreview, Mark, PersonPreview } from '@/lib/matchImport/match'
-import type { ImportIssue } from '@/lib/matchImport/parse'
+import { importPersonName, type ImportEvent, type ImportIssue } from '@/lib/matchImport/parse'
 import { buildApplyPayload, MATCH_IMPORT_APPLY_EVENT, type ImportApplySummary } from '@/lib/matchImport/apply'
+import { MATCH_IMPORT_LOADED_EVENT, type ImportLoadedDetail } from '@/lib/matchImport/events'
+import { loadImportItem, saveImportItem } from '@/lib/matchImport/storage'
 
 /**
  * Import danych meczu z pliku od ChatGPT (2026-12-03). Etap 2a: PODGLĄD — plik czytany i dopasowany do bazy
@@ -14,6 +16,8 @@ import { buildApplyPayload, MATCH_IMPORT_APPLY_EVENT, type ImportApplySummary } 
  * „do wyboru / do założenia” z oknami wypełnionymi danymi z pliku. Do bazy nic nie trafia przed „Zapisz”.
  * Okno jest renderowane w <body> (portal), poza formularzem meczu: wpisywanie tutaj nie oznacza
  * formularza jako zmienionego (EditMatchFormWrapper nasłuchuje zdarzeń w swoim kontenerze).
+ * Etap 4: po „Sprawdź” paczka zdarzeń idzie do formularza zdarzeń (MATCH_IMPORT_LOADED_EVENT) — tam przycisk
+ * „Wypełnij zdarzenia z pliku”. Tekst pliku pamiętany w przeglądarce (lib/matchImport/storage.ts).
  */
 
 const MARK_STYLE: Record<Mark, string> = {
@@ -268,6 +272,42 @@ function ClubsTable({ clubs }: { clubs: ClubPreview[] }) {
   )
 }
 
+function EventsSection({ events }: { events: ImportEvent[] }) {
+  if (!events.length) return null
+  return (
+    <Section title="Zdarzenia z pliku">
+      <p className="text-xs text-neutral-400">
+        Wypełnisz je przyciskiem „Wypełnij zdarzenia z pliku” w sekcji „Zdarzenia meczowe” formularza — po „Wypełnij
+        formularz” i załatwieniu ramek osób w składach. Dopasuję je do składów w formularzu (także niezapisanych).
+      </p>
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="border-b border-neutral-800">
+            <th className={TH}>Min.</th>
+            <th className={TH}>Drużyna</th>
+            <th className={TH}>Zdarzenie</th>
+            <th className={TH}>Zawodnik</th>
+            <th className={TH}>Drugi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {events.map((e) => (
+            <tr key={e.line} className="border-b border-neutral-900">
+              <td className={`${TD} text-neutral-300`}>
+                {e.shootout ? 'K' : e.minute === null ? '?' : `${e.minute}${e.minuteExtra !== null ? `+${e.minuteExtra}` : ''}`}
+              </td>
+              <td className={`${TD} text-neutral-400`}>{e.team}</td>
+              <td className={`${TD} text-neutral-200`}>{e.type}</td>
+              <td className={`${TD} text-neutral-100`}>{e.player}</td>
+              <td className={`${TD} text-neutral-300`}>{e.other ?? <span className="text-neutral-600">—</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
+  )
+}
+
 function PreviewView({ preview }: { preview: ImportPreview }) {
   const { counts } = preview
   const polska = preview.players.filter((p) => p.team === 'Polska')
@@ -288,7 +328,7 @@ function PreviewView({ preview }: { preview: ImportPreview }) {
           Nowe miasta: <b className="text-sky-300">{counts.newCities}</b>
         </span>
         <span className="rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-neutral-400">
-          Zdarzenia: {preview.events.total} (Polska {preview.events.polska}, rywal {preview.events.rywal}) — import zdarzeń w etapie 4
+          Zdarzenia: {preview.events.total} (Polska {preview.events.polska}, rywal {preview.events.rywal}) — przycisk w sekcji „Zdarzenia meczowe”
         </span>
       </div>
 
@@ -348,6 +388,20 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
   const [requestError, setRequestError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [applied, setApplied] = useState<ImportApplySummary | null>(null)
+  // Tekst pliku pamiętany w przeglądarce (localStorage, 7 dni): wraca przy otwarciu okna — po odświeżeniu,
+  // zapisie meczu i w nowej karcie.
+  function openDialog() {
+    if (!text) {
+      const stored = loadImportItem<string>('text', matchId)
+      if (stored) setText(stored.value)
+    }
+    setOpen(true)
+  }
+  function changeText(value: string) {
+    setText(value)
+    setResult(null)
+    saveImportItem('text', matchId, value)
+  }
 
   // Wypełnienie formularza danymi z podglądu. Pola meczu (godzina, frekwencja) to zwykłe pola strony —
   // ustawiamy je tylko, gdy są puste; resztę odbierają komponenty formularza (MATCH_IMPORT_APPLY_EVENT).
@@ -393,7 +447,21 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
     setRequestError(null)
     startTransition(async () => {
       try {
-        setResult(await analyzeMatchImport(matchId, text))
+        const analyzed = await analyzeMatchImport(matchId, text)
+        setResult(analyzed)
+        if (analyzed.ok) {
+          // Zdarzenia z pliku do formularza zdarzeń (przycisk „Wypełnij zdarzenia z pliku” w jego sekcji).
+          const { preview } = analyzed
+          const detail: ImportLoadedDetail = {
+            events: preview.eventList,
+            players: preview.players
+              .filter((p) => p.team !== null)
+              .map((p) => ({ line: p.line, team: p.team!, eventName: importPersonName(p.file) })),
+            teams: { polandSide: preview.teams.polandSide, polandTeamId: preview.teams.polandTeamId, rivalTeamId: preview.teams.rivalTeamId },
+          }
+          saveImportItem('events', matchId, detail)
+          window.dispatchEvent(new CustomEvent<ImportLoadedDetail>(MATCH_IMPORT_LOADED_EVENT, { detail }))
+        }
       } catch {
         setResult(null)
         setRequestError('Nie udało się sprawdzić pliku (błąd połączenia lub serwera). Spróbuj ponownie.')
@@ -403,10 +471,7 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
 
   function loadFile(file: File | undefined) {
     if (!file) return
-    file.text().then((content) => {
-      setText(content)
-      setResult(null)
-    })
+    file.text().then(changeText)
   }
 
   const dialog = open ? (
@@ -436,10 +501,7 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
           aria-label="Treść pliku importu"
           rows={8}
           value={text}
-          onChange={(event) => {
-            setText(event.target.value)
-            setResult(null)
-          }}
+          onChange={(event) => changeText(event.target.value)}
           placeholder="KADRA-IMPORT 1&#10;&#10;[MECZ]&#10;…"
           className="block w-full rounded-lg border border-neutral-700 bg-neutral-900 p-3 font-mono text-xs text-neutral-100"
         />
@@ -478,10 +540,12 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
               </button>
               <p className="text-xs text-emerald-200/90">
                 Osoby i kluby z bazy trafią do formularza od razu. Pozostałe dostaną w wierszach ramkę „do wyboru / do założenia”
-                z kandydatami i oknem wypełnionym danymi z pliku. Wycofanych import pomija. Do bazy nic nie trafi przed „Zapisz”.
+                z kandydatami i oknem wypełnionym danymi z pliku. Wycofanych import pomija. Zdarzenia: po załatwieniu ramek przycisk
+                „Wypełnij zdarzenia z pliku” w sekcji „Zdarzenia meczowe”. Do bazy nic nie trafi przed „Zapisz”.
               </p>
             </div>
             <PreviewView preview={result.preview} />
+            <EventsSection events={result.preview.eventList} />
           </>
         ) : null}
       </div>
@@ -492,7 +556,7 @@ export default function MatchImportDialog({ matchId }: { matchId: string }) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openDialog}
         className="rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-800"
       >
         Importuj z pliku

@@ -457,10 +457,12 @@ function MatchTeamParticipantsSection({
 }
 
 function MatchEventsSectionEdit({
+  matchId,
   events,
   people,
   teams,
 }: {
+  matchId: string
   events: AdminMatchEvent[]
   people: MatchEventPersonOption[]
   teams: AdminTeamOption[]
@@ -470,6 +472,7 @@ function MatchEventsSectionEdit({
       <h2 className="text-xl font-semibold text-neutral-100">Zdarzenia meczowe</h2>
       <div className="mt-4">
         <MatchEventsForm
+          matchId={matchId}
           events={events}
           people={people}
           teams={teams}
@@ -868,6 +871,7 @@ export default async function AdminMatchDetailsPage({
           </section>
 
           <MatchEventsSectionEdit
+            matchId={match.id}
             events={events}
             people={eventPeople}
             teams={eventTeams}
