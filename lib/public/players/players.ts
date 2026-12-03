@@ -13,8 +13,9 @@ import {
 
 export type PlayersMode = 'poland' | 'rivals'
 
-// [personIdx, matchIdx (katalog), side, flags, goals, assists, yellow, red, minutes, secondYellow]
-export type PlayerFactTuple = [number, number, number, number, number, number, number, number, number, number]
+// [personIdx, matchIdx (katalog), side, flags, goals, assists, yellow, red, minutes, secondYellow, pitchFor, pitchAgainst]
+// pitchFor / pitchAgainst — gole drużyny zawodnika / przeciwnika, gdy był na boisku (migracja 079; brak = 0).
+export type PlayerFactTuple = [number, number, number, number, number, number, number, number, number, number, number?, number?]
 
 // Liczby rzadkie (migracja 076, dogrywka — 078) — tylko występy, przy których któraś nie jest zerem:
 // [personIdx, matchIdx, ownGoals, penGoals, penSaved, penMissed, soScored, soSaved, soMissed,
@@ -80,6 +81,9 @@ export type PlayerRow = PlayerRowExtras & {
   minutes: number
   // Wynik z perspektywy drużyny zawodnika.
   outcome: 'W' | 'D' | 'L' | null
+  // Bramki w czasie gry zawodnika: jego drużyny (także samobóje przeciwnika) / przeciwnika; bez serii rzutów karnych.
+  pitchGoalsFor: number
+  pitchGoalsAgainst: number
 }
 
 export type PublicPlayer = PublicPersonBase & {
@@ -118,7 +122,7 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
     extrasByFact.set(extra[0] * 100000 + extra[1], values)
   }
   for (const fact of dataset.facts) {
-    const [personIdx, matchIdx, rawSide, flags, goals, assists, yellow, red, minutes, secondYellow] = fact
+    const [personIdx, matchIdx, rawSide, flags, goals, assists, yellow, red, minutes, secondYellow, pitchFor, pitchAgainst] = fact
     const match = matches[matchIdx]
     const rows = rowsByPerson[personIdx]
     if (!match || !rows) continue
@@ -141,6 +145,8 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
       secondYellow: secondYellow ?? 0,
       minutes,
       outcome: outcomeForSide(match, side || match.polandSide),
+      pitchGoalsFor: pitchFor ?? 0,
+      pitchGoalsAgainst: pitchAgainst ?? 0,
     })
   }
 

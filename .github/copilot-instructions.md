@@ -183,7 +183,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   inaczej kod uruchomiony przed migracją zapisze w cache zbiór bez nowych pól aż do zmiany wersji danych
   (migracja wersji nie zmienia). Tak było z katalogiem formatu 3 przed nałożeniem 070.
 - Piłkarze (`players-poland` / `players-rivals`, funkcja `get_public_players_data`): fakty
-  `[personIdx, matchIdx, side, flags, goals, assists, yellow, red, minutes, secondYellow]`; flags: 1 w pierwszym
+  `[personIdx, matchIdx, side, flags, goals, assists, yellow, red, minutes, secondYellow, pitchFor, pitchAgainst]`
+  (`pitchFor` / `pitchAgainst` — gole drużyny zawodnika / przeciwnika, gdy był na boisku: od wejścia do zmiany albo
+  czerwonej kartki, jak gole puszczone przez bramkarza; bez serii karnych; od migracji 079, brak = 0); flags: 1 w pierwszym
   składzie, 2 skład nieznany, 4 zagrał, 8 po stronie Polski, 16 kapitan, `(flags >> 5) & 7` pozycja w meczu
   (1 bramkarz, 2 obrońca, 3 pomocnik, 4 napastnik, 0 brak — od migracji 075; dekoder: `PlayerRow.position`).
   Gole = GOAL + PENALTY_GOAL (bez samobójczych).
@@ -288,7 +290,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   w meczu i zawodników rywali). Pasek „Widok”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
   Bramki: Wszyscy · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Kapitanowie · Debiuty; Karne i dogrywki: W meczu (tylko Polska) · Seria karnych · Dogrywki; Chronologia: tylko
   „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni, progi „>1” / „>5” (Rywale bez „>5”),
-  w Kartkach „Po 1970”; Chronologia bez przełączników. „Wszyscy” wyłącza przełączniki; zmiana widoku = kolejność domyślna.
+  w Kartkach „Po 1970”; Chronologia bez przełączników; Rywale — bez Polaków / Zagranicznych (2026-12-02). „Wszyscy” wyłącza przełączniki; zmiana widoku = kolejność domyślna.
   Stare adresy: `tab=debuts` → Zawodnicy / Debiuty, `view=polish|foreign` → przełącznik (`nat=pl|zag`), `view=tenure` → Chronologia.
 - Kolumny: Ogólne — bilans + „% zw.” (zwycięstwa / mecze) obok Pkt/mecz; Bramki — Mecze · + · − · +/− · Zdob./mecz ·
   Strac./mecz · Gole/mecz (obie drużyny, z wyniku) · Czyste konta; Strzelcy — Mecze · + · Najlepszy strzelec (remis w golach:
@@ -453,8 +455,19 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   kopia szersza od ekranu poszerzała stronę na telefonie (obszar układu 760 px przy ekranie 390 px), a panel filtrów
   „od dołu” i elementy `fixed` lądowały poza ekranem (2026-12-02). Test: `document.documentElement.scrollWidth` ==
   `clientWidth` (nie `innerWidth` — ten rośnie razem ze stroną).
-- Piłkarze — zakładki: Ogólne (domyślna) · Występy · Gole · Karne · Kartki · Bramkarze · Debiuty (Rywale: Ogólne ·
-  Gole · Karne · Kartki · Bramkarze). Ogólne = przegląd (Mecze, Minuty, Gole, Asysty, Żółte, Czerwone).
+- Piłkarze — zakładki: Ogólne (domyślna) · Występy · Gole · Karne i dogrywki · Kartki · Bramkarze · Debiuty (Rywale:
+  Ogólne · Gole · Karne i dogrywki · Kartki · Bramkarze). Ogólne = przegląd (Mecze, Minuty, Gole, Asysty, Żółte, Czerwone);
+  widok „Bilans” (Polska i Rywale, 2026-12-02): Mecze · Z · R · P · Pkt/mecz · % zw. (wynik drużyny zawodnika w meczach,
+  w których zagrał; seria karnych = remis; średnie z meczów z wynikiem) · bramki na boisku + · − · +/− (migracja 079);
+  lista — zawodnicy z występem, na start kolejność wg Z, telefon: Mecze + Z; ramka Zawodnicy · Mecze · Pkt/mecz drużyny
+  (Rywale — rywali przeciw Polsce); rozwinięcie — mecze zagrane: minuty i „+2 −1” (bramki, gdy był na boisku).
+  Widok „Rozpiętość” (tylko Rywale, jak u trenerów rywali): Mecze · Okres (lata pierwszego i ostatniego meczu przeciw
+  Polsce, bez sortowania) · Rozpiętość (lata i dni; telefon — lata z jednym miejscem po przecinku, poniżej roku dni;
+  jeden mecz — „–”, na końcu); na start najdłuższa.
+  Widok „Wiek” (tylko Rywale, jak Wiek u Trenerów): Wiek (lata i dni; jedyna sortowalna — ▲ wiek w pierwszym meczu
+  przeciw Polsce, na start; ▼ w ostatnim) · Mecz (data, wynik z flagami; telefon — rok); bez daty urodzenia — „–”,
+  na końcu; ramka Zawodnicy · średni wiek w 1. i w ostatnim meczu; rozwinięcie — mecze z wiekiem w dniu meczu.
+  Zalążek zakładki Wiek (TODO punkt 0).
   Występy — widoki z własnymi kolumnami: „Wszyscy” (z występem; Mecze · Minuty · Min/mecz), „1. skład” (Mecze ·
   1. skład · % 1. skład · Zmieniony · Pełne), „Ławka” (Mecze · Z ławki · % z ławki · Ławka), „Kapitan” (Mecze ·
   Kapitan · Gole kap. · % kapitan), „Bez występu” (tylko ławka, w kodzie `zero`). Udziały liczone od wszystkich występów; na start kolejność wg
@@ -543,10 +556,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     ta sama wysokość, na telefonie z „+”; zawsze, nawet z jednym przyciskiem — zastępuje „Pokaż” tabeli na telefonie):
     osobna lista mapy dla każdej zakładki i widoku (`VIEW_MAP_SHOW` / `TAB_MAP_SHOW`, ustalone z użytkownikiem
     2026-12-02) — nie wszystkie kolumny tabeli mają sens na mapie, mogą też być pozycje tylko na mapie (Mecze na
-    zawodnika, Gole na zawodnika, % strzelców, Żółte na zawodnika — „na zawodnika” = suma ÷ liczba zawodników z
+    zawodnika, Gole na zawodnika, % strzelców; „Żółte na zawodnika” usunięte 2026-12-03 — „na zawodnika” = suma ÷ liczba zawodników z
     województwa; % strzelców mniej zależy od jednego rekordzisty). Kartki (Wszyscy): mapa liczy wszystkich zawodników,
-    którzy zagrali (te same filtry, „Po 1970”, progi), nie tylko ukaranych z listy tabeli — inaczej „na mecz” i „na
-    zawodnika” byłyby zawyżone; lista po wyborze województwa pokazuje wtedy też zawodników bez kartek. Na mapie pełniejsze nazwy (`MAP_LABELS`: „Żółte na mecz”, „Mecze jako
+    którzy zagrali (te same filtry, „Po 1970”, progi), nie tylko ukaranych z listy tabeli — inaczej „na mecz” byłoby
+    zawyżone; lista po wyborze województwa pokazuje wtedy też zawodników bez kartek. Na mapie pełniejsze nazwy (`MAP_LABELS`: „Żółte na mecz”, „Mecze jako
     kapitan”…) — legenda i nagłówek mówią, co znaczy kolor. Tabela → mapa: sortowanie tabeli, jeśli jest na liście
     mapy, inaczej mapa na start (`VIEW_MAP_DEFAULT` / `TAB_MAP_DEFAULT`). Mapa → tabela: wybór kolumny tabeli ustawia
     sortowanie (`mshow` + `sort`); „Zawodnicy” i pozycje tylko na mapie sortowania nie ruszają. Sumy dodają wartości

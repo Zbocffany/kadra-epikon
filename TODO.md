@@ -8,6 +8,19 @@ drobne poprawki po testach testerów.
 
 ## Najbliżej
 
+### 0. Piłkarze — zakładka Wiek (PIERWSZE, prośba użytkownika 2026-12-02)
+
+Rekordy wieku — najmłodsi i najstarsi — dla Polski i Rywali. Do tabeli ustaleń przed wdrożeniem; propozycja układu:
+
+- **Jedna zakładka „Wiek”**, widoki = rodzaj rekordu; w każdym ta sama budowa: kolumna **Wiek** (lata i dni,
+  jedyna sortowalna: ▲ najmłodsi — wiek przy pierwszym takim zdarzeniu, ▼ najstarsi — przy ostatnim, jak Wiek
+  u Trenerów) + **Mecz** (data, mecz, wynik); rozwinięcie — mecze tego rodzaju z wiekiem w każdym.
+- **Widoki**: Wszyscy (wiek w meczu — debiut / ostatni występ) · Strzelcy (gol) · Bramkarze (występ w bramce) ·
+  90 minut (pełny mecz) · do rozważenia: Kapitanowie (opaska), Czerwone kartki, Asystenci.
+- **Przełączniki** jak w innych zakładkach (progi, filtry meczów); zawodnicy bez daty urodzenia — na końcu z „–”.
+- Widok **Wiek w Rywale → Ogólne** (2026-12-02) — zalążek: po powstaniu zakładki przenieść go tam (jako „Wszyscy”)
+  i zrobić to samo dla Polski.
+
 ### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
 Każdą kartę przebudować raz, w całości, według zasad z sekcji 7 i 18 dokumentacji. Kolejność (ustalona 2026-12-02):

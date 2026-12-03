@@ -1169,7 +1169,8 @@ export default function PublicCoachesV2({
     return result
   }, [players])
   const minApps: MinApps = activeTab === 'chronology' || (ui.minApps === 'gt5' && !isPoland) ? 'all' : ui.minApps
-  const nationality: Nationality = activeTab === 'chronology' ? 'all' : ui.nat
+  // Polacy / Zagraniczni — tylko trenerzy Polski (u Rywali bez przełączników, 2026-12-02).
+  const nationality: Nationality = activeTab === 'chronology' || !isPoland ? 'all' : ui.nat
   const cardsSince1970 = activeTab === 'cards' && ui.since1970
   const toggleOn = minApps !== 'all' || nationality !== 'all' || cardsSince1970
 
@@ -1923,7 +1924,8 @@ export default function PublicCoachesV2({
           </>
         ) : (
           <>
-            <span className="md:hidden" />
+            {/* Lp — pusta komórka na komputerze i telefonie (jak w wierszach). */}
+            <span />
             <KvHeadGroup columns={[{ key: 'last', label: 'Ostatni', title: 'Rok ostatniego meczu przeciw Polsce', filters: 'applied' }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
           </>
         )}
@@ -2306,8 +2308,12 @@ export default function PublicCoachesV2({
   const viewToggles = activeTab === 'chronology'
     ? []
     : [
-        { key: 'polish', label: 'Polacy', title: 'Tylko trenerzy, których kraje reprezentowane obejmują Polskę. Łączy się z każdym widokiem.', active: nationality === 'polish', onToggle: () => update({ nat: nationality === 'polish' ? 'all' : 'polish' }) },
-        { key: 'foreign', label: 'Zagraniczni', title: 'Tylko trenerzy z innym krajem reprezentowanym niż Polska. Łączy się z każdym widokiem.', active: nationality === 'foreign', onToggle: () => update({ nat: nationality === 'foreign' ? 'all' : 'foreign' }) },
+        ...(isPoland
+          ? [
+              { key: 'polish', label: 'Polacy', title: 'Tylko trenerzy, których kraje reprezentowane obejmują Polskę. Łączy się z każdym widokiem.', active: nationality === 'polish', onToggle: () => update({ nat: nationality === 'polish' ? 'all' : 'polish' }) },
+              { key: 'foreign', label: 'Zagraniczni', title: 'Tylko trenerzy z innym krajem reprezentowanym niż Polska. Łączy się z każdym widokiem.', active: nationality === 'foreign', onToggle: () => update({ nat: nationality === 'foreign' ? 'all' : 'foreign' }) },
+            ]
+          : []),
         { key: 'gt1', label: '>1', title: 'Tylko trenerzy z więcej niż jednym meczem (z uwzględnieniem filtrów). Łączy się z każdym widokiem.', active: minApps === 'gt1', onToggle: () => update({ minApps: minApps === 'gt1' ? 'all' : 'gt1' }) },
         ...(isPoland
           ? [{ key: 'gt5', label: '>5', title: 'Tylko trenerzy z więcej niż pięcioma meczami (z uwzględnieniem filtrów). Łączy się z każdym widokiem.', active: minApps === 'gt5', onToggle: () => update({ minApps: minApps === 'gt5' ? 'all' : 'gt5' }) }]

@@ -390,3 +390,9 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   o kilkadziesiąt wierszy; stary klient pomija nowe pola).
 - Trenerzy → Bramki: widok „Strzelcy” (tylko Polska) — najlepszy strzelec za trenera z „+X” przy remisie, jego gole
   i % goli drużyny; po rozwinięciu ranking strzelców trenera.
+- Piłkarze → Ogólne: widok „Bilans” (Polska i Rywale) — Z · R · P · Pkt/mecz · % zw. w meczach zawodnika i bramki
+  w czasie jego gry (+ / − / +/−). Migracja 079: dwa pola na końcu krotki facts (zbiór rośnie o ok. 4 znaki na występ).
+- Piłkarze → Rywale → Ogólne: widok „Rozpiętość” (Okres · Rozpiętość występów przeciw Polsce). Trenerzy → Rywale:
+  bez przełączników Polacy / Zagraniczni; poprawka nagłówka zakładki Wiek u Rywali (brakowała pusta komórka nad „Lp”).
+- Piłkarze → Rywale → Ogólne: widok „Wiek” (Wiek ▲ w pierwszym / ▼ w ostatnim meczu przeciw Polsce, Mecz z datą).
+  Ujawnił 7 błędnych dat urodzenia rywali (np. rok 0982) — do poprawy w danych.
