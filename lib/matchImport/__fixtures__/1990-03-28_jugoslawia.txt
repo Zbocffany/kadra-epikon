@@ -1,0 +1,151 @@
+KADRA-IMPORT 1
+
+[MECZ]
+Gospodarz: Polska
+Gość: Jugosławia
+Rozgrywki: mecz towarzyski
+Data: 28.03.1990
+Godzina (czas polski): 20:15
+# Trybuna Robotnicza z 28.03: start 20:15, transmisja TVP od 20:10. PZPN wyświetla 18:15, co odpowiada 20:15 CEST przy odczycie jako UTC. Transfermarkt i zapowiedź z 26.03: 20:00.
+Stadion: Stadion Widzewa | Łódź | Polska | https://pl.wikipedia.org/wiki/Stadion_Widzewa_%C5%81%C3%B3d%C5%BA
+# Dawny obiekt Widzewa. Transfermarkt wskazuje stadion im. Władysława Króla. PZPN, prasa i RSSSF wskazują stadion Widzewa.
+Wynik (Polska–rywal): 0:0
+Do przerwy (Polska–rywal): 0:0
+Rozstrzygnięcie: 90 minut
+Seria karnych (Polska–rywal): -
+Frekwencja: 10000
+# Zgodnie: Trybuna Robotnicza z 29.03, PZPN, RSSSF i reprezentacija.rs.
+Kapitan Polski: Zbigniew Kaczmarek
+Kapitan rywala: Zlatko Vujović
+Mecz oficjalny: tak
+# PZPN i UEFA ujmują mecz w archiwach spotkań reprezentacji. Reprezentacija.rs zalicza go do dorobku Jugosławii. Brak odrębnego potwierdzenia w publicznych archiwach FIFA i FSS.
+
+[SĘDZIA]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Kraj sędziego | Link
+László | Molnár | - | 28.06.1949 | Kalaznó | Węgry | Węgry | https://hu.wikipedia.org/wiki/Moln%C3%A1r_L%C3%A1szl%C3%B3_(labdar%C3%BAg%C3%B3,_1949)
+
+[TRENERZY]
+# Drużyna | Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Link
+Polska | Andrzej | Strejlau | - | 19.02.1940 | Warszawa | Polska | https://pl.wikipedia.org/wiki/Andrzej_Strejlau
+# Warszawa znajdowała się wówczas pod okupacją niemiecką, w Generalnym Gubernatorstwie.
+Rywal | Ivan | Osim | Ivica | 06.05.1941 | Sarajewo | Bośnia i Hercegowina | https://pl.wikipedia.org/wiki/Ivica_Osim
+# W dniu urodzenia Sarajewo znajdowało się w granicach Niepodległego Państwa Chorwackiego, w niemieckiej strefie okupacyjnej.
+
+[KLUBY]
+# Nazwa w dniu meczu | Miasto | Kraj | Link
+Górnik Zabrze | Zabrze | Polska | https://pl.wikipedia.org/wiki/G%C3%B3rnik_Zabrze
+Stal Mielec | Mielec | Polska | https://pl.wikipedia.org/wiki/Stal_Mielec
+GKS Katowice | Katowice | Polska | https://pl.wikipedia.org/wiki/GKS_Katowice_(pi%C5%82ka_no%C5%BCna)
+Legia Warszawa | Warszawa | Polska | https://pl.wikipedia.org/wiki/Legia_Warszawa_(pi%C5%82ka_no%C5%BCna)
+Celtic | Glasgow | Szkocja | https://pl.wikipedia.org/wiki/Celtic_F.C.
+CA Osasuna | Pampeluna | Hiszpania | https://pl.wikipedia.org/wiki/CA_Osasuna
+Neuchâtel Xamax | Neuchâtel | Szwajcaria | https://pl.wikipedia.org/wiki/Neuch%C3%A2tel_Xamax
+ŁKS Łódź | Łódź | Polska | https://pl.wikipedia.org/wiki/%C5%81KS_%C5%81%C3%B3d%C5%BA_(pi%C5%82ka_no%C5%BCna)
+Panathinaikos | Ateny | Grecja | https://pl.wikipedia.org/wiki/Panathinaikos_AO
+Zagłębie Lubin | Lubin | Polska | https://pl.wikipedia.org/wiki/Zag%C5%82%C4%99bie_Lubin_(pi%C5%82ka_no%C5%BCna)
+Sporting CP | Lizbona | Portugalia | https://pl.wikipedia.org/wiki/Sporting_CP
+FK Partizan | Belgrad | Jugosławia | https://pl.wikipedia.org/wiki/FK_Partizan
+RCD Mallorca | Palma | Hiszpania | https://pl.wikipedia.org/wiki/RCD_Mallorca
+FC Sochaux-Montbéliard | Montbéliard | Francja | https://pl.wikipedia.org/wiki/FC_Sochaux-Montb%C3%A9liard
+AC Cesena | Cesena | Włochy | https://pl.wikipedia.org/wiki/AC_Cesena
+# Historyczny AC Cesena. Artykuł opisuje także współczesny Cesena FC.
+FC Metz | Metz | Francja | https://pl.wikipedia.org/wiki/FC_Metz
+Paris Saint-Germain | Paryż | Francja | https://pl.wikipedia.org/wiki/Paris_Saint-Germain_F.C.
+FK Crvena zvezda | Belgrad | Jugosławia | https://pl.wikipedia.org/wiki/FK_Crvena_zvezda
+
+[POLSKA – PIERWSZY SKŁAD]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Józef | Wandzik | - | 13.08.1963 | Tarnowskie Góry | Polska | Górnik Zabrze | B | https://pl.wikipedia.org/wiki/J%C3%B3zef_Wandzik
+Dariusz | Wdowczyk | - | 25.09.1962 | Warszawa | Polska | Celtic | O | https://pl.wikipedia.org/wiki/Dariusz_Wdowczyk
+Roman | Szewczyk | - | 18.03.1965 | Bytom | Polska | GKS Katowice | O | https://pl.wikipedia.org/wiki/Roman_Szewczyk
+# GKS Katowice potwierdza Trybuna Robotnicza z 24–25.03.1990. Ostatni występ w Śląsku Wrocław 25.11.1989.
+Piotr | Czachowski | - | 07.11.1966 | Warszawa | Polska | Stal Mielec | O | https://pl.wikipedia.org/wiki/Piotr_Czachowski
+Zbigniew | Kaczmarek | - | 01.06.1962 | Lębork | Polska | Legia Warszawa | P | https://pl.wikipedia.org/wiki/Zbigniew_Kaczmarek_(pi%C5%82karz)
+Jan | Urban | - | 14.05.1962 | Jaworzno | Polska | CA Osasuna | P | https://pl.wikipedia.org/wiki/Jan_Urban
+Ryszard | Tarasiewicz | - | 27.04.1962 | Wrocław | Polska | Neuchâtel Xamax | P | https://pl.wikipedia.org/wiki/Ryszard_Tarasiewicz
+Roman | Kosecki | - | 15.02.1966 | Piaseczno | Polska | Legia Warszawa | N | https://pl.wikipedia.org/wiki/Roman_Kosecki
+Jacek | Ziober | - | 18.11.1965 | Łódź | Polska | ŁKS Łódź | P | https://pl.wikipedia.org/wiki/Jacek_Ziober
+Dariusz | Dziekanowski | - | 30.09.1962 | Warszawa | Polska | Celtic | N | https://pl.wikipedia.org/wiki/Dariusz_Dziekanowski
+Krzysztof | Warzycha | - | 17.11.1964 | Katowice | Polska | Panathinaikos | N | https://pl.wikipedia.org/wiki/Krzysztof_Warzycha
+
+[POLSKA – ŁAWKA]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Jarosław | Bako | - | 12.08.1964 | Olsztyn | Polska | Zagłębie Lubin | B | https://pl.wikipedia.org/wiki/Jaros%C5%82aw_Bako
+# Wszedł w 46. minucie.
+Leszek | Pisz | - | 18.12.1966 | Dębica | Polska | Legia Warszawa | P | https://pl.wikipedia.org/wiki/Leszek_Pisz
+# Wszedł w 77. minucie.
+Robert | Warzycha | - | 20.08.1963 | Siemkowice | Polska | Górnik Zabrze | P | https://pl.wikipedia.org/wiki/Robert_Warzycha
+# Wszedł w 82. minucie.
+Dariusz | Kubicki | - | 06.06.1963 | Kożuchów | Polska | Legia Warszawa | O | https://pl.wikipedia.org/wiki/Dariusz_Kubicki
+# Nie zagrał. W awizowanej w dniu meczu piętnastce, status rezerwowego wynika z tej listy i zestawienia występów.
+
+[POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ]
+
+[POLSKA – WYCOFANI]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Janusz | Nawrocki | - | 08.07.1961 | Kraków | Polska | GKS Katowice | O | https://pl.wikipedia.org/wiki/Janusz_Nawrocki
+# Powołany. Z powodów zdrowotnych nie dotarł do Spały według Trybuny Robotniczej z 28.03.1990.
+
+[RYWAL – PIERWSZY SKŁAD]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Tomislav | Ivković | - | 11.08.1960 | Zagrzeb | Chorwacja | Sporting CP | B | https://pl.wikipedia.org/wiki/Tomislav_Ivkovi%C4%87
+# W dniu urodzenia: Jugosławia.
+Wujadin | Stanojkowiḱ | - | 10.09.1963 | Kumanowo | Macedonia Północna | FK Partizan | O | https://pl.wikipedia.org/wiki/Wujadin_Stanojkowi%E1%B8%B1
+# W dniu urodzenia: Jugosławia. Oryginał: Вујадин Станојковиќ. W archiwum serbskim: Vujadin Stanojković.
+Predrag | Spasić | - | 13.05.1965 | Kragujevac | Serbia | FK Partizan | O | https://pl.wikipedia.org/wiki/Predrag_Spasi%C4%87
+# W dniu urodzenia: Jugosławia.
+Zoran | Vulić | - | 04.10.1961 | Split | Chorwacja | RCD Mallorca | O | https://pl.wikipedia.org/wiki/Zoran_Vuli%C4%87
+# W dniu urodzenia: Jugosławia.
+Faruk | Hadžibegić | - | 07.10.1957 | Sarajewo | Bośnia i Hercegowina | FC Sochaux-Montbéliard | O | https://pl.wikipedia.org/wiki/Faruk_Had%C5%BEibegi%C4%87
+# W dniu urodzenia: Jugosławia.
+Davor | Jozić | - | 22.09.1960 | Konjic | Bośnia i Hercegowina | AC Cesena | O | https://pl.wikipedia.org/wiki/Davor_Jozi%C4%87
+# W dniu urodzenia: Jugosławia.
+Dragoljub | Brnović | - | 02.11.1963 | Podgorica | Czarnogóra | FC Metz | P | https://pl.wikipedia.org/wiki/Dragoljub_Brnovi%C4%87
+# W dniu urodzenia: Jugosławia. W dniu urodzenia miasto nosiło nazwę Titograd.
+Safet | Sušić | - | 13.04.1955 | Zavidovići | Bośnia i Hercegowina | Paris Saint-Germain | P | https://pl.wikipedia.org/wiki/Safet_Su%C5%A1i%C4%87
+# W dniu urodzenia: Jugosławia.
+Darko | Panczew | - | 07.09.1965 | Skopje | Macedonia Północna | FK Crvena zvezda | N | https://pl.wikipedia.org/wiki/Darko_Panczew
+# W dniu urodzenia: Jugosławia. Oryginał: Дарко Панчев. W archiwum serbskim: Darko Pančev.
+Dragan | Stojković | - | 03.03.1965 | Nisz | Serbia | FK Crvena zvezda | P | https://pl.wikipedia.org/wiki/Dragan_Stojkovi%C4%87
+# W dniu urodzenia: Jugosławia.
+Zlatko | Vujović | - | 26.08.1958 | Sarajewo | Bośnia i Hercegowina | Paris Saint-Germain | N | https://pl.wikipedia.org/wiki/Zlatko_Vujovi%C4%87
+# W dniu urodzenia: Jugosławia.
+
+[RYWAL – WESZLI Z ŁAWKI]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Dragi | Kanatlarovski | - | 08.11.1960 | Capari | Macedonia Północna | FK Crvena zvezda | P | https://en.wikipedia.org/wiki/Dragi_Kanatlarovski
+# W dniu urodzenia: Jugosławia. Oryginał: Драги Канатларовски. Także Dragan Kanatlarovski. Regionalny leksykon podaje wieś Capari koło Bitoli. Transfermarkt i Wikipedia EN podają Bitolę.
+
+[ZDARZENIA]
+# Minuta | Drużyna | Typ | Zawodnik | Drugi zawodnik
+46 | Polska | zmiana | Jarosław Bako | Józef Wandzik
+46 | Rywal | zmiana | Dragi Kanatlarovski | Zoran Vulić
+77 | Polska | zmiana | Leszek Pisz | Roman Szewczyk
+# Polska Piłka Nożna: 76. PZPN, Trybuna Robotnicza i RSSSF: 77.
+82 | Polska | zmiana | Robert Warzycha | Krzysztof Warzycha
+# PZPN i Trybuna Robotnicza: 82. RSSSF, National Football Teams i reprezentacija.rs: 83. Polska Piłka Nożna: 81.
+
+[PODSUMOWANIE]
+# Polska | Rywal
+Pierwszy skład: 11 | 11
+Ławka: 4 | 1
+Powołani poza kadrą meczową: 0 | -
+Wycofani: 1 | -
+Gole: 0 | 0
+Żółte: 0 | 0
+Drugie żółte: 0 | 0
+Czerwone: 0 | 0
+Karne w meczu: 0 | 0
+Zmiany: 3 | 1
+
+[UWAGI]
+Polska: 16 powołanych, 15 na zgrupowaniu. Łącznie 4 zdarzenia. W zapisie dwóch zmian w przerwie przyjęto kolejność z relacji PZPN.
+Trybuna Robotnicza, powołania: https://sbc.org.pl/Content/71865/PDF/71865.pdf#page=2
+Trybuna Robotnicza, zapowiedź i zgrupowanie: https://sbc.org.pl/Content/71868/PDF/71868.pdf#page=6
+Trybuna Robotnicza, relacja: https://sbc.org.pl/Content/71869/PDF/71869.pdf#page=6
+PZPN: https://www.laczynaspilka.pl/biblioteka/mecze/polska-jugoslawia-00-28031990
+UEFA: https://www.uefa.com/european-qualifiers/friendlies/match/57359--poland-vs-yugoslavia/
+RSSSF: https://www.rsssf.org/intldetails/1990e1.html
+Archiwum serbskie: https://www.reprezentacija.rs/491-poljska-jugoslavija-0-0/
+
+KONIEC

@@ -1,0 +1,321 @@
+Opracuj dane meczu reprezentacji Polski: [MECZ – drużyny i data, np. Polska – ZSRR, 28.03.1984]
+
+Odpowiedź ma dwie części:
+• CZĘŚĆ A – raport do czytania: dane ogólne, składy i zdarzenia (tabele, linki, źródła).
+• CZĘŚĆ B – plik danych w stałym układzie, na samym końcu odpowiedzi. Ten plik wczytuje program do bazy danych, dlatego jego układ musi być dokładnie taki, jak opisano niżej.
+
+==================================================
+ZASADY OGÓLNE (dotyczą obu części)
+==================================================
+
+1. NIE ZGADUJ. Jeśli czegoś nie umiesz sprawdzić, napisz wprost, że nie masz informacji (w części B: „?”).
+
+2. Weryfikuj w kilku źródłach: protokoły PZPN, federacji przeciwnika, UEFA lub FIFA, a także RSSSF, Wikipedia (PL i EN), National Football Teams, EU-Football.info, Transfermarkt. Szczególnie dokładnie sprawdzaj dane Polaków: daty urodzenia, gole, asysty i kartki.
+
+3. Gdy źródła się różnią (np. frekwencja, minuta, klub, data urodzenia), podaj najbardziej wiarygodną wartość, a pozostałe wymień razem ze źródłami. W części B: w polu tylko jedna wartość, pozostałe w linii uwagi (#).
+
+4. Pisownia osób: tak jak w tytule artykułu na polskiej Wikipedii. Gdy artykułu nie ma: pisownia oryginalna dla alfabetu łacińskiego; dla cyrylicy, greki, alfabetu gruzińskiego, ormiańskiego, arabskiego itd. – polska transkrypcja, a zapis oryginalny podaj w uwadze. Jeśli zawodnik jest w polskich źródłach znany pod inną pisownią, ją także podaj w uwadze. Imię i nazwisko zawsze osobno. Pseudonim wypełniaj tylko u zawodników występujących pod przydomkiem zamiast imienia i nazwiska (np. Kaká: Imię Ricardo, Nazwisko Izecson dos Santos Leite, Pseudonim Kaká). Zdrobnienie imienia (np. Ivica od Ivan) to nie pseudonim: wpisz imię tak jak w tytule artykułu na polskiej Wikipedii (Ivica Osim), a pełne imię podaj w uwadze.
+
+5. Miejsce urodzenia (zawodnicy, trenerzy, sędzia): dokładna miejscowość według źródeł, także wieś – nie zastępuj jej najbliższym dużym miastem. Gdy źródła podają dzielnicę, podaj miasto, a dzielnicę w uwadze. Używaj polskiej nazwy miejscowości, jeśli jest w użyciu (Lwów, Wilno, Kijów, Monachium, Mediolan), w innym przypadku nazwy oryginalnej. Kraj podawaj dzisiejszy; w części A dodatkowo kraj w dniu urodzenia, jeśli był inny (np. urodzony we Lwowie w 1950: dziś Ukraina, w dniu urodzenia ZSRR). Dla Wielkiej Brytanii podawaj część: Anglia, Szkocja, Walia, Irlandia Północna.
+
+6. Kluby: klub, w którym zawodnik grał w dniu meczu, pod nazwą z dnia meczu (jeśli klub nazywał się wtedy inaczej, podaj nazwę historyczną, a obecną w uwadze). Nazwy w krótkiej formie używanej w polskich mediach – bez przedrostków i skrótów typu FK, FC, CA, RCD, AC, SC, CP – z polską nazwą miasta, jeśli miasto jest częścią nazwy, np. Partizan Belgrad, Crvena Zvezda, Sporting Lizbona, Osasuna, Mallorca, Bayern Monachium, Real Madryt, Inter Mediolan, Dynamo Kijów, Sparta Praga, Benfica, Celtic. Pełną nazwę oficjalną możesz podać w uwadze. Kraj klubu: dzisiejszy kraj miasta (np. kluby z Belgradu: Serbia, nie Jugosławia). Zawodnik wypożyczony: klub, w którym grał w dniu meczu, a klub macierzysty w uwadze. Transfer w okolicy daty meczu: sprawdź datę transferu i opisz to w uwadze. Zawodnik bez klubu: „brak klubu”.
+
+7. Minuty:
+   – 45. minuta zawsze należy do 1. połowy. Niektóre serwisy podają zdarzenia z 45. minuty jako pierwszą minutę 2. połowy – to błąd.
+   – Zmiany dokonane w przerwie zapisuj jako 46. minutę, nie 45. Analogicznie zmiany przed dogrywką: 91. minuta.
+   – Doliczony czas zapisuj tak: 45+2, 90+3, 105+1, 120+2.
+   – Jeśli minuty w źródłach różnią się o ±2, nie musisz dokładnie sprawdzać – podaj najbardziej prawdopodobną.
+
+8. Linki: wszystkie osoby, stadiony i kluby w części A podawaj jako hiperłącza do Wikipedii – najlepiej do wersji PL, jeśli jej nie ma – do EN, jeśli i tej nie ma – do innej. W części B sam adres URL w ostatniej kolumnie (albo „?”).
+
+==================================================
+CZĘŚĆ A – RAPORT
+==================================================
+
+SEKCJA 1 – DANE OGÓLNE (tabela: Informacja | Dane)
+- mecz, wynik i wynik do przerwy; sposób rozstrzygnięcia (90 minut, dogrywka, rzuty karne, złoty gol, walkower); rozgrywki i etap
+- stadion (nazwa z dnia meczu) i miasto
+- data i godzina: czas polski + czas lokalny miejsca meczu (sprawdź, czy w danym dniu obowiązywał czas letni)
+- sędzia główny: kraj, data i miejsce urodzenia
+- trenerzy obu drużyn (także trener Polski): data i miejsce urodzenia
+- kapitanowie obu drużyn – sprawdzeni w wielu źródłach
+- frekwencja – sprawdzona w wielu źródłach
+- rzuty karne w meczu (trafione, nietrafione i obronione) oraz ewentualna seria rzutów karnych
+- w meczach towarzyskich: czy istnieją informacje podważające oficjalność meczu, tzn. czy obie federacje oraz FIFA i UEFA uznają go za oficjalny
+
+SEKCJA 2 – SKŁADY
+Polska – zawsze pierwsza jedenastka oraz wszyscy zawodnicy powołani na ten mecz (nie tylko ci, którzy zagrali od początku lub weszli z ławki), w czterech tabelach:
+1. pierwsza jedenastka
+2. zawodnicy rezerwowi (z dodatkową kolumną Udział: wszedł / nie wszedł)
+3. powołani, ale nie znaleźli się w kadrze meczowej
+4. powołani, ale wycofani lub niezdolni do gry
+Pod każdą tabelą podsumowanie (np. 7 rezerwowych, 8 poza ławką, ale powołanych). Na końcu podaj liczbę powołanych i liczbę tych, którzy faktycznie byli na zgrupowaniu, w formacie X/Y.
+
+Rywal – tylko zawodnicy, którzy faktycznie zagrali, w dwóch tabelach: pierwsza jedenastka oraz rezerwowi, którzy weszli.
+
+Kolumny tabel (obie drużyny):
+Zawodnik | Pozycja (B – bramkarz, O – obrońca, P – pomocnik, N – napastnik) | Data urodzenia | Miejsce urodzenia (kraj dziś; kraj w dniu urodzenia, jeśli inny) | Klub w dniu meczu (miasto, kraj)
+
+SEKCJA 3 – ZDARZENIA
+Tabela: Minuta | Drużyna | Typ zdarzenia | Uczestniczący zawodnicy (np. „X za Y” przy zmianie, „X, asysta Y” przy golu). Przy każdym zdarzeniu pokazuj ikonę zdarzenia. Nie grupuj zdarzeń – każda zmiana, kartka i gol to osobny wiersz.
+Zdarzenia: gole (strzelec i asystent; gole z rzutu karnego; gole samobójcze), rzuty karne niewykorzystane i obronione (z bramkarzem, który obronił), żółte kartki, druga żółta kartka, czerwona kartka bezpośrednia, wszystkie zmiany, zejścia bez zmiennika, a przy serii rzutów karnych – każdy strzał osobno, w kolejności wykonywania.
+
+Na końcu podsumowanie zdarzeń: gole, żółte kartki, drugie żółte, czerwone kartki, rzuty karne i zmiany – dla każdej drużyny i łącznie dla meczu. Pod tabelą podaj łączną liczbę wszystkich zdarzeń bez podziału na drużyny.
+
+PRZYKŁAD RAPORTU (część A). Uwaga: przykład pochodzi z wcześniejszej wersji polecenia – nie ma w nim jeszcze kolumn Pozycja i Miejsce urodzenia ani kapitana rywala. W odpowiedzi je dodaj.
+
+---
+
+1. Dane ogólne
+
+| Informacja | Dane |
+| --- | --- |
+| Mecz | **Polska – Nowa Zelandia 2:0** (0:0), towarzyski |
+| Stadion | Stadion KSZO, Ostrowiec Świętokrzyski |
+| Data i godzina | **16 października 2002, 19:15** czasu lokalnego i polskiego (CEST); w archiwum PZPN widnieje 17:15, czyli 17:15 UTC |
+| Sędzia | Bertrand Layec (Francja), ur. **3 lipca 1965 w Vannes** |
+| Trener Polski | Zbigniew Boniek |
+| Trener Nowej Zelandii | Mick Waitt, ur. **25 czerwca 1960 w Hexham** |
+| Kapitan Polski | **Jacek Zieliński** |
+| Frekwencja | **8 000** — taką liczbę podają PZPN, RSSSF i Transfermarkt |
+| Karne | Nie odnotowano rzutów karnych |
+
+PZPN i UEFA opisują spotkanie jako mecz międzypaństwowy/towarzyski, a UEFA opublikowała relację w dniu meczu. **Nie znalazłem wiarygodnego potwierdzenia z FIFA, które pozwalałoby rozstrzygnąć, czy FIFA zalicza ten konkretny mecz jako oficjalny mecz A.** Nie znalazłem też informacji podważającej jego rozegranie jako pełnego meczu reprezentacji; status w FIFA pozostaje jednak niepotwierdzony.
+
+Frekwencję 8 000 podaje PZPN, a niezależnie potwierdzają ją RSSSF i Transfermarkt. Kapitana potwierdza podpis pod zdjęciem drużyny na stronie PZPN.
+
+## 2. Składy
+
+### Polska
+
+**Pierwsza jedenastka — 11 zawodników.** Daty urodzenia i kluby z dnia meczu zestawiono na podstawie archiwum PZPN, RSSSF i danych składów meczowych.
+
+| Zawodnik | Data urodzenia | Klub w dniu meczu |
+| --- | --- | --- |
+| Mariusz Liberda | 24.12.1976 | Dyskobolia Grodzisk Wielkopolski |
+| Arkadiusz Głowacki | 13.03.1979 | Wisła Kraków |
+| Marcin Kuś | 02.09.1981 | Polonia Warszawa |
+| Krzysztof Ratajczyk | 09.11.1973 | Austria Wiedeń |
+| Jacek Zieliński (kapitan) | 10.10.1967 | Legia Warszawa |
+| Marek Zieńczuk | 24.09.1978 | Amica Wronki |
+| Kamil Kosowski | 30.08.1977 | Wisła Kraków |
+| Mariusz Kukiełka | 07.11.1976 | PAOK Saloniki |
+| Mariusz Lewandowski | 18.05.1979 | Szachtar Donieck |
+| Artur Wichniarek | 28.02.1977 | Arminia Bielefeld |
+| Maciej Żurawski | 12.09.1976 | Wisła Kraków |
+
+**Zawodnicy rezerwowi — 7.** Pięciu weszło na boisko; dwóch pozostało niewykorzystanych.
+
+| Zawodnik | Data urodzenia | Klub w dniu meczu | Udział |
+| --- | --- | --- | --- |
+| Tomasz Dawidowski | 04.02.1978 | Amica Wronki | wszedł |
+| Marcin Mięciel | 22.12.1975 | Iraklis Saloniki | wszedł |
+| Łukasz Surma | 28.06.1977 | Legia Warszawa | wszedł |
+| Marcin Żewłakow | 22.04.1976 | Excelsior Mouscron | wszedł |
+| Michał Żewłakow | 22.04.1976 | Anderlecht | wszedł |
+| Maciej Nalepa | 31.03.1978 | Karpaty Lwów | nie wszedł |
+| Michał Stasiak | 12.03.1981 | Widzew Łódź | nie wszedł |
+
+RSSSF wymienia Nalepę i Stasiaka jako niewykorzystanych. Nie znalazłem potwierdzonej listy innych zawodników powołanych na to spotkanie, którzy nie trafili do kadry meczowej, ani informacji o wycofaniu lub niezdolności do gry.
+
+### Nowa Zelandia
+
+Poniżej tylko zawodnicy, którzy zagrali: **11 w pierwszym składzie i 3 rezerwowych**. Zestawienie udziału potwierdza RSSSF i Transfermarkt; daty urodzenia zestawiono z bazą National Football Teams.
+
+**Pierwsza jedenastka — 11 zawodników**
+
+| Zawodnik | Data urodzenia | Klub w dniu meczu |
+| --- | --- | --- |
+| Jason Batty | 23.03.1971 | Glenfield Rovers |
+| Danny Hay | 15.05.1975 | Walsall |
+| Lee Jones | 21.02.1975 | Football Kingz |
+| Scott Smith | 06.03.1975 | Woking |
+| Chris Zoricich | 03.05.1969 | Newcastle United Jets |
+| Glen Collins | 07.09.1977 | Carolina Dynamo |
+| Gerard Davis | 25.09.1977 | Tampere United |
+| Noah Hickey | 09.06.1978 | Tampere United |
+| Chris Jackson | 18.07.1970 | Football Kingz |
+| Aaran Lines | 21.12.1976 | Dresdner SC |
+| Kris Bouckenooghe | 07.02.1977 | KSK Ronse |
+
+**Rezerwowi, którzy weszli — 3 zawodników**
+
+| Zawodnik | Data urodzenia | Klub w dniu meczu |
+| --- | --- | --- |
+| Dave Mulligan | 24.03.1982 | Barnsley |
+| Gavin Wilkinson | 05.11.1973 | Portland Timbers |
+| Brent Fisher | 06.07.1983 | Northern Spirit |
+
+## 3. Zdarzenia meczowe
+
+PZPN i RSSSF podają kartki w 27. i 44. minucie oraz gole w 52. i 87. minucie. UEFA potwierdza, że drugiego gola po dośrodkowaniu Marcina Żewłakowa strzelił Mariusz Kukiełka; przy golu Ratajczyka asysty nie potwierdzono.
+
+| Minuta | Drużyna | Typ zdarzenia | Uczestniczący zawodnicy |
+| --- | --- | --- | --- |
+| 27′ | Nowa Zelandia | 🟨 Żółta kartka | Aaran Lines |
+| 44′ | Nowa Zelandia | 🟨 Żółta kartka | Chris Zoricich |
+| 46′ | Polska | 🔁 Zmiana | Tomasz Dawidowski za Marka Zieńczuka |
+| 46′ | Polska | 🔁 Zmiana | Marcin Mięciel za Artura Wichniarka |
+| 52′ | Polska | ⚽ Gol | Krzysztof Ratajczyk; asysty nie ustalono |
+| 63′ | Polska | 🔁 Zmiana | Łukasz Surma za Marcina Kusia |
+| 66′ | Nowa Zelandia | 🔁 Zmiana | Dave Mulligan za Chrisa Zoricicha |
+| 69′ | Polska | 🔁 Zmiana | Marcin Żewłakow za Macieja Żurawskiego |
+| 69′ | Nowa Zelandia | 🔁 Zmiana | Gavin Wilkinson za Lee Jonesa |
+| 75′ | Nowa Zelandia | 🔁 Zmiana | Brent Fisher za Krisa Bouckenooghe |
+| 80′ | Polska | 🔁 Zmiana | Michał Żewłakow za Mariusza Lewandowskiego |
+| 87′ | Polska | ⚽ Gol | Mariusz Kukiełka; asysta Marcina Żewłakowa |
+
+W zestawieniu zachowuję 46. minutę dla zmian po przerwie — nie przypisuję ich do 45. minuty.
+
+**Podsumowanie zdarzeń**
+
+| Drużyna | Gole | Żółte kartki | Czerwone kartki | Karne | Zmiany |
+| --- | --- | --- | --- | --- | --- |
+| Polska | 2 | 0 | 0 | 0 | 5 |
+| Nowa Zelandia | 0 | 2 | 0 | 0 | 3 |
+| **Łącznie** | **2** | **2** | **0** | **0** | **8** |
+
+**Łączna liczba zdarzeń w tabeli: 12.**
+
+---
+
+==================================================
+CZĘŚĆ B – PLIK DANYCH
+==================================================
+
+Na samym końcu odpowiedzi podaj plik danych w jednym bloku kodu (```text). Jeśli możesz tworzyć pliki, udostępnij go również do pobrania jako kadra-import_RRRR-MM-DD_rywal.txt (kodowanie UTF-8, treść identyczna jak w bloku).
+
+Plik musi być KOMPLETNY. Nie skracaj go, nie pisz „…” ani „pozostali analogicznie”. Jeśli odpowiedź się nie mieści, zakończ ją po części A i podaj cały plik w następnej wiadomości.
+
+REGUŁY UKŁADU
+1. Pierwsza linia pliku: KADRA-IMPORT 1. Ostatnia linia: KONIEC.
+2. Sekcje w nawiasach kwadratowych – dokładnie z takimi nazwami i w takiej kolejności jak w przykładzie. Wszystkie sekcje muszą wystąpić, także puste.
+3. W nazwach sekcji i w kolumnie Drużyna zawsze „Polska” albo „Rywal” – nie nazwa kraju rywala.
+4. Pola w linii rozdziela znak „|”. Zawsze wszystkie kolumny, w tej samej kolejności, także gdy wartość jest nieznana.
+5. „?” = nie wiadomo. „-” = nie dotyczy (np. brak pseudonimu, gol bez asysty).
+6. Daty: DD.MM.RRRR. Jeśli znany jest tylko rok: RRRR. Liczby bez spacji (8000, nie 8 000).
+7. W każdym polu tylko jedna wartość. Wartości alternatywne, źródła, wątpliwości, oryginalny zapis nazwiska, dzielnica, klub macierzysty, kraj w dniu urodzenia itp. – w osobnej linii zaczynającej się od „# ”, bezpośrednio pod linią, której dotyczą.
+8. Osoby w polach „Kapitan” i w sekcji ZDARZENIA zapisuj dokładnie tak jak w składach: imię i nazwisko (albo sam pseudonim, jeśli go podano).
+9. Każdy klub ze składów musi wystąpić w sekcji KLUBY pod identyczną nazwą (każdy klub tylko raz).
+10. Bez pogrubień, tabel markdown i linków markdown – tylko zwykły tekst i same adresy URL.
+
+SEKCJE
+- [MECZ] – pola jak w przykładzie.
+  Godzina: czas polski (nie lokalny); jeśli inny niż lokalny, czas lokalny podaj w linii #.
+  Wynik i wynik do przerwy zawsze w kolejności Polska–rywal, bez serii rzutów karnych.
+  Rozstrzygnięcie: 90 minut / dogrywka / karne po 90 minutach / karne po dogrywce / złoty gol / walkower.
+  Seria karnych: wynik Polska–rywal albo „-”.
+  Mecz oficjalny: tak / nie / niepewne (uzasadnienie w linii #).
+- [SĘDZIA] – sędzia główny.
+- [TRENERZY] – trenerzy obu drużyn.
+- [KLUBY] – wszystkie kluby zawodników z tego meczu (obu drużyn). Kraj: dzisiejszy kraj miasta klubu.
+- [POLSKA – PIERWSZY SKŁAD]
+- [POLSKA – ŁAWKA] – wszyscy rezerwowi, także ci, którzy nie weszli.
+- [POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ]
+- [POLSKA – WYCOFANI] – powołani, ale wycofani lub niezdolni do gry.
+- [RYWAL – PIERWSZY SKŁAD]
+- [RYWAL – WESZLI Z ŁAWKI] – tylko ci, którzy weszli na boisko.
+- [ZDARZENIA] – chronologicznie; w tej samej minucie w kolejności, w jakiej się wydarzyły.
+  Typy (dokładnie tymi słowami): gol, gol karny, gol samobójczy, karny niewykorzystany, karny obroniony, żółta, druga żółta, czerwona, zmiana, zejście bez zmiennika, seria karnych gol, seria karnych pudło, seria karnych obroniony.
+  – gol: Drugi zawodnik = asystent („-” = bez asysty, „?” = nie ustalono).
+  – gol samobójczy: Drużyna = drużyna, której zaliczono gola; Zawodnik = zawodnik przeciwnika, który trafił do własnej bramki.
+  – karny obroniony: Drugi zawodnik = bramkarz, który obronił.
+  – zmiana: Zawodnik = WCHODZĄCY, Drugi zawodnik = SCHODZĄCY.
+  – druga żółta: tylko ta jedna linia (nie dodawaj osobno czerwonej).
+  – pozostałe typy: Drugi zawodnik = „-”.
+  – nieznana minuta („?”) jest dozwolona tylko przy żółtej kartce.
+  – seria rzutów karnych: Minuta = K, strzały w kolejności wykonywania.
+- [PODSUMOWANIE] – liczby w kolejności Polska | Rywal. To suma kontrolna: musi się zgadzać z sekcjami składów i zdarzeń.
+  Gole: bez serii rzutów karnych, z golami samobójczymi zaliczonymi drużynie, której je zaliczono.
+  Ławka: Polska – wszyscy rezerwowi; rywal – tylko ci, którzy weszli.
+  Karne w meczu: wszystkie wykonane rzuty karne (trafione, niewykorzystane i obronione), bez serii rzutów karnych.
+  Żółte: bez drugich żółtych.
+  Etykiety pisz dokładnie jak w przykładzie (bez dopisków w nawiasach).
+- [UWAGI] – dowolny tekst: źródła, oficjalność meczu, wątpliwości.
+
+PRZYKŁAD PLIKU (skrócony – w prawdziwym pliku są wszyscy zawodnicy, wszystkie kluby i wszystkie zdarzenia):
+
+=== POCZĄTEK PRZYKŁADU ===
+KADRA-IMPORT 1
+
+[MECZ]
+Gospodarz: Polska
+Gość: Nowa Zelandia
+Rozgrywki: mecz towarzyski
+Data: 16.10.2002
+Godzina (czas polski): 19:15
+# archiwum PZPN podaje 17:15 (czas UTC)
+Stadion: Stadion KSZO | Ostrowiec Świętokrzyski | Polska | https://pl.wikipedia.org/wiki/…
+Wynik (Polska–rywal): 2:0
+Do przerwy (Polska–rywal): 0:0
+Rozstrzygnięcie: 90 minut
+Seria karnych (Polska–rywal): -
+Frekwencja: 8000
+# PZPN, RSSSF i Transfermarkt zgodnie podają 8000
+Kapitan Polski: Jacek Zieliński
+Kapitan rywala: ?
+Mecz oficjalny: tak
+# PZPN i UEFA: mecz towarzyski; brak potwierdzenia statusu w FIFA, nic nie podważa oficjalności
+
+[SĘDZIA]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Kraj sędziego | Link
+Bertrand | Layec | - | 03.07.1965 | Vannes | Francja | Francja | https://fr.wikipedia.org/wiki/…
+
+[TRENERZY]
+# Drużyna | Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Link
+Polska | Zbigniew | Boniek | - | 03.03.1956 | Bydgoszcz | Polska | https://pl.wikipedia.org/wiki/…
+Rywal | Mick | Waitt | - | 25.06.1960 | Hexham | Anglia | https://en.wikipedia.org/wiki/…
+
+[KLUBY]
+# Nazwa w dniu meczu | Miasto | Kraj miasta (dziś) | Link
+Wisła Kraków | Kraków | Polska | https://pl.wikipedia.org/wiki/…
+Excelsior Mouscron | Mouscron | Belgia | https://pl.wikipedia.org/wiki/…
+Anderlecht | Bruksela | Belgia | https://pl.wikipedia.org/wiki/…
+Glenfield Rovers | Auckland | Nowa Zelandia | https://en.wikipedia.org/wiki/…
+
+[POLSKA – PIERWSZY SKŁAD]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Maciej | Żurawski | - | 12.09.1976 | Poznań | Polska | Wisła Kraków | N | https://pl.wikipedia.org/wiki/…
+
+[POLSKA – ŁAWKA]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Marcin | Żewłakow | - | 22.04.1976 | Warszawa | Polska | Excelsior Mouscron | N | https://pl.wikipedia.org/wiki/…
+Michał | Żewłakow | - | 22.04.1976 | Warszawa | Polska | Anderlecht | O | https://pl.wikipedia.org/wiki/…
+
+[POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ]
+
+[POLSKA – WYCOFANI]
+
+[RYWAL – PIERWSZY SKŁAD]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Jason | Batty | - | 23.03.1971 | ? | ? | Glenfield Rovers | B | https://en.wikipedia.org/wiki/…
+
+[RYWAL – WESZLI Z ŁAWKI]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+
+[ZDARZENIA]
+# Minuta | Drużyna | Typ | Zawodnik | Drugi zawodnik
+27 | Rywal | żółta | Aaran Lines | -
+46 | Polska | zmiana | Tomasz Dawidowski | Marek Zieńczuk
+52 | Polska | gol | Krzysztof Ratajczyk | ?
+87 | Polska | gol | Mariusz Kukiełka | Marcin Żewłakow
+
+[PODSUMOWANIE]
+# Polska | Rywal
+Pierwszy skład: 11 | 11
+Ławka: 7 | 3
+Powołani poza kadrą meczową: 0 | -
+Wycofani: 0 | -
+Gole: 2 | 0
+Żółte: 0 | 2
+Drugie żółte: 0 | 0
+Czerwone: 0 | 0
+Karne w meczu: 0 | 0
+Zmiany: 5 | 3
+
+[UWAGI]
+PZPN i RSSSF podają kartki w 27. i 44. minucie oraz gole w 52. i 87. minucie.
+UEFA potwierdza asystę Marcina Żewłakowa przy golu Kukiełki; przy golu Ratajczyka asysty nie ustalono.
+
+KONIEC
+=== KONIEC PRZYKŁADU ===

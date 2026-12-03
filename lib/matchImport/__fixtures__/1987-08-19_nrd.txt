@@ -1,0 +1,171 @@
+KADRA-IMPORT 1
+
+[MECZ]
+Gospodarz: Polska
+Gość: NRD
+Rozgrywki: mecz towarzyski
+Data: 19.08.1987
+Godzina (czas polski): 17:00
+# Czas lokalny i polski: CEST, UTC+2. Trybuna Robotnicza z 19.08 potwierdza przesunięcie z 17:30 na 17:00 na prośbę telewizji NRD. Wcześniejsza zapowiedź Gazety Lubuskiej podawała 17:30.
+Stadion: Stadion 40-lecia Powrotu Ziem Zachodnich i Północnych do Macierzy | Lubin | Polska | https://pl.wikipedia.org/wiki/Stadion_GOS-u_w_Lubinie
+Wynik (Polska–rywal): 2:0
+Do przerwy (Polska–rywal): 1:0
+Rozstrzygnięcie: 90 minut
+Seria karnych (Polska–rywal): -
+Frekwencja: 30000
+# 30000: RSSSF International Matches 1987, 11v11, Fussball-DDR i Zagłębiak. Trybuna Robotnicza: 35000. Zestawienia meczów NRD w RSSSF: 40000.
+Kapitan Polski: Waldemar Prusik
+# Kapitana w tym meczu wskazuje RSSSF. PZPN potwierdza, że Prusik był kapitanem kadry, bez wskazania konkretnego spotkania.
+Kapitan rywala: René Müller
+# RSSSF i 11v11.
+Mecz oficjalny: tak
+# PZPN ujmuje spotkanie w bilansie kadry A, a DFB w archiwum reprezentacji NRD. Brak odrębnych publicznych rekordów FIFA i UEFA.
+
+[SĘDZIA]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Kraj sędziego | Link
+Iwan | Timoszenko | - | 25.09.1941 | Jejsk | Rosja | ZSRR | https://ru.wikipedia.org/wiki/%D0%A2%D0%B8%D0%BC%D0%BE%D1%88%D0%B5%D0%BD%D0%BA%D0%BE,_%D0%98%D0%B2%D0%B0%D0%BD_%D0%98%D0%B2%D0%B0%D0%BD%D0%BE%D0%B2%D0%B8%D1%87
+# Oryginał: Иван Иванович Тимошенко. W dniu urodzenia: ZSRR.
+
+[TRENERZY]
+# Drużyna | Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Link
+Polska | Wojciech | Łazarek | - | 04.10.1937 | Łódź | Polska | https://pl.wikipedia.org/wiki/Wojciech_%C5%81azarek
+Rywal | Bernd | Stange | - | 14.03.1948 | Gnaschwitz | Niemcy | https://pl.wikipedia.org/wiki/Bernd_Stange
+# W dniu urodzenia: radziecka strefa okupacyjna Niemiec. Harald Irmscher należał do sztabu, DFB jako trenera tego meczu wskazuje Stangego.
+
+[KLUBY]
+# Nazwa w dniu meczu | Miasto | Kraj miasta (dziś) | Link
+Górnik Zabrze | Zabrze | Polska | https://pl.wikipedia.org/wiki/G%C3%B3rnik_Zabrze
+Legia Warszawa | Warszawa | Polska | https://pl.wikipedia.org/wiki/Legia_Warszawa_(pi%C5%82ka_no%C5%BCna)
+Śląsk Wrocław | Wrocław | Polska | https://pl.wikipedia.org/wiki/%C5%9Al%C4%85sk_Wroc%C5%82aw_(pi%C5%82ka_no%C5%BCna)
+Widzew Łódź | Łódź | Polska | https://pl.wikipedia.org/wiki/Widzew_%C5%81%C3%B3d%C5%BA
+Ruch Chorzów | Chorzów | Polska | https://pl.wikipedia.org/wiki/Ruch_Chorz%C3%B3w
+Pogoń Szczecin | Szczecin | Polska | https://pl.wikipedia.org/wiki/Pogo%C5%84_Szczecin
+Lech Poznań | Poznań | Polska | https://pl.wikipedia.org/wiki/Lech_Pozna%C5%84
+Zagłębie Lubin | Lubin | Polska | https://pl.wikipedia.org/wiki/Zag%C5%82%C4%99bie_Lubin_(pi%C5%82ka_no%C5%BCna)
+Lokomotive Lipsk | Lipsk | Niemcy | https://pl.wikipedia.org/wiki/Lokomotive_Lipsk
+# W 1987 r. 1. FC Lokomotive Leipzig.
+Dynamo Berlin | Berlin | Niemcy | https://pl.wikipedia.org/wiki/BFC_Dynamo
+# W 1987 r. Berliner FC Dynamo, Berlin Wschodni.
+Dynamo Drezno | Drezno | Niemcy | https://pl.wikipedia.org/wiki/Dynamo_Drezno
+# W 1987 r. SG Dynamo Dresden.
+Carl Zeiss Jena | Jena | Niemcy | https://pl.wikipedia.org/wiki/FC_Carl_Zeiss_Jena
+Karl-Marx-Stadt | Chemnitz | Niemcy | https://pl.wikipedia.org/wiki/Chemnitzer_FC
+# W 1987 r. FC Karl-Marx-Stadt, także miasto nosiło nazwę Karl-Marx-Stadt. Obecnie Chemnitzer FC.
+
+[POLSKA – PIERWSZY SKŁAD]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Józef | Wandzik | - | 13.08.1963 | Tarnowskie Góry | Polska | Górnik Zabrze | B | https://pl.wikipedia.org/wiki/J%C3%B3zef_Wandzik
+Dariusz | Kubicki | - | 06.06.1963 | Kożuchów | Polska | Legia Warszawa | O | https://pl.wikipedia.org/wiki/Dariusz_Kubicki
+Paweł | Król | - | 10.10.1960 | Zawadzkie | Polska | Śląsk Wrocław | O | https://pl.wikipedia.org/wiki/Pawe%C5%82_Kr%C3%B3l
+Modest | Boguszewski | - | 08.01.1963 | Lublin | Polska | Śląsk Wrocław | O | https://pl.wikipedia.org/wiki/Modest_Boguszewski
+Wiesław | Cisek | - | 02.01.1963 | Radymno | Polska | Widzew Łódź | O | https://pl.wikipedia.org/wiki/Wies%C5%82aw_Cisek
+Krzysztof | Warzycha | - | 17.11.1964 | Katowice | Polska | Ruch Chorzów | P | https://pl.wikipedia.org/wiki/Krzysztof_Warzycha
+Andrzej | Rudy | - | 15.10.1965 | Ścinawa | Polska | Śląsk Wrocław | P | https://pl.wikipedia.org/wiki/Andrzej_Rudy
+Waldemar | Prusik | - | 27.07.1961 | Wrocław | Polska | Śląsk Wrocław | P | https://pl.wikipedia.org/wiki/Waldemar_Prusik
+Jan | Urban | - | 14.05.1962 | Jaworzno | Polska | Górnik Zabrze | P | https://pl.wikipedia.org/wiki/Jan_Urban
+Dariusz | Marciniak | - | 30.10.1966 | Rzeszów | Polska | Śląsk Wrocław | N | https://pl.wikipedia.org/wiki/Dariusz_Marciniak
+Marek | Leśniak | - | 29.02.1964 | Goleniów | Polska | Pogoń Szczecin | N | https://pl.wikipedia.org/wiki/Marek_Le%C5%9Bniak
+
+[POLSKA – ŁAWKA]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Jarosław | Araszkiewicz | - | 01.02.1965 | Duszniki | Polska | Lech Poznań | N | https://pl.wikipedia.org/wiki/Jaros%C5%82aw_Araszkiewicz
+# Wszedł w przerwie. Wrócił do Lecha pod koniec sezonu 1986/87, a 08.08.1987 strzelił gola dla Lecha przeciw Lechii.
+Adam | Zejer | - | 03.11.1963 | Olsztyn | Polska | Zagłębie Lubin | P | https://pl.wikipedia.org/wiki/Adam_Zejer
+# Wszedł w 64. minucie.
+Krzysztof | Baran | - | 26.07.1960 | Warszawa | Polska | Górnik Zabrze | N | https://pl.wikipedia.org/wiki/Krzysztof_Baran_(ur._1960)
+# Wszedł w 84. minucie. Po przejściu z ŁKS grał w Górniku najpóźniej 08.08.1987.
+
+[POLSKA – POWOŁANI POZA KADRĄ MECZOWĄ]
+
+[POLSKA – WYCOFANI]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Józef | Dankowski | - | 16.03.1960 | Walentynowo | Polska | Górnik Zabrze | O | https://pl.wikipedia.org/wiki/J%C3%B3zef_Dankowski_(pi%C5%82karz)
+# Według zapowiedzi z dnia meczu utykał i pojawił się jedynie na rozgrzewce. Brak potwierdzenia formalnego wycofania.
+Jan | Karaś | - | 17.03.1959 | Kraków | Polska | Legia Warszawa | P | https://pl.wikipedia.org/wiki/Jan_Kara%C5%9B
+# Według zapowiedzi z dnia meczu zgłaszał kontuzję i nie trenował. Brak potwierdzenia formalnego wycofania.
+
+[RYWAL – PIERWSZY SKŁAD]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+René | Müller | - | 11.02.1959 | Lipsk | Niemcy | Lokomotive Lipsk | B | https://pl.wikipedia.org/wiki/Ren%C3%A9_M%C3%BCller
+# W dniu urodzenia: NRD.
+Frank | Rohde | - | 02.03.1960 | Rostock | Niemcy | Dynamo Berlin | O | https://pl.wikipedia.org/wiki/Frank_Rohde
+# W dniu urodzenia: NRD.
+Ronald | Kreer | - | 10.11.1959 | Lipsk | Niemcy | Lokomotive Lipsk | O | https://pl.wikipedia.org/wiki/Ronald_Kreer
+# W dniu urodzenia: NRD.
+Uwe | Zötzsche | - | 15.09.1960 | Zwenkau | Niemcy | Lokomotive Lipsk | O | https://pl.wikipedia.org/wiki/Uwe_Z%C3%B6tzsche
+# W dniu urodzenia: NRD.
+Matthias | Döschner | - | 12.01.1958 | Dohna | Niemcy | Dynamo Drezno | O | https://pl.wikipedia.org/wiki/Matthias_D%C3%B6schner
+# W dniu urodzenia: NRD.
+Jürgen | Raab | - | 20.12.1958 | Zeulenroda | Niemcy | Carl Zeiss Jena | P | https://pl.wikipedia.org/wiki/J%C3%BCrgen_Raab
+# W dniu urodzenia: NRD.
+Jörg | Stübner | - | 23.07.1965 | Freiberg | Niemcy | Dynamo Drezno | P | https://pl.wikipedia.org/wiki/J%C3%B6rg_St%C3%BCbner
+# W dniu urodzenia: NRD.
+Rainer | Ernst | - | 31.12.1961 | Neustrelitz | Niemcy | Dynamo Berlin | P | https://pl.wikipedia.org/wiki/Rainer_Ernst
+# W dniu urodzenia: NRD.
+Andreas | Thom | - | 07.09.1965 | Rüdersdorf bei Berlin | Niemcy | Dynamo Berlin | N | https://pl.wikipedia.org/wiki/Andreas_Thom
+# W dniu urodzenia: NRD.
+Ralf | Minge | - | 08.10.1960 | Prösen | Niemcy | Dynamo Drezno | N | https://pl.wikipedia.org/wiki/Ralf_Minge
+# W dniu urodzenia: NRD.
+Ulf | Kirsten | - | 04.12.1965 | Riesa | Niemcy | Dynamo Drezno | N | https://pl.wikipedia.org/wiki/Ulf_Kirsten
+# W dniu urodzenia: NRD.
+
+[RYWAL – WESZLI Z ŁAWKI]
+# Imię | Nazwisko | Pseudonim | Data ur. | Miejsce ur. | Kraj miejsca ur. | Klub | Pozycja | Link
+Hans | Richter | - | 14.09.1959 | Olbernhau | Niemcy | Karl-Marx-Stadt | N | https://en.wikipedia.org/wiki/Hans_Richter_(footballer)
+# W dniu urodzenia: NRD. DFB datuje przejście z Lokomotive Lipsk na 01.07.1987.
+Matthias | Liebers | - | 22.11.1958 | Lipsk | Niemcy | Lokomotive Lipsk | P | https://pl.wikipedia.org/wiki/Matthias_Liebers
+# W dniu urodzenia: NRD.
+
+[ZDARZENIA]
+# Minuta | Drużyna | Typ | Zawodnik | Drugi zawodnik
+21 | Polska | gol karny | Paweł Król | -
+# Karny po faulu na Janie Urbanie. Trybuna Robotnicza i wykazy NRD w RSSSF podają 22. minutę.
+46 | Polska | zmiana | Jarosław Araszkiewicz | Dariusz Marciniak
+# Zmiana w przerwie. Zagłębiak zapisuje 45.
+59 | Rywal | zmiana | Hans Richter | Ulf Kirsten
+# DFB: 59. Trybuna Robotnicza i 11v11: 60.
+62 | Polska | gol | Waldemar Prusik | ?
+# Trybuna Robotnicza opisuje podanie i rajd Prusika, bez nazwiska podającego. Konkrety: 61. Wykazy NRD w RSSSF: 64.
+64 | Polska | zmiana | Adam Zejer | Krzysztof Warzycha
+# Wykaz GDR A matches w RSSSF: 65.
+81 | Rywal | zmiana | Matthias Liebers | Rainer Ernst
+# DFB: 81. Trybuna Robotnicza i 11v11: 82.
+84 | Polska | zmiana | Krzysztof Baran | Jan Urban
+# Wykaz GDR A matches w RSSSF: 83.
+? | Polska | żółta | Paweł Król | -
+? | Rywal | żółta | Ulf Kirsten | -
+? | Rywal | żółta | Uwe Zötzsche | -
+
+[PODSUMOWANIE]
+# Polska | Rywal
+Pierwszy skład: 11 | 11
+Ławka: 3 | 2
+Powołani poza kadrą meczową: 0 | -
+Wycofani: 2 | -
+Gole: 2 | 0
+Żółte: 1 | 2
+Drugie żółte: 0 | 0
+Czerwone: 0 | 0
+Karne w meczu: 1 | 0
+Zmiany: 3 | 2
+
+[UWAGI]
+Łącznie 10 zdarzeń. Kartki o nieustalonej minucie zapisano po zdarzeniach datowanych.
+Ustalono 19 nazwisk: 18 z pierwotnej listy oraz Jarosław Araszkiewicz. Pełnej frekwencji na zgrupowaniu i pełnej ławki nie udało się potwierdzić. Karaś i Dankowski ujęci w sekcji WYCOFANI na podstawie doniesień o urazach i braku występu.
+Powołani bez potwierdzonego statusu w dniu meczu:
+# Maciej | Szczęsny | - | 28.06.1965 | Warszawa | Polska | Legia Warszawa | B | https://pl.wikipedia.org/wiki/Maciej_Szcz%C4%99sny
+# Powołany jako drugi bramkarz. Debiut ligowy w Legii 08.08.1987. Brak potwierdzenia miejsca na ławce.
+# Dariusz | Wdowczyk | - | 25.09.1962 | Warszawa | Polska | Legia Warszawa | O | https://pl.wikipedia.org/wiki/Dariusz_Wdowczyk
+# Powołany. Brak potwierdzenia miejsca na ławce i obecności na zgrupowaniu.
+# Ryszard | Tarasiewicz | - | 27.04.1962 | Wrocław | Polska | Śląsk Wrocław | P | https://pl.wikipedia.org/wiki/Ryszard_Tarasiewicz
+# Powołany. Brak potwierdzenia miejsca na ławce i obecności na zgrupowaniu.
+DFB: https://datencenter.dfb.de/datencenter/laenderspiel-ddr/1987-1988/saison/2186913
+PZPN: https://www.laczynaspilka.pl/biblioteka/kroniki/baryla-pelna-usmiechu
+Trybuna Robotnicza, zapowiedź: https://sbc.org.pl/Content/62636/PDF/62636.pdf#page=6
+Trybuna Robotnicza, relacja: https://sbc.org.pl/Content/62637/PDF/62637.pdf
+Gazeta Lubuska: https://zbc.uz.zgora.pl/Content/43790/Nr_187-13-08-1987.pdf?handler=pdf#page=8
+Konkrety: https://bibliotekamiedziowa.pl/Content/3335/01_KONKRETY_1987_NR_34_OCR.pdf#page=2
+RSSSF: https://www.rsssf.org/intldetails/1987e.html
+11v11: https://www.11v11.com/matches/poland-v-east-germany-19-august-1987-240613/
+
+KONIEC

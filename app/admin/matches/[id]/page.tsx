@@ -7,6 +7,7 @@ import MatchEventsForm from './MatchEventsForm'
 import EditMatchFormWrapper from './EditMatchFormWrapper'
 import EditMatchLocationFields from './EditMatchLocationFields'
 import MatchEditFormShell from './MatchEditFormShell'
+import MatchImportDialog from './MatchImportDialog'
 import RefereePersonField from './RefereePersonField'
 import ConfirmSubmitButton from '@/components/admin/ConfirmSubmitButton'
 import AdminSelectField from '@/components/admin/AdminSelectField'
@@ -810,13 +811,15 @@ export default async function AdminMatchDetailsPage({
           >
           <input type="hidden" name="id" value={match.id} />
 
-          <div className="mb-6">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
             <Link
               href="/admin/matches"
               className="rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-800"
             >
               Powrót do listy meczów
             </Link>
+            {/* Import z pliku od ChatGPT — etap 2a: podgląd dopasowania do bazy, bez zmian w formularzu. */}
+            <MatchImportDialog matchId={match.id} />
           </div>
 
           <div className="rounded-xl border border-neutral-800 bg-neutral-950 p-6">
