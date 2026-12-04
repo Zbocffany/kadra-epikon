@@ -1,7 +1,7 @@
 # English country names (from Wikipedia venues) -> Polish names in DB
 COUNTRY_MAPPING = {
     'Poland': 'Polska',
-    'United States': 'Stany Zjednoczone',
+    'United States': 'USA',
     'United Arab Emirates': 'Zjednoczone Emiraty Arabskie',
     'Turkey': 'Turcja',
     'Thailand': 'Tajlandia',

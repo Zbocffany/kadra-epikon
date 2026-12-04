@@ -50,7 +50,7 @@ src AS (
     ('Trynidad i Tobago', 'TRI'),
     ('Turks i Caicos', 'TCA'),
     ('Wyspy Dziewicze Stanów Zjednoczonych', 'VIR'),
-    ('Stany Zjednoczone', 'USA'),
+    ('USA', 'USA'),
     ('Karaiby Niderlandzkie', 'BOE')
   ) AS v(name, fifa_code)
 )
