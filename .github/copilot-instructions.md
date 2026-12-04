@@ -374,6 +374,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   („CWKS Warszawa (…) · dziś Legia Warszawa”), wyszukiwanie po wszystkich nazwach (`searchText` w `AdminSelectField`),
   pozostałe nazwy w podpowiedzi (`hint`). Dodanie klubu o nazwie, która jest dawną nazwą klubu z tego samego miasta,
   jest blokowane z komunikatem, który klub wybrać (ochrona przed duplikatami).
+- Identyfikator Wikidata (`tbl_Clubs.wikidata_id`, migracja 080; unikalny, `Q` + cyfry, pusty = brak): import meczu
+  zamienia link do Wikipedii z pliku na identyfikator i dopasowuje klub na pewno, niezależnie od nazwy
+  (`lib/wikidata/clubs.ts`, `matchClub`). Zapisuje się przy „Wybierz” w ramce klubu (`linkClubToWikidata`) i „Dodaj klub”,
+  tylko gdy pole jest puste, nikt inny go nie ma, a Wikidata opisuje go jako ten klub (klub, kraj, nazwa). Ręcznie —
+  pole „Wikidata” na stronie klubu w adminie. Kolumna nie jest publiczna.
 
 ## 16) Kluby (karta V2, migracja 072)
 

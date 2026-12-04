@@ -110,3 +110,25 @@ describe('buildApplyPayload — NRD 1987', () => {
     expect(payload.match).toMatchObject({ matchTime: '17:00', attendance: 30000, stadiumId: null, newStadium: { name: expect.stringContaining('Stadion 40-lecia'), city: 'Lubin' } })
   })
 })
+
+describe('buildApplyPayload — identyfikator Wikidata z linku klubu (2026-12-04)', () => {
+  const clubWikidata = new Map([
+    ['https://pl.wikipedia.org/wiki/BFC_Dynamo', { id: 'Q154085', label: 'BFC Dynamo', isClub: true }],
+    // link do artykułu, który nie jest klubem — identyfikator nie trafi do ramki
+    ['https://pl.wikipedia.org/wiki/Dynamo_Drezno', { id: 'Q1731', label: 'Drezno', isClub: false }],
+    // identyfikator klubu z bazy — pewne dopasowanie mimo innej nazwy
+    ['https://pl.wikipedia.org/wiki/Lech_Pozna%C5%84', { id: 'Q49704', label: 'Lech Poznań', isClub: null }],
+  ])
+  const clubs = [...db.clubs, { id: 'lech', name: 'KKS Lech', cityId: null, otherNames: [], teamId: 'team-lech', wikidataId: 'Q49704' }]
+  const preview = buildImportPreview(parsed.data!, parsed.warnings, { ...db, clubs, clubWikidata }, ctx)
+  const { payload } = buildApplyPayload(preview)
+  const slots = [...payload.home.players, ...payload.away.players]
+
+  it('nowy klub ze sprawdzonym identyfikatorem: ramka go niesie (zapis przy „Wybierz” / „Dodaj klub”)', () => {
+    expect(slots.find((s) => s.pendingClub?.name === 'Dynamo Berlin')?.pendingClub?.wikidataId).toBe('Q154085')
+    expect(slots.find((s) => s.pendingClub?.name === 'Dynamo Drezno')?.pendingClub?.wikidataId).toBeNull()
+  })
+  it('klub z bazy po identyfikatorze: od razu w składzie', () => {
+    expect(preview.clubs.find((c) => c.fileValue === 'Lech Poznań')).toMatchObject({ mark: 'found', clubTeamId: 'team-lech' })
+  })
+})

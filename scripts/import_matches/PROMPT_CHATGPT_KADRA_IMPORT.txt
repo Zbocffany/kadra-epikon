@@ -208,7 +208,7 @@ SEKCJE
   Mecz oficjalny: tak / nie / niepewne (uzasadnienie w linii #).
 - [SĘDZIA] – sędzia główny.
 - [TRENERZY] – trenerzy obu drużyn.
-- [KLUBY] – wszystkie kluby zawodników z tego meczu (obu drużyn). Kraj: dzisiejszy kraj miasta klubu.
+- [KLUBY] – wszystkie kluby zawodników z tego meczu (obu drużyn). Kraj: dzisiejszy kraj miasta klubu. Link: adres artykułu o tym klubie piłkarskim (o drużynie piłkarskiej, a nie o mieście, sezonie, stadionie ani całym klubie wielosekcyjnym, jeśli sekcja piłkarska ma osobny artykuł) – najlepiej z polskiej Wikipedii, jeśli jej nie ma – z angielskiej, jeśli i tej nie ma – z innej. Link musi prowadzić do istniejącego artykułu; jeśli go nie znalazłeś, wpisz „?” (nie twórz adresu z nazwy klubu). Strona rozpoznaje po nim klub, nawet gdy nazwa jest zapisana inaczej niż w bazie.
 - [MIASTA] – każda miejscowość z pliku (miejsca urodzenia wszystkich osób, miasta klubów, miasto stadionu) dokładnie raz, pod tą samą nazwą co w pozostałych sekcjach. Województwo: dzisiejsze województwo dla miejscowości w Polsce (małymi literami, np. opolskie, śląskie, kujawsko-pomorskie); dla miejscowości poza Polską „-”.
 - [POLSKA – PIERWSZY SKŁAD]
 - [POLSKA – ŁAWKA] – wszyscy rezerwowi, także ci, którzy nie weszli.

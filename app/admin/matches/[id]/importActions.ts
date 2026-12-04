@@ -12,8 +12,10 @@ import {
   type DbPerson,
   type ImportDb,
   type ImportPreview,
+  type WikidataRef,
 } from '@/lib/matchImport/match'
 import { parseKadraImport, type ImportIssue } from '@/lib/matchImport/parse'
+import { fetchWikidataInfo, resolveWikidataIds } from '@/lib/wikidata/clubs'
 
 export type AnalyzeImportResult =
   | { ok: true; preview: ImportPreview }
@@ -28,6 +30,8 @@ const fail = (message: string): AnalyzeImportResult => ({ ok: false, errors: [{ 
  * TYLKO ODCZYT, nic nie zapisuje. Ładuje proste listy (osoby ~6 tys., miasta ~3 tys., kluby ~1,2 tys.,
  * stadiony, drużyny klubowe) stronicowanym SELECT-em i występy dopasowanych zawodników (porównanie
  * klubu z poprzednim i następnym meczem). Logika dopasowania: `lib/matchImport/match.ts`.
+ * Linki klubów z pliku → identyfikatory Wikidata (publiczne API Wikipedii i Wikidata, 2026-12-04): pewne dopasowanie
+ * klubu niezależnie od nazwy; błąd sieci = dopasowanie tylko po nazwie z ostrzeżeniem.
  */
 export async function analyzeMatchImport(matchId: string, text: string): Promise<AnalyzeImportResult> {
   await requireAdminAccess()
@@ -39,6 +43,10 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
 
   const match = await getAdminMatchDetails(matchId)
   if (!match) return fail('Nie znaleziono meczu.')
+
+  // Linki klubów z pliku → identyfikatory Wikidata (Wikipedia, równolegle z odczytem bazy; błąd sieci = null).
+  const clubLinks = parsed.data.clubs.map((c) => c.link).filter((link): link is string => Boolean(link))
+  const wikidataIdsPromise = clubLinks.length ? resolveWikidataIds(clubLinks).catch(() => null) : Promise.resolve(new Map<string, string>())
 
   const supabase = createServiceRoleClient()
   type PersonRow = { id: string; first_name: string | null; last_name: string | null; nickname: string | null; birth_date: string | null; birth_city_id: string | null }
@@ -58,8 +66,8 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
       fetchAllRows<{ id: string; city_name: string | null; current_country_id: string | null }>((from, to) =>
         supabase.from('tbl_Cities').select('id, city_name, current_country_id').order('id').range(from, to)
       ),
-      fetchAllRows<{ id: string; name: string | null; club_city_id: string | null }>((from, to) =>
-        supabase.from('tbl_Clubs').select('id, name, club_city_id').order('id').range(from, to)
+      fetchAllRows<{ id: string; name: string | null; club_city_id: string | null; wikidata_id: string | null }>((from, to) =>
+        supabase.from('tbl_Clubs').select('id, name, club_city_id, wikidata_id').order('id').range(from, to)
       ),
       fetchAllRows<{ club_id: string; name: string }>((from, to) =>
         supabase.from('tbl_Club_Name_Periods').select('club_id, name').order('id').range(from, to)
@@ -108,7 +116,31 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
     cityId: c.club_city_id,
     otherNames: otherNames.get(c.id) ?? [],
     teamId: teamByClub.get(c.id) ?? null,
+    wikidataId: c.wikidata_id,
   }))
+
+  // Identyfikatory spoza bazy: opis z Wikidata (czy to klub, nazwa) — tylko sprawdzony klub zapisze się przy klubie.
+  const extraWarnings: ImportIssue[] = []
+  const clubWikidata = new Map<string, WikidataRef>()
+  const wikidataIds = await wikidataIdsPromise
+  if (!wikidataIds) {
+    extraWarnings.push({ line: null, message: 'nie udało się sprawdzić linków klubów w Wikipedii — kluby dopasowane tylko po nazwie' })
+  } else if (wikidataIds.size) {
+    const clubNameById = new Map(clubs.filter((c) => c.wikidataId).map((c) => [c.wikidataId as string, c.name]))
+    const unknown = [...new Set(wikidataIds.values())].filter((id) => !clubNameById.has(id))
+    const info = unknown.length ? await fetchWikidataInfo(unknown).catch(() => null) : new Map()
+    if (!info) extraWarnings.push({ line: null, message: 'nie udało się sprawdzić identyfikatorów klubów w Wikidata — nowe identyfikatory nie zapiszą się przy klubach' })
+    for (const [link, id] of wikidataIds) {
+      const known = clubNameById.get(id)
+      const described = info?.get(id)
+      clubWikidata.set(
+        link,
+        known !== undefined
+          ? { id, label: known, isClub: null }
+          : { id: described?.id ?? id, label: described?.label ?? null, isClub: described ? described.isClub : false }
+      )
+    }
+  }
   const stadiums = stadiumRows.map((s) => ({ id: s.id, name: s.name ?? '', cityId: s.stadium_city_id }))
 
   // Występy (z klubem) tylko dla zawodników dopasowanych pewnie — do porównania klubu z sąsiednimi meczami.
@@ -140,12 +172,12 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
     }
   }
 
-  const db: ImportDb = { people, cities, clubs, stadiums, appearances }
+  const db: ImportDb = { people, cities, clubs, stadiums, appearances, clubWikidata }
   // Kraje drużyn meczu — reprezentowany kraj nowych osób.
   const { data: matchTeams } = await supabase.from('tbl_Teams').select('id, country_id').in('id', [match.home_team_id, match.away_team_id])
   const countryIdOfTeam = new Map((matchTeams ?? []).map((t) => [t.id as string, (t.country_id as string | null) ?? null]))
   const stadium = match.match_stadium_id ? stadiums.find((s) => s.id === match.match_stadium_id) : undefined
-  const preview = buildImportPreview(parsed.data, parsed.warnings, db, {
+  const preview = buildImportPreview(parsed.data, [...parsed.warnings, ...extraWarnings], db, {
     matchDate: match.match_date,
     matchTime: match.match_time,
     attendance: match.attendance,

@@ -359,6 +359,8 @@ export type AdminClubDetails = {
   city_country_timeline: CityCountryTimelineEntry[]
   stadium_id: string | null
   stadium_name: string | null
+  /** Identyfikator Wikidata (migracja 080) — pewne dopasowanie klubu przy imporcie meczu. */
+  wikidata_id: string | null
 }
 
 export type AdminCity = {
@@ -786,7 +788,7 @@ export async function getAdminClubDetails(
 
   const { data: club, error: clubError } = await supabase
     .from('tbl_Clubs')
-    .select('id, name, club_city_id, stadium_id')
+    .select('id, name, club_city_id, stadium_id, wikidata_id')
     .eq('id', id)
     .maybeSingle()
 
@@ -807,6 +809,7 @@ export async function getAdminClubDetails(
       city_country_timeline: [],
       stadium_id: club.stadium_id ?? null,
       stadium_name: null,
+      wikidata_id: club.wikidata_id ?? null,
     }
   }
 
@@ -857,6 +860,7 @@ export async function getAdminClubDetails(
     city_country_timeline: cityCountryTimeline,
     stadium_id: club.stadium_id ?? null,
     stadium_name: stadium?.name ?? null,
+    wikidata_id: club.wikidata_id ?? null,
   }
 }
 

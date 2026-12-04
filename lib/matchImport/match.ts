@@ -39,8 +39,13 @@ export type DbPerson = {
   countryCodes: string[]
 }
 export type DbCity = { id: string; name: string; countryName: string | null }
-/** teamId: drużyna klubowa (tbl_Teams) — tej używa skład meczu. */
-export type DbClub = { id: string; name: string; cityId: string | null; otherNames: string[]; teamId: string | null }
+/** teamId: drużyna klubowa (tbl_Teams) — tej używa skład meczu. wikidataId: identyfikator Wikidata (migracja 080). */
+export type DbClub = { id: string; name: string; cityId: string | null; otherNames: string[]; teamId: string | null; wikidataId?: string | null }
+/**
+ * Identyfikator Wikidata z linku klubu w pliku. isClub: czy Wikidata opisuje go jako klub (null = nie sprawdzano,
+ * bo identyfikator jest już przy klubie w bazie). Tylko sprawdzony klub trafia do bazy przy „Wybierz” / „Dodaj klub”.
+ */
+export type WikidataRef = { id: string; label: string | null; isClub: boolean | null }
 export type DbStadium = { id: string; name: string; cityId: string | null }
 /** Występ zawodnika z klubem (do porównania klubu z poprzednim i następnym meczem). */
 export type DbClubAppearance = { personId: string; date: string; clubId: string | null }
@@ -71,6 +76,8 @@ export type ImportDb = {
   clubs: DbClub[]
   stadiums: DbStadium[]
   appearances: DbClubAppearance[]
+  /** Link klubu z pliku → identyfikator Wikidata (brak = dopasowanie tylko po nazwie). */
+  clubWikidata?: ReadonlyMap<string, WikidataRef>
 }
 
 export type PersonData = { firstName: string | null; lastName: string | null; nickname: string | null; birthDate: string | null }
@@ -78,7 +85,16 @@ export type PersonData = { firstName: string | null; lastName: string | null; ni
 export type Candidate = { id: string; label: string; reason: string; teamId?: string | null; person?: PersonData }
 
 export type PlaceMatch = { mark: Mark; fileValue: string | null; dbValue: string | null; cityId: string | null; note: string | null; candidates: Candidate[] }
-export type ClubMatch = { mark: Mark; fileValue: string | null; clubId: string | null; clubTeamId: string | null; dbLabel: string | null; note: string | null; candidates: Candidate[] }
+export type ClubMatch = {
+  mark: Mark
+  fileValue: string | null
+  clubId: string | null
+  clubTeamId: string | null
+  dbLabel: string | null
+  note: string | null
+  candidates: Candidate[]
+  wikidata?: WikidataRef | null
+}
 
 export type PersonPreview = {
   line: number
@@ -280,7 +296,88 @@ const initials = (name: string) =>
     .map((t) => t[0])
     .join('')
 
-export function matchClub(club: ImportClub, clubs: readonly DbClub[], cityName: (id: string | null) => string | null): ClubMatch {
+// Skróty klubów pisane wielkimi literami (AJ, HSC, KRC, KV; bez FC/AC itp. — te pomija clubCore) i słowa nazwy
+// bez nazwy miasta. „K.R.C. Mechelen” → skrót „krc”, słowa [].
+function abbreviationParts(name: string, cityNames: Array<string | null>) {
+  const cityTokens = new Set(cityNames.filter(Boolean).flatMap((c) => foldText(withoutQualifier(c as string)).split(' ')))
+  const abbr: string[] = []
+  const words: string[] = []
+  for (const raw of name.replace(/\./g, '').split(/\s+/)) {
+    if (!raw) continue
+    const folded = foldText(raw)
+    if (!folded || CLUB_STOPWORDS.has(folded)) continue
+    if (/^(?=.*\p{Lu})[\p{Lu}0-9]{2,5}$/u.test(raw)) abbr.push(folded)
+    else words.push(...folded.split(' ').filter((t) => t && !cityTokens.has(t) && !CLUB_STOPWORDS.has(t)))
+  }
+  return { abbr, words }
+}
+type AbbrParts = ReturnType<typeof abbreviationParts>
+
+// „Auxerre” = „AJ Auxerre”: te same słowa, skrót tylko po jednej stronie (albo ten sam).
+function sameWithoutAbbreviation(a: AbbrParts, b: AbbrParts) {
+  const sameWords = a.words.length === b.words.length && a.words.every((w) => b.words.includes(w))
+  const abbrOk = !a.abbr.length || !b.abbr.length || a.abbr.some((x) => b.abbr.includes(x))
+  return sameWords && abbrOk && (a.abbr.length > 0 || b.abbr.length > 0)
+}
+
+// „Racing Mechelen” = „KRC Mechelen”: pierwsze litery słów jednej nazwy są po kolei w skrócie drugiej
+// (która poza skrótem ma tylko nazwę miasta). KV Mechelen nie pasuje (brak „r”).
+function expandsAbbreviation(full: AbbrParts, short: AbbrParts) {
+  if (!full.words.length || short.words.length || !short.abbr.length) return false
+  const initials = full.words.map((w) => w[0]).join('')
+  return short.abbr.some((abbr) => {
+    let i = 0
+    for (const ch of abbr) if (ch === initials[i]) i += 1
+    return i === initials.length
+  })
+}
+
+/**
+ * Klub z pliku → klub z bazy. Najpierw identyfikator Wikidata z linku (pewny, niezależnie od nazwy),
+ * potem nazwa (dokładna, dawne nazwy, bez przedrostków, skróty) w tym samym mieście.
+ */
+export function matchClub(
+  club: ImportClub,
+  clubs: readonly DbClub[],
+  cityName: (id: string | null) => string | null,
+  wikidata: WikidataRef | null = null
+): ClubMatch {
+  const byName = matchClubByName(club, clubs, cityName)
+  if (!wikidata) return byName
+  const label = (c: DbClub) => (cityName(c.cityId) ? `${c.name} (${cityName(c.cityId)})` : c.name)
+  const byId = clubs.find((c) => c.wikidataId === wikidata.id)
+  if (byId) {
+    const named = byName.mark === 'found' && byName.clubId ? clubs.find((c) => c.id === byName.clubId) : undefined
+    if (named && named.id !== byId.id) {
+      // Link wskazuje inny klub niż nazwa — zły link albo zły identyfikator w bazie; decyzja Twoja.
+      return {
+        mark: 'choose',
+        fileValue: club.name,
+        clubId: null,
+        clubTeamId: null,
+        dbLabel: null,
+        note: 'link z pliku wskazuje inny klub niż nazwa — sprawdź',
+        candidates: [
+          { id: byId.id, label: label(byId), reason: `ten sam identyfikator Wikidata (${wikidata.id})`, teamId: byId.teamId },
+          { id: named.id, label: label(named), reason: 'ta sama nazwa', teamId: named.teamId },
+        ],
+        wikidata,
+      }
+    }
+    const note = byId.name !== club.name ? `w bazie: ${byId.name} (ten sam identyfikator Wikidata)` : null
+    return { mark: 'found', fileValue: club.name, clubId: byId.id, clubTeamId: byId.teamId, dbLabel: label(byId), note, candidates: [], wikidata }
+  }
+  if (byName.mark === 'found' && byName.clubId) {
+    const named = clubs.find((c) => c.id === byName.clubId)
+    if (named?.wikidataId && named.wikidataId !== wikidata.id) {
+      const warning = `link z pliku: ${wikidata.id}${wikidata.label ? ` („${wikidata.label}”)` : ''}, w bazie: ${named.wikidataId} — sprawdź, czy to ten klub`
+      return { ...byName, note: [byName.note, warning].filter(Boolean).join('; '), wikidata }
+    }
+  }
+  return { ...byName, wikidata }
+}
+
+function matchClubByName(club: ImportClub, clubs: readonly DbClub[], cityName: (id: string | null) => string | null): ClubMatch {
   const fileValue = club.name
   if (foldText(club.name) === 'brak klubu') {
     const none = clubs.find((c) => foldText(c.name) === 'brak klubu')
@@ -327,6 +424,16 @@ export function matchClub(club: ImportClub, clubs: readonly DbClub[], cityName: 
     clubs.filter((c) => foldText(c.name).replace(/ /g, '') === fileInitials && (!fileCity || sameCity(c))).forEach((c) => add(c, 'skrót nazwy'))
   }
   coreOverlap.filter(sameCity).forEach((c) => add(c, 'podobna nazwa, to samo miasto'))
+  // Skróty (2026-12-04): „Auxerre” / „AJ Auxerre”, „Montpellier” / „Montpellier HSC”, „Racing Mechelen” / „KRC Mechelen” —
+  // kandydaci „?”, nie ✓ (PSV Eindhoven ≠ FC Eindhoven).
+  if (fileCity) {
+    const fileParts = abbreviationParts(club.name, [club.city])
+    for (const c of clubs.filter(sameCity)) {
+      const dbParts = abbreviationParts(c.name, [cityName(c.cityId), club.city])
+      if (sameWithoutAbbreviation(fileParts, dbParts)) add(c, 'ta sama nazwa bez skrótu')
+      else if (expandsAbbreviation(fileParts, dbParts) || expandsAbbreviation(dbParts, fileParts)) add(c, 'skrót nazwy')
+    }
+  }
   // Gdy plik podaje miasto, kluby z innych miast nie są kandydatami (np. „Dynamo Berlin” ≠ „Dynamo Kijów”).
   if (!fileCity) coreOverlap.slice(0, 3).forEach((c) => add(c, 'podobna nazwa'))
   // „?” tylko przy podobnej nazwie albo skrócie. Inne kluby z tego miasta to sama podpowiedź przy „+ nowe”
@@ -362,7 +469,8 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
   const clubMatches = new Map<string, ClubPreview>()
   for (const club of parsed.clubs) {
     const city = matchCity(club.city, club.country, db.cities)
-    clubMatches.set(club.name, { ...matchClub(club, db.clubs, cityName), line: club.line, city: club.city, country: club.country, cityId: city.cityId, cityVoivodeship: voivodeshipOf(club.city, club.country), usedBy: 0 })
+    const wikidata = club.link ? db.clubWikidata?.get(club.link) ?? null : null
+    clubMatches.set(club.name, { ...matchClub(club, db.clubs, cityName, wikidata), line: club.line, city: club.city, country: club.country, cityId: city.cityId, cityVoivodeship: voivodeshipOf(club.city, club.country), usedBy: 0 })
   }
 
   const appearancesByPerson = new Map<string, DbClubAppearance[]>()

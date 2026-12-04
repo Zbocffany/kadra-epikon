@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 import AdminSelectField from '@/components/admin/AdminSelectField'
 import { createCityInline } from '@/app/admin/cities/actions'
-import { createClubInline } from '@/app/admin/clubs/actions'
+import { createClubInline, linkClubToWikidata } from '@/app/admin/clubs/actions'
 import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
 import type { AdminPersonBirthCityOption } from '@/lib/db/people'
@@ -150,6 +150,9 @@ function ImportClubModal({
       const formData = new FormData()
       formData.set('name', name)
       formData.set('club_city_id', cityId)
+      // Identyfikator Wikidata z linku w pliku — serwer zapisze go przy nowym klubie, jeśli pasuje (nazwa, kraj).
+      formData.set('wikidata_id', pending.wikidataId ?? '')
+      formData.set('import_name', pending.name)
       const result = await createClubInline({ ok: false, version: 0 }, formData)
       if (!result.ok || !result.id) {
         setError(result.error ?? result.warning ?? 'Nie udało się dodać klubu.')
@@ -252,6 +255,17 @@ export function ImportPendingClub({
   federations: AdminFederation[]
 }) {
   const [modalOpen, setModalOpen] = useState(false)
+  // „Wybierz”: klub dostaje identyfikator Wikidata z linku w pliku (zapis od razu; przy kolejnym meczu dopasuje się
+  // na pewno). Komunikat tylko, gdy coś się nie zgadza (inny identyfikator, duplikat, link do innego klubu).
+  function choose(teamId: string, label: string) {
+    onResolve(teamId, label)
+    if (!pending.wikidataId) return
+    linkClubToWikidata(teamId, pending.wikidataId, pending.name)
+      .then((result) => {
+        if (result.message) window.alert(result.message)
+      })
+      .catch(() => {})
+  }
   return (
     <div data-import-pending="club" className={`rounded-md border px-2 py-1.5 text-xs ${BOX[pending.mark]}`}>
       {hiddenName ? <input type="hidden" name={hiddenName} value="" /> : null}
@@ -260,11 +274,22 @@ export function ImportPendingClub({
           {pending.mark === 'choose' ? '?' : '+'}
         </span>
         <span className="font-medium text-neutral-100">{pending.name}</span>
+        {pending.wikidataId ? (
+          <a
+            href={`https://www.wikidata.org/wiki/${pending.wikidataId}`}
+            target="_blank"
+            rel="noreferrer"
+            title="Klub z linku w pliku — w Wikidata"
+            className="text-[11px] text-sky-300 underline-offset-2 hover:underline"
+          >
+            Wikidata
+          </a>
+        ) : null}
       </div>
       {pending.note ? <div className="text-[11px] text-neutral-500">{pending.note}</div> : null}
       {pending.candidates.map((c) => (
         <div key={c.teamId} className="mt-0.5 flex flex-wrap items-center gap-1">
-          <button type="button" onClick={() => onResolve(c.teamId, c.label)} className={LINK_BUTTON}>
+          <button type="button" onClick={() => choose(c.teamId, c.label)} className={LINK_BUTTON}>
             Wybierz
           </button>
           <span className="text-neutral-200">{c.label}</span>

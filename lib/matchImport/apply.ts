@@ -68,6 +68,8 @@ export type PendingClub = {
   cityId: string | null
   note: string | null
   candidates: Array<{ teamId: string; label: string; reason: string }>
+  /** Identyfikator Wikidata z linku w pliku (tylko sprawdzony klub) — zapisuje się przy „Wybierz” i „Dodaj klub”. */
+  wikidataId: string | null
 }
 
 export type ImportPersonSlot = {
@@ -173,6 +175,7 @@ function pendingClub(club: ClubPreview): PendingClub {
     candidates: club.candidates
       .filter((c): c is Candidate & { teamId: string } => Boolean(c.teamId))
       .map((c) => ({ teamId: c.teamId, label: c.label, reason: c.reason })),
+    wikidataId: club.wikidata?.isClub ? club.wikidata.id : null,
   }
 }
 

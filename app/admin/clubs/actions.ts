@@ -6,6 +6,7 @@ import { requireAdminAccess } from '@/lib/auth/admin'
 import { publicDataChanged } from '@/lib/actions/publicData'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { formatClubWithLocation } from '@/lib/utils/clubLabel'
+import { fetchWikidataInfo, normalizeWikidataId, wikidataMismatch } from '@/lib/wikidata/clubs'
 import type { InlineCreateState } from '@/lib/types/admin'
 import {
   getTrimmedNullable,
@@ -52,6 +53,75 @@ async function formerNameConflict(name: string, cityId: string | null): Promise<
   return `„${name}” to dawna nazwa klubu ${club.name}${years ? ` (${years})` : ''}. Wybierz ten klub z listy — wyszukiwarka znajduje go także po dawnej nazwie.`
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Dzisiejszy kraj miasta klubu (do porównania z krajem w Wikidata).
+async function cityCountryName(cityId: string | null): Promise<string | null> {
+  if (!cityId) return null
+  const supabase = createServiceRoleClient()
+  const { data: city } = await supabase.from('tbl_Cities').select('current_country_id').eq('id', cityId).maybeSingle()
+  if (!city?.current_country_id) return null
+  const { data: country } = await supabase.from('tbl_Countries').select('name').eq('id', city.current_country_id).maybeSingle()
+  return country?.name ?? null
+}
+
+/**
+ * Czy identyfikator Wikidata opisuje ten klub (klub, kraj, nazwa — lib/wikidata/clubs.ts)? checked = false, gdy
+ * Wikidata nie odpowiedziała (wtedy nic nie zapisujemy i nie niepokoimy komunikatem).
+ */
+async function clubWikidataProblem(wikidataId: string, names: string[], country: string | null): Promise<{ checked: boolean; problem: string | null }> {
+  try {
+    const info = (await fetchWikidataInfo([wikidataId])).get(wikidataId)
+    if (!info) return { checked: true, problem: `${wikidataId} nie istnieje w Wikidata` }
+    return { checked: true, problem: wikidataMismatch(info, { names, country }) }
+  } catch {
+    return { checked: false, problem: null }
+  }
+}
+
+/**
+ * Import meczu (2026-12-04): klub wybrany w ramce („Wybierz”) dostaje identyfikator Wikidata z linku w pliku — przy
+ * kolejnym meczu dopasuje się na pewno. Zapis od razu (jak „Dodaj klub”), tylko gdy klub nie ma identyfikatora,
+ * nikt inny go nie ma, a Wikidata opisuje go jako ten klub. message: komunikat dla Ciebie (null = nic ważnego).
+ */
+export async function linkClubToWikidata(
+  clubTeamId: string,
+  wikidataIdRaw: string,
+  fileName: string | null
+): Promise<{ ok: boolean; message: string | null }> {
+  await requireAdminAccess()
+  const wikidataId = normalizeWikidataId(wikidataIdRaw)
+  if (!wikidataId || !UUID.test(clubTeamId)) return { ok: false, message: null }
+  const supabase = createServiceRoleClient()
+  const { data: team } = await supabase.from('tbl_Teams').select('club_id').eq('id', clubTeamId).maybeSingle()
+  if (!team?.club_id) return { ok: false, message: null }
+  const { data: club } = await supabase.from('tbl_Clubs').select('id, name, club_city_id, wikidata_id').eq('id', team.club_id).maybeSingle()
+  if (!club) return { ok: false, message: null }
+  if (club.wikidata_id === wikidataId) return { ok: true, message: null }
+  if (club.wikidata_id) {
+    return {
+      ok: false,
+      message: `Klub ${club.name} ma już w bazie inny identyfikator Wikidata (${club.wikidata_id}) niż link z pliku (${wikidataId}). Nie zmieniłem go — sprawdź, czy wybrałeś właściwy klub.`,
+    }
+  }
+  const { data: owner } = await supabase.from('tbl_Clubs').select('name').eq('wikidata_id', wikidataId).maybeSingle()
+  if (owner) {
+    return {
+      ok: false,
+      message: `Identyfikator Wikidata z linku (${wikidataId}) ma już klub ${owner.name}. Jeśli to ten sam klub co ${club.name}, w bazie jest duplikat.`,
+    }
+  }
+  const { data: periods } = await supabase.from('tbl_Club_Name_Periods').select('name').eq('club_id', club.id)
+  const names = [club.name, ...(periods ?? []).map((p) => p.name), fileName].filter((n): n is string => Boolean(n))
+  const { checked, problem } = await clubWikidataProblem(wikidataId, names, await cityCountryName(club.club_city_id))
+  if (!checked) return { ok: false, message: null }
+  if (problem) return { ok: false, message: `Nie zapisałem identyfikatora Wikidata przy klubie ${club.name}: ${problem}. Sprawdź, czy wybrałeś właściwy klub.` }
+  const { error } = await supabase.from('tbl_Clubs').update({ wikidata_id: wikidataId }).eq('id', club.id).is('wikidata_id', null)
+  if (error) return { ok: false, message: null }
+  revalidateClubCaches(club.id)
+  return { ok: true, message: null }
+}
+
 async function ensureClubTeamExists(clubId: string): Promise<void> {
   const supabase = createServiceRoleClient()
 
@@ -85,10 +155,20 @@ export async function createClubInline(
   const supabase = createServiceRoleClient()
   const clubId = crypto.randomUUID()
 
+  // Import meczu: identyfikator Wikidata z linku w pliku — tylko wolny i opisujący ten klub (nazwa, kraj).
+  let wikidataId = normalizeWikidataId(getTrimmedNullable(formData, 'wikidata_id'))
+  if (wikidataId) {
+    const { data: owner } = await supabase.from('tbl_Clubs').select('id').eq('wikidata_id', wikidataId).maybeSingle()
+    const names = [name, getTrimmedNullable(formData, 'import_name')].filter((n): n is string => Boolean(n))
+    const check = owner ? null : await clubWikidataProblem(wikidataId, names, await cityCountryName(clubCityId))
+    if (!check?.checked || check.problem) wikidataId = null
+  }
+
   const { error: clubError } = await supabase.from('tbl_Clubs').insert({
     id: clubId,
     name,
     club_city_id: clubCityId,
+    ...(wikidataId ? { wikidata_id: wikidataId } : {}),
   })
 
   if (clubError) {
@@ -184,6 +264,10 @@ export async function updateClub(formData: FormData): Promise<void> {
   const name = getTrimmedString(formData, 'name')
   const club_city_id = getTrimmedNullable(formData, 'club_city_id')
   const stadium_id = getTrimmedNullable(formData, 'stadium_id')
+  // Pole „Wikidata” (migracja 080): „Q201914” albo adres strony Wikidata; puste = brak.
+  const hasWikidataField = formData.has('wikidata_id')
+  const wikidataRaw = getTrimmedNullable(formData, 'wikidata_id')
+  const wikidata_id = normalizeWikidataId(wikidataRaw)
 
   if (!id) {
     redirectWithError('/admin/clubs', 'Brak ID klubu do edycji.')
@@ -191,6 +275,10 @@ export async function updateClub(formData: FormData): Promise<void> {
 
   if (!name) {
     redirectWithError(`/admin/clubs/${id}`, 'Nazwa klubu jest wymagana.')
+  }
+
+  if (wikidataRaw && !wikidata_id) {
+    redirectWithError(`/admin/clubs/${id}`, 'Identyfikator Wikidata to litera Q i cyfry, np. Q201914 (albo adres strony Wikidata).')
   }
 
   const supabase = createServiceRoleClient()
@@ -201,10 +289,15 @@ export async function updateClub(formData: FormData): Promise<void> {
       name,
       club_city_id,
       stadium_id,
+      ...(hasWikidataField ? { wikidata_id } : {}),
     })
     .eq('id', id)
 
   if (error) {
+    if (error.code === '23505' && error.message.includes('wikidata')) {
+      const { data: owner } = await supabase.from('tbl_Clubs').select('name').eq('wikidata_id', wikidata_id ?? '').maybeSingle()
+      redirectWithError(`/admin/clubs/${id}`, `Identyfikator ${wikidata_id} ma już klub ${owner?.name ?? 'w bazie'}.`)
+    }
     if (error.code === '23505') {
       redirectWithError(`/admin/clubs/${id}`, 'Klub o tej nazwie już istnieje.')
     }

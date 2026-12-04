@@ -255,6 +255,23 @@ function ClubsTable({ clubs }: { clubs: ClubPreview[] }) {
             <td className={`${TD} text-neutral-100`}>
               {c.fileValue}
               {c.city ? <span className="text-neutral-500"> ({c.city})</span> : null}
+              {c.wikidata ? (
+                <div className="mt-0.5 text-[11px]">
+                  <a
+                    href={`https://www.wikidata.org/wiki/${c.wikidata.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sky-300 underline-offset-2 hover:underline"
+                  >
+                    Wikidata {c.wikidata.id}
+                  </a>
+                  {c.wikidata.isClub === false ? (
+                    <span className="text-amber-300"> — link nie prowadzi do klubu, identyfikator się nie zapisze</span>
+                  ) : c.wikidata.label && c.mark !== 'found' ? (
+                    <span className="text-neutral-500"> — {c.wikidata.label}</span>
+                  ) : null}
+                </div>
+              ) : null}
             </td>
             <td className={TD}>
               <MarkBadge mark={c.mark} />

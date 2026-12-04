@@ -154,6 +154,42 @@ export default async function AdminClubDetailsPage({
         )}
       </DetailsFieldCard>
 
+      {/* Identyfikator Wikidata (migracja 080): pewne dopasowanie klubu przy imporcie meczu. Tylko admin. */}
+      {!isPublic ? (
+        <DetailsFieldCard label="Wikidata" spanTwo>
+          {isEdit ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="wikidata_id" className="text-sm font-medium text-neutral-300">
+                Identyfikator Wikidata
+              </label>
+              <input
+                id="wikidata_id"
+                name="wikidata_id"
+                type="text"
+                defaultValue={club.wikidata_id ?? ''}
+                placeholder="np. Q201914"
+                className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500"
+              />
+              <p className="text-xs text-neutral-500">
+                Dzięki niemu import meczu rozpozna klub na pewno, jakkolwiek zapisana jest nazwa. Wpisz Q i cyfry albo wklej
+                adres strony z Wikidata. Import uzupełnia go sam przy „Wybierz” i „Dodaj klub”.
+              </p>
+            </div>
+          ) : club.wikidata_id ? (
+            <a
+              href={`https://www.wikidata.org/wiki/${club.wikidata_id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm font-medium text-sky-300 underline-offset-2 hover:underline"
+            >
+              {club.wikidata_id}
+            </a>
+          ) : (
+            <DetailsFieldValue value="—" />
+          )}
+        </DetailsFieldCard>
+      ) : null}
+
       {isEdit ? (
         <DetailsFieldCard label="Miasto / Kraj" spanTwo>
           <ClubCityCountryFields

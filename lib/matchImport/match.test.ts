@@ -128,6 +128,57 @@ describe('matchClub', () => {
   })
 })
 
+describe('matchClub — skróty i identyfikator Wikidata (2026-12-04)', () => {
+  const cityNames: Record<string, string> = { aux: 'Auxerre', mtp: 'Montpellier', mec: 'Mechelen', ein: 'Eindhoven', lodz: 'Łódź' }
+  const cityName = (id: string | null) => (id ? cityNames[id] ?? null : null)
+  const clubs: DbClub[] = [
+    { id: 'aja', name: 'AJ Auxerre', cityId: 'aux', otherNames: [], teamId: 't-aja' },
+    { id: 'mhsc', name: 'Montpellier HSC', cityId: 'mtp', otherNames: [], teamId: 't-mhsc' },
+    { id: 'krc', name: 'KRC Mechelen', cityId: 'mec', otherNames: [], teamId: 't-krc' },
+    { id: 'kv', name: 'KV Mechelen', cityId: 'mec', otherNames: [], teamId: 't-kv', wikidataId: 'Q1124541' },
+    { id: 'fce', name: 'FC Eindhoven', cityId: 'ein', otherNames: [], teamId: 't-fce' },
+    { id: 'lks', name: 'ŁKS Łódź', cityId: 'lodz', otherNames: [], teamId: 't-lks', wikidataId: 'Q345142' },
+    { id: 'widzew', name: 'Widzew', cityId: 'lodz', otherNames: [], teamId: 't-widzew' },
+  ]
+  const club = (name: string, city: string | null) => ({ line: 1, name, city, country: null, link: null, notes: [] })
+  const ids = (r: ReturnType<typeof matchClub>) => r.candidates.map((c) => c.id)
+
+  it('nazwa bez skrótu klubu: „?” z właściwym klubem (Auxerre, Montpellier)', () => {
+    expect(matchClub(club('Auxerre', 'Auxerre'), clubs, cityName)).toMatchObject({ mark: 'choose', candidates: [{ id: 'aja', reason: 'ta sama nazwa bez skrótu' }] })
+    expect(matchClub(club('Montpellier', 'Montpellier'), clubs, cityName)).toMatchObject({ mark: 'choose', candidates: [{ id: 'mhsc' }] })
+  })
+  it('pełne słowo zamiast litery skrótu: Racing Mechelen → KRC Mechelen, nie KV Mechelen', () => {
+    const r = matchClub(club('Racing Mechelen', 'Mechelen'), clubs, cityName)
+    expect(r.mark).toBe('choose')
+    expect(ids(r)).toEqual(['krc'])
+  })
+  it('sama nazwa miasta przy dwóch klubach z tego miasta: oba do wyboru', () => {
+    expect(ids(matchClub(club('Mechelen', 'Mechelen'), clubs, cityName)).sort()).toEqual(['krc', 'kv'])
+  })
+  it('inny skrót to nie pewność: PSV Eindhoven najwyżej „?” przy FC Eindhoven', () => {
+    expect(matchClub(club('PSV Eindhoven', 'Eindhoven'), clubs, cityName).mark).not.toBe('found')
+  })
+  it('identyfikator z linku: pewne nawet przy zupełnie innej nazwie', () => {
+    const r = matchClub(club('Racing Malines', 'Malines'), clubs, cityName, { id: 'Q1124541', label: 'KV Mechelen', isClub: null })
+    expect(r).toMatchObject({ mark: 'found', clubId: 'kv', clubTeamId: 't-kv', note: 'w bazie: KV Mechelen (ten sam identyfikator Wikidata)' })
+  })
+  it('link wskazuje inny klub niż nazwa: „?” z oboma', () => {
+    const r = matchClub(club('Widzew Łódź', 'Łódź'), clubs, cityName, { id: 'Q345142', label: 'ŁKS Łódź', isClub: null })
+    expect(r.mark).toBe('choose')
+    expect(ids(r)).toEqual(['lks', 'widzew'])
+    expect(r.note).toBe('link z pliku wskazuje inny klub niż nazwa — sprawdź')
+  })
+  it('klub pewny po nazwie z innym identyfikatorem w bazie: ostrzeżenie', () => {
+    const r = matchClub(club('ŁKS Łódź', 'Łódź'), clubs, cityName, { id: 'Q13360190', label: 'ŁKS Łódź (plażowa)', isClub: false })
+    expect(r.mark).toBe('found')
+    expect(r.note).toContain('w bazie: Q345142 — sprawdź, czy to ten klub')
+  })
+  it('identyfikator spoza bazy przechodzi dalej (do zapisu przy „Wybierz” / „Dodaj klub”)', () => {
+    const r = matchClub(club('Auxerre', 'Auxerre'), clubs, cityName, { id: 'Q201914', label: 'AJ Auxerre', isClub: true })
+    expect(r).toMatchObject({ mark: 'choose', wikidata: { id: 'Q201914', isClub: true } })
+  })
+})
+
 describe('buildImportPreview — mecz NRD 1987 na małej bazie', () => {
   const parsed = parseKadraImport(fs.readFileSync(new URL('./__fixtures__/1987-08-19_nrd.txt', import.meta.url), 'utf8'))
   const db: ImportDb = {
