@@ -106,6 +106,8 @@ describe('buildApplyPayload — NRD 1987', () => {
     expect(captain?.personId).toBe('prusik')
     expect(payload.away.captainKey).not.toBeNull()
     expect(payload.home.coaches[0].pending?.name).toBe('Wojciech Łazarek')
+    // Trener — bez kraju drużyny (okno podpowie kraj urodzenia).
+    expect(payload.home.coaches[0].pending?.prefill.representedCountryId).toBeNull()
     expect(payload.referee?.pending?.prefill.representedCountryId).toBeNull()
     expect(payload.match).toMatchObject({ matchTime: '17:00', attendance: 30000, stadiumId: null, newStadium: { name: expect.stringContaining('Stadion 40-lecia'), city: 'Lubin' } })
   })

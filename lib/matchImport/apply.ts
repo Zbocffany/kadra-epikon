@@ -37,7 +37,8 @@ export type PersonPrefill = {
   birthCityCountry: string | null
   /** Województwo nowego miasta w Polsce (z sekcji [MIASTA]). */
   birthCityVoivodeship: string | null
-  /** Reprezentowany kraj (drużyna w meczu). */
+  /** Kraj na liście krajów osoby: zawodnik — drużyna w meczu; trener i sędzia — null (okno podpowie kraj urodzenia;
+   *  trener nie reprezentuje prowadzonej drużyny — np. Urugwajczyk prowadzący Kostarykę). */
   representedCountryId: string | null
   link: string | null
   notes: string[]
@@ -224,8 +225,9 @@ export function buildApplyPayload(preview: ImportPreview): { payload: ImportAppl
       pendingClub: clubPending,
     })
   }
+  // Trener: kraj osoby = jego własny (z miasta urodzenia w oknie), nie prowadzona drużyna — jak ręczne „Dodaj osobę”.
   for (const coach of preview.coaches) {
-    const slot = personSlot(coach, countryOf(coach.team))
+    const slot = personSlot(coach, null)
     count(slot)
     payload[sideOf(coach.team)].coaches.push(slot)
   }
