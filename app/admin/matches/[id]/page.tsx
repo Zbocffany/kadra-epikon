@@ -32,6 +32,7 @@ import {
   type AdminMatchParticipantPersonOption,
   type AdminTeamOption,
   type PlayerPosition,
+  getTeamCountryIdMap,
 } from '@/lib/db/matches'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import { type AdminPersonBirthCityOption } from '@/lib/db/people'
@@ -379,6 +380,7 @@ function MatchTeamParticipantsView({
 function MatchTeamParticipantsSection({
   namePrefix,
   teamId,
+  teamCountryId,
   title,
   participants,
   events,
@@ -396,6 +398,8 @@ function MatchTeamParticipantsSection({
   namePrefix: string
   /** Drużyna tej strony meczu (kod kraju w wyszukiwarce osób). */
   teamId: string
+  /** Kraj tej drużyny — domyślny kraj reprezentowany nowego zawodnika. */
+  teamCountryId: string | null
   title: string
   participants: AdminMatchParticipant[]
   events: AdminMatchEvent[]
@@ -423,6 +427,7 @@ function MatchTeamParticipantsSection({
             <MatchSquadForm
               namePrefix={namePrefix}
               teamId={teamId}
+              teamCountryId={teamCountryId}
               people={people}
               players={players}
               initialCaptainPersonId={players.find((player) => player.is_captain)?.person_id ?? ''}
@@ -515,6 +520,8 @@ export default async function AdminMatchDetailsPage({
     latestPlayerPositionByPersonId,
     eventPeople,
   } = await loadAdminMatchPageData(id)
+  // Kraj drużyn meczu — domyślny kraj reprezentowany nowego zawodnika w składzie („Dodaj osobę”).
+  const teamCountryIds = await getTeamCountryIdMap([match.home_team_id, match.away_team_id])
 
   // Teams are now fetched async via /api/admin/teams/search — only include current match teams for label display
   const teamsWithCurrentMatch = [
@@ -846,6 +853,7 @@ export default async function AdminMatchDetailsPage({
             <MatchTeamParticipantsSection
               namePrefix="home_"
               teamId={match.home_team_id}
+              teamCountryId={teamCountryIds.get(match.home_team_id) ?? null}
               title={match.home_team_name}
               participants={participants.homeParticipants}
               events={events}
@@ -863,6 +871,7 @@ export default async function AdminMatchDetailsPage({
             <MatchTeamParticipantsSection
               namePrefix="away_"
               teamId={match.away_team_id}
+              teamCountryId={teamCountryIds.get(match.away_team_id) ?? null}
               title={match.away_team_name}
               participants={participants.awayParticipants}
               events={events}

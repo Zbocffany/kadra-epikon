@@ -35,6 +35,8 @@ type PersonPickerFieldProps = {
   federations: AdminFederation[]
   /** When set, people are fetched from this URL with ?q= instead of filtering `people` client-side. */
   searchUrl?: string
+  /** Kraj drużyny — domyślny kraj reprezentowany w oknie „Dodaj osobę” (zawodnik w składzie). */
+  defaultRepresentedCountryId?: string | null
   /** Picker of match players: new person is auto-marked active when younger than 42. */
   autoActivateYoungPlayer?: boolean
 }
@@ -66,6 +68,7 @@ export default function PersonPickerField({
   federations,
   searchUrl,
   autoActivateYoungPlayer = false,
+  defaultRepresentedCountryId = null,
 }: PersonPickerFieldProps) {
   const [knownPeople, setKnownPeople] = useState<AdminMatchParticipantPersonOption[]>(initialPeople)
   const [searchResults, setSearchResults] = useState<AdminMatchParticipantPersonOption[]>([])
@@ -323,6 +326,7 @@ export default function PersonPickerField({
         countries={countries}
         federations={federations}
         autoActivateYoungPlayer={autoActivateYoungPlayer}
+        defaultRepresentedCountryId={defaultRepresentedCountryId}
       />
     </>
   )

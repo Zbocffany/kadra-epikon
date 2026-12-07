@@ -48,6 +48,9 @@ type AddPersonModalProps = {
   autoActivateYoungPlayer?: boolean
   // Import meczu z pliku (2026-12-03): dane z pliku wpisane w pola przy otwarciu — do sprawdzenia i poprawy.
   prefill?: PersonPrefill | null
+  // Zawodnik dodawany do składu drużyny (2026-12-07): kraj tej drużyny jako domyślny kraj reprezentowany, zamiast
+  // kraju urodzenia (urodzony we Francji, gra dla Senegalu). Do zmiany w polu; brak (trener, sędzia) — kraj urodzenia.
+  defaultRepresentedCountryId?: string | null
 }
 
 export default function AddPersonModal({
@@ -59,6 +62,7 @@ export default function AddPersonModal({
   federations,
   autoActivateYoungPlayer = false,
   prefill = null,
+  defaultRepresentedCountryId = null,
 }: AddPersonModalProps) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -69,6 +73,10 @@ export default function AddPersonModal({
   const [selectedCountryId, setSelectedCountryId] = useState('')
   const [selectedRepresentedCountryId, setSelectedRepresentedCountryId] = useState('')
   const [isRepresentedCountryTouched, setIsRepresentedCountryTouched] = useState(false)
+  // Kraj reprezentowany: wybrany w polu albo (dopóki pole nietknięte) kraj drużyny, a bez niej — kraj urodzenia.
+  const representedCountryId = isRepresentedCountryTouched
+    ? selectedRepresentedCountryId
+    : defaultRepresentedCountryId || selectedRepresentedCountryId
   const [cityOptions, setCityOptions] = useState<AdminPersonBirthCityOption[]>(cities)
   const [countryOptions, setCountryOptions] = useState<AdminCountryOption[]>(countries)
   const pendingCityCountryIdRef = useRef('')
@@ -304,7 +312,7 @@ export default function AddPersonModal({
             deathDate: deathDate || null,
             cityId: selectedCityId || null,
             countryId: selectedCountryId || null,
-            representedCountryIds: selectedRepresentedCountryId ? [selectedRepresentedCountryId] : [],
+            representedCountryIds: representedCountryId ? [representedCountryId] : [],
             isActive,
           })
           setIsLoading(false)
@@ -320,7 +328,7 @@ export default function AddPersonModal({
         deathDate || null,
         selectedCityId || null,
         selectedCountryId || null,
-        selectedRepresentedCountryId ? [selectedRepresentedCountryId] : [],
+        representedCountryId ? [representedCountryId] : [],
         isActive
       )
     } catch (err) {
@@ -747,7 +755,7 @@ export default function AddPersonModal({
               name="represented_country_id"
               label="Reprezentowany kraj"
               disabled={isLoading}
-              selectedId={selectedRepresentedCountryId}
+              selectedId={representedCountryId}
               emptyOptionLabel="- brak -"
               options={countryOptions.map((country) => ({ id: country.id, label: country.name }))}
               displayKey="label"
@@ -819,11 +827,15 @@ export default function AddPersonModal({
               )}
             />
 
-            {!isRepresentedCountryTouched && selectedCountryId && (
+            {!isRepresentedCountryTouched && defaultRepresentedCountryId ? (
+              <p className="mt-1 text-xs text-neutral-500">
+                Domyślnie ustawiono kraj drużyny z tego meczu jako reprezentowany (zmień, jeśli to nie ta reprezentacja).
+              </p>
+            ) : !isRepresentedCountryTouched && selectedCountryId ? (
               <p className="mt-1 text-xs text-neutral-500">
                 Domyślnie ustawiono kraj urodzenia jako reprezentowany.
               </p>
-            )}
+            ) : null}
 
             {selectedCityId && (
               <p className="mt-1 text-xs text-neutral-500">

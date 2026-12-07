@@ -1611,6 +1611,19 @@ async function mapAdminMatches(
   }))
 }
 
+/**
+ * Kraj drużyn narodowych (tbl_Teams.country_id) — w formularzu meczu domyślny kraj reprezentowany nowego zawodnika
+ * dodawanego do składu tej drużyny (2026-12-07; wcześniej domyślnie kraj urodzenia — stąd Francja u zawodników Senegalu).
+ */
+export async function getTeamCountryIdMap(teamIds: string[]): Promise<Map<string, string | null>> {
+  const ids = [...new Set(teamIds.filter(Boolean))]
+  if (!ids.length) return new Map()
+  const supabase = createServiceRoleClient()
+  const { data, error } = await supabase.from('tbl_Teams').select('id, country_id').in('id', ids)
+  if (error) throw new Error(`tbl_Teams: ${error.message}`)
+  return new Map(((data ?? []) as Array<{ id: string; country_id: string | null }>).map((team) => [team.id, team.country_id]))
+}
+
 export async function getAdminMatchDetails(id: string): Promise<AdminMatchDetails | null> {
   const supabase = createServiceRoleClient()
 

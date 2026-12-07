@@ -121,6 +121,7 @@ export default function MatchSquadForm({
   matchDate,
   matchId,
   teamId,
+  teamCountryId,
   cities,
   countries,
   federations,
@@ -136,6 +137,8 @@ export default function MatchSquadForm({
   matchId: string
   /** Drużyna tej strony meczu — kod kraju w wyszukiwarce osób (dwa obywatelstwa). */
   teamId?: string
+  /** Kraj tej drużyny — domyślny kraj reprezentowany nowego zawodnika („Dodaj osobę”). */
+  teamCountryId?: string | null
   cities: AdminPersonBirthCityOption[]
   countries: AdminCountryOption[]
   federations: AdminFederation[]
@@ -509,6 +512,7 @@ export default function MatchSquadForm({
             value={row.personId}
             people={people}
             searchUrl={peopleSearchUrl(matchDate, teamId)}
+            defaultRepresentedCountryId={teamCountryId}
             placeholder={placeholder}
             onChange={(personId) => { void handlePersonSelect(personId, index, row) }}
             onPeopleUpdate={handlePeopleUpdate}
