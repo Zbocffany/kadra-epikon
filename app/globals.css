@@ -360,22 +360,26 @@ textarea {
   --kv-chart-mark: #1fa855;
   --kv-chart-mark-active: #4ade80;
   --kv-chart-grid: rgba(148, 163, 184, 0.16);
-  /* mapy: skala viridis (wybór użytkownika 2026-12-02 — najlepiej rozróżnialne klasy, bezpieczna przy daltonizmie);
-     0 = brak, 1..5 = klasy; ciemny motyw — więcej = jaśniej (granat → żółty), jasny — więcej = ciemniej (zieleń →
-     fiolet); sprawdzone walidatorem (monotoniczna jasność, odstępy klas, kontrast najsłabszej klasy z tłem).
-     Napisy na wypełnieniu — biały / prawie czarny wg kontrastu. */
+  /* mapy: skala „jak mapa wysokości” (2026-12-07, uwagi testerów; wcześniej viridis): blady zielony → żółty →
+     pomarańczowy → czerwony — w obu motywach to samo znaczenie (zielony = mało, czerwony = dużo). Jasność maleje
+     klasa po klasie, więc kolejność widać też przy daltonizmie (walidator: sąsiednie klasy ΔE ≥ 9 przy każdym rodzaju;
+     zielony bardzo blady — zielony i żółty o tej samej jasności byłyby dla daltonistów jednym kolorem). Ciemny motyw
+     kończy się jaśniejszą czerwienią (ciemnoczerwony zlewałby się z tłem: kontrast najwyższej klasy 3,6 : 1).
+     0 = brak, 1..5 = klasy. Napisy na wypełnieniu — biały / prawie czarny wg kontrastu (APCA przy rozbieżności). */
   --kv-map-0: #1c2731;
-  --kv-map-1: #3e4a89;
-  --kv-map-2: #2a788e;
-  --kv-map-3: #22a884;
-  --kv-map-4: #7ad151;
-  --kv-map-5: #fde725;
+  --kv-map-1: #e3f4c4;
+  --kv-map-2: #f6d860;
+  --kv-map-3: #f29a4a;
+  --kv-map-4: #e8663f;
+  --kv-map-5: #d0382c;
   --kv-map-ink-0: #a3b1c2;
-  --kv-map-ink-1: #ffffff;
-  --kv-map-ink-2: #ffffff;
+  --kv-map-ink-1: #111827;
+  --kv-map-ink-2: #111827;
   --kv-map-ink-3: #111827;
-  --kv-map-ink-4: #111827;
-  --kv-map-ink-5: #111827;
+  --kv-map-ink-4: #ffffff;
+  --kv-map-ink-5: #ffffff;
+  /* Kontur Polski — w ciemnym motywie zbędny (najniższa klasa jasna na ciemnym tle). */
+  --kv-map-outline: none;
 
   --kv-win: #3ddc5f;
   --kv-draw: #e8edf2;
@@ -428,17 +432,19 @@ html.theme-light .kadra-v2 {
   --kv-chart-mark-active: #15803d;
   --kv-chart-grid: rgba(15, 23, 42, 0.12);
   --kv-map-0: #e2e8f0;
-  --kv-map-1: #4cb956;
-  --kv-map-2: #21918c;
-  --kv-map-3: #2c728e;
-  --kv-map-4: #3b528b;
-  --kv-map-5: #472d7b;
+  --kv-map-1: #c8e69c;
+  --kv-map-2: #f1c43c;
+  --kv-map-3: #ea8538;
+  --kv-map-4: #cf4228;
+  --kv-map-5: #911a27;
   --kv-map-ink-0: #475569;
   --kv-map-ink-1: #111827;
   --kv-map-ink-2: #111827;
-  --kv-map-ink-3: #ffffff;
+  --kv-map-ink-3: #111827;
   --kv-map-ink-4: #ffffff;
   --kv-map-ink-5: #ffffff;
+  /* Kontur Polski: najniższa klasa (blady zielony) ledwo odcina się od jasnego tła — cienki obrys kształtu kraju. */
+  --kv-map-outline: drop-shadow(0 0 0.7px rgba(71, 85, 105, 0.9));
 
   --kv-win: #16a34a;
   --kv-draw: #334155;

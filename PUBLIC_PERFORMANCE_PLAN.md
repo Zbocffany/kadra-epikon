@@ -405,6 +405,65 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   z Rywale → Ogólne przeniesione do zakładki (dawne adresy przekierowane). Przy wdrożeniu wyszły błędne dane rywali
   (Harry Wilson zamiast Marca Wilsona w meczu z Irlandią 2013, daty urodzenia m.in. B. Silvy i M. Al-Deayei).
 
+## [2026-12-07] Piłkarze — dublety i hat-tricki: widoki „2+” w Golach (migracja 085)
+
+- Zakładka Gole (Polska i Rywale): widoki „Gole 2+”, „Asysty 2+”, „Punkty 2+” (gol + asysta). Drugi pasek pod „Widok”:
+  „Wg meczów” (wiersz = jeden mecz zawodnika: liczba, mecz, wiek w dniu meczu) / „Wg piłkarzy” (ranking: ile takich
+  meczów — 2+, 3+, 4+, klasyczne) i przyciski progu: 3+, 4+, „Klasyczne” (tylko gole). Progi narastające — liczba
+  „dokładnie 2” odrzucona jako mało przydatna. Bez mapy i progów występów. Szczegóły — sekcja Piłkarze w dokumentacji.
+- Polska → Gole → Wszyscy: kolumna „% z golem” (mecze z co najmniej jednym golem / występy; liczby w dymku). Bez
+  migracji — liczone z danych karty.
+
+## [2026-12-07] Piłkarze — mapy okrojone, przygaszona ikonka nieaktywna
+
+- Mapa tylko w widoku „Wszyscy” i tylko o temacie zakładki: Ogólne (Zawodnicy, Mecze, Gole), Występy (Zawodnicy,
+  Mecze, Mecze na zawodnika), Gole (Gole, Gole na zawodnika, % strzelców), Kartki (Żółte na mecz), Bramkarze
+  (Bramkarze, Mecze). Karne i ET — bez mapy (rzadkie zdarzenia: 0–3 na województwo). Wcześniej około 20 map, w tym
+  udziały i rzadkie zdarzenia, które na mapie dawały przypadkowe kolory.
+- Przygaszona ikonka formy (mapa w innych widokach, wykres w Debiutach) jest nieaktywna — wcześniej przenosiła do innego
+  widoku, co myliło. Dymek mówi, gdzie forma jest; na telefonie pokazuje się po dotknięciu (`data-tooltip-tap`).
+  Tego samego dnia zastąpione: ikonki form tylko w widokach, w których forma działa — przygaszona za mało różniła się
+  od zwykłej (decyzja użytkownika); `data-tooltip-tap` usunięty.
+- Kolumny według widoku: Gole → „Bez gola” — same Mecze, „Samobójcze” — Mecze · Gole · Samob.; Kartki → „Bez
+  żółtej” — Mecze i Czerwone (bez sortowania). Widoki „2+”, Wg piłkarzy: sortowanie po innej kolumnie zdejmuje
+  przycisk liczby.
+- Nowa skala map (uwagi testerów — viridis nieintuicyjna): „jak mapa wysokości”, blady zielony → żółty → pomarańczowy →
+  czerwony, to samo znaczenie w obu motywach; bezpieczna przy daltonizmie (sprawdzona walidatorem); w jasnym motywie
+  cienki kontur Polski.
+- Migracja 085: `get_public_players_data()` — nowy klucz `hatTricks` ([personIdx, matchIdx] występów z klasycznym
+  hat-trickiem; trzy gole z rzędu w jednej połowie, bez innego gola pomiędzy). Dane bez migracji — przycisk
+  „Klasyczne” pusty, reszta działa. Sprawdzone na kopii bazy z 2026-12-07: reszta zbioru bez zmian; klasyczne:
+  Kryszałowicz 2004, Smolarek 2007, Lewandowski 2015, Grosicki 2020, Buksa 2021, u rywali Wasiluk 2001.
+
+## [2026-12-07] Piłkarze — widok „Powroty” (Występy)
+
+- Polska → Występy → Powroty: zawodnicy, którzy wrócili do gry w kadrze po co najmniej roku przerwy (między kolejnymi
+  występami); wiersz = najdłuższa przerwa zawodnika. Przerwa (jedyne sortowanie), Lata, Opuszczone (mecze kadry
+  w czasie przerwy), mecze i gole przed powrotem i po nim; w rozwinięciu wszystkie przerwy od roku. Dziś 206
+  zawodników, na czele Madej (10 l. 35 dni, 2003 → 2014, 142 opuszczone), Dąbrowski, Kapustka. Bez wykresu (na razie).
+- Wojna (pod mecze z lat 30. i 40.): przerwa liczona bez czasu, w którym kadra nie grała (27.08.1939 – 11.06.1946) —
+  inaczej każdy zawodnik grający przed wojną i po niej miałby „powrót po 7 latach”. Rozpiętość w zakładce Wiek
+  zostaje bez zmian (pełny czas — mówi o czym innym; decyzja użytkownika). Logika w `lib/public/players/comebacks.ts`
+  z testami; na wykresie karier — szary pas wojny.
+- Mecze i gole przed / po powrocie scalone w dwie kolumny „mecze/gole” (Przed · Po) — bez sortowania, więc można;
+  tabela węższa o ok. 10 rem.
+
+## [2026-12-07] Piłkarze — Rozpiętość z Wieku do Występów (Polska)
+
+- Rozpiętość to długość kariery, nie wiek — u Polski widok w Występach, obok Powrotów i wykresu karier (wykres działa
+  też w Rozpiętości: kariery od najdłuższej). Rywale nie mają Występów — u nich Rozpiętość zostaje w Wieku. Przełącznik
+  Polska / Rywale zostaje w Rozpiętości (zmienia zakładkę); dawne adresy Polski `tab=age&view=span` prowadzą do Występów.
+
+## [2026-12-07] Piłkarze — wykres „Kariery w kadrze” (Występy → Wszyscy → Wykres)
+
+- Polska → Występy → Wszyscy, tylko komputer: forma „Wykres” obok mapy — kariery na osi lat, jeden wiersz na
+  zawodnika z listy (kolejność tabeli, po 30), kreska = mecz. Widać pokolenia, przerwy i powroty (np. Boruc, Dudek,
+  M. Lewandowski). Ta sama lista co tabela (filtry, progi, wyszukiwarka, sortowanie). Kliknięcie — wiersz w tabeli.
+- Najpierw zrobiony i tego samego dnia zastąpiony wykres „ilu zawodników zagrało co najmniej N meczów” (nic nowego nie
+  mówił). Przedziały (11–20, 21–50…) odrzucone wcześniej — słupki różnej szerokości były nieporównywalne.
+- Na telefonie wykresu nie ma (decyzja użytkownika): opcja `desktopOnly` przełącznika form + `useKvDesktop()`.
+- Telefon przy dwóch formach: chowa się ikonka bieżącej formy, zostają dwie (zamiast planowanego małego menu).
+
 ## [2026-12-07] Kraje osób — trzy pytania (migracje 081–084)
 
 - Zasada (sekcja 19 dokumentacji): „gdzie się urodził” — miasto i kraj z dnia urodzenia z dopiskiem „dziś …”;

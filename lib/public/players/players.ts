@@ -30,6 +30,8 @@ export type PlayersDataset = {
   facts: PlayerFactTuple[]
   // Brak (dane sprzed migracji 076) = same zera.
   extras?: PlayerExtraTuple[]
+  // Występy z klasycznym hat-trickiem (migracja 085): [personIdx, matchIdx]. Brak (dane sprzed migracji) = żadnego.
+  hatTricks?: Array<[number, number]>
 }
 
 // Karne / samobóje zawodnika i liczby bramkarza w jednym meczu (pen = karny w meczu, so = seria rzutów karnych;
@@ -84,6 +86,8 @@ export type PlayerRow = PlayerRowExtras & {
   // Bramki w czasie gry zawodnika: jego drużyny (także samobóje przeciwnika) / przeciwnika; bez serii rzutów karnych.
   pitchGoalsFor: number
   pitchGoalsAgainst: number
+  // Klasyczny hat-trick (085): trzy gole z rzędu w jednej połowie, bez innego gola pomiędzy — liczy baza.
+  classicHatTrick: boolean
 }
 
 export type PublicPlayer = PublicPersonBase & {
@@ -121,6 +125,7 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
     })
     extrasByFact.set(extra[0] * 100000 + extra[1], values)
   }
+  const hatTricks = new Set((dataset.hatTricks ?? []).map(([personIdx, matchIdx]) => personIdx * 100000 + matchIdx))
   for (const fact of dataset.facts) {
     const [personIdx, matchIdx, rawSide, flags, goals, assists, yellow, red, minutes, secondYellow, pitchFor, pitchAgainst] = fact
     const match = matches[matchIdx]
@@ -147,6 +152,7 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
       outcome: outcomeForSide(match, side || match.polandSide),
       pitchGoalsFor: pitchFor ?? 0,
       pitchGoalsAgainst: pitchAgainst ?? 0,
+      classicHatTrick: hatTricks.has(personIdx * 100000 + matchIdx),
     })
   }
 

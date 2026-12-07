@@ -209,6 +209,13 @@ describe('decodePlayers', () => {
     expect(bartosz?.rows[0]).toMatchObject({ ownGoals: 0, gkConceded: 0 })
   })
 
+  it('klasyczny hat-trick (085) — znacznik właściwego występu; dane bez klucza — żadnego', () => {
+    const players = decodePlayers({ ...dataset, hatTricks: [[0, 1]] }, matches)
+    const bartosz = players.find((p) => p.id === 'p-b')
+    expect(bartosz?.rows.map((row) => row.classicHatTrick)).toEqual([false, true])
+    expect(decodePlayers(dataset, matches).flatMap((p) => p.rows).some((row) => row.classicHatTrick)).toBe(false)
+  })
+
   it('dane bez bitów pozycji (sprzed migracji 075) — pozycja null', () => {
     const players = decodePlayers({ ...dataset, facts: [[0, 0, 1, 1 | 4 | 8, 0, 0, 0, 0, 90, 0]] }, matches)
     expect(players.find((p) => p.id === 'p-b')?.rows[0].position).toBeNull()

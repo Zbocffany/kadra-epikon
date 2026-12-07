@@ -22,14 +22,16 @@ import {
 import BenchIcon from '@/components/icons/BenchIcon'
 import ClockIcon from '@/components/icons/ClockIcon'
 import { PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
+import { KvChevronCircle, KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { activeFilterChips, FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { KvExpandChevron, KvExpansion, KvExpansionLink, KvMatchLine, kvOrderExpansion, KvSubOffArrow, KvSubOnArrow } from '@/components/kadra-v2/KadraV2Expand'
-import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
+import { kvPresentationLabel, KvPresentationSwitch, useKvDesktop, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
+import type { CareerPlayer } from '@/components/people/CareersChart'
 import type { DebutChartGroup } from '@/components/people/DebutsChart'
 import { buildBirthMap, type BirthMapMetric, type BirthMapPerson } from '@/lib/public/players/birthMap'
+import { findComebacks, WAR_BREAK, type ComebackGap } from '@/lib/public/players/comebacks'
 import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KV_TONE_CLASS, KvBadge, kvGridStyle, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels, type KvTone } from '@/components/kadra-v2/KadraV2Table'
@@ -78,6 +80,8 @@ type StatKey =
   | 'goalsPerMatch'
   | 'minutesPerGoal'
   | 'goalsAssists'
+  // Procent meczów z golem (Polska → Gole → Wszyscy): mecze z co najmniej jednym golem / występy.
+  | 'goalMatchesPct'
   // Występy: w pierwszym składzie, wejścia z ławki, zmieniony (z pierwszego składu, zszedł przed końcem),
   // pełne mecze (od początku do końca, bez czerwonej kartki), minuty na mecz, mecze z opaską kapitana.
   | 'starts'
@@ -138,7 +142,7 @@ type StatKey =
   | 'pitchFor'
   | 'pitchAgainst'
   | 'pitchDiff'
-  // Rozpiętość (Rywale → Ogólne): okres występów przeciw Polsce (lata; kolumna bez sortowania) i rozpiętość od
+  // Rozpiętość (Polska — Występy, Rywale — Wiek): okres gry (lata; kolumna bez sortowania) i rozpiętość od
   // pierwszego do ostatniego meczu (dni; jeden mecz = brak, na końcu).
   | 'period'
   | 'span'
@@ -146,12 +150,29 @@ type StatKey =
   // wartości z rekordu zawodnika (ageInfo), nie ze statystyk.
   | 'age'
   | 'ageMatch'
+  // Powroty (Występy, Polska, 2026-12-07): najdłuższa przerwa między dwoma kolejnymi występami, co najmniej rok —
+  // przerwa (dni; jedyna kolumna z sortowaniem), lata (rok odejścia → rok powrotu), opuszczone mecze kadry w czasie
+  // przerwy, mecze i gole przed powrotem i po nim. Liczone tylko w tym widoku (`applyComeback`), poza nim — null.
+  | 'cbGap'
+  | 'cbYears'
+  | 'cbMissed'
+  | 'cbBeforeApps'
+  | 'cbBeforeGoals'
+  | 'cbAfterApps'
+  | 'cbAfterGoals'
+  // Widoki „2+” w Golach (Gole 2+, Asysty 2+, Punkty 2+), układ „Wg piłkarzy”: mecze z co najmniej 2 golami / asystami /
+  // punktami (miara widoku) — 2+, 3+, 4+ (progi narastające); klasyczne hat-tricki (tylko gole, migracja 085).
+  | MultiStatKey
 
 // Wartości, których może nie być (np. „co ile minut” bez goli, skuteczność bez karnych) — zawsze na końcu listy.
-type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'age' | 'ageMatch'
-const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'age', 'ageMatch']
+type ComebackKey = 'cbGap' | 'cbYears' | 'cbMissed' | 'cbBeforeApps' | 'cbBeforeGoals' | 'cbAfterApps' | 'cbAfterGoals'
+const COMEBACK_KEYS: readonly ComebackKey[] = ['cbGap', 'cbYears', 'cbMissed', 'cbBeforeApps', 'cbBeforeGoals', 'cbAfterApps', 'cbAfterGoals']
+type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'age' | 'ageMatch' | ComebackKey
+const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'age', 'ageMatch', ...COMEBACK_KEYS]
 // firstDay / lastDay — pierwszy i ostatni zagrany mecz (dzień od 1970-01-01; okres, rozpiętość) — liczby, jak reszta (mapa).
-type PlayerStats = Record<Exclude<StatKey, NullableStat>, number> & Record<NullableStat, number | null> & { rows: number; firstDay: number | null; lastDay: number | null }
+// goalMatches — zagrane mecze z co najmniej jednym golem (licznik „% z golem”, do dymku).
+// (Powroty — lista przerw w PlayerEntry.comebacks; tu tylko liczby, jak reszta — mapa liczy na statystykach.)
+type PlayerStats = Record<Exclude<StatKey, NullableStat>, number> & Record<NullableStat, number | null> & { rows: number; firstDay: number | null; lastDay: number | null; goalMatches: number }
 const DAY_MS = 86_400_000
 const dayOf = (date: string) => Math.round(Date.parse(date) / DAY_MS)
 const dateOfDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10)
@@ -189,6 +210,10 @@ type UiState = MatchFilterState & {
   // Mapa — „Pokaż”: wybrana miara (`mshow`): „Zawodnicy” albo kolumna; wybór kolumny ustawia też sortowanie tabeli.
   // Brak = jak sortowanie tabeli (Ogólne bez wybranego sortowania — „Zawodnicy”).
   mshow: MapShow | null
+  // Widoki „2+” (Gole): układ listy — „Wg meczów” (`mg` brak) / „Wg piłkarzy” (`mg=player`) — i przycisk liczby
+  // (`mc`: 3 / 4 / classic — progi narastające; brak = wszystkie mecze z co najmniej 2).
+  mgroup: MultiGrouping
+  mcount: MultiBucket
 }
 
 // Pozycje tylko na mapie (nie ma ich w tabeli): mecze / gole na zawodnika, strzelcy.
@@ -197,82 +222,27 @@ type MapOnlyKey = 'appsPerPlayer' | 'scorersPct' | 'goalsPerPlayer'
 const MAP_ONLY_KEYS: readonly MapOnlyKey[] = ['appsPerPlayer', 'scorersPct', 'goalsPerPlayer']
 type MapShow = 'players' | StatKey | MapOnlyKey
 
-// „Pokaż” na mapie — osobna lista dla mapy (nie wszystkie kolumny tabeli mają sens na mapie; mogą być pozycje tylko
-// na mapie). Najpierw według widoku, potem według zakładki (tabele, nie funkcje — jak VIEW_* / TAB_*). Ustalone 2026-12-02.
-const VIEW_MAP_SHOW: Partial<Record<ListView, MapShow[]>> = {
-  starting: ['startsPct'],
-  subs: ['subInPct', 'bench'],
-  captaincy: ['players', 'captain', 'captainGoals'],
-  zero: ['players', 'bench'],
-  nogoal: ['players'],
-  owngoals: ['players', 'ownGoals'],
-  noyellow: ['players', 'appearances'],
-  shootout: ['soTaken', 'soScored', 'soRate'],
-  extratime: ['etMatches', 'etMinutes', 'etGoals'],
-  balance: ['ppm', 'winPct', 'pitchDiff'],
-  gkpen: ['gkPenFaced', 'gkPenSaved', 'gkPenSaveRate'],
-  gkshootout: ['gkSoFaced', 'gkSoSaved', 'gkSoSaveRate'],
-}
-const TAB_MAP_SHOW: Record<RankTab, MapShow[]> = {
-  general: ['players', 'appearances', 'goals', 'assists', 'appsPerPlayer'],
-  apps: ['players', 'appearances', 'minutesPerMatch', 'appsPerPlayer'],
-  goals: ['goals', 'goalsPerMatch', 'assists', 'goalsPerPlayer', 'scorersPct'],
-  penalties: ['penTaken', 'penGoals', 'penRate'],
-  cards: ['yellow', 'yellowPerMatch', 'red'],
-  keepers: ['players', 'appearances', 'cleanSheets', 'gkConcededPerMatch'],
-  // Wiek — bez mapy (rekordy, nie rozkład).
-  age: ['players'],
+// Mapa (ustalone z użytkownikiem 2026-12-07): tylko Polska, tylko widok „Wszyscy” i tylko o temacie zakładki — mapa ma
+// sens przy dużych liczbach i geograficznym „dlaczego” (skąd zawodnicy, mecze, gole), nie przy udziałach i rzadkich
+// zdarzeniach (karne, serie, kapitanowie, bilans). Pozostałe widoki tych zakładek i zakładki spoza listy (Wiek,
+// Debiuty, Karne i ET) — bez ikonki mapy. Powtórzenia (Ogólne / Występy / Gole) celowe:
+// w Golach mapa goli. „Pokaż” — osobna lista mapy (mogą być pozycje tylko na mapie). Tabele, nie funkcje.
+const TAB_MAP_SHOW: Partial<Record<RankTab, MapShow[]>> = {
+  general: ['players', 'appearances', 'goals'],
+  apps: ['players', 'appearances', 'appsPerPlayer'],
+  goals: ['goals', 'goalsPerPlayer', 'scorersPct'],
+  cards: ['yellowPerMatch'],
+  keepers: ['players', 'appearances'],
 }
 // Mapa na start (gdy sortowanie tabeli nie wskazuje pozycji z listy mapy) — zawsze z listy powyżej.
-const VIEW_MAP_DEFAULT: Partial<Record<ListView, MapShow>> = {
-  starting: 'startsPct',
-  subs: 'subInPct',
-  captaincy: 'captain',
-  zero: 'bench',
-  nogoal: 'players',
-  owngoals: 'ownGoals',
-  noyellow: 'appearances',
-  shootout: 'soScored',
-  extratime: 'etMatches',
-  balance: 'ppm',
-  gkpen: 'gkPenSaved',
-  gkshootout: 'gkSoSaved',
-}
-const TAB_MAP_DEFAULT: Record<RankTab, MapShow> = { general: 'players', apps: 'appearances', goals: 'goals', penalties: 'penGoals', cards: 'yellow', keepers: 'appearances', age: 'players' }
+const TAB_MAP_DEFAULT: Partial<Record<RankTab, MapShow>> = { general: 'players', apps: 'appearances', goals: 'goals', cards: 'yellowPerMatch', keepers: 'appearances' }
 // Nazwy na mapie (przycisk „Pokaż”, nagłówek, legenda) — pełniejsze niż skróty z nagłówków tabeli, żeby legenda
 // mówiła, co znaczy kolor (np. „Śr. na mecz” w Kartkach = „Żółte na mecz”). Brak — nazwa kolumny.
 const MAP_LABELS: Partial<Record<MapShow, string>> = {
-  minutesPerMatch: 'Minuty na mecz',
-  goalsPerMatch: 'Gole na mecz',
-  minutesPerGoal: 'Minuty na gola',
-  goalsAssists: 'Gole + asysty',
-  ownGoals: 'Samobójcze',
-  startsPct: '% w 1. składzie',
-  subInPct: '% z ławki',
-  captain: 'Mecze jako kapitan',
-  captainGoals: 'Gole jako kapitan',
-  captainPct: '% jako kapitan',
-  yellow: 'Żółte kartki',
   yellowPerMatch: 'Żółte na mecz',
-  red: 'Czerwone kartki',
-  penGoals: 'Gole z karnych',
-  penRate: 'Skuteczność',
-  soScored: 'Strzelone',
-  soRate: 'Skuteczność',
-  gkConcededPerMatch: 'Puszczone na mecz',
-  gkPenSaved: 'Obronione',
-  gkPenSaveRate: '% obronionych',
-  gkSoSaved: 'Obronione',
-  gkSoSaveRate: '% obronionych',
   appsPerPlayer: 'Mecze na zawodnika',
   scorersPct: '% strzelców',
   goalsPerPlayer: 'Gole na zawodnika',
-  etMatches: 'Dogrywki',
-  etMinutes: 'Minuty w dogrywce',
-  etGoals: 'Gole w dogrywce',
-  ppm: 'Pkt/mecz',
-  winPct: '% zwycięstw',
-  pitchDiff: '+/− na boisku',
 }
 const MAP_ONLY_TITLES: Record<MapOnlyKey, string> = {
   appsPerPlayer: 'Mecze na zawodnika — występy wszystkich zawodników z województwa ÷ liczba zawodników (średnia długość kariery w kadrze)',
@@ -285,8 +255,8 @@ function isMapOnlyKey(key: string): key is MapOnlyKey {
 
 // Widoki: „all” = Wszyscy (Karne i ET: „W meczu”, Bramkarze: „Ogólne”). Karne i ET oraz Bramkarze — widoki
 // zmieniają kolumny („Seria karnych”, „Dogrywki”, „Karne w meczu”).
-type ListView = 'all' | 'balance' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'noyellow' | 'nogoal' | 'owngoals' | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
-const LIST_VIEWS: readonly ListView[] = ['balance', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'starting', 'subs', 'captaincy', 'zero', 'noyellow', 'nogoal', 'owngoals', 'shootout', 'extratime', 'gkpen', 'gkshootout']
+type ListView = 'all' | 'balance' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'comebacks' | 'noyellow' | 'nogoal' | 'owngoals' | MultiView | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
+const LIST_VIEWS: readonly ListView[] = ['balance', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'starting', 'subs', 'captaincy', 'zero', 'comebacks', 'noyellow', 'nogoal', 'owngoals', 'goals2', 'assists2', 'points2', 'shootout', 'extratime', 'gkpen', 'gkshootout']
 // Każdy widok poza „Wszyscy” ma własną listę, kolumny albo kolejność — wejście i wyjście z niego ustawia kolejność od nowa.
 const SPECIAL_VIEWS: readonly ListView[] = LIST_VIEWS
 
@@ -297,7 +267,10 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
       return true
     case 'balance':
       return tab === 'general'
+    // Rozpiętość: Polska — Występy (długość kariery, obok Powrotów i wykresu karier; 2026-12-07), Rywale — Wiek
+    // (bez Występów).
     case 'span':
+      return mode === 'poland' ? tab === 'apps' : tab === 'age'
     case 'ageScorers':
     case 'ageKeepers':
       return tab === 'age'
@@ -309,12 +282,16 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
     case 'subs':
     case 'captaincy':
     case 'zero':
+    case 'comebacks':
       return tab === 'apps' && mode === 'poland'
     case 'noyellow':
       return tab === 'cards' && mode === 'poland'
     case 'nogoal':
       return tab === 'goals' && mode === 'poland'
     case 'owngoals':
+    case 'goals2':
+    case 'assists2':
+    case 'points2':
       return tab === 'goals'
     case 'shootout':
     case 'extratime':
@@ -353,6 +330,72 @@ type Keepers = 'all' | 'outfield' | 'only'
 // i tak ma wyłącznie zawodników z występem, u Rywali nie ma danych o ławce.
 type MinApps = 'all' | 'gt0' | 'gt1' | 'gt5'
 
+// Gole — widoki „2+” (2026-12-07): mecze, w których zawodnik miał co najmniej 2 gole (także z karnych) / 2 asysty /
+// 2 punkty (gol + asysta). Układ: „Wg meczów” — wiersz = jeden mecz zawodnika (liczba, mecz, wiek w dniu meczu);
+// „Wg piłkarzy” — ranking: ile takich meczów (2+, 3+, 4+, klasyczne). Przyciski progu (jeden naraz; żaden = 2+):
+// 3+, 4+ (narastająco — „3+ gole” obejmuje też mecze z 4 golami), „Klasyczne” (tylko gole — klasyczny hat-trick,
+// migracja 085). Bez mapy, bez progów występów i przełączników bramkarzy.
+type MultiView = 'goals2' | 'assists2' | 'points2'
+const MULTI_VIEWS: readonly MultiView[] = ['goals2', 'assists2', 'points2']
+function isMultiView(view: ListView): view is MultiView {
+  return (MULTI_VIEWS as readonly string[]).includes(view)
+}
+type MultiGrouping = 'match' | 'player'
+type MultiBucket = 'all' | 'three' | 'four' | 'classic'
+type MultiStatKey = 'mMatches' | 'm3' | 'm4' | 'mClassic'
+const MULTI_STAT_KEYS: readonly MultiStatKey[] = ['mMatches', 'm3', 'm4', 'mClassic']
+// Liczba z jednego meczu według widoku (gole z karnych się liczą; samobójcze — nie).
+const MULTI_MEASURE: Record<MultiView, (row: PlayerRow) => number> = {
+  goals2: (row) => row.goals,
+  assists2: (row) => row.assists,
+  points2: (row) => row.goals + row.assists,
+}
+function inMultiBucket(value: number, row: PlayerRow, bucket: MultiBucket): boolean {
+  if (value < 2) return false
+  switch (bucket) {
+    case 'three':
+      return value >= 3
+    case 'four':
+      return value >= 4
+    case 'classic':
+      return row.classicHatTrick
+    default:
+      return true
+  }
+}
+const MULTI_BUCKET_PARAM: Record<Exclude<MultiBucket, 'all'>, string> = { three: '3', four: '4', classic: 'classic' }
+const MULTI_BUCKETS = Object.keys(MULTI_BUCKET_PARAM) as Array<Exclude<MultiBucket, 'all'>>
+// Wg piłkarzy: kolumna według przycisku liczby — lista tylko zawodników z takim meczem, kolejność według niej.
+const MULTI_BUCKET_SORT: Record<MultiBucket, MultiStatKey> = { all: 'mMatches', three: 'm3', four: 'm4', classic: 'mClassic' }
+// Wg meczów: kolumna liczby z meczu (klucze kolumn jak w rankingu — gole / asysty / gole + asysty).
+const MULTI_COUNT_KEY: Record<MultiView, StatKey> = { goals2: 'goals', assists2: 'assists', points2: 'goalsAssists' }
+// Progi narastające: two = „2+”, three = „3+”, four = „4+”.
+const MULTI_WORDS: Record<MultiView, { label: string; of: string; two: string; three: string; four: string }> = {
+  goals2: { label: 'Gole', of: 'golami', two: '2+ gole', three: '3+ gole', four: '4+ gole' },
+  assists2: { label: 'Asysty', of: 'asystami', two: '2+ asysty', three: '3+ asysty', four: '4+ asysty' },
+  points2: { label: 'Punkty', of: 'punktami (gol + asysta)', two: '2+ pkt', three: '3+ pkt', four: '4+ pkt' },
+}
+// Znaczek przy liczbie goli i w rozwinięciu — „klas.”, bo „K” jest na ikonie gola z karnego.
+const CLASSIC_BADGE = 'klas.'
+const CLASSIC_TITLE = 'Klasyczny hat-trick: trzy gole z rzędu w jednej połowie meczu, bez żadnego innego gola pomiędzy (także samobójczego); gole z karnych się liczą, dogrywka to osobne połowy'
+// Opis zakresu: „z co najmniej 2 golami”, „z co najmniej 3 golami”, „z klasycznym hat-trickiem”…
+function multiScopeText(view: MultiView, bucket: MultiBucket): string {
+  const of = MULTI_WORDS[view].of
+  switch (bucket) {
+    case 'three':
+      return `z co najmniej 3 ${of}`
+    case 'four':
+      return `z co najmniej 4 ${of}`
+    case 'classic':
+      return 'z klasycznym hat-trickiem'
+    default:
+      return `z co najmniej 2 ${of}`
+  }
+}
+function multiBucketLabel(view: MultiView, bucket: Exclude<MultiBucket, 'all'>): string {
+  return bucket === 'classic' ? 'Klasyczne' : MULTI_WORDS[view][bucket]
+}
+
 // Kartki: żółte i czerwone kartki od 31 maja 1970 r. (MŚ w Meksyku) — „Po 1970” liczy tylko mecze od tego dnia.
 const CARDS_SINCE = '1970-05-31'
 const CARDS_SINCE_TITLE = 'Tylko mecze od 31 maja 1970 r. — od tego dnia obowiązują żółte i czerwone kartki (wprowadzone na mistrzostwach świata w Meksyku; pierwsza żółta w meczu otwarcia Meksyk – ZSRR). Łączy się z każdym widokiem.'
@@ -364,7 +407,7 @@ const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'year', 'count', 'ag
 
 const STAT_KEYS: readonly StatKey[] = [
   'appearances', 'starts', 'startsPct', 'subIn', 'subInPct', 'subOff', 'fullMatches', 'minutesPerMatch', 'captain', 'captainGoals', 'captainPct', 'minutes', 'bench',
-  'goals', 'goalsPerMatch', 'minutesPerGoal', 'assists', 'goalsAssists', 'ownGoals',
+  'goals', 'goalsPerMatch', 'goalMatchesPct', 'minutesPerGoal', 'assists', 'goalsAssists', 'ownGoals',
   'penTaken', 'penGoals', 'penSaved', 'penMissed', 'penRate', 'soTaken', 'soScored', 'soSaved', 'soMissed', 'soRate',
   'yellow', 'yellowPerMatch', 'minutesPerYellow', 'red', 'redDirect', 'redSecondYellow',
   'gkConceded', 'gkConcededPerMatch', 'minutesPerConceded', 'cleanSheets',
@@ -372,6 +415,8 @@ const STAT_KEYS: readonly StatKey[] = [
   'gkSoFaced', 'gkSoSaved', 'gkSoConceded', 'gkSoMissed', 'gkSoSaveRate',
   'etMatches', 'etWins', 'etDraws', 'etLosses', 'etMinutes', 'etGoals',
   'wins', 'draws', 'losses', 'decided', 'points', 'ppm', 'winPct', 'pitchFor', 'pitchAgainst', 'pitchDiff', 'period', 'span', 'age', 'ageMatch',
+  ...COMEBACK_KEYS,
+  ...MULTI_STAT_KEYS,
 ]
 
 // Debiuty — statystyki, które mogą stać w kolumnie zmiennej na telefonie.
@@ -395,7 +440,11 @@ function parseUiState(search: string): UiState {
   // Rywale: bez Występów i Debiutów. Dawne adresy Rywale → Ogólne → Wiek / Rozpiętość (2026-12-02) — zakładka Wiek.
   const rawView = params.get('view')
   const legacyAge = (rawTab === null || rawTab === 'general') && (rawView === 'age' || rawView === 'span')
-  const tab: Tab = legacyAge
+  // Polska: Rozpiętość w Występach (2026-12-07) — dawne adresy Wiek → Rozpiętość prowadzą tam.
+  const polandSpan = mode === 'poland' && rawView === 'span' && (legacyAge || rawTab === 'age')
+  const tab: Tab = polandSpan
+    ? 'apps'
+    : legacyAge
     ? 'age'
     : rawTab === 'goals' || rawTab === 'penalties' || rawTab === 'cards' || rawTab === 'keepers' || rawTab === 'age'
       || ((rawTab === 'apps' || rawTab === 'debuts') && mode === 'poland')
@@ -430,6 +479,8 @@ function parseUiState(search: string): UiState {
     mshow: params.get('mshow') === 'players'
       ? 'players'
       : STAT_KEYS.find((key) => key === params.get('mshow')) ?? MAP_ONLY_KEYS.find((key) => key === params.get('mshow')) ?? null,
+    mgroup: params.get('mg') === 'player' ? 'player' : 'match',
+    mcount: MULTI_BUCKETS.find((bucket) => MULTI_BUCKET_PARAM[bucket] === params.get('mc')) ?? 'all',
   }
 }
 
@@ -453,6 +504,8 @@ function buildSearch(state: UiState): string {
   if (state.show) params.set('show', state.show)
   if (state.as !== 'table') params.set('as', state.as)
   if (state.mshow) params.set('mshow', state.mshow)
+  if (state.mgroup !== 'match') params.set('mg', state.mgroup)
+  if (state.mcount !== 'all') params.set('mc', MULTI_BUCKET_PARAM[state.mcount])
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -484,9 +537,41 @@ function opponentFifa(row: PlayerRow): string | null {
 }
 
 function emptyStats(): PlayerStats {
-  const stats: Record<string, number | null> = { rows: 0, firstDay: null, lastDay: null }
+  const stats: Record<string, number | null> = { rows: 0, firstDay: null, lastDay: null, goalMatches: 0 }
   for (const key of STAT_KEYS) stats[key] = NULLABLE_STATS.includes(key) ? null : 0
   return stats as PlayerStats
+}
+
+// Powroty (`findComebacks` — przerwy od roku, bez czasu wojny): liczby najdłuższej przerwy trafiają do statystyk
+// (sortowanie, kolumny), lista przerw (od najdłuższej) — wynik funkcji (PlayerEntry.comebacks).
+function applyComeback(stats: PlayerStats, rows: readonly PlayerRow[], scopeDates: readonly string[]): ComebackGap[] {
+  const gaps = findComebacks(rows, scopeDates)
+  const best = gaps[0]
+  if (!best) return gaps
+  stats.cbGap = best.days
+  stats.cbYears = Number(best.back.match.date.slice(0, 4))
+  stats.cbMissed = best.missed
+  stats.cbBeforeApps = best.beforeApps
+  stats.cbBeforeGoals = best.beforeGoals
+  stats.cbAfterApps = best.afterApps
+  stats.cbAfterGoals = best.afterGoals
+  return gaps
+}
+const NO_COMEBACKS: readonly ComebackGap[] = []
+// Przerwa jak Rozpiętość (lata i dni; telefon — lata z jednym miejscem po przecinku) — bez czasu wojny; lata odejścia
+// i powrotu.
+function formatComeback(gap: ComebackGap | undefined, key: 'cbGap' | 'cbYears', compact = false): string {
+  if (!gap) return '–'
+  if (key === 'cbYears') return `${gap.leave.match.date.slice(0, 4)} → ${gap.back.match.date.slice(0, 4)}`
+  if (compact) return `${(gap.days / 365.2425).toFixed(1).replace('.', ',')} l.`
+  const span = ageAt(gap.leave.match.date, gap.effectiveEnd)
+  return span ? formatAge(span) : '–'
+}
+// Dopisek do dymków przy przerwie przez wojnę: pełny czas i czas bez meczów kadry (nie wliczony).
+function comebackWarNote(gap: ComebackGap): string {
+  if (gap.warDays === 0) return ''
+  const total = ageAt(gap.leave.match.date, gap.back.match.date)
+  return `\nPełny czas: ${total ? formatAge(total) : '–'} — bez ${formatNumber(gap.warDays)} dni wojny (kadra nie grała ${formatDate(WAR_BREAK.from)} – ${formatDate(WAR_BREAK.to)})`
 }
 
 // Koniec meczu w minutach: 120 po dogrywce, inaczej 90.
@@ -494,7 +579,8 @@ function regularEnd(match: PublicMatch): number {
   return match.resultType === 'EXTRA_TIME' || match.resultType === 'EXTRA_TIME_AND_PENALTIES' || match.resultType === 'GOLDEN_GOAL' ? 120 : 90
 }
 
-function computeStats(rows: readonly PlayerRow[]): PlayerStats {
+// multi — miara widoku „2+” (Wg piłkarzy): liczy mecze z co najmniej 2 według niej; poza tymi widokami — null (zera).
+function computeStats(rows: readonly PlayerRow[], multi: ((row: PlayerRow) => number) | null = null): PlayerStats {
   const stats = emptyStats()
   for (const row of rows) {
     stats.rows += 1
@@ -511,6 +597,7 @@ function computeStats(rows: readonly PlayerRow[]): PlayerStats {
       }
       stats.pitchFor += row.pitchGoalsFor
       stats.pitchAgainst += row.pitchGoalsAgainst
+      if (row.goals > 0) stats.goalMatches += 1
       if (row.isStarting === true) {
         stats.starts += 1
         if (row.minutes < regularEnd(row.match)) stats.subOff += 1
@@ -554,6 +641,15 @@ function computeStats(rows: readonly PlayerRow[]): PlayerStats {
     stats.minutes += row.minutes
     stats.goals += row.goals
     stats.assists += row.assists
+    if (multi) {
+      const value = multi(row)
+      if (value >= 2) {
+        stats.mMatches += 1
+        if (value >= 3) stats.m3 += 1
+        if (value >= 4) stats.m4 += 1
+        if (row.classicHatTrick) stats.mClassic += 1
+      }
+    }
     // Żółte = wszystkie żółte kartoniki; druga żółta liczy się też jako czerwona.
     stats.yellow += row.yellow + row.secondYellow
     stats.red += row.red
@@ -563,6 +659,7 @@ function computeStats(rows: readonly PlayerRow[]): PlayerStats {
   stats.yellowPerMatch = stats.appearances > 0 ? stats.yellow / stats.appearances : 0
   stats.minutesPerYellow = stats.yellow > 0 ? stats.minutes / stats.yellow : null
   stats.goalsPerMatch = stats.appearances > 0 ? stats.goals / stats.appearances : 0
+  stats.goalMatchesPct = stats.appearances > 0 ? stats.goalMatches / stats.appearances : null
   stats.minutesPerGoal = stats.goals > 0 ? stats.minutes / stats.goals : null
   stats.goalsAssists = stats.goals + stats.assists
   stats.points = stats.wins * 3 + stats.draws
@@ -603,6 +700,14 @@ function formatStat(stats: PlayerStats, key: StatKey, compact = false): string {
     const age = ageAt(dateOfDay(stats.firstDay), dateOfDay(stats.lastDay))
     return age ? formatAge(age) : '–'
   }
+  // Powroty: przerwa i lata — z przerwy (`formatComeback`, z PlayerEntry.comebacks); tu tylko zapas.
+  if (key === 'cbGap') return stats.cbGap === null ? '–' : `${(stats.cbGap / 365.2425).toFixed(1).replace('.', ',')} l.`
+  if (key === 'cbYears') return '–'
+  // Powroty: mecze i gole przed przerwą / od powrotu w jednej kolumnie — „mecze/gole” (bez sortowania).
+  if (key === 'cbBeforeApps' || key === 'cbAfterApps') {
+    const goals = key === 'cbBeforeApps' ? stats.cbBeforeGoals : stats.cbAfterGoals
+    return stats[key] === null ? '–' : `${stats[key]}/${goals ?? 0}`
+  }
   const value = stats[key]
   if (value === null) return '–'
   return formatStatValue(key, value)
@@ -612,7 +717,7 @@ function formatStatValue(key: StatKey, value: number): string {
   if (key === 'yellowPerMatch' || key === 'goalsPerMatch' || key === 'gkConcededPerMatch') return value.toFixed(2).replace('.', ',')
   if (key === 'ppm') return value.toFixed(2).replace('.', ',')
   if (key === 'pitchDiff') return `${value > 0 ? '+' : ''}${formatNumber(value)}`
-  if (key === 'penRate' || key === 'soRate' || key === 'gkPenSaveRate' || key === 'gkSoSaveRate' || key === 'startsPct' || key === 'subInPct' || key === 'captainPct' || key === 'winPct') {
+  if (key === 'penRate' || key === 'soRate' || key === 'gkPenSaveRate' || key === 'gkSoSaveRate' || key === 'startsPct' || key === 'subInPct' || key === 'captainPct' || key === 'winPct' || key === 'goalMatchesPct') {
     return `${Math.round(value * 100)}%`
   }
   // Średnie minut — liczba całkowita.
@@ -672,7 +777,9 @@ function formatNumber(value: number): string {
 // ---------------------------------------------------------------------------
 
 // width — szerokość kolumny na komputerze w rem (domyślnie COL_WIDTH_REM); węższe tam, gdzie napis jest krótki.
-type StatColumn = { key: StatKey; label: string; title: string; icon: ReactNode; width?: number; tone?: KvTone; sortable?: boolean }
+// pokaz — nazwa w „Pokaż” na telefonie, gdy zależy od widoku (inaczej POKAZ_LABELS).
+// summary — nazwa w pierwszej linijce rozwinięcia na telefonie, gdy sam napis kolumny nie wystarcza (np. „Mecze przed”).
+type StatColumn = { key: StatKey; label: string; title: string; icon: ReactNode; width?: number; tone?: KvTone; sortable?: boolean; pokaz?: string; summary?: string }
 type StatGroup = { label: string; columns: StatColumn[] }
 
 const ICON = 'h-4 w-4'
@@ -744,24 +851,93 @@ const APPS_CAPTAIN_GROUPS: StatGroup[] = [
   },
 ]
 const APPS_ZERO_GROUPS: StatGroup[] = [{ label: 'W kadrze', columns: [COL_BENCH] }]
+// Powroty: najdłuższa przerwa (co najmniej rok) — jedyna kolumna z sortowaniem; reszta opisuje tę przerwę.
+// Bez „Mecze” razem (= przed + po). Mecze i gole przed / po — po jednej kolumnie „mecze/gole” (bez sortowania, więc
+// można scalić; oszczędza miejsce — 2026-12-07).
+const APPS_COMEBACK_GROUPS: StatGroup[] = [
+  {
+    label: 'Powrót',
+    columns: [
+      { key: 'cbGap', label: 'Przerwa', title: 'Najdłuższa przerwa między dwoma kolejnymi występami (co najmniej rok; bez czasu wojny, gdy kadra nie grała) — lata i dni', icon: null, width: 7.5 },
+      { key: 'cbYears', label: 'Lata', title: 'Rok ostatniego meczu przed przerwą → rok powrotu (daty i rywale w dymku)', icon: null, width: 7, sortable: false },
+      { key: 'cbMissed', label: 'Opuszczone', title: 'Mecze reprezentacji w czasie przerwy (w zakresie filtrów)', icon: null, width: 6, sortable: false },
+    ],
+  },
+  {
+    label: 'Mecze / gole',
+    columns: [
+      { key: 'cbBeforeApps', label: 'Przed', title: 'Mecze / gole przed przerwą (do ostatniego meczu przed nią)', icon: null, width: 4.75, sortable: false, summary: 'Mecze/gole przed' },
+      { key: 'cbAfterApps', label: 'Po', title: 'Mecze / gole od meczu powrotu', icon: null, width: 4.75, sortable: false, summary: 'Mecze/gole po' },
+    ],
+  },
+]
 
-const GOAL_COLUMNS: StatColumn[] = [
-  { key: 'goals', label: 'Gole', title: 'Gole (także z rzutów karnych; bez samobójczych)', icon: <GoalIcon className={ICON} /> },
-  { key: 'goalsPerMatch', label: 'Śr. na mecz', title: 'Gole średnio na mecz (gole / występy)', icon: null },
+const COL_GOAL: StatColumn = { key: 'goals', label: 'Gole', title: 'Gole (także z rzutów karnych; bez samobójczych)', icon: <GoalIcon className={ICON} /> }
+const COL_GOALS_PER_MATCH: StatColumn = { key: 'goalsPerMatch', label: 'Śr. na mecz', title: 'Gole średnio na mecz (gole / występy)', icon: null }
+const GOAL_REST_COLUMNS: StatColumn[] = [
   { key: 'minutesPerGoal', label: 'Gol/min', title: 'Co ile rozegranych minut gol (minuty / gole)', icon: null },
   { key: 'assists', label: 'Asysty', title: 'Asysty', icon: <AssistIcon className={ICON} /> },
   { key: 'goalsAssists', label: 'Gole+asysty', title: 'Gole i asysty razem', icon: null },
 ]
+const GOAL_COLUMNS: StatColumn[] = [COL_GOAL, COL_GOALS_PER_MATCH, ...GOAL_REST_COLUMNS]
+// „% z golem” — regularność (średnią na mecz zawyża jeden mecz z kilkoma golami). Tylko Polska → Wszyscy: rywale
+// mają zwykle 1–3 mecze z Polską, w „Bez gola” zawsze 0%.
+const COL_GOAL_MATCHES_PCT: StatColumn = { key: 'goalMatchesPct', label: '% z golem', title: 'Procent meczów z co najmniej jednym golem (mecze z golem / występy; gole z karnych się liczą, samobójcze nie)', icon: null, width: 6 }
+const GOAL_POLAND_GROUPS: StatGroup[] = [
+  { label: 'Występy', columns: [COL_APPEARANCES] },
+  { label: 'Gole', columns: [COL_GOAL, COL_GOALS_PER_MATCH, COL_GOAL_MATCHES_PCT, ...GOAL_REST_COLUMNS] },
+]
 const COL_OWN_GOALS: StatColumn = { key: 'ownGoals', label: 'Samob.', title: 'Gole samobójcze (Polska: dla rywali; Rywale: dla Polski)', icon: <OwnGoalIcon className={ICON} />, width: 5 }
-// „Wszyscy” bez samobójów (mają osobny widok „Samobójcze”); „Bez gola” i „Samobójcze” — z kolumną Samob.
+// „Wszyscy” bez samobójów (mają osobny widok „Samobójcze”). Widoki tylko z kolumnami, które coś w nich mówią
+// (2026-12-07): „Bez gola” — same Mecze (gole i średnie zawsze zerowe); „Samobójcze” — Mecze · Gole · Samob.
 const GOAL_GROUPS: StatGroup[] = [
   { label: 'Występy', columns: [COL_APPEARANCES] },
   { label: 'Gole', columns: GOAL_COLUMNS },
 ]
+const GOAL_NOGOAL_GROUPS: StatGroup[] = [{ label: 'Występy', columns: [COL_APPEARANCES] }]
 const GOAL_OWN_GROUPS: StatGroup[] = [
   { label: 'Występy', columns: [COL_APPEARANCES] },
-  { label: 'Gole', columns: [...GOAL_COLUMNS, COL_OWN_GOALS] },
+  { label: 'Gole', columns: [COL_GOAL, COL_OWN_GOALS] },
 ]
+
+// Widoki „2+” — Wg meczów: liczba z meczu, mecz (bez sortowania) i wiek w dniu meczu (jak Wiek); Punkty: też G i A.
+const MULTI_COL_MATCH: StatColumn = { key: 'ageMatch', label: 'Mecz', title: 'Mecz (data, wynik)', icon: null, width: 14, sortable: false }
+const MULTI_COL_AGE: StatColumn = { key: 'age', label: 'Wiek', title: 'Wiek w dniu meczu (lata i dni)', icon: null, width: 8.5, pokaz: 'Wiek (w dniu meczu)' }
+const MULTI_MATCH_GROUPS: Record<MultiView, StatGroup[]> = {
+  // Gole — szersza kolumna: obok liczby znaczek klasycznego hat-tricka.
+  goals2: [{ label: '', columns: [{ key: 'goals', label: 'Gole', title: 'Gole w meczu (także z karnych; bez samobójczych)', icon: <GoalIcon className={ICON} />, width: 6.5, pokaz: 'Gole (w meczu)' }, MULTI_COL_MATCH, MULTI_COL_AGE] }],
+  assists2: [{ label: '', columns: [{ key: 'assists', label: 'Asysty', title: 'Asysty w meczu', icon: <AssistIcon className={ICON} />, pokaz: 'Asysty (w meczu)' }, MULTI_COL_MATCH, MULTI_COL_AGE] }],
+  points2: [
+    {
+      label: '',
+      columns: [
+        { key: 'goalsAssists', label: 'Pkt', title: 'Punkty w meczu: gole + asysty', icon: null, width: 4.5, pokaz: 'Pkt (gole + asysty w meczu)' },
+        { key: 'goals', label: 'G', title: 'Gole w meczu (także z karnych)', icon: <GoalIcon className={ICON} />, width: 4, pokaz: 'G (gole w meczu)' },
+        { key: 'assists', label: 'A', title: 'Asysty w meczu', icon: <AssistIcon className={ICON} />, width: 4, pokaz: 'A (asysty w meczu)' },
+        MULTI_COL_MATCH,
+        MULTI_COL_AGE,
+      ],
+    },
+  ],
+}
+// Widoki „2+” — Wg piłkarzy: ile meczów z co najmniej 2 / 3 / 4 (progi narastające); Gole — także klasyczne hat-tricki.
+function multiPlayerColumns(view: MultiView): StatColumn[] {
+  const words = MULTI_WORDS[view]
+  const of = words.of
+  return [
+    { key: 'mMatches', label: words.two, title: `Mecze z co najmniej 2 ${of}${view === 'goals2' ? ' (dublety i więcej)' : ''}`, icon: null, width: 6, pokaz: `Mecze z ${words.two}` },
+    { key: 'm3', label: words.three, title: `Mecze z co najmniej 3 ${of}${view === 'goals2' ? ' (hat-tricki i więcej)' : ''}`, icon: null, width: 6, pokaz: `Mecze z ${words.three}` },
+    { key: 'm4', label: words.four, title: `Mecze z co najmniej 4 ${of}`, icon: null, width: 6, pokaz: `Mecze z ${words.four}` },
+    ...(view === 'goals2'
+      ? [{ key: 'mClassic' as const, label: 'Klasyczne', title: CLASSIC_TITLE, icon: null, width: 6, pokaz: 'Klasyczne hat-tricki' }]
+      : []),
+  ]
+}
+const MULTI_PLAYER_GROUPS: Record<MultiView, StatGroup[]> = {
+  goals2: [{ label: 'Mecze', columns: multiPlayerColumns('goals2') }],
+  assists2: [{ label: 'Mecze', columns: multiPlayerColumns('assists2') }],
+  points2: [{ label: 'Mecze', columns: multiPlayerColumns('points2') }],
+}
 
 // Karne — widok „W meczu” i „Seria karnych” (osobne kolumny).
 const PENALTY_GROUPS: StatGroup[] = [
@@ -787,7 +963,8 @@ const AGE_GROUPS: StatGroup[] = [
     ],
   },
 ]
-// Rozpiętość (Wiek): okres gry — lata pierwszego i ostatniego meczu (bez sortowania) — i rozpiętość, jak u trenerów rywali.
+// Rozpiętość (Polska — Występy, Rywale — Wiek): okres gry — lata pierwszego i ostatniego meczu (bez sortowania) —
+// i rozpiętość, jak u trenerów rywali. Pełny czas, także przez wojnę (mówi o czym innym niż Powroty).
 const SPAN_GROUPS: StatGroup[] = [
   { label: 'Występy', columns: [COL_APPEARANCES] },
   {
@@ -912,6 +1089,12 @@ const CARD_GROUPS: StatGroup[] = [
     ],
   },
 ]
+// „Bez żółtej” (2026-12-07): Mecze i Czerwone bez sortowania — żółte i średnie zawsze zerowe; czerwoną ma tu garstka
+// zawodników (2 z 265), więc to informacja przy nazwisku, nie ranking.
+const CARD_NOYELLOW_GROUPS: StatGroup[] = [
+  { label: 'Występy', columns: [COL_APPEARANCES] },
+  { label: 'Kartki', columns: [{ ...COL_RED, sortable: false }] },
+]
 
 // Ogólne bez Ławki — także dla Rywali (dla rywali nie ma danych o ławce, zawsze zero).
 const RANK_GROUPS: Record<RankTab, StatGroup[]> = {
@@ -925,11 +1108,12 @@ const RANK_GROUPS: Record<RankTab, StatGroup[]> = {
 }
 
 // Kolumny, kolumna stała (telefon), kolumna zmienna na start i kolejność domyślna — według zakładki i widoku.
-function rankGroupsFor(tab: RankTab, view: ListView): StatGroup[] {
+function rankGroupsFor(tab: RankTab, view: ListView, mode: Mode): StatGroup[] {
   if (tab === 'apps') {
-    return view === 'starting' ? APPS_START_GROUPS : view === 'subs' ? APPS_SUB_GROUPS : view === 'captaincy' ? APPS_CAPTAIN_GROUPS : view === 'zero' ? APPS_ZERO_GROUPS : APPS_GROUPS
+    return view === 'starting' ? APPS_START_GROUPS : view === 'subs' ? APPS_SUB_GROUPS : view === 'captaincy' ? APPS_CAPTAIN_GROUPS : view === 'zero' ? APPS_ZERO_GROUPS : view === 'comebacks' ? APPS_COMEBACK_GROUPS : view === 'span' ? SPAN_GROUPS : APPS_GROUPS
   }
-  if (tab === 'goals') return view === 'owngoals' || view === 'nogoal' ? GOAL_OWN_GROUPS : GOAL_GROUPS
+  if (tab === 'goals') return view === 'owngoals' ? GOAL_OWN_GROUPS : view === 'nogoal' ? GOAL_NOGOAL_GROUPS : view === 'all' && mode === 'poland' ? GOAL_POLAND_GROUPS : GOAL_GROUPS
+  if (tab === 'cards' && view === 'noyellow') return CARD_NOYELLOW_GROUPS
   if (tab === 'general' && view === 'balance') return BALANCE_GROUPS
   if (tab === 'age') return view === 'span' ? SPAN_GROUPS : AGE_GROUPS
   if (tab === 'penalties') return view === 'shootout' ? SHOOTOUT_GROUPS : view === 'extratime' ? EXTRA_TIME_GROUPS : PENALTY_GROUPS
@@ -938,7 +1122,7 @@ function rankGroupsFor(tab: RankTab, view: ListView): StatGroup[] {
 }
 // Tabele (nie funkcje) — React Compiler zapamiętuje listę tylko przy wartościach z prostych odczytów.
 // Najpierw według widoku (widoki zmieniające kolumny / kolejność), potem według zakładki.
-const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { balance: 'appearances', span: 'appearances', shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
+const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { balance: 'appearances', span: 'appearances', comebacks: 'cbGap', shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
 const TAB_FIXED: Record<RankTab, StatKey> = { general: 'appearances', apps: 'appearances', goals: 'appearances', penalties: 'penTaken', cards: 'appearances', keepers: 'appearances', age: 'age' }
 const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   starting: 'starts',
@@ -949,6 +1133,7 @@ const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   extratime: 'etMinutes',
   balance: 'wins',
   span: 'span',
+  comebacks: 'cbGap',
   gkpen: 'gkPenSaved',
   gkshootout: 'gkSoSaved',
 }
@@ -965,6 +1150,7 @@ const VIEW_DEFAULT_SORT: Partial<Record<ListView, StatKey>> = {
   extratime: 'etMatches',
   balance: 'wins',
   span: 'span',
+  comebacks: 'cbGap',
   gkpen: 'gkPenSaved',
   gkshootout: 'gkSoSaved',
 }
@@ -980,12 +1166,13 @@ const colWidth = (column: StatColumn) => column.width ?? COL_WIDTH_REM
 const MOBILE_COL_REM = 3.25
 // Kolumny z dłuższym napisem w nagłówku — gdy któraś jest widoczna, obie kolumny liczb są szersze.
 const MOBILE_WIDE_KEYS: readonly StatKey[] = [
-  'yellowPerMatch', 'minutesPerYellow', 'goalsPerMatch', 'minutesPerGoal', 'goalsAssists',
+  'yellowPerMatch', 'minutesPerYellow', 'goalsPerMatch', 'goalMatchesPct', 'minutesPerGoal', 'goalsAssists',
   'starts', 'subIn', 'subOff', 'minutesPerMatch', 'captain', 'ownGoals', 'startsPct', 'subInPct', 'captainGoals', 'captainPct', 'bench',
   'penSaved', 'penMissed', 'penRate', 'soScored', 'soSaved', 'soMissed', 'soRate',
   'cleanSheets', 'gkConceded', 'gkConcededPerMatch', 'minutesPerConceded',
   'gkPenSaved', 'gkPenConceded', 'gkPenMissed', 'gkPenSaveRate', 'gkSoSaved', 'gkSoConceded', 'gkSoMissed', 'gkSoSaveRate',
-  'etMatches', 'etMinutes', 'ppm', 'span',
+  'etMatches', 'etMinutes', 'ppm', 'span', 'cbGap',
+  ...MULTI_STAT_KEYS,
 ]
 const MOBILE_WIDE_COL_REM = 4.75
 // Pierwszy kierunek po wybraniu statystyki (domyślnie malejąco) i opis kolejności słowami (domyślnie najwięcej / najmniej).
@@ -1088,6 +1275,7 @@ const ORDER_LABELS: Partial<Record<StatKey, KvOrderLabels>> = {
   minutesPerGoal: FREQUENCY_ORDER,
   minutesPerConceded: FREQUENCY_ORDER,
   span: { desc: 'najdłuższa', asc: 'najkrótsza' },
+  cbGap: { desc: 'najdłuższa', asc: 'najkrótsza' },
   age: KV_ORDER_AGE,
 }
 // Nazwy w „Pokaż” — zaczynają się od napisu z nagłówka kolumny.
@@ -1107,6 +1295,7 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   bench: 'W kadrze (bez wejścia na boisko)',
   goals: 'Gole',
   goalsPerMatch: 'Śr. na mecz (gole)',
+  goalMatchesPct: '% z golem (część meczów)',
   minutesPerGoal: 'Gol/min (co ile minut gol)',
   assists: 'Asysty',
   goalsAssists: 'Gole+asysty',
@@ -1125,6 +1314,13 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   age: 'Wiek (w meczu)',
   ageMatch: 'Mecz',
   span: 'Rozpiętość (od pierwszego do ostatniego meczu)',
+  cbGap: 'Przerwa (najdłuższa)',
+  cbYears: 'Lata',
+  cbMissed: 'Opuszczone mecze',
+  cbBeforeApps: 'Mecze / gole przed powrotem',
+  cbBeforeGoals: 'Gole przed powrotem',
+  cbAfterApps: 'Mecze / gole po powrocie',
+  cbAfterGoals: 'Gole po powrocie',
   etMatches: 'Dogrywki (mecze, w których grał w dogrywce)',
   etWins: 'Z (zwycięstwa po dogrywce)',
   etDraws: 'R (remisy po dogrywce)',
@@ -1161,6 +1357,11 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   red: 'Czerwone kartki (łącznie)',
   redDirect: 'Bezpośrednie czerwone',
   redSecondYellow: '2. żółta (czerwona)',
+  // Widoki „2+” — nazwy według widoku są w kolumnach (`pokaz`).
+  mMatches: 'Mecze z 2+',
+  m3: 'Mecze z 3+',
+  m4: 'Mecze z 4+',
+  mClassic: 'Klasyczne hat-tricki',
 }
 
 // ---------------------------------------------------------------------------
@@ -1326,7 +1527,31 @@ function PitchMark({ row }: { row: PlayerRow }) {
   )
 }
 
+// Powroty — komórka meczu w rozwinięciu: „Przed przerwą” (ostatni mecz przed nią) / „Powrót po …”; w dymku przerwa
+// w latach i dniach i opuszczone mecze kadry.
+function comebackCell(gap: ComebackGap, back: boolean): ReactNode {
+  return (
+    <span
+      className={`whitespace-nowrap ${back ? 'font-semibold text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'}`}
+      data-tooltip={`Przerwa: ${formatComeback(gap, 'cbGap')}; opuszczone mecze kadry: ${gap.missed}${comebackWarNote(gap)}`}
+    >
+      {back ? `Powrót po ${(gap.days / 365.2425).toFixed(1).replace('.', ',')} l.` : 'Przed przerwą'}
+    </span>
+  )
+}
+
 function matchCell(row: PlayerRow, tab: Tab, view: ListView, birthDate: string | null = null): ReactNode {
+  // Widoki „2+”: gole (z karnego — osobna ikona) i asysty, klasyczny hat-trick, wiek w dniu meczu.
+  if (tab === 'goals' && isMultiView(view)) {
+    const age = ageAt(birthDate, row.match.date)
+    return (
+      <>
+        <GoalMarks row={row} />
+        {row.classicHatTrick ? <KvBadge tooltip={CLASSIC_TITLE}>{CLASSIC_BADGE}</KvBadge> : null}
+        <span className="whitespace-nowrap text-[var(--kv-text-muted)]" data-tooltip="Wiek w dniu meczu">{age ? formatAge(age) : '–'}</span>
+      </>
+    )
+  }
   if (tab === 'age') {
     const age = ageAt(birthDate, row.match.date)
     const mark = view === 'ageScorers'
@@ -1397,9 +1622,13 @@ function matchCell(row: PlayerRow, tab: Tab, view: ListView, birthDate: string |
 }
 
 // Mecze w rozwinięciu: w zakładkach „zdarzeń” tylko mecze ze zdarzeniem; od najnowszego.
-function expansionRows(rows: readonly PlayerRow[], tab: Tab, view: ListView): PlayerRow[] {
+// bucket — widoki „2+”: mecze z przycisku liczby (domyślnie wszystkie z co najmniej 2).
+function expansionRows(rows: readonly PlayerRow[], tab: Tab, view: ListView, bucket: MultiBucket = 'all'): PlayerRow[] {
   let list: PlayerRow[]
-  if (tab === 'cards') list = rows.filter((row) => row.yellow + row.secondYellow + row.red > 0)
+  // Kartki — mecze z kartką; „Bez żółtej” — wszystkie zagrane (jak „Bez gola”; inaczej rozwinięcie byłoby puste).
+  if (tab === 'cards' && view === 'noyellow') list = rows.filter((row) => row.played)
+  else if (tab === 'cards') list = rows.filter((row) => row.yellow + row.secondYellow + row.red > 0)
+  else if (tab === 'goals' && isMultiView(view)) list = rows.filter((row) => inMultiBucket(MULTI_MEASURE[view](row), row, bucket))
   else if (tab === 'penalties') {
     list = view === 'shootout'
       ? rows.filter((row) => row.soScored + row.soSaved + row.soMissed > 0)
@@ -1415,7 +1644,7 @@ function expansionRows(rows: readonly PlayerRow[], tab: Tab, view: ListView): Pl
   else if (tab === 'apps' && view === 'captaincy') list = rows.filter((row) => row.played && row.isCaptain)
   else if (tab === 'apps' && view === 'zero') list = rows.filter((row) => row.bench)
   // Ogólne — także mecze na ławce (lista obejmuje zawodników tylko z ławką); pozostałe — tylko mecze zagrane.
-  // Wiek — mecze danego rodzaju (Rozpiętość — wszystkie zagrane).
+  // Wiek — mecze danego rodzaju (Rozpiętość u Rywali — wszystkie zagrane; u Polski w Występach — jak niżej).
   else if (tab === 'age') list = rows.filter((row) => ageEvent(view === 'span' ? 'all' : view, row))
   // Bilans — tylko mecze zagrane (wynik drużyny i bramki w czasie gry).
   else if (tab === 'general' && view === 'balance') list = rows.filter((row) => row.played)
@@ -1437,6 +1666,7 @@ function rowValueOf(key: StatKey): ((row: PlayerRow) => number) | null {
     case 'goalsPerMatch':
     case 'minutesPerGoal':
       return (row) => row.goals
+    case 'goalMatchesPct': return (row) => (row.played && row.goals > 0 ? 1 : 0)
     case 'assists': return (row) => row.assists
     case 'goalsAssists': return (row) => row.goals + row.assists
     case 'yellow':
@@ -1519,6 +1749,16 @@ type PlayerEntry = {
   filteredRows: PlayerRow[]
   stats: PlayerStats
   teams: Array<{ name: string; fifa: string | null }>
+  // Powroty: przerwy od roku, od najdłuższej (poza tym widokiem — pusta lista).
+  comebacks: readonly ComebackGap[]
+}
+
+// Widoki „2+”, Wg meczów: jeden mecz zawodnika (liczba według widoku, wiek w dniu meczu w dniach).
+type MultiItem = {
+  entry: PlayerEntry
+  row: PlayerRow
+  value: number
+  ageDays: number | null
 }
 
 type DebutGroup = {
@@ -1563,9 +1803,13 @@ const LIST_VIEW_LABELS: Record<ListView, string> = {
   subs: 'Ławka',
   captaincy: 'Kapitan',
   zero: 'Bez występu',
+  comebacks: 'Powroty',
   noyellow: 'Bez żółtej',
   nogoal: 'Bez gola',
   owngoals: 'Samobójcze',
+  goals2: 'Gole 2+',
+  assists2: 'Asysty 2+',
+  points2: 'Punkty 2+',
   balance: 'Bilans',
   span: 'Rozpiętość',
   ageScorers: 'Strzelcy',
@@ -1594,6 +1838,16 @@ const DebutsChart = dynamic(() => import('@/components/people/DebutsChart'), {
     </div>
   ),
 })
+// Wykres Występów (Wszyscy, Polska): kariery w kadrze na osi lat — kod pobierany dopiero po wybraniu formy.
+const CareersChart = dynamic(() => import('@/components/people/CareersChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie wykresu…
+    </div>
+  ),
+})
+const APPS_CHART_TITLE = 'kariery w kadrze na osi lat: każda kreska to mecz (ta sama lista i kolejność co tabela)'
 // Widoki Debiutów z wykresem.
 const DEBUT_CHART_VIEWS: readonly DebutGrouping[] = ['year', 'decade']
 const DEBUT_CHART_TITLE = 'w widokach Wg lat i Wg dekad: liczba debiutantów i średni wiek'
@@ -1730,17 +1984,32 @@ export default function PublicPlayersV2({
   }, [modePlayers, ui.q, ui.status])
 
   const cardsSince1970 = ui.mode === 'poland' && ui.tab === 'cards' && ui.since1970
-  const goalKeepers: Keepers = ui.mode === 'poland' && ui.tab === 'goals' ? ui.keepers : 'all'
+  // Widoki „2+” (tylko Gole — tam aktywna zakładka i widok to zawsze te z adresu).
+  const multiView: MultiView | null = ui.tab === 'goals' && isMultiView(ui.listView) ? ui.listView : null
+  const multiGrouping: MultiGrouping = multiView ? ui.mgroup : 'match'
+  const multiMatchList = multiView !== null && multiGrouping === 'match'
+  // „Klasyczne” tylko w Gole 2+.
+  const multiBucket: MultiBucket = !multiView || (ui.mcount === 'classic' && multiView !== 'goals2') ? 'all' : ui.mcount
+  const goalKeepers: Keepers = ui.mode === 'poland' && ui.tab === 'goals' && !multiView ? ui.keepers : 'all'
   // Bramkarze: liczą się tylko występy w bramce.
   const keepersTab = ui.tab === 'keepers'
   // Próg występów: Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski; „>0” tylko Ogólne Polski;
   // bez progu w widoku „0”.
-  const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && ui.tab !== 'age' && ui.listView !== 'zero'
+  const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && ui.tab !== 'age' && ui.listView !== 'zero' && !multiView
   // „>0” — tylko Ogólne Polski bez widoku Bilans (tam lista i tak ma tylko zawodników z występem).
   const gt0Tab = ui.tab === 'general' && ui.mode === 'poland' && ui.listView !== 'balance'
   const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') || (ui.minApps === 'gt0' && !gt0Tab) ? 'all' : ui.minApps
   // Czy działa któryś przełącznik paska „Widok” (łączący się z widokiem).
   const viewToggleOn = cardsSince1970 || goalKeepers !== 'all' || minApps !== 'all'
+  // Powroty (Występy, Polska): przerwy liczone tylko w tym widoku; opuszczone mecze — mecze kadry w zakresie filtrów
+  // (rozegrane, bez walkowerów), rosnąco po dacie.
+  const comebacksView = ui.mode === 'poland' && ui.tab === 'apps' && ui.listView === 'comebacks'
+  const scopeDates = useMemo(
+    () => (comebacksView
+      ? catalog.filter((match) => allowed[match.idx] === 1 && match.isStatsMatch && match.resultType !== 'WALKOVER').map((match) => match.date).sort()
+      : []),
+    [comebacksView, catalog, allowed],
+  )
   const entries = useMemo<PlayerEntry[]>(() => {
     return searchedPlayers.map(({ player, modeRows }) => {
       const filteredRows = modeRows.filter((row) =>
@@ -1756,15 +2025,18 @@ export default function PublicPlayersV2({
           if (name && !teams.has(name)) teams.set(name, teamFifaOfSide(row.match, row.side))
         }
       }
+      const stats = computeStats(filteredRows, multiView ? MULTI_MEASURE[multiView] : null)
+      const comebacks = comebacksView ? applyComeback(stats, filteredRows, scopeDates) : NO_COMEBACKS
       return {
         player,
         modeRows,
         filteredRows,
-        stats: computeStats(filteredRows),
+        stats,
         teams: [...teams.entries()].map(([name, fifa]) => ({ name, fifa })),
+        comebacks,
       }
     })
-  }, [searchedPlayers, allowed, ui.mode, cardsSince1970, goalKeepers, keepersTab])
+  }, [searchedPlayers, allowed, ui.mode, cardsSince1970, goalKeepers, keepersTab, multiView, comebacksView, scopeDates])
 
   // Debiut = pierwszy występ w ogóle (bez filtrów); numer nadawany chronologicznie wszystkim reprezentantom.
   const allDebuts = useMemo<DebutEntry[]>(() => {
@@ -1926,11 +2198,21 @@ export default function PublicPlayersV2({
 
   // Wykres (Wg lat / Wg dekad): te same debiuty co tabela, chronologicznie; nazwiska w kolejności debiutów.
   const debutChartView = DEBUT_CHART_VIEWS.includes(ui.dgroup)
-  // Mapa: każda zakładka Polski poza Debiutami (każdy widok i przełącznik — ta sama lista co tabela).
-  const birthMapTab = ui.tab !== 'debuts' && ui.tab !== 'age' && ui.mode === 'poland'
+  const activeTab: Tab = ui.mode === 'rivals' && (ui.tab === 'debuts' || ui.tab === 'apps') ? 'general' : ui.tab
+  const listView: ListView = viewAllowed(ui.listView, activeTab, ui.mode) ? ui.listView : 'all'
+  const rankTab: RankTab = activeTab === 'debuts' ? 'general' : activeTab
+  // Mapa (TAB_MAP_SHOW): Polska, zakładki z listą mapy, tylko widok „Wszyscy” (z przełącznikami: progi, „Po 1970”,
+  // bramkarze — ta sama lista co tabela). Ikonka tylko tam, gdzie mapa jest.
+  const birthMapTab = ui.mode === 'poland' && activeTab !== 'debuts' && TAB_MAP_SHOW[rankTab] !== undefined && listView === 'all'
+  // Wykres Występów (kariery): Polska, Występy, widoki „Wszyscy” i „Rozpiętość” (kariery od najdłuższej), tylko na
+  // komputerze (na telefonie oś lat za wąska — decyzja 2026-12-07; adres z `as=chart` pokazuje tam tabelę).
+  const isDesktop = useKvDesktop()
+  const appsChartView = ui.mode === 'poland' && activeTab === 'apps' && (listView === 'all' || listView === 'span')
   const presentation: KvPresentation = ui.tab === 'debuts' && ui.mode === 'poland' && ui.as === 'chart' && debutChartView
     ? 'chart'
-    : birthMapTab && ui.as === 'map' ? 'map' : 'table'
+    : appsChartView && isDesktop && ui.as === 'chart'
+      ? 'chart'
+      : birthMapTab && ui.as === 'map' ? 'map' : 'table'
   useEffect(() => {
     if (presentation === 'map') onBirthplacesNeeded?.()
   }, [presentation, onBirthplacesNeeded])
@@ -2000,15 +2282,19 @@ export default function PublicPlayersV2({
           { key: 'cards', label: 'Kartki w debiucie' },
         ]
 
-  const activeTab: Tab = ui.mode === 'rivals' && (ui.tab === 'debuts' || ui.tab === 'apps') ? 'general' : ui.tab
-  const listView: ListView = viewAllowed(ui.listView, activeTab, ui.mode) ? ui.listView : 'all'
-  const rankTab: RankTab = activeTab === 'debuts' ? 'general' : activeTab
-  const groups = rankGroupsFor(rankTab, listView)
-  const fixedKey = VIEW_FIXED[listView] ?? TAB_FIXED[rankTab]
-  const companionKey = VIEW_COMPANION[listView] ?? TAB_COMPANION[rankTab]
+  // Widoki „2+”: kolumny według układu; Wg meczów — kolumna stała = liczba z meczu (na telefonie: liczba i rok meczu),
+  // Wg piłkarzy — Mecze z 2+, kolejność według przycisku liczby.
+  const groups = multiView
+    ? (multiMatchList ? MULTI_MATCH_GROUPS[multiView] : MULTI_PLAYER_GROUPS[multiView])
+    : rankGroupsFor(rankTab, listView, ui.mode)
+  const fixedKey: StatKey = multiView ? (multiMatchList ? MULTI_COUNT_KEY[multiView] : 'mMatches') : VIEW_FIXED[listView] ?? TAB_FIXED[rankTab]
+  const companionKey: StatKey = multiView ? (multiMatchList ? 'age' : 'm3') : VIEW_COMPANION[listView] ?? TAB_COMPANION[rankTab]
+  const defaultSortKey: StatKey = multiView
+    ? (multiMatchList ? MULTI_COUNT_KEY[multiView] : MULTI_BUCKET_SORT[multiBucket])
+    : VIEW_DEFAULT_SORT[listView] ?? TAB_DEFAULT_SORT[rankTab]
   const sortKey: StatKey = ui.sort && groups.some((g) => g.columns.some((c) => c.key === ui.sort && c.sortable !== false))
     ? ui.sort
-    : VIEW_DEFAULT_SORT[listView] ?? TAB_DEFAULT_SORT[rankTab]
+    : defaultSortKey
   // Kierunek: Wiek na start od najmłodszego (▲), jak Wiek u Trenerów; pozostałe — z adresu (domyślnie malejąco).
   const ageTab = activeTab === 'age' && listView !== 'span'
   const sortDir: SortDir = ui.sort ? ui.dir : ageTab ? 'asc' : ui.dir
@@ -2051,7 +2337,10 @@ export default function PublicPlayersV2({
         : activeTab === 'goals'
           // Gole: tylko zawodnicy z co najmniej jednym występem; „Samobójcze” — z co najmniej jednym samobójem.
           // Rywale: tylko zawodnicy z golem albo asystą przeciw Polsce (ponad 4 tys. rywali, większość bez gola).
-          ? listView === 'owngoals'
+          // Widoki „2+”: zawodnicy z co najmniej jednym meczem z przycisku liczby.
+          ? multiView
+            ? stats[MULTI_BUCKET_SORT[multiBucket]] > 0
+            : listView === 'owngoals'
             ? stats.ownGoals > 0
             : ui.mode === 'rivals'
               ? stats.goals + stats.assists > 0
@@ -2070,7 +2359,10 @@ export default function PublicPlayersV2({
                       ? stats.captain > 0
                       : listView === 'zero'
                         ? stats.rows > 0 && stats.appearances === 0
-                        : stats.appearances > 0
+                        // Powroty: zawodnicy z co najmniej jedną przerwą od roku.
+                        : listView === 'comebacks'
+                          ? stats.cbGap !== null
+                          : stats.appearances > 0
                 : activeTab === 'general' && listView === 'balance'
                   ? stats.appearances > 0
                   : stats.rows > 0)
@@ -2092,12 +2384,52 @@ export default function PublicPlayersV2({
       if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1
       return factor * (va - vb)
     }
+    // Widoki „2+” przy równej liczbie: więcej meczów z 2+, potem z 3+, potem z 4+.
+    const multiTie = (a: PlayerEntry, b: PlayerEntry) =>
+      multiView ? b.stats.mMatches - a.stats.mMatches || b.stats.m3 - a.stats.m3 || b.stats.m4 - a.stats.m4 : 0
     return list.sort((a, b) =>
       compare(a, b)
+      || multiTie(a, b)
       || b.stats.appearances - a.stats.appearances
       || getPersonDisplayName(a.player).localeCompare(getPersonDisplayName(b.player), 'pl')
     )
-  }, [entries, activeTab, sortKey, sortDir, listView, ui.mode, minApps, ageInfo])
+  }, [entries, activeTab, sortKey, sortDir, listView, ui.mode, minApps, ageInfo, multiView, multiBucket])
+
+  // Widoki „2+”: mecze zawodników z listy z przycisku liczby (Wg meczów — wiersze listy; liczby ramki w obu układach).
+  const multiItems = useMemo<MultiItem[]>(() => {
+    if (!multiView) return []
+    const measure = MULTI_MEASURE[multiView]
+    const items: MultiItem[] = []
+    for (const entry of ranking) {
+      const birth = entry.player.birth_date ? dayOf(entry.player.birth_date) : null
+      for (const row of entry.filteredRows) {
+        const value = measure(row)
+        if (!inMultiBucket(value, row, multiBucket)) continue
+        items.push({ entry, row, value, ageDays: birth === null ? null : dayOf(row.match.date) - birth })
+      }
+    }
+    return items
+  }, [ranking, multiView, multiBucket])
+  // Wg meczów: według sortowanej kolumny (wiek bez daty urodzenia — na końcu), przy równych — większa liczba z meczu,
+  // potem od najnowszego meczu.
+  const sortedMultiItems = useMemo<MultiItem[]>(() => {
+    if (!multiMatchList) return []
+    const factor = sortDir === 'asc' ? 1 : -1
+    const valueOf = (item: MultiItem): number | null =>
+      sortKey === 'age'
+        ? item.ageDays
+        : sortKey === 'goals' ? item.row.goals : sortKey === 'assists' ? item.row.assists : item.row.goals + item.row.assists
+    return [...multiItems].sort((a, b) => {
+      const va = valueOf(a)
+      const vb = valueOf(b)
+      if (va === null || vb === null) {
+        if (va !== vb) return va === null ? 1 : -1
+      } else if (va !== vb) return factor * (va - vb)
+      return b.value - a.value
+        || b.row.match.date.localeCompare(a.row.match.date)
+        || POLISH_COLLATOR.compare(getPersonDisplayName(a.entry.player), getPersonDisplayName(b.entry.player))
+    })
+  }, [multiItems, multiMatchList, sortKey, sortDir])
 
   // Trzy liczby ramki statystyk — dla listy w aktywnej zakładce (pierwsza = liczba pozycji na liście).
   const listSummary = useMemo(() => {
@@ -2185,7 +2517,7 @@ export default function PublicPlayersV2({
   const recordWord = AGE_RECORD_WORDS[listView] ?? 'zawodnik'
   // Rozpiętość w ramce: najdłuższa (nazwisko w dymku) i średnia (zawodnicy z co najmniej dwoma meczami).
   const spanRecord = (() => {
-    if (activeTab !== 'age' || listView !== 'span') return { longest: '–', title: '', average: '–' }
+    if (listView !== 'span') return { longest: '–', title: '', average: '–' }
     let best: PlayerEntry | null = null
     let total = 0
     let count = 0
@@ -2200,6 +2532,21 @@ export default function PublicPlayersV2({
       longest: best ? formatStat(best.stats, 'span') : '–',
       title: best ? `${getPersonDisplayName(best.player)} — ${formatStat(best.stats, 'period')}` : '',
       average: count > 0 ? `${(total / count / 365.2425).toFixed(1).replace('.', ',')} l.` : '–',
+    }
+  })()
+  // Powroty w ramce: najdłuższa przerwa (nazwisko i lata w dymku) i średnia najdłuższych przerw zawodników z listy.
+  const comebackRecord = (() => {
+    if (!comebacksView) return { longest: '–', title: '', average: '–' }
+    let best: PlayerEntry | null = null
+    let total = 0
+    for (const entry of ranking) {
+      total += entry.stats.cbGap ?? 0
+      if (!best || (entry.stats.cbGap ?? 0) > (best.stats.cbGap ?? 0)) best = entry
+    }
+    return {
+      longest: best ? formatComeback(best.comebacks[0], 'cbGap') : '–',
+      title: best ? `${getPersonDisplayName(best.player)} — ${formatComeback(best.comebacks[0], 'cbYears')}` : '',
+      average: ranking.length > 0 ? `${(total / ranking.length / 365.2425).toFixed(1).replace('.', ',')} l.` : '–',
     }
   })()
   // Bilans w ramce: drużyna (Polska; u Rywali — rywale przeciw Polsce) — mecze w zakresie filtrów, przy liście
@@ -2252,16 +2599,44 @@ export default function PublicPlayersV2({
       VOIVODESHIP_KEYS,
     )
   }, [presentation, birthplaces, ranking, entries, mapPlayedBase, minApps])
-  // Mapa — „Pokaż”: osobna lista mapy (VIEW_MAP_SHOW / TAB_MAP_SHOW). Wybór jawny (`mshow`), inaczej sortowanie tabeli,
-  // jeśli jest na liście mapy, inaczej mapa na start (VIEW_MAP_DEFAULT / TAB_MAP_DEFAULT).
+  // Wykres Występów: ta sama lista i kolejność co tabela (filtry, progi, wyszukiwarka, sortowanie) — mecze zawodnika
+  // w zakresie filtrów, rosnąco.
+  const careerPlayers = useMemo<CareerPlayer[]>(
+    () => (presentation === 'chart' && activeTab === 'apps'
+      ? ranking.map((entry) => ({
+          id: entry.player.id,
+          name: getPersonDisplayName(entry.player),
+          matches: entry.filteredRows
+            .filter((row) => row.played)
+            .map((row) => ({
+              date: row.match.date,
+              label: `${row.match.homeTeamName} – ${row.match.awayTeamName}${row.match.finalScore ? ` ${row.match.finalScore}` : ''}`,
+            }))
+            .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
+        }))
+      : []),
+    [presentation, activeTab, ranking],
+  )
+  // Kliknięcie zawodnika na wykresie → tabela z rozwiniętym jego wierszem, przewiniętym na środek. Wstecz — wykres.
+  function selectCareerPlayer(id: string) {
+    const index = ranking.findIndex((entry) => entry.player.id === id)
+    update({ as: 'table' }, true)
+    if (index >= KV_PAGE_SIZE) setVisibleCount(Math.ceil((index + 1) / KV_PAGE_SIZE) * KV_PAGE_SIZE)
+    setExpandedPlayerId(id)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelector(`[data-player-row="${id}"]`)?.scrollIntoView({ block: 'center' })
+    }))
+  }
+  // Mapa — „Pokaż”: osobna lista mapy (TAB_MAP_SHOW). Wybór jawny (`mshow`), inaczej sortowanie tabeli,
+  // jeśli jest na liście mapy, inaczej mapa na start (TAB_MAP_DEFAULT).
   const mapColumns = groups.flatMap((group) => group.columns)
-  const mapList = VIEW_MAP_SHOW[listView] ?? TAB_MAP_SHOW[rankTab]
+  const mapList = TAB_MAP_SHOW[rankTab] ?? []
   const mapShowKey: MapShow = ui.mshow && mapList.includes(ui.mshow)
     ? ui.mshow
     : ui.sort && sortKey === ui.sort && mapList.includes(ui.sort)
       ? ui.sort
-      : VIEW_MAP_DEFAULT[listView] ?? TAB_MAP_DEFAULT[rankTab]
-  const mapPlayersLabel = rankTab === 'keepers' ? 'Bramkarze' : listView === 'captaincy' ? 'Kapitanowie' : 'Zawodnicy'
+      : TAB_MAP_DEFAULT[rankTab] ?? 'players'
+  const mapPlayersLabel = rankTab === 'keepers' ? 'Bramkarze' : 'Zawodnicy'
   const mapLabelOf = (key: MapShow) => (key === 'players' ? mapPlayersLabel : MAP_LABELS[key] ?? mapColumns.find((column) => column.key === key)?.label ?? key)
   const mapMetric: BirthMapMetric = mapShowKey === 'players'
     ? playersMapMetric(mapPlayersLabel)
@@ -2291,6 +2666,39 @@ export default function PublicPlayersV2({
     ? new Set(ranking.flatMap((entry) => entry.filteredRows.filter((row) => row.etMinutes > 0).map((row) => row.match.idx))).size
     : 0
 
+  // Widoki „2+” w ramce: Wg meczów — Występy (wiersze), Zawodnicy, suma liczby; Wg piłkarzy — Zawodnicy pierwsi.
+  const multiStats = ((): [KvStatsItem, KvStatsItem, KvStatsItem] | null => {
+    if (!multiView) return null
+    const scope = multiScopeText(multiView, multiBucket)
+    const words = MULTI_WORDS[multiView]
+    let total = 0
+    const players = new Set<string>()
+    for (const item of multiItems) {
+      total += item.value
+      players.add(item.entry.player.id)
+    }
+    const rowsStat = { value: formatNumber(multiItems.length), label: 'Występy', title: `Mecze zawodników ${scope} — każdy mecz zawodnika osobno (dwóch zawodników w jednym meczu = dwa występy)`, filters: 'applied' as const }
+    const playersStat = { value: formatNumber(players.size), label: 'Zawodnicy', title: `Zawodnicy z co najmniej jednym meczem ${scope}`, filters: 'applied' as const }
+    const totalStat = { value: formatNumber(total), label: words.label, title: `${words.label} w tych meczach (razem)`, filters: 'applied' as const }
+    return multiMatchList ? [rowsStat, playersStat, totalStat] : [playersStat, rowsStat, totalStat]
+  })()
+  // Przyciski liczby (drugi pasek widoków „2+”): jeden naraz; ponowne kliknięcie — wszystkie z co najmniej 2.
+  // Wg piłkarzy — kolejność według kolumny przycisku (sortowanie od nowa).
+  function selectMultiBucket(bucket: Exclude<MultiBucket, 'all'>) {
+    update({ mcount: multiBucket === bucket ? 'all' : bucket, ...(multiGrouping === 'player' ? { sort: null, dir: 'desc' as const, show: null } : {}) })
+  }
+  const multiToggles = multiView
+    ? MULTI_BUCKETS.filter((bucket) => bucket !== 'classic' || multiView === 'goals2').map((bucket) => ({
+        key: bucket,
+        label: multiBucketLabel(multiView, bucket),
+        title: bucket === 'classic'
+          ? `Tylko mecze z klasycznym hat-trickiem. ${CLASSIC_TITLE}.`
+          : `Tylko mecze ${multiScopeText(multiView, bucket)}${multiView === 'goals2' && bucket === 'three' ? ' (hat-tricki i więcej)' : ''}`,
+        active: multiBucket === bucket,
+        onToggle: () => selectMultiBucket(bucket),
+      }))
+    : []
+
   const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0) + (ui.status !== 'all' ? 1 : 0)
 
   function clearFilters() {
@@ -2301,7 +2709,10 @@ export default function PublicPlayersV2({
     const dir: SortDir = key === sortKey ? (sortDir === 'desc' ? 'asc' : 'desc') : FIRST_DIR[key] ?? 'desc'
     // Sortowanie po kolumnie stałej (Mecze, Karne…): kolumna zmienna zostaje przy tym, co pokazywała.
     const show = key === fixedKey && mobileVariable !== companionKey ? mobileVariable : null
-    update({ sort: key, dir, show, mshow: null })
+    // Widoki „2+”, Wg piłkarzy: przycisk liczby = zawężenie + kolejność wg jego kolumny — sortowanie po innej kolumnie
+    // zdejmuje przycisk (lista wraca do wszystkich z 2+). Wg meczów przycisk zostaje (np. 3+ i kolejność wg wieku).
+    const dropBucket = multiView && !multiMatchList && multiBucket !== 'all' && key !== MULTI_BUCKET_SORT[multiBucket]
+    update({ sort: key, dir, show, mshow: null, ...(dropBucket ? { mcount: 'all' as const } : {}) })
   }
 
   const TAB_GENERAL: KvTab<Tab> = { key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> }
@@ -2335,8 +2746,7 @@ export default function PublicPlayersV2({
               { key: 'ageCaptains' as const, label: 'Kapitanowie', title: 'Wiek w meczu z opaską kapitana' },
               { key: 'ageRed' as const, label: 'Czerwone kartki', title: 'Wiek w meczu z czerwoną kartką' },
             ]
-          : []),
-        { key: 'span', label: 'Rozpiętość', title: 'Okres i rozpiętość gry — od pierwszego do ostatniego meczu (Rywale — przeciw Polsce)' },
+          : [{ key: 'span' as const, label: 'Rozpiętość', title: 'Okres i rozpiętość gry przeciw Polsce — od pierwszego do ostatniego meczu' }]),
       ]
     : activeTab === 'penalties'
     ? [
@@ -2361,6 +2771,8 @@ export default function PublicPlayersV2({
                 { key: 'subs' as const, label: 'Ławka', title: 'Zawodnicy, którzy wchodzili z ławki albo siedzieli na ławce: wejścia, jaka część meczów, ławka' },
                 { key: 'captaincy' as const, label: 'Kapitan', title: 'Zawodnicy, którzy grali z opaską kapitana: mecze, gole, jaka część meczów' },
                 { key: 'zero' as const, label: 'Bez występu', title: 'Tylko zawodnicy bez występu, którzy byli w kadrze meczowej (na ławce) — z uwzględnieniem filtrów; kolejność wg ławki' },
+                { key: 'span' as const, label: 'Rozpiętość', title: 'Okres i rozpiętość gry w kadrze — od pierwszego do ostatniego meczu (z uwzględnieniem filtrów); kolejność wg rozpiętości' },
+                { key: 'comebacks' as const, label: 'Powroty', title: 'Zawodnicy, którzy wrócili do gry w kadrze po co najmniej roku przerwy (między dwoma kolejnymi występami, z uwzględnieniem filtrów); kolejność wg najdłuższej przerwy' },
               ]
             : []),
           ...(activeTab === 'cards' && ui.mode === 'poland'
@@ -2370,10 +2782,14 @@ export default function PublicPlayersV2({
             ? [{ key: 'nogoal' as const, label: 'Bez gola', title: 'Tylko zawodnicy bez gola — z co najmniej jednym występem (z uwzględnieniem filtrów); kolejność wg występów' }]
             : []),
           ...(activeTab === 'goals'
-            ? [{ key: 'owngoals' as const, label: 'Samobójcze', title: ui.mode === 'poland' ? 'Tylko zawodnicy z golem samobójczym (dla rywali)' : 'Tylko rywale z golem samobójczym (dla Polski)' }]
+            ? [
+                { key: 'owngoals' as const, label: 'Samobójcze', title: ui.mode === 'poland' ? 'Tylko zawodnicy z golem samobójczym (dla rywali)' : 'Tylko rywale z golem samobójczym (dla Polski)' },
+                { key: 'goals2' as const, label: 'Gole 2+', title: 'Mecze, w których zawodnik strzelił co najmniej 2 gole (także z karnych): lista meczów albo ranking piłkarzy; dublety, hat-tricki, klasyczne hat-tricki' },
+                { key: 'assists2' as const, label: 'Asysty 2+', title: 'Mecze, w których zawodnik miał co najmniej 2 asysty: lista meczów albo ranking piłkarzy' },
+                { key: 'points2' as const, label: 'Punkty 2+', title: 'Mecze, w których zawodnik miał co najmniej 2 punkty (gol + asysta): lista meczów albo ranking piłkarzy' },
+              ]
             : []),
         ]
-
   // Przełączniki paska „Widok”: próg występów (wszędzie, gdzie liczą się występy) + przełączniki zakładki.
   const thresholdToggles = thresholdTab && (activeTab === 'general' || activeTab === 'apps' || activeTab === 'goals' || activeTab === 'cards' || activeTab === 'keepers')
     ? [
@@ -2698,7 +3114,13 @@ export default function PublicPlayersV2({
   const allColumns = groups.flatMap((group) => group.columns)
   // Widok „0”: występy i gole są zerowe — liczy się ławka; „Bez żółtej” / „Bez gola”: kartki / gole są zerowe —
   // liczą się występy.
-  const mobileKeys: StatKey[] = listView === 'zero'
+  // Widoki „2+”, Wg meczów: sortowana liczba (albo wiek) i rok meczu — mecz zawsze widoczny.
+  // Powroty: na telefonie sama Przerwa (jedyna kolumna z sortowaniem) — reszta w pierwszej linijce rozwinięcia.
+  const mobileKeys: StatKey[] = multiMatchList
+    ? [sortKey, 'ageMatch']
+    : listView === 'comebacks'
+    ? ['cbGap']
+    : listView === 'zero'
     ? (sortKey === 'bench' ? ['bench'] : ['bench', sortKey])
     : listView === 'noyellow' || listView === 'nogoal'
       ? (sortKey === fixedKey ? [fixedKey] : [fixedKey, sortKey])
@@ -2706,8 +3128,8 @@ export default function PublicPlayersV2({
   const mobileColumns = mobileKeys.map((key) => allColumns.find((column) => column.key === key) ?? COL_APPEARANCES)
   const mobileHidden = allColumns.filter((column) => !mobileKeys.includes(column.key))
   const mobileColRem = mobileKeys.some((key) => MOBILE_WIDE_KEYS.includes(key)) ? MOBILE_WIDE_COL_REM : MOBILE_COL_REM
-  // Wiek: na telefonie kolumny różnej szerokości (wiek w latach i dniach, rok meczu).
-  const mobileWidths: Partial<Record<StatKey, number>> | null = ageTab ? { age: 6.25, ageMatch: 3.5 } : null
+  // Wiek i widoki „2+” (Wg meczów): na telefonie kolumny różnej szerokości (wiek w latach i dniach, rok meczu).
+  const mobileWidths: Partial<Record<StatKey, number>> | null = ageTab || multiMatchList ? { age: 6.25, ageMatch: 3.5 } : null
   const mobileTotalRem = mobileWidths ? mobileColumns.reduce((sum, column) => sum + (mobileWidths[column.key] ?? MOBILE_COL_REM), 0) : mobileColumns.length * mobileColRem
   const gridStyle = kvGridStyle(gridTemplate, `1.75rem minmax(0,1fr) ${mobileTotalRem}rem`)
   // Mecz, którego dotyczy Wiek: ▲ — pierwszy taki mecz w zakresie filtrów, ▼ — ostatni.
@@ -2732,15 +3154,39 @@ export default function PublicPlayersV2({
         </span>
       )
     }
+    // Powroty: Lata — daty i rywale obu meczów w dymku; Przerwa — ile przerw od roku (wszystkie w rozwinięciu).
+    if ((key === 'cbYears' || key === 'cbGap') && entry.comebacks.length > 0) {
+      const gap = entry.comebacks[0]
+      const count = entry.comebacks.length
+      const tooltip = key === 'cbYears'
+        ? `Ostatni mecz przed przerwą: ${formatDate(gap.leave.match.date)}, mecz z: ${opponentName(gap.leave)}\nPowrót: ${formatDate(gap.back.match.date)}, mecz z: ${opponentName(gap.back)}${comebackWarNote(gap)}`
+        : [count > 1 ? `Przerwy od roku: ${count} — wszystkie w rozwinięciu wiersza` : '', comebackWarNote(gap).trim()].filter(Boolean).join('\n') || undefined
+      return <span data-tooltip={tooltip}>{formatComeback(gap, key, compact)}</span>
+    }
+    // Powroty: „mecze/gole” — w dymku słowami.
+    if ((key === 'cbBeforeApps' || key === 'cbAfterApps') && entry.comebacks.length > 0) {
+      const gap = entry.comebacks[0]
+      const [apps, goals] = key === 'cbBeforeApps' ? [gap.beforeApps, gap.beforeGoals] : [gap.afterApps, gap.afterGoals]
+      const tooltip = `${key === 'cbBeforeApps' ? 'Przed przerwą' : 'Od powrotu'}: ${formatNumber(apps)} ${pluralPl(apps, 'mecz', 'mecze', 'meczów')}, ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`
+      return <span data-tooltip={tooltip}>{formatStat(entry.stats, key, compact)}</span>
+    }
+    // „% z golem” — w dymku liczby, z których wyszedł procent.
+    if (key === 'goalMatchesPct' && entry.stats.appearances > 0) {
+      return (
+        <span data-tooltip={`Gol w ${formatNumber(entry.stats.goalMatches)} z ${formatNumber(entry.stats.appearances)} ${pluralPl(entry.stats.appearances, 'meczu', 'meczów', 'meczów')}`}>
+          {formatStat(entry.stats, key, compact)}
+        </span>
+      )
+    }
     return formatStat(entry.stats, key, compact)
   }
 
-  function renderRanking() {
-    const visible = ranking.slice(0, visibleCount)
+  // Szkielet tabeli (ranking i lista „Wg meczów”): „Pokaż” (telefon), belka z nagłówkami kolumn, wiersze, „Pokaż więcej”.
+  function renderTable(body: ReactNode, remaining: number) {
     return (
       <>
         <KvMobileSort
-          options={allColumns.filter((column) => column.sortable !== false).map((column) => ({ key: column.key, label: POKAZ_LABELS[column.key], order: ORDER_LABELS[column.key] }))}
+          options={allColumns.filter((column) => column.sortable !== false).map((column) => ({ key: column.key, label: column.pokaz ?? POKAZ_LABELS[column.key], order: ORDER_LABELS[column.key] }))}
           active={sortKey}
           dir={sortDir}
           onSelect={(key) => {
@@ -2785,93 +3231,206 @@ export default function PublicPlayersV2({
                 />
               </div>
 
-              <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
-                {visible.map((entry, index) => {
-                  const isExpanded = expandedPlayerId === entry.player.id
-                  return (
-                    <Fragment key={entry.player.id}>
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        aria-expanded={isExpanded}
-                        onClick={() => setExpandedPlayerId(isExpanded ? null : entry.player.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault()
-                            setExpandedPlayerId(isExpanded ? null : entry.player.id)
-                          }
-                        }}
-                        className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4 ${ui.mark && entry.player.is_active ? 'kv-marked' : ''}`}
-                        style={gridStyle}
-                      >
-                        <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
-                        <PlayerName player={entry.player} basePath={basePath} flags={ui.mode === 'rivals' ? entry.teams : undefined} short={mobileName(entry.player)} open={isExpanded} />
-                        {groups.map((group) => (
-                          <div key={group.label} className="flex max-md:hidden">
-                            {group.columns.map((column, colIndex) => (
-                              <Fragment key={column.key}>
-                                {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
-                                <span
-                                  className={`shrink-0 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold' : 'font-semibold'} ${column.tone ? KV_TONE_CLASS[column.tone] : column.key === sortKey ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'}`}
-                                  style={{ width: `${colWidth(column)}rem` }}
-                                >
-                                  {cellText(entry, column.key)}
-                                </span>
-                              </Fragment>
-                            ))}
-                          </div>
-                        ))}
-                        <div className="flex md:hidden">
-                          {mobileColumns.map((column, colIndex) => (
-                            <Fragment key={column.key}>
-                              {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
-                              <span
-                                className={`${mobileWidths ? 'shrink-0' : 'flex-1'} text-center ${column.key === 'age' ? 'whitespace-nowrap text-[13px]' : 'text-[16px]'} tabular-nums ${column.key === sortKey ? 'font-bold' : 'font-semibold'} ${column.tone ? KV_TONE_CLASS[column.tone] : column.key === sortKey ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'}`}
-                                style={mobileWidths ? { width: `${mobileWidths[column.key] ?? MOBILE_COL_REM}rem` } : undefined}
-                              >
-                                {cellText(entry, column.key, true)}
-                              </span>
-                            </Fragment>
-                          ))}
-                        </div>
-                      </div>
-                      {isExpanded ? (
-                        // Mecze zawodnika (wspólna zasada rozwinięcia — KadraV2Expand): komórka zakładki, w zakładkach
-                        // „zdarzeń” tylko mecze ze zdarzeniem, od najnowszego — przy sortowaniu po statystyce z odpowiednikiem
-                        // w meczu na górze mecze z największą wartością; 10 na start, na dole odnośnik do strony zawodnika.
-                        <KvExpansion
-                          key={`${sortKey}:${sortDir}`}
-                          // Wiek ▲ (najmłodsi): od najstarszego meczu — mecz z rekordem na górze (▼ — od najnowszego).
-                          items={ageTab && sortDir === 'asc'
-                            ? expansionRows(entry.filteredRows, activeTab, listView).reverse()
-                            : kvOrderExpansion(expansionRows(entry.filteredRows, activeTab, listView), rowValueOf(sortKey))}
-                          itemKey={(row) => row.match.id}
-                          renderItem={(row) => <KvMatchLine match={row.match} score={<ScoreWithFlags row={row} compact />} cell={matchCell(row, activeTab, listView, entry.player.birth_date)} />}
-                          summary={
-                            // Telefon: liczby z kolumn, które się nie mieszczą (pozostałe statystyki zakładki).
-                            mobileHidden.length > 0 ? (
-                              <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] md:hidden">
-                                {mobileHidden.map((column) => (
-                                  <span key={column.key} className="inline-flex items-center gap-1 text-[var(--kv-text-muted)]">
-                                    {column.label}
-                                    <span className="font-bold tabular-nums text-[var(--kv-text)]">{cellText(entry, column.key)}</span>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null
-                          }
-                          footer={<KvExpansionLink href={`${basePath}/${entry.player.id}`}>Strona zawodnika</KvExpansionLink>}
-                        />
-                      ) : null}
-                    </Fragment>
-                  )
-                })}
-              </div>
+              <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{body}</div>
             </div>
-            <KvShowMore remaining={ranking.length - visible.length} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
+            <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
           </div>
         </div>
       </>
+    )
+  }
+
+  // Wiersz tabeli: pozycja, nazwisko, liczby (komputer — wszystkie kolumny w grupach, telefon — kolumna stała i zmienna);
+  // kliknięcie rozwija wiersz (`rowKey` — zawodnik albo zawodnik w meczu).
+  function renderRow(
+    rowKey: string,
+    index: number,
+    player: PublicPlayer,
+    flags: Array<{ name: string; fifa: string | null }> | undefined,
+    cell: (key: StatKey, compact: boolean) => ReactNode,
+    expansion: () => ReactNode,
+  ) {
+    const isExpanded = expandedPlayerId === rowKey
+    const toggle = () => setExpandedPlayerId(isExpanded ? null : rowKey)
+    return (
+      <Fragment key={rowKey}>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isExpanded}
+          data-player-row={rowKey}
+          onClick={toggle}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              toggle()
+            }
+          }}
+          className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4 ${ui.mark && player.is_active ? 'kv-marked' : ''}`}
+          style={gridStyle}
+        >
+          <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
+          <PlayerName player={player} basePath={basePath} flags={flags} short={mobileName(player)} open={isExpanded} />
+          {groups.map((group) => (
+            <div key={group.label} className="flex max-md:hidden">
+              {group.columns.map((column, colIndex) => (
+                <Fragment key={column.key}>
+                  {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                  <span
+                    className={`shrink-0 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold' : 'font-semibold'} ${column.tone ? KV_TONE_CLASS[column.tone] : column.key === sortKey ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'}`}
+                    style={{ width: `${colWidth(column)}rem` }}
+                  >
+                    {cell(column.key, false)}
+                  </span>
+                </Fragment>
+              ))}
+            </div>
+          ))}
+          <div className="flex md:hidden">
+            {mobileColumns.map((column, colIndex) => (
+              <Fragment key={column.key}>
+                {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                <span
+                  className={`${mobileWidths ? 'shrink-0' : 'flex-1'} text-center ${column.key === 'age' ? 'whitespace-nowrap text-[13px]' : 'text-[16px]'} tabular-nums ${column.key === sortKey ? 'font-bold' : 'font-semibold'} ${column.tone ? KV_TONE_CLASS[column.tone] : column.key === sortKey ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'}`}
+                  style={mobileWidths ? { width: `${mobileWidths[column.key] ?? MOBILE_COL_REM}rem` } : undefined}
+                >
+                  {cell(column.key, true)}
+                </span>
+              </Fragment>
+            ))}
+          </div>
+        </div>
+        {isExpanded ? expansion() : null}
+      </Fragment>
+    )
+  }
+
+  // Telefon: liczby z kolumn, które się nie mieszczą — pierwsza linijka rozwinięcia.
+  function renderMobileSummary(cell: (key: StatKey) => ReactNode) {
+    if (mobileHidden.length === 0) return null
+    return (
+      <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] md:hidden">
+        {mobileHidden.map((column) => (
+          <span key={column.key} className="inline-flex items-center gap-1 text-[var(--kv-text-muted)]">
+            {column.summary ?? column.label}
+            <span className="font-bold tabular-nums text-[var(--kv-text)]">{cell(column.key)}</span>
+          </span>
+        ))}
+      </div>
+    )
+  }
+
+  function renderRanking() {
+    const visible = ranking.slice(0, visibleCount)
+    return renderTable(
+      visible.map((entry, index) =>
+        renderRow(
+          entry.player.id,
+          index,
+          entry.player,
+          ui.mode === 'rivals' ? entry.teams : undefined,
+          (key, compact) => cellText(entry, key, compact),
+          () => comebacksView ? (
+            // Powroty: każda przerwa od roku (od najdłuższej) — ostatni mecz przed nią i mecz powrotu.
+            <KvExpansion
+              items={entry.comebacks.flatMap((gap) => [{ row: gap.leave, gap, back: false }, { row: gap.back, gap, back: true }])}
+              itemKey={(item) => `${item.row.match.id}:${item.back ? 'back' : 'leave'}`}
+              renderItem={(item) => <KvMatchLine match={item.row.match} score={<ScoreWithFlags row={item.row} compact />} cell={comebackCell(item.gap, item.back)} />}
+              summary={renderMobileSummary((key) => cellText(entry, key))}
+              footer={<KvExpansionLink href={`${basePath}/${entry.player.id}`}>Strona zawodnika</KvExpansionLink>}
+            />
+          ) : (
+            // Mecze zawodnika (wspólna zasada rozwinięcia — KadraV2Expand): komórka zakładki, w zakładkach
+            // „zdarzeń” tylko mecze ze zdarzeniem, od najnowszego — przy sortowaniu po statystyce z odpowiednikiem
+            // w meczu na górze mecze z największą wartością; 10 na start, na dole odnośnik do strony zawodnika.
+            // Widoki „2+”: mecze z przycisku liczby, od największej liczby.
+            <KvExpansion
+              key={`${sortKey}:${sortDir}`}
+              // Wiek ▲ (najmłodsi): od najstarszego meczu — mecz z rekordem na górze (▼ — od najnowszego).
+              items={multiView
+                ? kvOrderExpansion(expansionRows(entry.filteredRows, activeTab, listView, multiBucket), MULTI_MEASURE[multiView])
+                : ageTab && sortDir === 'asc'
+                  ? expansionRows(entry.filteredRows, activeTab, listView).reverse()
+                  : kvOrderExpansion(expansionRows(entry.filteredRows, activeTab, listView), rowValueOf(sortKey))}
+              itemKey={(row) => row.match.id}
+              renderItem={(row) => <KvMatchLine match={row.match} score={<ScoreWithFlags row={row} compact />} cell={matchCell(row, activeTab, listView, entry.player.birth_date)} />}
+              summary={renderMobileSummary((key) => cellText(entry, key))}
+              footer={<KvExpansionLink href={`${basePath}/${entry.player.id}`}>Strona zawodnika</KvExpansionLink>}
+            />
+          ),
+        )
+      ),
+      ranking.length - visible.length,
+    )
+  }
+
+  // Widoki „2+”, Wg meczów: liczba z meczu (dymek: z karnego, klasyczny hat-trick; Punkty — gole i asysty), mecz
+  // i wiek w dniu meczu.
+  const multiCellText = (item: MultiItem, key: StatKey, compact = false): ReactNode => {
+    const { row } = item
+    if (key === 'age') {
+      const age = ageAt(item.entry.player.birth_date, row.match.date)
+      return age ? formatAge(age) : '–'
+    }
+    if (key === 'ageMatch') {
+      if (compact) return row.match.date.slice(0, 4)
+      return (
+        <span className="inline-flex items-center justify-center gap-2 text-[14px]">
+          <span className="kv-chip inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(row.match.date)}</span>
+          <ScoreWithFlags row={row} compact />
+        </span>
+      )
+    }
+    const value = key === 'goals' ? row.goals : key === 'assists' ? row.assists : row.goals + row.assists
+    const tooltip = key === 'goals'
+      ? `Gole: ${row.goals}${row.penGoals > 0 ? `, w tym z karnego: ${row.penGoals}` : ''}${row.classicHatTrick ? '\nKlasyczny hat-trick' : ''}`
+      : key === 'assists'
+        ? `Asysty: ${row.assists}`
+        : `Punkty: ${value} (gole: ${row.goals}, asysty: ${row.assists})`
+    const classic = multiView === 'goals2' && key === 'goals' && row.classicHatTrick && !compact
+    return (
+      <span className="relative inline-block" data-tooltip={tooltip}>
+        {value}
+        {/* Klasyczny hat-trick — znaczek obok liczby (liczba zostaje na środku kolumny). */}
+        {classic ? <span className="absolute left-full top-1/2 ml-1.5 -translate-y-1/2"><KvBadge tooltip={CLASSIC_TITLE}>{CLASSIC_BADGE}</KvBadge></span> : null}
+      </span>
+    )
+  }
+
+  function renderMultiMatches() {
+    const visible = sortedMultiItems.slice(0, visibleCount)
+    return renderTable(
+      visible.map((item, index) =>
+        renderRow(
+          `${item.entry.player.id}:${item.row.match.id}`,
+          index,
+          item.entry.player,
+          ui.mode === 'rivals' ? item.entry.teams : undefined,
+          (key, compact) => multiCellText(item, key, compact),
+          () => (
+            // Mecz z wiersza (z tym, co zawodnik w nim zrobił) i odnośnik do strony zawodnika.
+            <KvExpansion
+              items={[item.row]}
+              itemKey={(row) => row.match.id}
+              renderItem={(row) => (
+                <KvMatchLine
+                  match={row.match}
+                  score={<ScoreWithFlags row={row} compact />}
+                  cell={
+                    <>
+                      <GoalMarks row={row} />
+                      {row.classicHatTrick ? <KvBadge tooltip={CLASSIC_TITLE}>{CLASSIC_BADGE}</KvBadge> : null}
+                    </>
+                  }
+                />
+              )}
+              summary={renderMobileSummary((key) => multiCellText(item, key))}
+              footer={<KvExpansionLink href={`${basePath}/${item.entry.player.id}`}>Strona zawodnika</KvExpansionLink>}
+            />
+          ),
+        )
+      ),
+      sortedMultiItems.length - visible.length,
     )
   }
   // -------------------------------------------------------------------------
@@ -2888,6 +3447,8 @@ export default function PublicPlayersV2({
           : {
               label: [
                 listView !== 'all' || !viewToggleOn ? viewLabel(listView, activeTab) : null,
+                multiView && multiGrouping === 'player' ? 'Wg piłkarzy' : null,
+                multiView && multiBucket !== 'all' ? multiBucketLabel(multiView, multiBucket) : null,
                 minApps === 'gt0' ? '>0' : minApps === 'gt1' ? '>1' : minApps === 'gt5' ? '>5' : null,
                 cardsSince1970 ? 'Po 1970' : null,
                 goalKeepers !== 'all' ? KEEPERS_LABELS[goalKeepers] : null,
@@ -2909,7 +3470,10 @@ export default function PublicPlayersV2({
           onChange={(mode) => {
             setExpandedPlayerId(null)
             // Rywale nie mają Występów ani Debiutów — wracają do Ogólnych; widoki i „>5” niedostępne u rywali — do „Wszyscy”.
-            const tabPatch = mode === 'rivals' && (ui.tab === 'debuts' || ui.tab === 'apps') ? { tab: 'general' as const } : {}
+            // Rozpiętość zostaje — zmienia się zakładka (Polska — Występy, Rywale — Wiek).
+            const tabPatch: { tab?: Tab } = listView === 'span'
+              ? { tab: mode === 'rivals' ? 'age' : 'apps' }
+              : mode === 'rivals' && (ui.tab === 'debuts' || ui.tab === 'apps') ? { tab: 'general' } : {}
             const keepView = viewAllowed(ui.listView, tabPatch.tab ?? ui.tab, mode)
             update({
               mode,
@@ -2988,6 +3552,8 @@ export default function PublicPlayersV2({
                     filters: 'applied',
                   },
                 ]
+          : activeTab === 'goals' && multiStats
+            ? multiStats
           : activeTab === 'goals' && listView === 'owngoals'
             ? [
                 { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym samobójem', filters: 'applied' },
@@ -3030,7 +3596,7 @@ export default function PublicPlayersV2({
                 { value: formatNumber(listSummary.yellow), label: 'Żółte', title: 'Żółte kartki zawodników z listy (także druga żółta)', filters: 'applied' },
                 { value: formatNumber(listSummary.red), label: 'Czerwone', title: 'Czerwone kartki zawodników z listy', filters: 'applied' },
               ]
-            : activeTab === 'age' && listView === 'span'
+            : listView === 'span'
               ? [
                   { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym meczem (z uwzględnieniem filtrów)', filters: 'applied' },
                   { value: spanRecord.longest, label: 'Najdłuższa', title: `Najdłuższa rozpiętość: ${spanRecord.title}`, filters: 'applied' },
@@ -3064,6 +3630,12 @@ export default function PublicPlayersV2({
                     filters: 'applied',
                   },
                 ]
+              : activeTab === 'apps' && listView === 'comebacks'
+                ? [
+                    { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy, którzy wrócili do gry w kadrze po co najmniej roku przerwy (z uwzględnieniem filtrów)', filters: 'applied' },
+                    { value: comebackRecord.longest, label: 'Najdłuższa', title: `Najdłuższa przerwa: ${comebackRecord.title}`, filters: 'applied' },
+                    { value: comebackRecord.average, label: 'Średnia', title: 'Średnia najdłuższa przerwa zawodników z listy', filters: 'applied' },
+                  ]
               : activeTab === 'apps' && listView === 'starting'
                 ? [
                     { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym meczem w pierwszym składzie', filters: 'applied' },
@@ -3146,7 +3718,7 @@ export default function PublicPlayersV2({
         setExpandedPlayerId(null)
         // Widok niedostępny na nowej zakładce albo widok szczególny („0”, „Bez gola”, „Seria karnych”…) — wraca do
         // „Wszyscy” (w Karnych „W meczu”, w Bramkarzach „Ogólne”).
-        update({ tab, sort: null, dir: 'desc', show: null, since1970: false, keepers: 'all', as: 'table', mshow: null, ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
+        update({ tab, sort: null, dir: 'desc', show: null, since1970: false, keepers: 'all', as: 'table', mshow: null, mgroup: 'match', mcount: 'all', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
       }}
     >
       {/* Pasek widoku na każdej zakładce: sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników
@@ -3154,11 +3726,15 @@ export default function PublicPlayersV2({
       {activeTab !== 'debuts' ? (
         <KvViewBar<ListView>
           ariaLabel="Widok listy zawodników"
-          presentation={birthMapTab ? (
+          // Ikonki form tylko w widokach, w których jest wybór (wykres, mapa); w pozostałych — bez przełącznika.
+          presentation={appsChartView || birthMapTab ? (
             <KvPresentationSwitch
               active={presentation}
-              options={[{ key: 'map', available: true, title: BIRTH_MAP_TITLE }]}
-              onChange={(next) => update({ as: next === 'map' ? 'map' : 'table' })}
+              options={[
+                ...(appsChartView ? [{ key: 'chart' as const, desktopOnly: true, title: APPS_CHART_TITLE }] : []),
+                ...(birthMapTab ? [{ key: 'map' as const, title: BIRTH_MAP_TITLE }] : []),
+              ]}
+              onChange={(next) => update({ as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table' })}
             />
           ) : undefined}
           // „Wszyscy” = lista bez żadnych ograniczeń: przy włączonym przełączniku („Po 1970”, „Bez bramkarzy”…) nie świeci się.
@@ -3167,16 +3743,24 @@ export default function PublicPlayersV2({
             // „Wszyscy” wyłącza też przełączniki. „0”: od razu kolejność wg ławki; „Bez żółtej” / „Bez gola”: wg występów
             // (domyślna). Wyjście z nich — kolejność domyślna.
             const reset = view === 'all' ? { since1970: false, keepers: 'all' as const, minApps: 'all' as const } : {}
-            if (view === 'zero') update({ listView: 'zero', sort: 'bench', dir: 'desc', show: null, mshow: null })
-            else if (SPECIAL_VIEWS.includes(view) || SPECIAL_VIEWS.includes(listView)) update({ listView: view, sort: null, dir: 'desc', show: null, mshow: null, ...reset })
-            else update({ listView: view, ...reset })
+            // Widoki „2+”: układ (Wg meczów / Wg piłkarzy) przechodzi między nimi, przycisk liczby — od nowa.
+            // Mapa jest tylko w „Wszyscy”, wykres karier — w „Wszyscy” i „Rozpiętość”; inny widok wraca do tabeli.
+            const multi = {
+              mgroup: isMultiView(view) ? ui.mgroup : ('match' as const),
+              mcount: 'all' as const,
+              ...(view === 'all' || (view === 'span' && ui.as === 'chart') ? {} : { as: 'table' as const }),
+            }
+            setExpandedPlayerId(null)
+            if (view === 'zero') update({ listView: 'zero', sort: 'bench', dir: 'desc', show: null, mshow: null, ...multi })
+            else if (SPECIAL_VIEWS.includes(view) || SPECIAL_VIEWS.includes(listView)) update({ listView: view, sort: null, dir: 'desc', show: null, mshow: null, ...reset, ...multi })
+            else update({ listView: view, ...reset, ...multi })
           }}
           options={viewOptions}
           toggles={[...thresholdToggles, ...(ui.mode === 'rivals'
             ? []
             : activeTab === 'cards'
             ? [{ key: 'since1970', label: 'Po 1970', title: CARDS_SINCE_TITLE, active: ui.since1970, onToggle: () => update({ since1970: !ui.since1970 }) }]
-            : activeTab === 'goals'
+            : activeTab === 'goals' && !multiView
               ? [
                   {
                     key: 'outfield',
@@ -3196,6 +3780,23 @@ export default function PublicPlayersV2({
               : [])]}
         />
       ) : null}
+      {multiView ? (
+        // Widoki „2+”: układ listy i przyciski liczby — pasek pod „Widok”, podpisany nazwą widoku.
+        <KvViewBar<MultiGrouping>
+          label={LIST_VIEW_LABELS[multiView]}
+          ariaLabel={`Układ widoku ${LIST_VIEW_LABELS[multiView]}`}
+          active={multiGrouping}
+          onChange={(mgroup) => {
+            setExpandedPlayerId(null)
+            update({ mgroup, sort: null, dir: 'desc', show: null })
+          }}
+          options={[
+            { key: 'match', label: 'Wg meczów', title: `Lista meczów: jeden wiersz = jeden mecz zawodnika ${multiScopeText(multiView, 'all')} — liczba, mecz, wiek w dniu meczu` },
+            { key: 'player', label: 'Wg piłkarzy', title: `Ranking: ile meczów ${multiScopeText(multiView, 'all')} miał zawodnik — razem i według liczby` },
+          ]}
+          toggles={multiToggles}
+        />
+      ) : null}
       {activeTab !== 'debuts' && presentation === 'map' ? (
         <KvViewBar<MapShow>
           label="Pokaż"
@@ -3211,14 +3812,14 @@ export default function PublicPlayersV2({
           active={ui.dgroup}
           // Widok bez wykresu (Wszyscy, Wg meczu) — wraca tabela.
           onChange={(dgroup) => update({ dgroup, ...(DEBUT_CHART_VIEWS.includes(dgroup) ? {} : { as: 'table' as const }) })}
-          presentation={
+          // Wykres tylko Wg lat / Wg dekad; Wszyscy, Wg meczu — bez przełącznika.
+          presentation={debutChartView ? (
             <KvPresentationSwitch
               active={presentation}
-              options={[{ key: 'chart', available: debutChartView, title: debutChartView ? DEBUT_CHART_TITLE : `Wykres — ${DEBUT_CHART_TITLE} (kliknij, aby przejść do Wg lat)` }]}
-              // Przygaszona ikonka (Wszyscy, Wg meczu): od razu Wg lat z wykresem.
-              onChange={(next) => update(next === 'chart' ? { as: 'chart', ...(debutChartView ? {} : { dgroup: 'year' as const }) } : { as: 'table' })}
+              options={[{ key: 'chart', title: DEBUT_CHART_TITLE }]}
+              onChange={(next) => update({ as: next === 'chart' ? 'chart' : 'table' })}
             />
-          }
+          ) : undefined}
           options={[
             { key: 'none', label: 'Wszyscy' },
             { key: 'year', label: 'Wg lat' },
@@ -3274,13 +3875,17 @@ export default function PublicPlayersV2({
           </>
         )
       ) : ranking.length === 0 ? (
-        <KvPanelMessage>Brak zawodników pasujących do filtrów.</KvPanelMessage>
+        <KvPanelMessage>{multiView ? `Brak meczów ${multiScopeText(multiView, multiBucket)} w zakresie filtrów.` : 'Brak zawodników pasujących do filtrów.'}</KvPanelMessage>
+      ) : presentation === 'chart' ? (
+        <CareersChart players={careerPlayers} onSelect={selectCareerPlayer} />
       ) : presentation === 'map' ? (
         birthMap ? (
           <BirthMap map={birthMap} metric={mapMetric} basePath={basePath} />
         ) : (
           <KvPanelMessage>{birthplacesStatus === 'error' ? 'Nie udało się wczytać miejsc urodzenia. Odśwież stronę.' : 'Wczytywanie miejsc urodzenia…'}</KvPanelMessage>
         )
+      ) : multiMatchList ? (
+        renderMultiMatches()
       ) : (
         renderRanking()
       )}

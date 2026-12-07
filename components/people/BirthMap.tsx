@@ -5,7 +5,7 @@
 // Ta sama lista co tabela zakładki (filtry, wyszukiwarka, status, widok, przełączniki). Miara („Pokaż” nad mapą):
 // „Zawodnicy” albo kolumna tabeli — suma albo średnia liczona z sum województwa (`BirthMapMetric`).
 // Układ (szeroki pojemnik — obok siebie, wąski — jeden pod drugim):
-// - mapa dzisiejszych województw: kolor = miara (skala viridis w klasach, legenda pod mapą), wartość w każdym
+// - mapa dzisiejszych województw: kolor = miara (skala „jak mapa wysokości” w klasach, legenda pod mapą), wartość w każdym
 //   województwie; najechanie — dymek (z podstawą średniej); kliknięcie — wybór;
 // - panel: zestawienie województw wg miary (pasek + wartość; to samo co mapa, także dla klawiatury i czytników ekranu),
 //   pod nim „Poza dzisiejszą Polską” w dwóch podsekcjach: urodzeni w ówczesnej Polsce (miasto dziś za granicą, np. Lwów
@@ -176,6 +176,9 @@ export default function BirthMap({ map, metric, basePath }: { map: BirthMapData;
             <svg
               viewBox={`0 0 ${POLAND_MAP_WIDTH} ${POLAND_MAP_HEIGHT}`}
               className="block h-auto w-full touch-manipulation select-none"
+              // Kontur kraju (jasny motyw — `--kv-map-outline`): cień obrysowuje tylko zewnętrzną krawędź (granice
+              // województw są nieprzezroczyste, w kolorze tła).
+              style={{ filter: 'var(--kv-map-outline, none)' }}
               role="img"
               aria-label={`Mapa województw urodzenia: ${metric.label}. ${formatNumber(inPoland)} z ${formatNumber(map.total)} zawodników z listy urodziło się w dzisiejszych województwach; te same liczby w zestawieniu obok mapy.`}
             >

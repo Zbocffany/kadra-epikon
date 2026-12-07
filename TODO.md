@@ -3,29 +3,11 @@
 Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopisać wpis do kroniki
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-Stan na 2026-12-02. Karta Piłkarze gotowa na ten etap (wzór kart V2; kronika — wpis z 2026-12-02); możliwe
-drobne poprawki po testach testerów.
+Stan na 2026-12-07. Karta Piłkarze gotowa na ten etap (wzór kart V2; kronika — wpisy z 2026-12-02 i 2026-12-07).
 
 ## Najbliżej
 
-### 1. Piłkarze — dublety i hat-tricki
-
-Dopisane 2026-12-04. Mecze, w których piłkarz strzelił dwa gole (dublet) i trzy lub więcej
-(hat-trick). Przed wdrożeniem ustalić: gdzie je pokazać (np. zakładka Gole, rozwinięcie wiersza), czy hat-trick to
-„3 i więcej” i czy liczą się gole z karnych.
-
-### 2. Piłkarze — wykres rozkładu liczby występów
-
-Dopisane 2026-12-04. Ilu piłkarzy ma 1 występ, ilu 2, ilu 3 itd. Przed wdrożeniem ustalić: miejsce na karcie
-(np. zakładka Występy → Wykres), grupowanie przy dużych liczbach (np. przedziały 11–20, 21–50) i czy wykres ma
-reagować na filtry.
-
-### 3. Piłkarze i Trenerzy — porządkowanie zakładek
-
-Dopisane 2026-12-04. Przejrzeć zakładki obu kart i usunąć zbędne kolumny. Przykład: zbędne kolumny w widoku
-Samobójcze (Piłkarze). Przed zmianami — lista kolumn do usunięcia, zakładka po zakładce, do potwierdzenia.
-
-### 4. Przebudowa pozostałych kart na wzór Piłkarzy
+### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
 Każdą kartę przebudować raz, w całości, według zasad z sekcji 7 i 18 dokumentacji. Kolejność (ustalona 2026-12-02):
 **Trenerzy** (karta osobowa jak Piłkarze — wzór przenosi się najprościej) → **Sędziowie** → **Mecze** → **Kraje** (razem
@@ -66,7 +48,7 @@ Ustalenia panelu filtrów (2026-11-30, obowiązują przy przebudowie każdej kar
 - Stały układ w obrębie karty; między kartami wspólne sekcje wyglądają tak samo i są w tej samej kolejności.
 - Sekcja „Rywal” (Reprezentacja + Konfederacja); na karcie Kraje wyszarzona; „Rosja” = także ZSRR.
 
-### 4a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
+### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 
 Kolejność: oś czasu → „Atak i obrona” (ten sam silnik wykresu punktowego od razu w Zawodnikach i Ogólnych).
 
@@ -82,7 +64,7 @@ Kolejność: oś czasu → „Atak i obrona” (ten sam silnik wykresu punktoweg
   świata z karty Kraje: Rywale → skąd pochodzą trenerzy rywali / bilans Polski przeciw trenerom z danego kraju.
 - **„Wyścig”** (animowany ranking Meczów / Zwycięstw rok po roku) — dodatek, na końcu.
 
-### 5. Szerokości pośrednie (tablet, wąskie okno, laptop z panelem filtrów)
+### 2. Szerokości pośrednie (tablet, wąskie okno, laptop z panelem filtrów)
 
 Dziś trzy układy: poniżej 768 px telefon; 768–1023 px tabela komputerowa bez panelu filtrów (przy ok. 768–850 px
 przewija się w bok); od 1024 px z panelem filtrów (przy ok. 1024–1130 px znowu przewija się w bok). Propozycja
@@ -90,21 +72,22 @@ przewija się w bok); od 1024 px z panelem filtrów (przy ok. 1024–1130 px zno
 już ich używa) — gdy wersja komputerowa się nie mieści, tabela sama przechodzi w zwartą. Najlepiej na Piłkarzach,
 potem przy przebudowie kolejnych kart.
 
-### 6. Piłkarze — poprawki po testach
-
-Miejsce na uwagi testerów (telefon: „Filtry” po poprawce z 2026-12-02, mapy i pasek „Pokaż”, wykres Debiutów).
-Do rozważenia: usunięcie przełącznika „Bramkarze” w Golach (jest zakładka Bramkarze; „Bez bramkarzy” zostaje).
-Przy wpisywaniu meczów: dobitka po obronionym karnym = obroniony karny + zwykły gol; powtórzony karny — liczy się
-ostatnie wykonanie.
-
 ## Później
 
 - **Formy prezentacji** (mechanizm i wzór: Piłkarze, sekcja 18): mapa świata w Krajach (treść strony Statystyki) —
   razem z przebudową Krajów; potem zdjąć „Polska” i „Statystyki” z górnej belki (treść strony Polska jest już w mapach
-  Piłkarzy); animacja „wyścig” rankingu występów / goli (przy dwóch formach w jednym widoku — małe menu na telefonie);
+  Piłkarzy); animacja „wyścig” rankingu występów / goli;
   mniejsze: Kartki — żółte na mecz w dekadach (od 1970), średni wiek wyjściowej jedenastki w czasie, wykres punktowy
   debiutantów (Wszyscy: data × wiek), rozkład goli wg minut (wymaga minut w zbiorze); inne karty — np. frekwencja
-  według lat (Mecze).
+  według lat (Mecze). Przy dwóch formach w widoku telefon pokazuje dwie ikonki (bez bieżącej) — przy trzech sprawdzić,
+  czy pasek się mieści.
+- **Animacja: mapa reprezentantów według dekad** (pomysł 2026-12-07; Piłkarze → Ogólne → Wszyscy → Mapa). Forma
+  „Animacja” (miejsce w przełączniku form już przewidziane): mapa sama przechodzi przez kolejne dekady; do tego
+  przyciski dekad pod mapą (Wszystkie · 1990–99 · …). Zawodnicy według dekady debiutu (każdy raz — „skąd przychodzili
+  nowi reprezentanci”), Mecze i Gole według daty meczu. Na razie odłożone: baza zaczyna się praktycznie od 1989 r.
+  (cztery dekady); historia „przedwojenne Kresy → Śląsk → cała Polska i zagranica” pojawi się po uzupełnieniu
+  starszych meczów. Już dziś ciekawe: rosnący udział urodzonych za granicą w ostatnich 15 latach. Częściowo dostępne
+  przez filtr „Okres” (działa też na mapę) — przyciski dekad byłyby skrótem, animacja — nowością.
 - **Strony pojedyncze** (osoba, klub, miasto, kraj, mecz…) — duża przebudowa koncepcyjna na wzór kart V2.
   Strona osoby: pierwsze wejście bez cache ok. 7 s (kilkanaście zapytań zamiast zbioru danych).
 - **Kolejne zakładki** na kartach, które mają jedną (Kraje, Kluby).
@@ -119,7 +102,7 @@ ostatnie wykonanie.
 
 ## Stałe czynności
 
-- **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-11-28, następny ok. 2026-12-05.
+- **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-07, następny ok. 2026-12-14.
   Kopie poza repozytorium: `C:\Vasco\Life\Kadra\backups`.
 - **Rozmiar zbiorów** przy dopisywaniu meczów: ostrzeżenia `[public-data]` w logu serwera (1,5 MB / 3,5 MB).
 

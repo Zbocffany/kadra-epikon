@@ -24,9 +24,9 @@ import type { SearchIndexDataset } from '@/lib/public/search/search'
 // Źródła: jedna funkcja SQL może zasilać kilka zbiorów (piłkarze Polski i rywali).
 // ---------------------------------------------------------------------------
 
-type PlayersSourceData = Omit<PlayersDataset, 'people' | 'facts' | 'extras'> & {
-  poland: Pick<PlayersDataset, 'people' | 'facts' | 'extras'>
-  rivals: Pick<PlayersDataset, 'people' | 'facts' | 'extras'>
+type PlayersSourceData = Omit<PlayersDataset, 'people' | 'facts' | 'extras' | 'hatTricks'> & {
+  poland: Pick<PlayersDataset, 'people' | 'facts' | 'extras' | 'hatTricks'>
+  rivals: Pick<PlayersDataset, 'people' | 'facts' | 'extras' | 'hatTricks'>
 }
 
 type SourceDef = {
@@ -58,6 +58,8 @@ const SOURCES = {
         facts: data[key].facts,
         // Od migracji 076 (karne, samobóje, bramkarze); wcześniej brak — dekoder przyjmuje zera.
         extras: data[key].extras ?? [],
+        // Od migracji 085 (klasyczne hat-tricki); wcześniej brak — dekoder przyjmuje, że żadnego.
+        hatTricks: data[key].hatTricks ?? [],
       })
       return { 'players-poland': part('poland'), 'players-rivals': part('rivals') }
     },
