@@ -10,11 +10,22 @@ drobne poprawki po testach testerów.
 
 ### 1. Piłkarze — dublety i hat-tricki
 
-Dopisane 2026-12-04 jako pierwsze w kolejności. Mecze, w których piłkarz strzelił dwa gole (dublet) i trzy lub więcej
+Dopisane 2026-12-04. Mecze, w których piłkarz strzelił dwa gole (dublet) i trzy lub więcej
 (hat-trick). Przed wdrożeniem ustalić: gdzie je pokazać (np. zakładka Gole, rozwinięcie wiersza), czy hat-trick to
 „3 i więcej” i czy liczą się gole z karnych.
 
-### 2. Przebudowa pozostałych kart na wzór Piłkarzy
+### 2. Piłkarze — wykres rozkładu liczby występów
+
+Dopisane 2026-12-04. Ilu piłkarzy ma 1 występ, ilu 2, ilu 3 itd. Przed wdrożeniem ustalić: miejsce na karcie
+(np. zakładka Występy → Wykres), grupowanie przy dużych liczbach (np. przedziały 11–20, 21–50) i czy wykres ma
+reagować na filtry.
+
+### 3. Piłkarze i Trenerzy — porządkowanie zakładek
+
+Dopisane 2026-12-04. Przejrzeć zakładki obu kart i usunąć zbędne kolumny. Przykład: zbędne kolumny w widoku
+Samobójcze (Piłkarze). Przed zmianami — lista kolumn do usunięcia, zakładka po zakładce, do potwierdzenia.
+
+### 4. Przebudowa pozostałych kart na wzór Piłkarzy
 
 Każdą kartę przebudować raz, w całości, według zasad z sekcji 7 i 18 dokumentacji. Kolejność (ustalona 2026-12-02):
 **Trenerzy** (karta osobowa jak Piłkarze — wzór przenosi się najprościej) → **Sędziowie** → **Mecze** → **Kraje** (razem
@@ -55,7 +66,7 @@ Ustalenia panelu filtrów (2026-11-30, obowiązują przy przebudowie każdej kar
 - Stały układ w obrębie karty; między kartami wspólne sekcje wyglądają tak samo i są w tej samej kolejności.
 - Sekcja „Rywal” (Reprezentacja + Konfederacja); na karcie Kraje wyszarzona; „Rosja” = także ZSRR.
 
-### 2a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
+### 4a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 
 Kolejność: oś czasu → „Atak i obrona” (ten sam silnik wykresu punktowego od razu w Zawodnikach i Ogólnych).
 
@@ -71,7 +82,7 @@ Kolejność: oś czasu → „Atak i obrona” (ten sam silnik wykresu punktoweg
   świata z karty Kraje: Rywale → skąd pochodzą trenerzy rywali / bilans Polski przeciw trenerom z danego kraju.
 - **„Wyścig”** (animowany ranking Meczów / Zwycięstw rok po roku) — dodatek, na końcu.
 
-### 3. Szerokości pośrednie (tablet, wąskie okno, laptop z panelem filtrów)
+### 5. Szerokości pośrednie (tablet, wąskie okno, laptop z panelem filtrów)
 
 Dziś trzy układy: poniżej 768 px telefon; 768–1023 px tabela komputerowa bez panelu filtrów (przy ok. 768–850 px
 przewija się w bok); od 1024 px z panelem filtrów (przy ok. 1024–1130 px znowu przewija się w bok). Propozycja
@@ -79,7 +90,7 @@ przewija się w bok); od 1024 px z panelem filtrów (przy ok. 1024–1130 px zno
 już ich używa) — gdy wersja komputerowa się nie mieści, tabela sama przechodzi w zwartą. Najlepiej na Piłkarzach,
 potem przy przebudowie kolejnych kart.
 
-### 4. Piłkarze — poprawki po testach
+### 6. Piłkarze — poprawki po testach
 
 Miejsce na uwagi testerów (telefon: „Filtry” po poprawce z 2026-12-02, mapy i pasek „Pokaż”, wykres Debiutów).
 Do rozważenia: usunięcie przełącznika „Bramkarze” w Golach (jest zakładka Bramkarze; „Bez bramkarzy” zostaje).
@@ -103,6 +114,8 @@ ostatnie wykonanie.
 - **Logi produkcji** — sprawdzić źródła wpisów w logach (punkt z wcześniejszej rozmowy, do doprecyzowania).
 - **Przed publicznym startem**: przejście Supabase na plan Pro; wydajność pod większy ruch i aplikację mobilną
   (dokumentacja: Roadmapa).
+- **Kontrola niewykorzystanych karnych** (dopisane 2026-12-04): sprawdzić wpisane mecze, czy mają nietrafione
+  i obronione karne w meczu (z bramkarzem, który obronił). Zakres i źródło porównania do ustalenia.
 
 ## Stałe czynności
 

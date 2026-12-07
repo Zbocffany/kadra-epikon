@@ -404,3 +404,17 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   (Najmłodszy / Najstarszy, nazwisko w dymku). Bez progów i mapy, filtry meczów działają. Widoki Wiek i Rozpiętość
   z Rywale → Ogólne przeniesione do zakładki (dawne adresy przekierowane). Przy wdrożeniu wyszły błędne dane rywali
   (Harry Wilson zamiast Marca Wilsona w meczu z Irlandią 2013, daty urodzenia m.in. B. Silvy i M. Al-Deayei).
+
+## [2026-12-07] Kraje osób — trzy pytania (migracje 081–084)
+
+- Zasada (sekcja 19 dokumentacji): „gdzie się urodził” — miasto i kraj z dnia urodzenia z dopiskiem „dziś …”;
+  „kogo reprezentował w tym meczu” — `person_country_on` (lista krajów osoby + historia miasta urodzenia + następcy;
+  przy dwóch obywatelstwach kraj prowadzonej drużyny); „narodowość osoby” — `get_person_countries` (kraje z meczów).
+- Strona meczu i wybór osoby w formularzu meczu: kod kraju sędziego i trenera z dnia meczu (Habermann 1989: NRD,
+  Łobanowski 1989: ZSRR, Milutinović 1990: YUG). Karta Sędziowie: kraj w każdym meczu, flagi chronologicznie, filtr
+  „Kraj sędziego” łączy następców jak karta Kraje („Czechy (w tym Czechosłowacja)”, NRD osobno). Strona osoby: flagi
+  z meczów z latami w dymku. Ostrzeżenie o duplikatach: miejsce urodzenia jak wszędzie. Statystyki bez zmian.
+- Dane: historie przynależności 25 miast (Słowacja, Słowenia, Serbia, Ukraina — m.in. Kijów, Bratysława, Lublana),
+  miasta urodzenia 16 osób z Wikidata, scalony duplikat Thorshavn, listy krajów 70 zawodników (kraj urodzenia zamiast
+  reprezentacji, m.in. Holandia u 16 reprezentantów Polski z lat 90.), poprawione składy: Héctor Moreno (Meksyk 2017)
+  i Christian Günter (Niemcy 2014). Nazwa kraju „USA” zamiast „Stany Zjednoczone”.
