@@ -13,7 +13,7 @@ import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
 import AdminSelectField from '@/components/admin/AdminSelectField'
 import { createClubInline } from '@/app/admin/clubs/actions'
-import PersonPickerField, { MATCH_PERSON_CREATED_EVENT } from './PersonPickerField'
+import PersonPickerField, { MATCH_PERSON_CREATED_EVENT, peopleSearchUrl } from './PersonPickerField'
 import { compareByPlayerPosition } from '../playerPositionSort'
 import { renderCreateClubInlineForm } from '../inlineCreateForms'
 import { formatCityWithFifa } from '@/lib/utils/cityLabel'
@@ -120,6 +120,7 @@ export default function MatchSquadForm({
   latestPlayerPositionByPersonId,
   matchDate,
   matchId,
+  teamId,
   cities,
   countries,
   federations,
@@ -133,6 +134,8 @@ export default function MatchSquadForm({
   latestPlayerPositionByPersonId: Record<string, PlayerPosition | null>
   matchDate: string
   matchId: string
+  /** Drużyna tej strony meczu — kod kraju w wyszukiwarce osób (dwa obywatelstwa). */
+  teamId?: string
   cities: AdminPersonBirthCityOption[]
   countries: AdminCountryOption[]
   federations: AdminFederation[]
@@ -505,7 +508,7 @@ export default function MatchSquadForm({
             name={`${namePrefix}player_person_id`}
             value={row.personId}
             people={people}
-            searchUrl="/api/admin/people/search"
+            searchUrl={peopleSearchUrl(matchDate, teamId)}
             placeholder={placeholder}
             onChange={(personId) => { void handlePersonSelect(personId, index, row) }}
             onPeopleUpdate={handlePeopleUpdate}

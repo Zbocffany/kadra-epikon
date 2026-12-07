@@ -338,21 +338,6 @@ type PersonTeamPeriodRow = {
   valid_to: string | null
 }
 
-type PersonCountryAssignmentRow = {
-  person_id: string
-  country_id: string
-}
-
-type PersonBirthCountryRow = {
-  id: string
-  birth_country_id: string | null
-}
-
-type CountryCodeRow = {
-  id: string
-  fifa_code: string | null
-}
-
 type MatchListRow = {
   id: string
   match_date: string
@@ -1731,6 +1716,58 @@ export async function getPublicMatchDetails(id: string): Promise<AdminMatchDetai
   )()
 }
 
+type CountryOnDateEntry = { personId: string; teamId: string | null }
+
+// Sędzia (bez drużyny) i trenerzy (z drużyną) — osoby, przy których strona meczu pokazuje kod kraju.
+function staffCountryEntries(participants: readonly MatchParticipantRow[]): CountryOnDateEntry[] {
+  return participants
+    .filter((participant) => participant.role === 'REFEREE' || participant.role === 'COACH')
+    .map((participant) => ({ personId: participant.person_id, teamId: participant.role === 'COACH' ? participant.team_id : null }))
+}
+
+/**
+ * Kraj osób w dniu meczu (2026-12-06, migracja 081 `get_people_countries_on`): lista krajów osoby + historia miasta
+ * urodzenia + następcy krajów (Habermann w 1989: NRD, nie Niemcy). Kraj drużyny osoby w meczu wygrywa przy dwóch
+ * obywatelstwach (trener). Wynik: osoba → kod FIFA.
+ */
+async function loadPeopleCountryCodesOn(
+  supabase: ReturnType<typeof createServiceRoleClient>,
+  entries: readonly CountryOnDateEntry[],
+  date: string
+): Promise<Map<string, string>> {
+  const teamByPerson = new Map<string, string | null>()
+  for (const entry of entries) {
+    if (!teamByPerson.has(entry.personId) || (!teamByPerson.get(entry.personId) && entry.teamId)) {
+      teamByPerson.set(entry.personId, entry.teamId)
+    }
+  }
+  if (!teamByPerson.size) return new Map()
+
+  const teamIds = [...new Set([...teamByPerson.values()].filter((teamId): teamId is string => Boolean(teamId)))]
+  const { data: teams, error: teamsError } = teamIds.length
+    ? await supabase.from('tbl_Teams').select('id, country_id').in('id', teamIds)
+    : { data: [] as Array<{ id: string; country_id: string | null }>, error: null }
+  if (teamsError) throw new Error(`tbl_Teams: ${teamsError.message}`)
+  const countryOfTeam = new Map(((teams ?? []) as Array<{ id: string; country_id: string | null }>).map((team) => [team.id, team.country_id]))
+
+  const personIds = [...teamByPerson.keys()]
+  const { data, error } = await supabase.rpc('get_people_countries_on', {
+    p_person_ids: personIds,
+    p_date: date,
+    p_prefer_country_ids: personIds.map((personId) => {
+      const teamId = teamByPerson.get(personId)
+      return teamId ? countryOfTeam.get(teamId) ?? null : null
+    }),
+  })
+  if (error) throw new Error(`get_people_countries_on: ${error.message}`)
+
+  const codes = new Map<string, string>()
+  for (const row of (data ?? []) as Array<{ person_id: string; fifa_code: string | null }>) {
+    if (row.fifa_code) codes.set(row.person_id, row.fifa_code)
+  }
+  return codes
+}
+
 export async function getPublicMatchParticipants(match: Pick<AdminMatchDetails, 'id' | 'match_date' | 'home_team_id' | 'away_team_id'>): Promise<{
   homeParticipants: AdminMatchParticipant[]
   awayParticipants: AdminMatchParticipant[]
@@ -1771,69 +1808,10 @@ export async function getPublicMatchParticipants(match: Pick<AdminMatchDetails, 
         .in('person_id', personIds)
     : { data: [] as PersonTeamPeriodRow[], error: null }
 
-  const participantsWithCountryCodeIds = [...new Set(
-    participantRows
-      .filter((participant) => participant.role === 'REFEREE' || participant.role === 'COACH')
-      .map((participant) => participant.person_id)
-  )]
-
-  const [personCountriesRes, birthCountriesRes] = participantsWithCountryCodeIds.length
-    ? await Promise.all([
-        supabase
-          .from('tbl_Person_Countries')
-          .select('person_id, country_id')
-          .in('person_id', participantsWithCountryCodeIds)
-          .order('country_id', { ascending: true }),
-        supabase
-          .from('tbl_People')
-          .select('id, birth_country_id')
-          .in('id', participantsWithCountryCodeIds),
-      ])
-    : [
-        { data: [] as PersonCountryAssignmentRow[], error: null },
-        { data: [] as PersonBirthCountryRow[], error: null },
-      ]
-
-  if (personCountriesRes.error) throw new Error(`tbl_Person_Countries: ${personCountriesRes.error.message}`)
-  if (birthCountriesRes.error) throw new Error(`tbl_People (birth_country_id): ${birthCountriesRes.error.message}`)
   if (periodsError) throw new Error(`tbl_Person_Team_Periods: ${periodsError.message}`)
 
-  const personCountryRows = (personCountriesRes.data ?? []) as PersonCountryAssignmentRow[]
-  const participantsBirthCountryRows = (birthCountriesRes.data ?? []) as PersonBirthCountryRow[]
-  const participantsCountryIds = [...new Set([
-    ...personCountryRows.map((row) => row.country_id),
-    ...participantsBirthCountryRows
-      .map((row) => row.birth_country_id)
-      .filter((countryId): countryId is string => Boolean(countryId)),
-  ])]
-
-  const { data: countries, error: countriesError } = participantsCountryIds.length
-    ? await supabase
-        .from('tbl_Countries')
-        .select('id, fifa_code')
-        .in('id', participantsCountryIds)
-    : { data: [] as CountryCodeRow[], error: null }
-
-  if (countriesError) throw new Error(`tbl_Countries: ${countriesError.message}`)
-
-  const countryCodeMap = new Map(
-    ((countries ?? []) as CountryCodeRow[])
-      .filter((row): row is { id: string; fifa_code: string } => Boolean(row.fifa_code))
-      .map((row) => [row.id, row.fifa_code])
-  )
-
-  const personCountryMap = new Map<string, string>()
-  for (const row of personCountryRows) {
-    if (personCountryMap.has(row.person_id)) continue
-    const code = countryCodeMap.get(row.country_id)
-    if (code) personCountryMap.set(row.person_id, code)
-  }
-  for (const row of participantsBirthCountryRows) {
-    if (personCountryMap.has(row.id)) continue
-    if (!row.birth_country_id) continue
-    const code = countryCodeMap.get(row.birth_country_id)
-    if (code) personCountryMap.set(row.id, code)
-  }
+  // Kraj sędziego i trenerów w dniu meczu („kogo reprezentował w tym meczu”, migracja 081).
+  const personCountryMap = await loadPeopleCountryCodesOn(supabase, staffCountryEntries(participantRows), match.match_date)
 
   const periodsByPerson = new Map<string, PersonTeamPeriodRow[]>()
   for (const period of (periods ?? []) as PersonTeamPeriodRow[]) {
@@ -2157,18 +2135,6 @@ export async function getAdminMatchParticipants(match: Pick<AdminMatchDetails, '
   if (peopleError) throw new Error(`tbl_People: ${peopleError.message}`)
 
   const peopleRows = (people ?? []) as MatchParticipantPersonRow[]
-  const refereePersonIds = [...new Set(
-    participantRows
-      .filter((participant) => participant.role === 'REFEREE')
-      .map((participant) => participant.person_id)
-  )]
-  const coachPersonIds = [...new Set(
-    participantRows
-      .filter((participant) => participant.role === 'COACH')
-      .map((participant) => participant.person_id)
-  )]
-  const participantsWithCountryCodeIds = [...new Set([...refereePersonIds, ...coachPersonIds])]
-
   const { data: periods, error: periodsError } = personIds.length
     ? await supabase
         .from('tbl_Person_Team_Periods')
@@ -2176,73 +2142,23 @@ export async function getAdminMatchParticipants(match: Pick<AdminMatchDetails, '
         .in('person_id', personIds)
     : { data: [] as PersonTeamPeriodRow[], error: null }
 
-  const [
-    { data: personCountries, error: personCountriesError },
-    { data: participantsBirthCountries, error: participantsBirthCountriesError },
-  ] = participantsWithCountryCodeIds.length
-    ? await Promise.all([
-        refereePersonIds.length
-          ? supabase
-              .from('tbl_Person_Countries')
-              .select('person_id, country_id')
-              .in('person_id', refereePersonIds)
-              .order('country_id', { ascending: true })
-          : Promise.resolve({ data: [] as PersonCountryAssignmentRow[], error: null }),
-        supabase
-          .from('tbl_People')
-          .select('id, birth_country_id')
-          .in('id', participantsWithCountryCodeIds),
-      ])
-    : [
-        { data: [] as PersonCountryAssignmentRow[], error: null },
-        { data: [] as PersonBirthCountryRow[], error: null },
-      ]
-
-  const personCountryRows = (personCountries ?? []) as PersonCountryAssignmentRow[]
-  const participantsBirthCountryRows = (participantsBirthCountries ?? []) as PersonBirthCountryRow[]
-  const participantsCountryIds = [...new Set([
-    ...personCountryRows.map((row) => row.country_id),
-    ...participantsBirthCountryRows
-      .map((row) => row.birth_country_id)
-      .filter((countryId): countryId is string => Boolean(countryId)),
-  ])]
-
-  const { data: countries, error: countriesError } = participantsCountryIds.length
-    ? await supabase
-        .from('tbl_Countries')
-        .select('id, fifa_code')
-        .in('id', participantsCountryIds)
-    : { data: [] as CountryCodeRow[], error: null }
-
   if (periodsError) throw new Error(`tbl_Person_Team_Periods: ${periodsError.message}`)
-  if (personCountriesError) throw new Error(`tbl_Person_Countries: ${personCountriesError.message}`)
-  if (participantsBirthCountriesError) throw new Error(`tbl_People (birth_country_id): ${participantsBirthCountriesError.message}`)
-  if (countriesError) throw new Error(`tbl_Countries: ${countriesError.message}`)
+
+  // Kraj osób w dniu meczu: kod przy sędzim i trenerach oraz w listach wyboru osób formularza (migracja 081).
+  const personCountryMap = await loadPeopleCountryCodesOn(
+    supabase,
+    participantRows.map((participant) => ({
+      personId: participant.person_id,
+      teamId: participant.role === 'REFEREE' ? null : participant.team_id,
+    })),
+    match.match_date
+  )
 
   const periodsByPerson = new Map<string, PersonTeamPeriodRow[]>()
   for (const period of (periods ?? []) as PersonTeamPeriodRow[]) {
     const existing = periodsByPerson.get(period.person_id) ?? []
     existing.push(period)
     periodsByPerson.set(period.person_id, existing)
-  }
-
-  const countryCodeMap = new Map(
-    ((countries ?? []) as CountryCodeRow[])
-      .filter((row): row is { id: string; fifa_code: string } => Boolean(row.fifa_code))
-      .map((row) => [row.id, row.fifa_code])
-  )
-
-  const personCountryMap = new Map<string, string>()
-  for (const row of personCountryRows) {
-    if (personCountryMap.has(row.person_id)) continue
-    const code = countryCodeMap.get(row.country_id)
-    if (code) personCountryMap.set(row.person_id, code)
-  }
-  for (const row of participantsBirthCountryRows) {
-    if (personCountryMap.has(row.id)) continue
-    if (!row.birth_country_id) continue
-    const code = countryCodeMap.get(row.birth_country_id)
-    if (code) personCountryMap.set(row.id, code)
   }
 
   const personNameMap = new Map(peopleRows.map((person) => [person.id, buildPersonDisplayName(person)]))
@@ -2306,6 +2222,7 @@ export async function getAdminMatchParticipants(match: Pick<AdminMatchDetails, '
         firstName: person.first_name ?? '',
         lastName: person.last_name ?? '',
         nickname: person.nickname ?? '',
+        represented_country_fifa_code: personCountryMap.get(person.id) ?? null,
       }))
       .sort((a, b) => a.label.localeCompare(b.label, 'pl')),
   }

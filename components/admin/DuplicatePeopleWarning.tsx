@@ -60,7 +60,11 @@ export default function DuplicatePeopleWarning({ duplicates, onContinue, onCance
               </a>
               <p className="mt-0.5 text-xs text-neutral-500">
                 {formatDate(person.birth_date)}
-                {person.birth_country_name ? ` · ${person.birth_country_name}` : ''}
+                {person.birth_place_label
+                  ? ` · ${person.birth_place_label}`
+                  : person.birth_country_name
+                    ? ` · ${person.birth_country_name}`
+                    : ''}
               </p>
             </li>
           ))}

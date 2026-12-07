@@ -5,7 +5,7 @@ import type { AdminMatchParticipant, AdminMatchParticipantPersonOption } from '@
 import type { AdminPersonBirthCityOption } from '@/lib/db/people'
 import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
-import PersonPickerField, { MATCH_PERSON_CREATED_EVENT } from './PersonPickerField'
+import PersonPickerField, { MATCH_PERSON_CREATED_EVENT, peopleSearchUrl } from './PersonPickerField'
 import { MATCH_IMPORT_APPLY_EVENT, type ImportApplyPayload, type PendingPerson } from '@/lib/matchImport/apply'
 import { ImportPendingPerson } from './ImportPending'
 
@@ -31,8 +31,13 @@ export default function MatchCoachesForm({
   cities,
   countries,
   federations,
+  matchDate,
+  teamId,
 }: {
   namePrefix: string
+  /** Data meczu i drużyna — kod kraju trenera w wyszukiwarce osób (kraj w dniu meczu). */
+  matchDate?: string
+  teamId?: string
   people: AdminMatchParticipantPersonOption[]
   coaches: AdminMatchParticipant[]
   cities: AdminPersonBirthCityOption[]
@@ -115,7 +120,7 @@ export default function MatchCoachesForm({
             name={`${namePrefix}coach_person_id`}
             value={row.personId}
             people={people}
-            searchUrl="/api/admin/people/search"
+            searchUrl={peopleSearchUrl(matchDate, teamId)}
             placeholder={`Trener ${index + 1}`}
             onChange={(personId) => updateRow(index, { personId })}
             onPeopleUpdate={handlePeopleUpdate}

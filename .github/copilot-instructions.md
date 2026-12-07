@@ -593,3 +593,19 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   w których widokach i co pokazują.
 - Test w przeglądarce: prawdziwe zdarzenia (kółko myszy, `Input.dispatchMouseEvent`), nie `.click()` — pasek karty
   schowany leży pod belką z `pointer-events: none`, a przyciski belki muszą dalej działać.
+
+## 19) Kraje osób — trzy pytania (migracje 081–082)
+
+Osoba ma kilka „krajów”; każde miejsce odpowiada na jedno z trzech pytań i zawsze tą samą zasadą (dymek mówi, na które):
+
+- **Gdzie się urodził?** Miasto i kraj z dnia urodzenia (`tbl_City_Country_Periods`), a gdy dziś inny — „dziś …”
+  („Weissensee, NRD (dziś Niemcy)”). Mapy i zestawienia geograficzne — w dzisiejszych granicach, z podpisem.
+- **Kogo reprezentował w tym meczu?** Zawodnik i trener — drużyna z meczu. Kod kraju sędziego i trenera (strona meczu,
+  wybór osoby w formularzu meczu, karta Sędziowie) — `person_country_on(osoba, dzień, kraj drużyny)` (081): kraj z listy
+  osoby, który jest dzisiejszym krajem miasta urodzenia → kraj miasta w tym dniu; inaczej wstecz po następcach
+  (`football_predecessor_on`); przy dwóch obywatelstwach wygrywa kraj prowadzonej drużyny. Habermann w 1989: NRD.
+- **Jakiej narodowości jest osoba?** (strona osoby) — `get_person_countries` (082): kraje z jej publicznych meczów
+  według poprzedniej zasady, chronologicznie, z latami w dymku; bez meczów — lista krajów osoby.
+- Lista `tbl_Person_Countries` trzyma kraje dzisiejsze (bez dat) — krajów historycznych nie trzeba dopisywać, wynikają
+  z historii miasta urodzenia. Warunek: miasto urodzenia ma historię przynależności. `tbl_People.birth_country_id`
+  (dzisiejszy kraj miasta albo ręczny bez miasta) nie jest źródłem wyświetlania — tylko porównanie duplikatów.

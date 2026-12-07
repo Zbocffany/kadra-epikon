@@ -14,8 +14,9 @@ import {
   type PublicPersonTuple,
 } from '@/lib/public/people'
 
-// [personIdx, matchIdx (katalog)]
-export type RefereeFactTuple = [number, number]
+// [personIdx, matchIdx (katalog), countryIdx — kraj sędziego w dniu meczu (migracja 082; null / brak = nieznany),
+//  groupIdx — następca, do którego ten kraj jest doliczany (084: RFN → Niemcy, ZSRR → Rosja; NRD — sama sobie)]
+export type RefereeFactTuple = [number, number, (number | null)?, (number | null)?]
 
 export type RefereesDataset = {
   version: number
@@ -32,6 +33,10 @@ export type RefereeRow = {
   goalsAgainst: number
   // Wiek sędziego w dniu meczu (null = brak daty urodzenia).
   age: PersonAge | null
+  // Kraj sędziego w dniu meczu (Habermann w 1989: NRD; null = nieznany — wtedy kraje osoby).
+  country: { name: string; fifa: string | null } | null
+  // Następca, do którego kraj jest doliczany, jak na karcie Kraje (RFN → Niemcy; NRD → NRD); null = jak country.
+  countryGroup: { name: string; fifa: string | null } | null
 }
 
 export type PublicReferee = PublicPersonBase & {
@@ -47,10 +52,12 @@ export function decodeReferees(dataset: RefereesDataset, matches: readonly Publi
   if (cached) return cached
 
   const referees: PublicReferee[] = dataset.people.map((person) => ({ ...decodePersonBase(person, dataset.countries), rows: [] }))
-  for (const [personIdx, matchIdx] of dataset.facts) {
+  for (const [personIdx, matchIdx, countryIdx, groupIdx] of dataset.facts) {
     const match = matches[matchIdx]
     const referee = referees[personIdx]
     if (!match || !referee) continue
+    const country = countryIdx === null || countryIdx === undefined ? null : dataset.countries[countryIdx] ?? null
+    const group = groupIdx === null || groupIdx === undefined ? null : dataset.countries[groupIdx] ?? null
     const side = match.polandSide
     const hasScore = match.finalScore !== null && side !== 0
     referee.rows.push({
@@ -59,6 +66,8 @@ export function decodeReferees(dataset: RefereesDataset, matches: readonly Publi
       goalsFor: hasScore ? goalsOfSide(match, side) : 0,
       goalsAgainst: hasScore ? goalsOfSide(match, otherSide(side)) : 0,
       age: ageOn(referee.birth_date, match.date),
+      country: country ? { name: country[0], fifa: country[1] } : null,
+      countryGroup: group ? { name: group[0], fifa: group[1] } : country ? { name: country[0], fifa: country[1] } : null,
     })
   }
   for (const referee of referees) {

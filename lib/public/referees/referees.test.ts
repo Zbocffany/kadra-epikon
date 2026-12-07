@@ -52,6 +52,28 @@ describe('decodeReferees', () => {
     expect(refereeStats(referees[0].rows)).toEqual({ matches: 1, wins: 0, draws: 0, losses: 1, scored: 0, conceded: 2 })
   })
 
+  it('kraj sędziego w dniu meczu z faktu (migracja 082); bez trzeciego pola — null', () => {
+    const withCountry: RefereesDataset = { ...dataset, countries: [...dataset.countries, ['NRD', 'NRD']], facts: [[0, 2, 2], [0, 0, 0], [0, 1, null], [1, 3]] }
+    const decoded = decodeReferees(withCountry, matches)
+    expect(decoded[1].rows.map((row) => row.country?.name ?? null)).toEqual(['Włochy', null, 'NRD'])
+    expect(decoded[0].rows[0].country).toBeNull()
+  })
+
+  it('następca kraju sędziego (084): RFN doliczana do Niemiec, NRD sama sobie; bez grupy — kraj z meczu', () => {
+    const withGroups: RefereesDataset = {
+      ...dataset,
+      countries: [...dataset.countries, ['NRD', 'NRD'], ['RFN', 'FRG'], ['Niemcy', 'GER']],
+      facts: [[0, 2, 3, 4], [0, 0, 2, 2], [0, 1, 0], [1, 3]],
+    }
+    const decoded = decodeReferees(withGroups, matches)
+    expect(decoded[1].rows.map((row) => [row.country?.name ?? null, row.countryGroup?.name ?? null])).toEqual([
+      ['NRD', 'NRD'],
+      ['Włochy', 'Włochy'],
+      ['RFN', 'Niemcy'],
+    ])
+    expect(decoded[0].rows[0].countryGroup).toBeNull()
+  })
+
   it('wiek sędziego w dniu każdego meczu (brak daty urodzenia = null)', () => {
     expect(referees[1].rows.map((row) => row.age && [row.age.years, row.age.days])).toEqual([[40, 202], [41, 123], [42, 220]])
     expect(referees[0].rows[0].age).toBeNull()

@@ -266,6 +266,37 @@ export type AdminPersonDetails = AdminPersonListItem & {
    * Pusta tablica gdy brak miasta urodzenia lub brak okresów w bazie.
    */
   birth_city_country_timeline: CityCountryTimelineEntry[]
+  /**
+   * Kraje osoby z jej publicznych meczów, chronologicznie (2026-12-06, migracja 082 `get_person_countries`):
+   * zawodnik — reprezentacja, w której grał; trener i sędzia — kraj w dniu meczu (Habermann: NRD). Osoba bez
+   * publicznych meczów — lista krajów. Flagi na stronie osoby; pusta tablica = flagi z represented_country_*.
+   */
+  country_timeline: PersonCountryTimelineEntry[]
+}
+
+export type PersonCountryTimelineEntry = {
+  name: string
+  fifa_code: string | null
+  first_date: string | null
+  last_date: string | null
+  matches: number
+}
+
+async function getPersonCountryTimeline(
+  supabase: ReturnType<typeof createServiceRoleClient>,
+  personId: string
+): Promise<PersonCountryTimelineEntry[]> {
+  const { data, error } = await supabase.rpc('get_person_countries', { p_person_id: personId })
+  if (error) throw new Error(`get_person_countries: ${error.message}`)
+  return ((data ?? []) as Array<{ country_name: string | null; fifa_code: string | null; first_date: string | null; last_date: string | null; matches: number | null }>)
+    .filter((row) => row.country_name)
+    .map((row) => ({
+      name: row.country_name as string,
+      fifa_code: row.fifa_code,
+      first_date: row.first_date,
+      last_date: row.last_date,
+      matches: row.matches ?? 0,
+    }))
 }
 
 export type AdminPersonBirthCityOption = {
@@ -764,6 +795,8 @@ export type DuplicatePerson = {
   nickname: string | null
   birth_date: string | null
   birth_country_name: string | null
+  /** Miejsce urodzenia: miasto i kraj z dnia urodzenia, z dopiskiem dzisiejszego („Weissensee, NRD (dziś Niemcy)”). */
+  birth_place_label: string | null
 }
 
 export async function findDuplicatePeopleByBirthDateAndCountry(
@@ -774,12 +807,38 @@ export async function findDuplicatePeopleByBirthDateAndCountry(
 
   const { data: people, error } = await supabase
     .from('tbl_People')
-    .select('id, first_name, last_name, nickname, birth_date, birth_country_id')
+    .select('id, first_name, last_name, nickname, birth_date, birth_country_id, birth_city_id')
     .eq('birth_date', birthDate)
     .eq('birth_country_id', birthCountryId)
 
   if (error) throw new Error(`tbl_People: ${error.message}`)
   if (!people?.length) return []
+
+  // Miejsce urodzenia jak wszędzie (zasada „gdzie się urodził”, 2026-12-06): kraj z dnia urodzenia, „dziś …” gdy inny.
+  const cityIds = [...new Set(people.map((p) => p.birth_city_id).filter((id): id is string => Boolean(id)))]
+  const { data: cities, error: citiesError } = cityIds.length
+    ? await supabase.from('tbl_Cities').select('id, city_name').in('id', cityIds)
+    : { data: [] as Array<{ id: string; city_name: string | null }>, error: null }
+  if (citiesError) throw new Error(`tbl_Cities: ${citiesError.message}`)
+  const cityNameById = new Map((cities ?? []).map((c) => [c.id as string, (c.city_name as string | null) ?? null]))
+  const periodsByCity = await loadCityCountryPeriodsMap(supabase, cityIds)
+  const placeCountryMap = await loadCountryInfoMap(supabase, [
+    ...[...periodsByCity.values()].flat().map((period) => period.country_id),
+    ...people.map((p) => p.birth_country_id).filter((id): id is string => Boolean(id)),
+  ])
+  const placeLabel = (p: { birth_date: string | null; birth_city_id: string | null; birth_country_id: string | null }) => {
+    const resolved = resolveCityCountry(
+      p.birth_city_id ? periodsByCity.get(p.birth_city_id) ?? [] : [],
+      p.birth_date,
+      placeCountryMap,
+      p.birth_country_id
+    )
+    const atBirth = resolved.historical_country_name
+    const today = resolved.current_country_name
+    const country = atBirth && today && atBirth !== today ? `${atBirth} (dziś ${today})` : atBirth ?? today
+    const city = p.birth_city_id ? cityNameById.get(p.birth_city_id) ?? null : null
+    return [city, country].filter(Boolean).join(', ') || null
+  }
 
   const countryIds = [...new Set(people.map((p) => p.birth_country_id).filter(Boolean))]
   let countryNameById = new Map<string, string>()
@@ -801,6 +860,7 @@ export async function findDuplicatePeopleByBirthDateAndCountry(
     nickname: p.nickname ?? null,
     birth_date: p.birth_date ?? null,
     birth_country_name: p.birth_country_id ? (countryNameById.get(p.birth_country_id) ?? null) : null,
+    birth_place_label: placeLabel(p),
   }))
 }
 
@@ -1623,6 +1683,7 @@ export async function getAdminPersonDetails(id: string, scope: MatchScope = {}):
   if (cityError) throw new Error(`tbl_Cities: ${cityError.message}`)
   if (countryError) throw new Error(`tbl_Countries: ${countryError.message}`)
 
+  const countryTimeline = await getPersonCountryTimeline(supabase, person.id)
   const representedCountryDataByPersonId = await getEffectiveRepresentedCountryDataByPersonId(supabase, [person.id])
   const representedCountryIdsByPersonId = await getExplicitRepresentedCountryIdsByPersonId(supabase, [person.id])
   const coachedCountryDataByPersonId = await getCoachedCountryDataByPersonId(supabase, [person.id])
@@ -1702,6 +1763,7 @@ export async function getAdminPersonDetails(id: string, scope: MatchScope = {}):
     birth_country_current_name: resolvedBirth.current_country_name,
     birth_country_current_fifa_code: resolvedBirth.current_country_fifa_code,
     birth_city_country_timeline: birthCityCountryTimeline,
+    country_timeline: countryTimeline,
     represented_country_ids: explicitRepresentedIds,
     represented_country_names: representedNames,
     represented_country_fifa_codes: representedFifaCodes,

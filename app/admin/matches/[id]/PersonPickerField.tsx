@@ -39,6 +39,18 @@ type PersonPickerFieldProps = {
   autoActivateYoungPlayer?: boolean
 }
 
+/**
+ * Adres wyszukiwarki osób w formularzu meczu (2026-12-06): data meczu i drużyna — kod kraju przy nazwisku to kraj
+ * osoby w dniu meczu (migracja 081; Habermann w 1989: GDR), a przy dwóch obywatelstwach kraj tej drużyny.
+ */
+export function peopleSearchUrl(matchDate?: string | null, teamId?: string | null): string {
+  const params = new URLSearchParams()
+  if (matchDate) params.set('date', matchDate)
+  if (teamId) params.set('team', teamId)
+  const query = params.toString()
+  return query ? `/api/admin/people/search?${query}` : '/api/admin/people/search'
+}
+
 export default function PersonPickerField({
   name,
   value,
@@ -77,7 +89,7 @@ export default function PersonPickerField({
     if (!searchUrl || !isOpen) return
     let cancelled = false
     setIsFetching(true)
-    const url = `${searchUrl}?q=${encodeURIComponent(debouncedSearch)}`
+    const url = `${searchUrl}${searchUrl.includes('?') ? '&' : '?'}q=${encodeURIComponent(debouncedSearch)}`
     fetch(url)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)

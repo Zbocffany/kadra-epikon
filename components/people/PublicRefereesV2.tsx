@@ -203,15 +203,23 @@ function dateValue(match: PublicMatch): number {
   return Number(match.date.replace(/-/g, ''))
 }
 
-// Ramka statystyk: sędziowie, ich kraje (reprezentowane) i mecze na liście.
-function summarize(referees: Iterable<PublicReferee>, matchCount: number) {
+// Kraj sędziego w meczu doliczany do następcy, jak na karcie Kraje (084): RFN → Niemcy, Czechosłowacja → Czechy;
+// NRD i Słowacja osobno. Bez kraju w meczu — kraje osoby.
+function rowCountryNames(referee: PublicReferee, row: RefereeRow): string[] {
+  return row.countryGroup ? [row.countryGroup.name] : referee.represented_country_names
+}
+
+// Ramka statystyk: sędziowie, ich kraje (grupy następców, z meczów na liście) i mecze na liście.
+function summarize(entries: Iterable<{ referee: PublicReferee; rows: readonly RefereeRow[] }>) {
   const ids = new Set<string>()
   const countries = new Set<string>()
-  for (const referee of referees) {
+  let matches = 0
+  for (const { referee, rows } of entries) {
     ids.add(referee.id)
-    for (const name of referee.represented_country_names) countries.add(name)
+    matches += rows.length
+    for (const row of rows) for (const name of rowCountryNames(referee, row)) countries.add(name)
   }
-  return { referees: ids.size, countries: countries.size, matches: matchCount }
+  return { referees: ids.size, countries: countries.size, matches }
 }
 
 // ---------------------------------------------------------------------------
@@ -273,11 +281,25 @@ export default function PublicRefereesV2({
   const filterOptions = useMemo(() => buildMatchFilterOptions(refereeMatches, filters, 'poland'), [refereeMatches, filters])
   const allowed = useMemo(() => allowedMatches(catalog, filters, 'poland'), [catalog, filters])
 
-  // Kraje sędziów do filtra (kraje reprezentowane), alfabetycznie.
+  // Kraje sędziów do filtra — następcy jak na karcie Kraje, z krajami doliczonymi w nawiasie:
+  // „Niemcy (w tym RFN)”, „Rosja (w tym ZSRR)”; NRD i Słowacja osobno. Alfabetycznie.
   const countryOptions = useMemo(() => {
-    const names = new Set<string>()
-    for (const referee of referees) for (const name of referee.represented_country_names) names.add(name)
-    return [...names].sort((a, b) => POLISH_COLLATOR.compare(a, b)).map((name) => ({ id: name, name }))
+    const members = new Map<string, Set<string>>()
+    for (const referee of referees) {
+      for (const row of referee.rows) {
+        for (const name of rowCountryNames(referee, row)) {
+          const set = members.get(name) ?? new Set<string>()
+          if (row.country && row.country.name !== name) set.add(row.country.name)
+          members.set(name, set)
+        }
+      }
+    }
+    return [...members.entries()]
+      .sort(([a], [b]) => POLISH_COLLATOR.compare(a, b))
+      .map(([name, parts]) => ({
+        id: name,
+        name: parts.size ? `${name} (w tym ${[...parts].sort((a, b) => POLISH_COLLATOR.compare(a, b)).join(', ')})` : name,
+      }))
   }, [referees])
 
   function selectVenue(level: VenueLevel, id: string | null) {
@@ -292,8 +314,11 @@ export default function PublicRefereesV2({
     const result: Array<{ referee: PublicReferee; rows: RefereeRow[] }> = []
     for (const referee of referees) {
       if (!matchesQuery(referee, query)) continue
-      if (country && !referee.represented_country_names.includes(country)) continue
-      const rows = referee.rows.filter((row) => allowed[row.match.idx] === 1)
+      // Kraj — mecze, w których sędzia reprezentował ten kraj albo jego poprzednika (RFN pod „Niemcy”; Habermann
+      // w 1989 pod „NRD”).
+      const rows = referee.rows.filter(
+        (row) => allowed[row.match.idx] === 1 && (!country || rowCountryNames(referee, row).includes(country))
+      )
       if (rows.length > 0) result.push({ referee, rows })
     }
     return result
@@ -344,7 +369,7 @@ export default function PublicRefereesV2({
   }, [activeTab, filtered, sortKey, sortDir])
 
   const summary = useMemo(
-    () => summarize(filtered.map(({ referee }) => referee), filtered.reduce((sum, { rows }) => sum + rows.length, 0)),
+    () => summarize(filtered),
     [filtered]
   )
 

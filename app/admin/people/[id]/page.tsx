@@ -271,14 +271,31 @@ export default async function AdminPersonDetailsPage({
   const visibleFlags: { fifaCode: string | null; countryName: string; key: string }[] = []
   const seenFlagKeys = new Set<string>()
 
-  person.represented_country_names.forEach((name, i) => {
-    const fifaCode = person.represented_country_fifa_codes[i] ?? null
-    const key = `${fifaCode ?? '—'}|${name}`
+  // Kraje osoby z jej meczów, chronologicznie (migracja 082): zawodnik — reprezentacja, trener i sędzia — kraj w dniu
+  // meczu (Habermann: NRD, nie Niemcy z listy). W dymku lata meczów. Bez meczów — lista krajów osoby.
+  const yearsOf = (from: string | null, to: string | null) => {
+    const a = from?.slice(0, 4)
+    const b = to?.slice(0, 4)
+    return a && b ? (a === b ? a : `${a}–${b}`) : a ?? b ?? null
+  }
+  if (person.country_timeline.length > 0) {
+    for (const entry of person.country_timeline) {
+      const key = `${entry.fifa_code ?? '—'}|${entry.name}`
+      if (seenFlagKeys.has(key)) continue
+      seenFlagKeys.add(key)
+      const years = yearsOf(entry.first_date, entry.last_date)
+      visibleFlags.push({ fifaCode: entry.fifa_code, countryName: years ? `${entry.name} (${years})` : entry.name, key: `rep-${key}` })
+    }
+  } else {
+    person.represented_country_names.forEach((name, i) => {
+      const fifaCode = person.represented_country_fifa_codes[i] ?? null
+      const key = `${fifaCode ?? '—'}|${name}`
 
-    if (seenFlagKeys.has(key)) return
-    seenFlagKeys.add(key)
-    visibleFlags.push({ fifaCode, countryName: name, key: `rep-${key}` })
-  })
+      if (seenFlagKeys.has(key)) return
+      seenFlagKeys.add(key)
+      visibleFlags.push({ fifaCode, countryName: name, key: `rep-${key}` })
+    })
+  }
 
   const fields = (
     <div

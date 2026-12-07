@@ -378,6 +378,7 @@ function MatchTeamParticipantsView({
 
 function MatchTeamParticipantsSection({
   namePrefix,
+  teamId,
   title,
   participants,
   events,
@@ -393,6 +394,8 @@ function MatchTeamParticipantsSection({
   federations,
 }: {
   namePrefix: string
+  /** Drużyna tej strony meczu (kod kraju w wyszukiwarce osób). */
+  teamId: string
   title: string
   participants: AdminMatchParticipant[]
   events: AdminMatchEvent[]
@@ -419,6 +422,7 @@ function MatchTeamParticipantsSection({
           <div className="mt-6">
             <MatchSquadForm
               namePrefix={namePrefix}
+              teamId={teamId}
               people={people}
               players={players}
               initialCaptainPersonId={players.find((player) => player.is_captain)?.person_id ?? ''}
@@ -440,6 +444,8 @@ function MatchTeamParticipantsSection({
                 namePrefix={namePrefix}
                 people={people}
                 coaches={coaches}
+                matchDate={matchDate}
+                teamId={teamId}
                 cities={cities}
                 countries={countries}
                 federations={federations}
@@ -825,6 +831,7 @@ export default async function AdminMatchDetailsPage({
             <div className="mt-3">
               <RefereePersonField
                 name="referee_person_id"
+                matchDate={match.match_date}
                 value={currentReferee?.person_id ?? ''}
                 people={participants.people}
                 placeholder="Wybierz lub wpisz sędziego..."
@@ -838,6 +845,7 @@ export default async function AdminMatchDetailsPage({
           <section className="mt-6 grid gap-6 xl:grid-cols-2">
             <MatchTeamParticipantsSection
               namePrefix="home_"
+              teamId={match.home_team_id}
               title={match.home_team_name}
               participants={participants.homeParticipants}
               events={events}
@@ -854,6 +862,7 @@ export default async function AdminMatchDetailsPage({
             />
             <MatchTeamParticipantsSection
               namePrefix="away_"
+              teamId={match.away_team_id}
               title={match.away_team_name}
               participants={participants.awayParticipants}
               events={events}

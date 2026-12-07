@@ -5,12 +5,14 @@ import type { AdminMatchParticipantPersonOption } from '@/lib/db/matches'
 import type { AdminPersonBirthCityOption } from '@/lib/db/people'
 import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
-import PersonPickerField, { MATCH_PERSON_CREATED_EVENT } from './PersonPickerField'
+import PersonPickerField, { MATCH_PERSON_CREATED_EVENT, peopleSearchUrl } from './PersonPickerField'
 import { MATCH_IMPORT_APPLY_EVENT, type ImportApplyPayload, type PendingPerson } from '@/lib/matchImport/apply'
 import { ImportPendingPerson } from './ImportPending'
 
 type RefereePersonFieldProps = {
   name: string
+  /** Data meczu — kod kraju sędziego w wyszukiwarce osób (kraj w dniu meczu). */
+  matchDate?: string
   value: string
   people: AdminMatchParticipantPersonOption[]
   placeholder: string
@@ -27,6 +29,7 @@ export default function RefereePersonField({
   cities,
   countries,
   federations,
+  matchDate,
 }: RefereePersonFieldProps) {
   const [people, setPeople] = useState<AdminMatchParticipantPersonOption[]>(initialPeople)
   const [selectedPersonId, setSelectedPersonId] = useState(value)
@@ -99,7 +102,7 @@ export default function RefereePersonField({
       name={name}
       value={selectedPersonId}
       people={people}
-      searchUrl="/api/admin/people/search"
+      searchUrl={peopleSearchUrl(matchDate)}
       placeholder={placeholder}
       onChange={setSelectedPersonId}
       onPeopleUpdate={handlePeopleUpdate}
