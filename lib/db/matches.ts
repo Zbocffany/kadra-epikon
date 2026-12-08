@@ -2185,7 +2185,8 @@ export async function getAdminMatchParticipants(match: Pick<AdminMatchDetails, '
       .filter((teamId): teamId is string => Boolean(teamId)),
     ...derivedClubTeamIds,
   ])]
-  const clubTeamNameMap = await getTeamDisplayMap(allClubTeamIds)
+  // Nazwy klubów z dnia meczu (jak na stronie publicznej; dawne nazwy — migracja 071).
+  const clubTeamNameMap = await getTeamDisplayMap(allClubTeamIds, match.match_date)
 
   const mappedParticipants = participantRows.map((participant) => {
     const derivedClubTeamId = !participant.club_team_id && participant.role !== 'REFEREE'
