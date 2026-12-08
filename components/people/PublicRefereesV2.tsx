@@ -1487,14 +1487,15 @@ export default function PublicRefereesV2({
         update({ tab, view: viewAllowed(view, tab) ? view : 'all', sort: null, dir: SORT_SPECS[tab].dir, show: null, as: 'table', mshow: null }, true)
       }}
     >
-      {/* Pasek „Pokaż” (widoki) na każdej zakładce — zawsze w tym samym miejscu. „Wszyscy” wyłącza też przełącznik. */}
+      {/* Pasek „Pokaż” (widoki) na każdej zakładce — zawsze w tym samym miejscu. Przełącznik „>1” (pole wyboru) łączy
+          się z każdym widokiem — „Wszyscy” świeci się także przy nim i go nie wyłącza (2026-12-08). */}
       <KvViewBar<View>
         ariaLabel="Pokaż — lista sędziów"
-        active={view === 'all' && toggleOn ? null : view}
+        active={view}
         onChange={(next) => {
           setExpandedKey(null)
           // Mapa tylko w „Wszyscy” — inny widok wraca do tabeli.
-          update({ view: next, sort: null, dir: SORT_SPECS[activeTab].dir, show: null, ...(next === 'all' ? { minApps: 'all' as const } : { as: 'table' as const, mshow: null }) })
+          update({ view: next, sort: null, dir: SORT_SPECS[activeTab].dir, show: null, ...(next === 'all' ? {} : { as: 'table' as const, mshow: null }) })
         }}
         options={viewOptions}
         toggles={viewToggles}

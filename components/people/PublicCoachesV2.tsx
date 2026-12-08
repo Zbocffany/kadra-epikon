@@ -3667,10 +3667,11 @@ export default function PublicCoachesV2({
       }}
     >
       {/* Pasek „Pokaż” (widoki) na każdej zakładce — zawsze w tym samym miejscu. Widok zmienia kolumny (kolejność
-          domyślna); „Wszyscy” wyłącza też przełączniki. */}
+          domyślna). Przełączniki (pola wyboru) łączą się z każdym widokiem — „Wszyscy” świeci się także przy nich i ich
+          nie wyłącza (2026-12-08). */}
       <KvViewBar<View>
         ariaLabel="Pokaż — lista trenerów"
-        active={view === 'all' && toggleOn ? null : view}
+        active={view}
         onChange={(next) => {
           setExpandedKey(null)
           update({
@@ -3678,7 +3679,6 @@ export default function PublicCoachesV2({
             sort: null,
             dir: sortSpecOf(ui.mode, activeTab, next).dir,
             show: null,
-            ...(next === 'all' ? { minApps: 'all' as const, nat: 'all' as const } : {}),
           })
         }}
         options={viewOptions}

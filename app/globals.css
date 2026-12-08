@@ -581,6 +581,40 @@ html.theme-light .kadra-v2 .kv-view-bar .kv-side-item:not(.kv-side-item--active)
   }
 }
 
+/* Przełączniki paska „Pokaż” jako pola wyboru (`KvViewCheck`, 2026-12-08): bez tła, kwadracik przed nazwą — widać, że
+   to nie widok (wybór jednego), tylko filtr zaznaczany niezależnie. Zaznaczony: zielony kwadracik z ptaszkiem i nazwa. */
+.kadra-v2 .kv-check-item {
+  color: var(--kv-text);
+}
+
+.kadra-v2 .kv-check {
+  border-color: var(--kv-text-muted);
+  color: #052e16;
+}
+
+@media (hover: hover) {
+  .kadra-v2 .kv-check-item:hover {
+    background: rgba(148, 163, 184, 0.16);
+  }
+
+  html.theme-light .kadra-v2 .kv-check-item:hover {
+    background: rgba(15, 23, 42, 0.08);
+  }
+}
+
+.kadra-v2 .kv-check-item--active {
+  color: var(--kv-green-bright);
+}
+
+.kadra-v2 .kv-check-item--active .kv-check {
+  border-color: var(--kv-green-bright);
+  background: var(--kv-green-bright);
+}
+
+html.theme-light .kadra-v2 .kv-check-item--active .kv-check {
+  color: #ffffff;
+}
+
 /* Grupa zaznaczona częściowo (np. „O stawkę” zawężone do MŚ). */
 .kadra-v2 .kv-side-item--partial,
 .kadra-v2 .kv-side-item--partial:hover {

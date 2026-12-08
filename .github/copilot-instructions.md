@@ -333,7 +333,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   w dymkach obu widoków, kolumny Mecze, liczby Trenerzy w ramce i pod wykresem; stary `since1970=1` w adresie pomijany. Chronologia bez przełączników; Rywale — bez Polaków / Zagranicznych (2026-12-02). Polacy /
   Zagraniczni tylko w Polska → Ogólne (2026-12-08, decyzja użytkownika; najpierw 2026-12-07 zniknęli z Zawodników):
   zagranicznych trenerów kilku, obie grupy porównuje wykres „Polacy a zagraniczni”; w innych zakładkach `nat` z adresu
-  pomijany (wraca po powrocie do Ogólnych). Progi „>1” / „>5” zostają wszędzie (procenty u trenera z 1 meczem — 100%). „Wszyscy” wyłącza przełączniki; zmiana widoku = kolejność domyślna.
+  pomijany (wraca po powrocie do Ogólnych). Progi „>1” / „>5” zostają wszędzie (procenty u trenera z 1 meczem — 100%). Zmiana widoku = kolejność domyślna; przełączniki zostają (także przy „Wszyscy”, sekcja 18).
   Stare adresy: `tab=debuts` → Zawodnicy / Debiuty, `view=polish|foreign` → przełącznik (`nat=pl|zag`), `view=tenure` → Chronologia.
 - Kolumny: Ogólne — bilans + „% zw.” (zwycięstwa / mecze) obok Pkt/mecz; Bramki (2026-12-08: jeden szeroki
   widok „Wszyscy” — 9 kolumn — podzielony na trzy, wariant wybrany przez użytkownika): Bilans — Mecze · + · − · +/− ·
@@ -525,6 +525,14 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   się nie mieszczą — tyle, ile się zmieści, i „+N” (ile ukrytych, zielony tekst; po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
   wybrany widok i włączone przełączniki zawsze widoczne; wybór widoku zwija pasek.
   `toggles` — przełączniki łączące się z każdym widokiem, za kreską (na telefonie bez kreski), np. „Bez bramkarzy”.
+  Wygląd (decyzja użytkownika 2026-12-08, po porównaniu zrzutów 4 wariantów): widoki — przyciski (wybór jednego,
+  świeci się zawsze dokładnie jeden), przełączniki — pola wyboru (`KvViewCheck`: kwadracik przed nazwą, bez tła;
+  zaznaczony — zielony kwadracik z ptaszkiem i zielona nazwa; style `.kv-check*` w globals.css). Wcześniej wyglądały
+  jak widoki i nie było wiadomo, czy „Wszyscy” to filtr jak „>1”. Odrzucone: wypukłe „wciskane” guziki (różnica
+  niewidoczna przy 13 px), widoki zrośnięte w jeden blok (na telefonie łamie się brzydko na dwie linie), przerywana
+  ramka (już znaczy „częściowo” w panelu filtrów). Koszt: ok. 12 px na przełącznik; wysokość paska bez zmian (39,5 px).
+  Pary wykluczające się („>1” / „>5”, Polacy / Zagraniczni, Bez bramkarzy / Bramkarze) — zaznaczenie jednego odznacza
+  drugie (przyjęte jako drobna niekonsekwencja pól wyboru).
   Kartki od 1970 r. to nie przełącznik, tylko zasada (2026-12-08): zakładki kartek na wszystkich kartach liczą zawsze
   tylko mecze od 31 maja 1970 r. — `lib/public/cards.ts` (`CARDS_SINCE`, `cardsCount`, opis `CARDS_SINCE_NOTE` do
   dymków, `anyCardMatch` + `NO_CARD_MATCHES_MESSAGE` — komunikat pustej listy, gdy filtry kończą się przed 1970 r.).
@@ -533,8 +541,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   zawodników grających przed i po 1970 mniej niż w Ogólnych). Same liczby kartek bez średnich (Debiuty → Kartki
   w debiucie, mapa województw w Statystykach, strona zawodnika) — bez zmian. Sędziowie → Kartki i karne: kartki od
   1970 r., karne i Mecze ze wszystkich meczów.
-  „Wszyscy” = lista bez żadnych ograniczeń: dotknięcie wyłącza też przełączniki, a przy włączonym przełączniku
-  „Wszyscy” się nie świeci (`active={null}`; w pasku karty sam przełącznik, np. „Pokaż: Bez bramkarzy”).
+  „Wszyscy” / „Wszystkie” to widok (cała lista bez zawężenia widokiem), nie filtr: świeci się także przy zaznaczonym
+  przełączniku („Wszyscy” + ☑ „>1”), a jego wybór nie wyłącza przełączników — wyłącza się je odznaczeniem (2026-12-08;
+  wcześniej gasło i działało jak „wyczyść przełączniki”). W pasku karty bez nazwy widoku domyślnego, sam przełącznik
+  (np. „Pokaż: Bez bramkarzy”).
   Progi występów „>1” / „>5” to przełączniki (od 2026-12-01, wcześniej widoki) — łączą się z każdym widokiem
   (np. „Kapitan + >5”, „Bez gola + >5”); Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski;
   bez progu w widoku „Bez występu”. „>0” (2026-12-02) tylko w Ogólnych Polski (tam lista ma też zawodników tylko
@@ -620,7 +630,12 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko zawodnicy, którzy grali w dogrywce; kolumna stała Dogrywki, zmienna na start Minuty; ramka Zawodnicy ·
   Dogrywki (mecze, każdy raz) · Gole w dogr.; rozwinięcie: minuty w dogrywce ze strzałką wejścia / zejścia, gole). Bramkarze: tylko występy w bramce; widoki „Ogólne” (Mecze, Minuty, Czyste konta,
   Puszczone, Pusz./mecz, Pusz./min), „Karne w meczu”, „Seria karnych” (Karne · Obronione · Puszczone · Spudłowane ·
-  % obron.). Konfiguracja zakładki według widoku: `rankGroupsFor`, `VIEW_*` / `TAB_*` (kolumna stała, zmienna na
+  % obron.). „Co ile minut” (Żółta/min, Gol/min, Pusz./min; 2026-12-08, decyzja użytkownika): bez zdarzenia przy
+  rozegranych minutach — „nigdy” (nie „–”: to najlepszy wynik, nie brak danych), dymek z minutami („Nie puścił gola —
+  90 min w bramce”); przy „najrzadziej” na górze, przy „najczęściej” na dole, między sobą — więcej minut wyżej
+  (`everyMinutes`, wartość nieskończona). Wcześniej „–” zawsze na końcu, więc bramkarz bez puszczonego gola był na dole
+  także w rankingu od najlepszych. Bez minut — „–”. Na górze bywają bramkarze z jednym meczem — od tego progi „>1” / „>5”.
+  Konfiguracja zakładki według widoku: `rankGroupsFor`, `VIEW_*` / `TAB_*` (kolumna stała, zmienna na
   start, kolejność domyślna) — tabele zamiast funkcji, bo React Compiler inaczej nie zapamiętuje listy.
   Szerokość kolumn na komputerze — `width` kolumny (domyślnie 5,5 rem), szerokość tabeli liczona z kolumn.
   * nad tabelą `KvMobileSort` („Według: X” + przycisk kolejności słowami — `KV_ORDER_COUNT` najwięcej / najmniej,

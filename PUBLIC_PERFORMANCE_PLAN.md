@@ -765,3 +765,27 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Przy okazji: odmiana po liczbie „74 zawodników” / „3 debiutantów” (wcześniej „zawodnicy”, „debiutanci” dla 2–4)
   w mapie Polski, wykresie Debiutów i opisie wykresu karier.
 
+## [2026-12-08] Piłkarze: „nigdy” w kolumnach „co ile minut” (Pusz./min, Żółta/min, Gol/min)
+
+- Uwaga użytkownika: bramkarz bez puszczonego gola miał w Pusz./min „–” i przy sortowaniu od najlepszych był na dole.
+  Przyczyna: dzielenie przez zero dawało „brak wartości”, a braki są zawsze na końcu listy.
+- Teraz zero zdarzeń przy rozegranych minutach = „nigdy” (wartość nieskończona): przy „najrzadziej” na górze, przy
+  „najczęściej” na dole, między sobą po minutach (90 minut bez gola wyżej niż 2). Dymek z minutami. Ta sama zasada
+  w Żółta/min (bez żółtej kartki) i Gol/min (bez gola). Bez minut — dalej „–”.
+- Sprawdzone w Edge: Bramkarze ▼ — 9 bramkarzy z „nigdy” na górze (Nalepa, Tomala… Bledzewski 2 min na końcu grupy),
+  potem Sandomierski 135, Przyrowski 131; ▲ — na dole; Kartki ▼ — Teodorczyk i Włodarczyk (tylko czerwona) na górze;
+  telefon bez przewijania w bok.
+
+
+## [2026-12-08] Pasek „Pokaż”: przełączniki jako pola wyboru, „Wszyscy” to widok
+
+- Uwaga użytkownika: „Wszyscy” raz jest, raz go nie ma; czy to filtr jak „>1”? Przyczyna: widoki (wybór jednego)
+  i przełączniki (łączą się z każdym widokiem) wyglądały tak samo, kreska między nimi znika na telefonie, a „Wszyscy”
+  pełniło dwie role — widoku i „wyczyść przełączniki” (gasło przy włączonym „>1”, żaden widok się nie świecił).
+- Porównanie zrzutów 4 wariantów (pola wyboru, wypukłe guziki, widoki zrośnięte w blok + przerywane ramki, połączenie);
+  wybór użytkownika — pola wyboru (`KvViewCheck` w `KvViewBar`): kwadracik przed nazwą, bez tła, zaznaczony zielony
+  z ptaszkiem. Koszt ok. 12 px na przełącznik; wysokość paska bez zmian (39,5 px na komputerze i telefonie).
+- „Wszyscy” świeci się także przy zaznaczonym przełączniku i go nie wyłącza (Sędziowie, Trenerzy, Piłkarze).
+- Sprawdzone w Edge: Sędziowie „Wszyscy” + ☑ „>1” → „Wg krajów” → „Wszyscy” — „>1” zostaje (`?min=1`); Trenerzy ☑ Polacy
+  + ☑ „>5”, potem „>1” odznacza „>5”; Piłkarze → Gole ☑ Bez bramkarzy przez Bez gola → Wszyscy; jasny motyw (biały ptaszek);
+  telefon — zwinięty pasek z „+N” bez przycięć.

@@ -68,6 +68,39 @@ export function KvModeSwitch<K extends string>({
 const KV_VIEW_LABEL_CLASS = 'shrink-0 text-[12px] font-bold uppercase tracking-wider md:min-w-[4.25rem]'
 const VIEW_CHIP_CLASS = 'kv-side-item rounded-md border px-2 py-0.5'
 const VIEW_CHIP_TEXT = 'block whitespace-nowrap text-[13px] font-semibold'
+const VIEW_CHECK_CLASS = 'kv-check-item flex shrink-0 items-center gap-[5px] rounded-md border border-transparent py-0.5 pl-1 pr-1.5'
+
+// Kwadracik pola wyboru (13 px; zaznaczony — zielony z ptaszkiem). Kolory: `.kv-check` w globals.css.
+function KvCheckBox({ checked }: { checked: boolean }) {
+  return (
+    <span aria-hidden className="kv-check grid size-[13px] shrink-0 place-items-center rounded-[3px] border-[1.5px]">
+      {checked ? (
+        <svg viewBox="0 0 12 12" className="size-[11px]">
+          <path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : null}
+    </span>
+  )
+}
+
+// Przełącznik paska „Pokaż” (filtr łączący się z każdym widokiem: „>1”, „Polacy”, „Bez bramkarzy”…) jako pole wyboru,
+// nie przycisk (decyzja użytkownika 2026-12-08): widok wybiera się jeden (świecący przycisk), przełączniki zaznacza się
+// niezależnie. Wcześniej wyglądały jak widoki i nie było wiadomo, czy „Wszyscy” to filtr jak „>1” (na telefonie nie
+// ma nawet kreski między nimi). Bez tła — kosztuje ok. 12 px na przełącznik.
+function KvViewCheck({ active, onClick, title, children }: { active: boolean; onClick: () => void; title?: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      {...infoTooltip(title, undefined, null)}
+      aria-pressed={active}
+      className={`${VIEW_CHECK_CLASS} transition-colors ${active ? 'kv-check-item--active' : ''}`}
+    >
+      <KvCheckBox checked={active} />
+      <span className={VIEW_CHIP_TEXT}>{children}</span>
+    </button>
+  )
+}
 
 export function KvViewBar<K extends string>({
   options,
@@ -81,14 +114,15 @@ export function KvViewBar<K extends string>({
 }: {
   // title — opis w szarym dymku (np. co pokazuje „>1”).
   options: ReadonlyArray<{ key: K; label: string; title?: string }>
-  // null = żaden widok nie świeci się (np. „Wszyscy” przy włączonym przełączniku).
+  // null = żaden widok nie świeci się. Widok świeci się także przy włączonym przełączniku („Wszyscy” + ☑ „>1”).
   active: K | null
   onChange: (key: K) => void
   ariaLabel: string
   // Podpis z lewej: „Pokaż” (pasek główny) albo drugi pasek — „Na mapie” / „Na wykresie” (wybór miary), nazwa widoku.
   label?: string
   disabled?: boolean
-  // Przełączniki niezależne od widoku — łączą się z każdym (np. „>1” w Sędziach); po kresce, za widokami.
+  // Przełączniki niezależne od widoku — łączą się z każdym (np. „>1” w Sędziach); po kresce, za widokami, jako pola
+  // wyboru (`KvViewCheck`).
   toggles?: ReadonlyArray<{ key: string; label: string; title?: string; active: boolean; onToggle: () => void }>
   // Ikonki form prezentacji (Tabela / Wykres / Mapa) — prawy koniec paska.
   presentation?: ReactNode
@@ -177,9 +211,15 @@ export function KvViewBar<K extends string>({
           shown.has(index) ? (
             <Fragment key={item.key}>
               {index === firstToggle ? <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-row-border)] max-md:hidden" /> : null}
-              <FilterChip active={item.active} onClick={item.onClick} title={item.title}>
-                {item.label}
-              </FilterChip>
+              {item.toggle ? (
+                <KvViewCheck active={item.active} onClick={item.onClick} title={item.title}>
+                  {item.label}
+                </KvViewCheck>
+              ) : (
+                <FilterChip active={item.active} onClick={item.onClick} title={item.title}>
+                  {item.label}
+                </FilterChip>
+              )}
             </Fragment>
           ) : null
         )}
@@ -205,11 +245,18 @@ export function KvViewBar<K extends string>({
       <div aria-hidden className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden">
         <div ref={measureRef} className="flex w-max items-center">
           <span className={KV_VIEW_LABEL_CLASS}>{label}</span>
-          {items.map((item) => (
-            <span key={item.key} className={`${VIEW_CHIP_CLASS} border-transparent`}>
-              <span className={VIEW_CHIP_TEXT}>{item.label}</span>
-            </span>
-          ))}
+          {items.map((item) =>
+            item.toggle ? (
+              <span key={item.key} className={VIEW_CHECK_CLASS}>
+                <KvCheckBox checked={false} />
+                <span className={VIEW_CHIP_TEXT}>{item.label}</span>
+              </span>
+            ) : (
+              <span key={item.key} className={`${VIEW_CHIP_CLASS} border-transparent`}>
+                <span className={VIEW_CHIP_TEXT}>{item.label}</span>
+              </span>
+            )
+          )}
           <span className="h-5 w-px max-md:hidden" />
           <span className="rounded-md border border-transparent px-2 py-0.5">
             <span className={`${VIEW_CHIP_TEXT} font-bold`}>+8</span>

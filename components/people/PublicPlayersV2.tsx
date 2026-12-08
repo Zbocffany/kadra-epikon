@@ -654,10 +654,10 @@ function computeStats(rows: readonly PlayerRow[], multi: ((row: PlayerRow) => nu
     stats.redDirect += Math.max(0, row.red - row.secondYellow)
   }
   stats.yellowPerMatch = stats.appearances > 0 ? stats.yellow / stats.appearances : 0
-  stats.minutesPerYellow = stats.yellow > 0 ? stats.minutes / stats.yellow : null
+  stats.minutesPerYellow = everyMinutes(stats.minutes, stats.yellow)
   stats.goalsPerMatch = stats.appearances > 0 ? stats.goals / stats.appearances : 0
   stats.goalMatchesPct = stats.appearances > 0 ? stats.goalMatches / stats.appearances : null
-  stats.minutesPerGoal = stats.goals > 0 ? stats.minutes / stats.goals : null
+  stats.minutesPerGoal = everyMinutes(stats.minutes, stats.goals)
   stats.goalsAssists = stats.goals + stats.assists
   stats.points = stats.wins * 3 + stats.draws
   stats.ppm = stats.decided > 0 ? stats.points / stats.decided : null
@@ -674,12 +674,30 @@ function computeStats(rows: readonly PlayerRow[], multi: ((row: PlayerRow) => nu
   stats.soTaken = stats.soScored + stats.soSaved + stats.soMissed
   stats.soRate = stats.soTaken > 0 ? stats.soScored / stats.soTaken : null
   stats.gkConcededPerMatch = stats.appearances > 0 ? stats.gkConceded / stats.appearances : 0
-  stats.minutesPerConceded = stats.gkConceded > 0 ? stats.minutes / stats.gkConceded : null
+  stats.minutesPerConceded = everyMinutes(stats.minutes, stats.gkConceded)
   stats.gkPenFaced = stats.gkPenSaved + stats.gkPenConceded + stats.gkPenMissed
   stats.gkPenSaveRate = stats.gkPenFaced > 0 ? stats.gkPenSaved / stats.gkPenFaced : null
   stats.gkSoFaced = stats.gkSoSaved + stats.gkSoConceded + stats.gkSoMissed
   stats.gkSoSaveRate = stats.gkSoFaced > 0 ? stats.gkSoSaved / stats.gkSoFaced : null
   return stats
+}
+
+// „Co ile minut” (Żółta/min, Gol/min, Pusz./min): minuty ÷ zdarzenia. Bez zdarzenia przy rozegranych minutach —
+// „nigdy” (decyzja użytkownika 2026-12-08): to najlepszy wynik, nie brak danych — dawniej „–” zawsze na końcu, więc
+// bramkarz bez puszczonego gola był na dole także przy „najrzadziej” (najlepsi na górze). Zapis jako nieskończoność:
+// przy „najrzadziej” na górze, przy „najczęściej” na dole, między sobą — po minutach. Bez minut — brak danych („–”).
+const NEVER = Number.POSITIVE_INFINITY
+const EVERY_MINUTES_KEYS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'minutesPerConceded']
+function everyMinutes(minutes: number, events: number): number | null {
+  if (events > 0) return minutes / events
+  return minutes > 0 ? NEVER : null
+}
+// Dymek przy „nigdy”: ile minut bez zdarzenia.
+function neverTooltip(key: StatKey, minutes: number): string {
+  const time = `${formatNumber(minutes)} min`
+  if (key === 'minutesPerConceded') return `Nie puścił gola — ${time} w bramce`
+  if (key === 'minutesPerGoal') return `Bez gola — ${time} na boisku`
+  return `Bez żółtej kartki — ${time} na boisku (mecze od 1970 r.)`
 }
 
 // Wartość w komórce: średnia na mecz z dwoma miejscami po przecinku, minuty zaokrąglone, brak — „–”.
@@ -711,6 +729,7 @@ function formatStat(stats: PlayerStats, key: StatKey, compact = false): string {
 }
 
 function formatStatValue(key: StatKey, value: number): string {
+  if (value === NEVER) return 'nigdy'
   if (key === 'yellowPerMatch' || key === 'goalsPerMatch' || key === 'gkConcededPerMatch') return value.toFixed(2).replace('.', ',')
   if (key === 'ppm') return value.toFixed(2).replace('.', ',')
   if (key === 'pitchDiff') return `${value > 0 ? '+' : ''}${formatNumber(value)}`
@@ -876,7 +895,7 @@ const APPS_COMEBACK_GROUPS: StatGroup[] = [
 const COL_GOAL: StatColumn = { key: 'goals', label: 'Gole', title: 'Gole (także z rzutów karnych; bez samobójczych)', icon: <GoalIcon className={ICON} /> }
 const COL_GOALS_PER_MATCH: StatColumn = { key: 'goalsPerMatch', label: 'Śr. na mecz', title: 'Gole średnio na mecz (gole / występy)', icon: null }
 const GOAL_REST_COLUMNS: StatColumn[] = [
-  { key: 'minutesPerGoal', label: 'Gol/min', title: 'Co ile rozegranych minut gol (minuty / gole)', icon: null },
+  { key: 'minutesPerGoal', label: 'Gol/min', title: 'Co ile rozegranych minut gol (minuty / gole); „nigdy” — bez gola', icon: null },
   { key: 'assists', label: 'Asysty', title: 'Asysty', icon: <AssistIcon className={ICON} /> },
   { key: 'goalsAssists', label: 'Gole+asysty', title: 'Gole i asysty razem', icon: null },
 ]
@@ -1047,7 +1066,7 @@ const GK_GROUPS: StatGroup[] = [
     columns: [
       { key: 'gkConceded', label: 'Puszczone', title: 'Puszczone gole (także samobóje kolegów; bez serii rzutów karnych)', icon: null },
       { key: 'gkConcededPerMatch', label: 'Pusz./mecz', title: 'Puszczone gole na mecz (gole / mecze, bez względu na minuty)', icon: null },
-      { key: 'minutesPerConceded', label: 'Pusz./min', title: 'Co ile rozegranych minut puszczony gol (minuty / puszczone)', icon: null },
+      { key: 'minutesPerConceded', label: 'Pusz./min', title: 'Co ile rozegranych minut puszczony gol (minuty / puszczone); „nigdy” — nie puścił gola (przy „najrzadziej” na górze)', icon: null },
     ],
   },
 ]
@@ -1085,7 +1104,7 @@ const CARD_GROUPS: StatGroup[] = [
     columns: [
       COL_YELLOW,
       { key: 'yellowPerMatch', label: 'Śr. na mecz', title: 'Żółte kartki średnio na mecz (żółte / występy)', icon: null },
-      { key: 'minutesPerYellow', label: 'Żółta/min', title: 'Co ile rozegranych minut żółta kartka (minuty / żółte)', icon: null },
+      { key: 'minutesPerYellow', label: 'Żółta/min', title: 'Co ile rozegranych minut żółta kartka (minuty / żółte); „nigdy” — bez żółtej kartki (przy „najrzadziej” na górze)', icon: null },
       COL_RED,
       { key: 'redDirect', label: 'Bezpośr.', title: 'Czerwone kartki bezpośrednie', icon: <RedCardIcon className={ICON} /> },
       { key: 'redSecondYellow', label: '2. żółta', title: 'Czerwone kartki za drugą żółtą', icon: <SecondYellowCardIcon className={ICON} /> },
@@ -2380,11 +2399,14 @@ export default function PublicPlayersV2({
       const info = ageInfo.get(entry.player.id)
       return info ? (sortDir === 'asc' ? info.ageFirst : info.ageLast) : null
     }
-    // Brak wartości (Żółta/min bez żółtych, wiek bez daty urodzenia) — zawsze na końcu.
+    // Brak wartości (wiek bez daty urodzenia, skuteczność bez karnych) — zawsze na końcu. „Nigdy” (nieskończoność —
+    // Pusz./min bez puszczonego gola itp.) — dalej niż każda liczba; między sobą po minutach (przy „najrzadziej”
+    // więcej minut wyżej: 90 minut bez gola znaczy więcej niż 2).
     const compare = (a: PlayerEntry, b: PlayerEntry) => {
       const va = valueOf(a)
       const vb = valueOf(b)
       if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1
+      if (va === vb) return va === NEVER ? factor * (a.stats.minutes - b.stats.minutes) : 0
       return factor * (va - vb)
     }
     // Widoki „2+” przy równej liczbie: więcej meczów z 2+, potem z 3+, potem z 4+.
@@ -3181,6 +3203,10 @@ export default function PublicPlayersV2({
       const tooltip = `${key === 'cbBeforeApps' ? 'Przed przerwą' : 'Od powrotu'}: ${formatNumber(apps)} ${pluralPl(apps, 'mecz', 'mecze', 'meczów')}, ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`
       return <span data-tooltip={tooltip}>{formatStat(entry.stats, key, compact)}</span>
     }
+    // „Nigdy” (Żółta/min, Gol/min, Pusz./min bez zdarzenia) — w dymku minuty.
+    if (EVERY_MINUTES_KEYS.includes(key) && entry.stats[key] === NEVER) {
+      return <span data-tooltip={neverTooltip(key, entry.stats.minutes)}>{formatStat(entry.stats, key, compact)}</span>
+    }
     // „% z golem” — w dymku liczby, z których wyszedł procent.
     if (key === 'goalMatchesPct' && entry.stats.appearances > 0) {
       return (
@@ -3750,12 +3776,12 @@ export default function PublicPlayersV2({
               onChange={(next) => update({ as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table' })}
             />
           ) : undefined}
-          // „Wszyscy” = lista bez żadnych ograniczeń: przy włączonym przełączniku („>1”, „Bez bramkarzy”…) nie świeci się.
-          active={listView === 'all' && viewToggleOn ? null : listView}
+          // Przełączniki („>1”, „Bez bramkarzy”… — pola wyboru) łączą się z każdym widokiem: „Wszyscy” świeci się także
+          // przy nich i ich nie wyłącza (2026-12-08; wcześniej gasło i działało jak „wyczyść przełączniki”).
+          active={listView}
           onChange={(view) => {
-            // „Wszyscy” wyłącza też przełączniki. „0”: od razu kolejność wg ławki; „Bez żółtej” / „Bez gola”: wg występów
-            // (domyślna). Wyjście z nich — kolejność domyślna.
-            const reset = view === 'all' ? { keepers: 'all' as const, minApps: 'all' as const } : {}
+            // „0”: od razu kolejność wg ławki; „Bez żółtej” / „Bez gola”: wg występów (domyślna). Wyjście z nich —
+            // kolejność domyślna.
             // Widoki „2+”: układ (Wg meczów / Wg piłkarzy) przechodzi między nimi, przycisk liczby — od nowa.
             // Mapa jest tylko w „Wszyscy”, wykres karier — w „Wszyscy” i „Rozpiętość”; inny widok wraca do tabeli.
             const multi = {
@@ -3765,8 +3791,8 @@ export default function PublicPlayersV2({
             }
             setExpandedPlayerId(null)
             if (view === 'zero') update({ listView: 'zero', sort: 'bench', dir: 'desc', show: null, mshow: null, ...multi })
-            else if (SPECIAL_VIEWS.includes(view) || SPECIAL_VIEWS.includes(listView)) update({ listView: view, sort: null, dir: 'desc', show: null, mshow: null, ...reset, ...multi })
-            else update({ listView: view, ...reset, ...multi })
+            else if (SPECIAL_VIEWS.includes(view) || SPECIAL_VIEWS.includes(listView)) update({ listView: view, sort: null, dir: 'desc', show: null, mshow: null, ...multi })
+            else update({ listView: view, ...multi })
           }}
           options={viewOptions}
           toggles={[...thresholdToggles, ...(ui.mode === 'rivals'
