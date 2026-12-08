@@ -540,7 +540,7 @@ export default function PublicRefereesV2({
       }
       tabs={tabs}
       activeTab={activeTab}
-      tabsAriaLabel="Widok listy sędziów"
+      tabsAriaLabel="Zakładki karty sędziów"
       activeFilterCount={activeFilterCount}
       onTabChange={(tab) => {
         setExpandedId(null)

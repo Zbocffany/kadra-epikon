@@ -1,7 +1,7 @@
 'use client'
 
 // Karta Mecze (Kadra V2): ten sam szkielet co Piłkarze (KvCardLayout) — tryb Rozegrane / Najbliższe pod tytułem,
-// filtry meczów w lewym panelu, pasek „Widok” (Wszystkie / Wg lat / Wg dekad) i tabela z sortowaniem w nagłówkach.
+// filtry meczów w lewym panelu, pasek „Pokaż” (Wszystkie / Wg lat / Wg dekad) i tabela z sortowaniem w nagłówkach.
 // Dane: wspólny katalog meczów (lib/public/matches/catalog.ts), wszystko liczone w przeglądarce.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -398,7 +398,7 @@ function DiffValue({ value }: { value: number | null }) {
 // Główny komponent
 // ---------------------------------------------------------------------------
 
-// Nazwy widoków (pasek „Widok” i pasek karty).
+// Nazwy widoków (pasek „Pokaż” i pasek karty).
 const MATCH_VIEW_LABELS: Record<View, string> = {
   none: 'Wszystkie',
   year: 'Wg lat',
@@ -778,13 +778,13 @@ export default function PublicMatchesV2({
       tabs={tabs}
       activeTab="matches"
       onTabChange={() => undefined}
-      tabsAriaLabel="Widok karty meczów"
+      tabsAriaLabel="Zakładki karty meczów"
       activeFilterCount={activeFilterCount}
     >
       {/* Widok (grupowanie) tylko dla meczów rozegranych — zaplanowanych jest kilka, bez grup. */}
       {ui.mode === 'played' ? (
         <KvViewBar
-          ariaLabel="Widok listy meczów"
+          ariaLabel="Pokaż — lista meczów"
           active={view}
           onChange={(next) => update({ view: next })}
           options={[

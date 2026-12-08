@@ -154,7 +154,7 @@ export function ChartIcon({ className }: IconProps) {
   )
 }
 
-// Tabela — forma prezentacji „Tabela” (przełącznik form w pasku „Widok”).
+// Tabela — forma prezentacji „Tabela” (przełącznik form w pasku „Pokaż”).
 export function TableIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} {...base}>

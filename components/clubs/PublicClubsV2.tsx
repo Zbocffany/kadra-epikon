@@ -435,12 +435,12 @@ export default function PublicClubsV2({
       }
       tabs={tabs}
       activeTab={ui.tab}
-      tabsAriaLabel="Widok karty klubów"
+      tabsAriaLabel="Zakładki karty klubów"
       activeFilterCount={activeFilterCount}
       onTabChange={() => undefined}
     >
       <KvViewBar
-        ariaLabel="Widok listy klubów"
+        ariaLabel="Pokaż — lista klubów"
         active={ui.view}
         onChange={(view) => {
           setExpandedKey(null)

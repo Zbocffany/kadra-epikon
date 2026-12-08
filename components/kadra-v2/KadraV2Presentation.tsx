@@ -1,6 +1,6 @@
 'use client'
 
-// Formy prezentacji listy (Tabela / Wykres / Mapa / Animacja) — ikonki z prawej strony paska „Widok”.
+// Formy prezentacji listy (Tabela / Wykres / Mapa / Animacja) — ikonki z prawej strony paska „Pokaż”.
 //
 // Zasady (sekcja 18 dokumentacji):
 // - Ta sama lista w innej formie: zakładka, widok i filtry te same; wybrana forma zastępuje tabelę.
@@ -48,7 +48,7 @@ function presentationIcon(key: KvPresentation, className: string): ReactNode {
   return <TableIcon className={className} />
 }
 
-// Wysokość dokładnie jak przyciski widoków (`FilterChip`: kv-side-item, py-0.5, napis 13 px) — pasek „Widok” ma tę samą
+// Wysokość dokładnie jak przyciski widoków (`FilterChip`: kv-side-item, py-0.5, napis 13 px) — pasek „Pokaż” ma tę samą
 // wysokość na każdej zakładce, z ikonkami i bez (nic nie przeskakuje). Ikonka w polu o wysokości linii napisu 13 px.
 const BUTTON_CLASS = 'kv-side-item flex shrink-0 items-center justify-center rounded-md px-1.5 py-0.5 transition-colors'
 const ICON_BOX_CLASS = 'flex h-[1.5em] w-[1.5em] items-center justify-center text-[13px]'

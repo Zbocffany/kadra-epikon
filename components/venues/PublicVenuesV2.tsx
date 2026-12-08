@@ -704,7 +704,7 @@ export default function PublicVenuesV2({
       }
       tabs={tabs}
       activeTab={activeTab}
-      tabsAriaLabel="Widok karty miast i stadionów"
+      tabsAriaLabel="Zakładki karty miast i stadionów"
       activeFilterCount={activeFilterCount}
       onTabChange={(tab) => {
         setExpandedKey(null)
@@ -713,7 +713,7 @@ export default function PublicVenuesV2({
       }}
     >
       <KvViewBar
-        ariaLabel="Widok listy miejsc"
+        ariaLabel="Pokaż — lista miejsc"
         active={ui.view}
         onChange={(view) => {
           setExpandedKey(null)

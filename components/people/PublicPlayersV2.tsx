@@ -201,13 +201,13 @@ type UiState = MatchFilterState & {
   keepers: Keepers
   // Próg występów „>1” / „>5” — przełącznik łączący się z każdym widokiem (Ogólne, Występy, Gole, Kartki, Bramkarze).
   minApps: MinApps
-  // Telefon: statystyka w kolumnie zmiennej, gdy „Pokaż” wskazuje kolumnę stałą (Mecze, Data debiutu, Rok…) —
+  // Telefon: statystyka w kolumnie zmiennej, gdy „Według” wskazuje kolumnę stałą (Mecze, Data debiutu, Rok…) —
   // ostatnio wybrana, żeby kolumna nie skakała; brak = domyślna dla zakładki.
   show: ShowKey | null
   // Forma prezentacji (`as=chart` / `as=map`): działa tylko tam, gdzie jest (Debiuty: Wg lat, Wg dekad — wykres;
   // Ogólne Polski — mapa „Skąd pochodzą”); gdzie indziej tabela.
   as: 'table' | 'chart' | 'map'
-  // Mapa — „Pokaż”: wybrana miara (`mshow`): „Zawodnicy” albo kolumna; wybór kolumny ustawia też sortowanie tabeli.
+  // Mapa — „Na mapie”: wybrana miara (`mshow`): „Zawodnicy” albo kolumna; wybór kolumny ustawia też sortowanie tabeli.
   // Brak = jak sortowanie tabeli (Ogólne bez wybranego sortowania — „Zawodnicy”).
   mshow: MapShow | null
   // Widoki „2+” (Gole): układ listy — „Wg meczów” (`mg` brak) / „Wg piłkarzy” (`mg=player`) — i przycisk liczby
@@ -226,7 +226,7 @@ type MapShow = 'players' | StatKey | MapOnlyKey
 // sens przy dużych liczbach i geograficznym „dlaczego” (skąd zawodnicy, mecze, gole), nie przy udziałach i rzadkich
 // zdarzeniach (karne, serie, kapitanowie, bilans). Pozostałe widoki tych zakładek i zakładki spoza listy (Wiek,
 // Debiuty, Karne i ET) — bez ikonki mapy. Powtórzenia (Ogólne / Występy / Gole) celowe:
-// w Golach mapa goli. „Pokaż” — osobna lista mapy (mogą być pozycje tylko na mapie). Tabele, nie funkcje.
+// w Golach mapa goli. „Na mapie” — osobna lista mapy (mogą być pozycje tylko na mapie). Tabele, nie funkcje.
 const TAB_MAP_SHOW: Partial<Record<RankTab, MapShow[]>> = {
   general: ['players', 'appearances', 'goals'],
   apps: ['players', 'appearances', 'appsPerPlayer'],
@@ -236,7 +236,7 @@ const TAB_MAP_SHOW: Partial<Record<RankTab, MapShow[]>> = {
 }
 // Mapa na start (gdy sortowanie tabeli nie wskazuje pozycji z listy mapy) — zawsze z listy powyżej.
 const TAB_MAP_DEFAULT: Partial<Record<RankTab, MapShow>> = { general: 'players', apps: 'appearances', goals: 'goals', cards: 'yellowPerMatch', keepers: 'appearances' }
-// Nazwy na mapie (przycisk „Pokaż”, nagłówek, legenda) — pełniejsze niż skróty z nagłówków tabeli, żeby legenda
+// Nazwy na mapie (przycisk w „Na mapie”, nagłówek, legenda) — pełniejsze niż skróty z nagłówków tabeli, żeby legenda
 // mówiła, co znaczy kolor (np. „Śr. na mecz” w Kartkach = „Żółte na mecz”). Brak — nazwa kolumny.
 const MAP_LABELS: Partial<Record<MapShow, string>> = {
   yellowPerMatch: 'Żółte na mecz',
@@ -398,7 +398,7 @@ function multiBucketLabel(view: MultiView, bucket: Exclude<MultiBucket, 'all'>):
 
 // Kartki: żółte i czerwone kartki od 31 maja 1970 r. (MŚ w Meksyku) — „Po 1970” liczy tylko mecze od tego dnia.
 const CARDS_SINCE = '1970-05-31'
-const CARDS_SINCE_TITLE = 'Tylko mecze od 31 maja 1970 r. — od tego dnia obowiązują żółte i czerwone kartki (wprowadzone na mistrzostwach świata w Meksyku; pierwsza żółta w meczu otwarcia Meksyk – ZSRR). Łączy się z każdym widokiem.'
+const CARDS_SINCE_TITLE = 'Tylko mecze od 31 maja 1970 r. — od tego dnia obowiązują żółte i czerwone kartki (wprowadzone na mistrzostwach świata w Meksyku; pierwsza żółta w meczu otwarcia Meksyk – ZSRR). Łączy się z każdym wyborem w „Pokaż”.'
 
 type DebutGrouping = 'none' | 'year' | 'decade' | 'match'
 
@@ -777,7 +777,7 @@ function formatNumber(value: number): string {
 // ---------------------------------------------------------------------------
 
 // width — szerokość kolumny na komputerze w rem (domyślnie COL_WIDTH_REM); węższe tam, gdzie napis jest krótki.
-// pokaz — nazwa w „Pokaż” na telefonie, gdy zależy od widoku (inaczej POKAZ_LABELS).
+// pokaz — nazwa w „Według” na telefonie, gdy zależy od widoku (inaczej POKAZ_LABELS).
 // summary — nazwa w pierwszej linijce rozwinięcia na telefonie, gdy sam napis kolumny nie wystarcza (np. „Mecze przed”).
 type StatColumn = { key: StatKey; label: string; title: string; icon: ReactNode; width?: number; tone?: KvTone; sortable?: boolean; pokaz?: string; summary?: string }
 type StatGroup = { label: string; columns: StatColumn[] }
@@ -1161,7 +1161,7 @@ const COL_WIDTH_REM = 5.5
 const colWidth = (column: StatColumn) => column.width ?? COL_WIDTH_REM
 
 // Telefon (poniżej md): kolumna stała (VIEW_FIXED / TAB_FIXED — zwykle Mecze, w Karnych: Karne) + kolumna zmienna — statystyka
-// wybrana w „Pokaż” (według niej ułożona jest lista). Gdy „Pokaż” wskazuje kolumnę stałą, zmienna zostaje przy
+// wybrana w „Według” (według niej ułożona jest lista). Gdy „Według” wskazuje kolumnę stałą, zmienna zostaje przy
 // ostatnio wybranej (`show`), na start — VIEW_COMPANION / TAB_COMPANION. Pozostałe liczby — w pierwszej linijce rozwinięcia wiersza.
 const MOBILE_COL_REM = 3.25
 // Kolumny z dłuższym napisem w nagłówku — gdy któraś jest widoczna, obie kolumny liczb są szersze.
@@ -1278,7 +1278,7 @@ const ORDER_LABELS: Partial<Record<StatKey, KvOrderLabels>> = {
   cbGap: { desc: 'najdłuższa', asc: 'najkrótsza' },
   age: KV_ORDER_AGE,
 }
-// Nazwy w „Pokaż” — zaczynają się od napisu z nagłówka kolumny.
+// Nazwy w „Według” — zaczynają się od napisu z nagłówka kolumny.
 const POKAZ_LABELS: Record<StatKey, string> = {
   appearances: 'Mecze',
   starts: '1. skład (mecze od początku)',
@@ -1796,7 +1796,7 @@ export type PlayersModeData = { players: readonly PublicPlayer[]; matches: reado
 const NO_PLAYERS: readonly PublicPlayer[] = []
 const NO_MATCHES: readonly PublicMatch[] = []
 
-// Nazwy widoków (pasek „Widok” i pasek karty).
+// Nazwy widoków (pasek „Pokaż” i pasek karty).
 const LIST_VIEW_LABELS: Record<ListView, string> = {
   all: 'Wszyscy',
   starting: '1. skład',
@@ -1850,7 +1850,7 @@ const CareersChart = dynamic(() => import('@/components/people/CareersChart'), {
 const APPS_CHART_TITLE = 'kariery w kadrze na osi lat: każda kreska to mecz (ta sama lista i kolejność co tabela)'
 // Widoki Debiutów z wykresem.
 const DEBUT_CHART_VIEWS: readonly DebutGrouping[] = ['year', 'decade']
-const DEBUT_CHART_TITLE = 'w widokach Wg lat i Wg dekad: liczba debiutantów i średni wiek'
+const DEBUT_CHART_TITLE = 'przy „Wg lat” i „Wg dekad”: liczba debiutantów i średni wiek'
 
 // Mapa „Skąd pochodzą” (Ogólne, Polska) — kod i ścieżki województw pobierane dopiero po wybraniu formy „Mapa”.
 const BirthMap = dynamic(() => import('@/components/people/BirthMap'), {
@@ -1861,7 +1861,7 @@ const BirthMap = dynamic(() => import('@/components/people/BirthMap'), {
     </div>
   ),
 })
-const BIRTH_MAP_TITLE = 'skąd pochodzą zawodnicy z listy (województwa urodzenia; urodzeni za granicą obok mapy); liczbę na mapie wybierasz w „Pokaż”'
+const BIRTH_MAP_TITLE = 'skąd pochodzą zawodnicy z listy (województwa urodzenia; urodzeni za granicą obok mapy); liczbę na mapie wybierasz w pasku „Na mapie”'
 
 export default function PublicPlayersV2({
   data,
@@ -1999,7 +1999,7 @@ export default function PublicPlayersV2({
   // „>0” — tylko Ogólne Polski bez widoku Bilans (tam lista i tak ma tylko zawodników z występem).
   const gt0Tab = ui.tab === 'general' && ui.mode === 'poland' && ui.listView !== 'balance'
   const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') || (ui.minApps === 'gt0' && !gt0Tab) ? 'all' : ui.minApps
-  // Czy działa któryś przełącznik paska „Widok” (łączący się z widokiem).
+  // Czy działa któryś przełącznik paska „Pokaż” (łączący się z widokiem).
   const viewToggleOn = cardsSince1970 || goalKeepers !== 'all' || minApps !== 'all'
   // Powroty (Występy, Polska): przerwy liczone tylko w tym widoku; opuszczone mecze — mecze kadry w zakresie filtrów
   // (rozegrane, bez walkowerów), rosnąco po dacie.
@@ -2101,7 +2101,7 @@ export default function PublicPlayersV2({
     return { count: debuts.length, goals, avgAgeDays: ageCount > 0 ? Math.round(ageSum / ageCount) : null }
   }, [debuts])
 
-  // Telefon: kolumna zmienna debiutów — statystyka z „Pokaż”; gdy „Pokaż” wskazuje kolumnę stałą (Data debiutu, Rok,
+  // Telefon: kolumna zmienna debiutów — statystyka z „Według”; gdy „Według” wskazuje kolumnę stałą (Data debiutu, Rok,
   // Liczba debiutantów) — ostatnio wybrana (`show`), na start Wiek. Widok „Wg meczu”: zawsze Gole debiutantów.
   const debutVariable: DebutStat = ui.dgroup === 'match'
     ? 'goals'
@@ -2261,7 +2261,7 @@ export default function PublicPlayersV2({
     else update({ dsort: key, ddir: nextDir, show })
   }
 
-  // Telefon: lista „Pokaż” — te same klucze co nagłówki w danym widoku (z opisem kolejności).
+  // Telefon: lista „Według” — te same klucze co nagłówki w danym widoku (z opisem kolejności).
   const debutSortOptions: KvMobileSortOption<DebutSortKey>[] = ui.dgroup === 'none'
     ? [
         { key: 'number', label: 'Data debiutu', order: KV_ORDER_DATE },
@@ -2322,7 +2322,7 @@ export default function PublicPlayersV2({
     }
     return result
   }, [entries, ageTab, listView])
-  // Telefon: kolumna zmienna — statystyka z „Pokaż”; przy sortowaniu po kolumnie stałej ostatnio wybrana (`show`).
+  // Telefon: kolumna zmienna — statystyka z „Według”; przy sortowaniu po kolumnie stałej ostatnio wybrana (`show`).
   const mobileVariable: StatKey = sortKey !== fixedKey
     ? sortKey
     : groups.flatMap((group) => group.columns).find((column) => column.key === ui.show && column.key !== fixedKey)?.key ?? companionKey
@@ -2627,7 +2627,7 @@ export default function PublicPlayersV2({
       document.querySelector(`[data-player-row="${id}"]`)?.scrollIntoView({ block: 'center' })
     }))
   }
-  // Mapa — „Pokaż”: osobna lista mapy (TAB_MAP_SHOW). Wybór jawny (`mshow`), inaczej sortowanie tabeli,
+  // Mapa — „Na mapie”: osobna lista mapy (TAB_MAP_SHOW). Wybór jawny (`mshow`), inaczej sortowanie tabeli,
   // jeśli jest na liście mapy, inaczej mapa na start (TAB_MAP_DEFAULT).
   const mapColumns = groups.flatMap((group) => group.columns)
   const mapList = TAB_MAP_SHOW[rankTab] ?? []
@@ -2734,7 +2734,7 @@ export default function PublicPlayersV2({
       ]
     : [TAB_GENERAL, TAB_GOALS, TAB_AGE, TAB_CARDS, TAB_KEEPERS, TAB_PENALTIES]
 
-  // Przyciski paska „Widok” według zakładki.
+  // Przyciski paska „Pokaż” według zakładki.
   const viewOptions: Array<{ key: ListView; label: string; title?: string }> = activeTab === 'age'
     ? [
         { key: 'all', label: 'Wszyscy', title: 'Wiek w meczu: ▲ najmłodsi — w pierwszym meczu (debiut w zakresie filtrów), ▼ najstarsi — w ostatnim' },
@@ -2790,14 +2790,14 @@ export default function PublicPlayersV2({
               ]
             : []),
         ]
-  // Przełączniki paska „Widok”: próg występów (wszędzie, gdzie liczą się występy) + przełączniki zakładki.
+  // Przełączniki paska „Pokaż”: próg występów (wszędzie, gdzie liczą się występy) + przełączniki zakładki.
   const thresholdToggles = thresholdTab && (activeTab === 'general' || activeTab === 'apps' || activeTab === 'goals' || activeTab === 'cards' || activeTab === 'keepers')
     ? [
         ...(gt0Tab
           ? [{
               key: 'gt0',
               label: '>0',
-              title: 'Tylko zawodnicy z co najmniej jednym występem — bez tych, którzy byli tylko na ławce (z uwzględnieniem filtrów). Łączy się z każdym widokiem i z mapą.',
+              title: 'Tylko zawodnicy z co najmniej jednym występem — bez tych, którzy byli tylko na ławce (z uwzględnieniem filtrów). Łączy się z każdym wyborem w „Pokaż” i z mapą.',
               active: minApps === 'gt0',
               onToggle: () => update({ minApps: minApps === 'gt0' ? 'all' : 'gt0' }),
             }]
@@ -2805,7 +2805,7 @@ export default function PublicPlayersV2({
         {
           key: 'gt1',
           label: '>1',
-          title: 'Tylko zawodnicy z więcej niż jednym występem (z uwzględnieniem filtrów). Łączy się z każdym widokiem.',
+          title: 'Tylko zawodnicy z więcej niż jednym występem (z uwzględnieniem filtrów). Łączy się z każdym wyborem w „Pokaż”.',
           active: minApps === 'gt1',
           onToggle: () => update({ minApps: minApps === 'gt1' ? 'all' : 'gt1' }),
         },
@@ -2813,7 +2813,7 @@ export default function PublicPlayersV2({
           ? [{
               key: 'gt5',
               label: '>5',
-              title: 'Tylko zawodnicy z więcej niż pięcioma występami (z uwzględnieniem filtrów). Łączy się z każdym widokiem.',
+              title: 'Tylko zawodnicy z więcej niż pięcioma występami (z uwzględnieniem filtrów). Łączy się z każdym wyborem w „Pokaż”.',
               active: minApps === 'gt5',
               onToggle: () => update({ minApps: minApps === 'gt5' ? 'all' : 'gt5' }),
             }]
@@ -2846,7 +2846,7 @@ export default function PublicPlayersV2({
         }}
         className={`kv-row ${DEBUT_GRID} cursor-pointer py-2 pl-2 pr-3 text-[15px] ${debutRowGrid} max-md:pr-2 ${ui.mark && entry.player.is_active ? 'kv-marked' : ''}`}
       >
-        {/* Telefon: data | nazwisko | kolumna zmienna („Pokaż”). */}
+        {/* Telefon: data | nazwisko | kolumna zmienna („Według”). */}
         <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Numer debiutanta w historii reprezentacji">{entry.number}.</span>
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match.date)}</span>
         <span className="flex min-w-0 items-center gap-1.5 leading-tight">
@@ -3022,7 +3022,7 @@ export default function PublicPlayersV2({
           }}
           className={`kv-bar ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none max-md:pr-2 ${debutGroupGrid}`}
         >
-          {/* Telefon: rok | liczba debiutantów | kolumna zmienna („Pokaż”) | strzałka. */}
+          {/* Telefon: rok | liczba debiutantów | kolumna zmienna („Według”) | strzałka. */}
           <span className="col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums max-md:col-span-1">{group.label}</span>
           <span className="text-[14px] text-[var(--kv-text-muted)] max-md:text-center">
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span><span className="max-md:hidden"> {debutantsWord(group.entries.length)}</span>
@@ -3110,7 +3110,7 @@ export default function PublicPlayersV2({
   const gridTemplate = `2.5rem minmax(12rem,1fr) ${groups.map((g) => `${g.columns.reduce((sum, column) => sum + colWidth(column), 0)}rem`).join(' ')}`
   // Najmniejsza szerokość tabeli (poniżej — przewijanie w bok): pozycja + nazwisko + kolumny + odstępy + marginesy.
   const tableMinRem = Math.ceil(2.5 + 12 + groups.reduce((sum, g) => sum + g.columns.reduce((acc, column) => acc + colWidth(column), 0), 0) + 0.75 * (groups.length + 1) + 1.75)
-  // Telefon: pozycja | nazwisko | kolumna stała (Mecze) | kolumna zmienna („Pokaż”).
+  // Telefon: pozycja | nazwisko | kolumna stała (Mecze) | kolumna zmienna („Według”).
   const allColumns = groups.flatMap((group) => group.columns)
   // Widok „0”: występy i gole są zerowe — liczy się ławka; „Bez żółtej” / „Bez gola”: kartki / gole są zerowe —
   // liczą się występy.
@@ -3712,7 +3712,7 @@ export default function PublicPlayersV2({
       }
       tabs={tabs}
       activeTab={activeTab}
-      tabsAriaLabel="Widok listy piłkarzy"
+      tabsAriaLabel="Zakładki karty piłkarzy"
       activeFilterCount={activeFilterCount}
       onTabChange={(tab) => {
         setExpandedPlayerId(null)
@@ -3725,7 +3725,7 @@ export default function PublicPlayersV2({
           (później także Tabela / Wykres / Mapa). */}
       {activeTab !== 'debuts' ? (
         <KvViewBar<ListView>
-          ariaLabel="Widok listy zawodników"
+          ariaLabel="Pokaż — lista zawodników"
           // Ikonki form tylko w widokach, w których jest wybór (wykres, mapa); w pozostałych — bez przełącznika.
           presentation={appsChartView || birthMapTab ? (
             <KvPresentationSwitch
@@ -3765,14 +3765,14 @@ export default function PublicPlayersV2({
                   {
                     key: 'outfield',
                     label: 'Bez bramkarzy',
-                    title: 'Tylko mecze zagrane w polu — bez występów w bramce (pozycja w meczu). Łączy się z każdym widokiem.',
+                    title: 'Tylko mecze zagrane w polu — bez występów w bramce (pozycja w meczu). Łączy się z każdym wyborem w „Pokaż”.',
                     active: ui.keepers === 'outfield',
                     onToggle: () => update({ keepers: ui.keepers === 'outfield' ? 'all' : 'outfield' }),
                   },
                   {
                     key: 'only',
                     label: 'Bramkarze',
-                    title: 'Tylko mecze zagrane w bramce (pozycja w meczu). Łączy się z każdym widokiem.',
+                    title: 'Tylko mecze zagrane w bramce (pozycja w meczu). Łączy się z każdym wyborem w „Pokaż”.',
                     active: ui.keepers === 'only',
                     onToggle: () => update({ keepers: ui.keepers === 'only' ? 'all' : 'only' }),
                   },
@@ -3781,7 +3781,7 @@ export default function PublicPlayersV2({
         />
       ) : null}
       {multiView ? (
-        // Widoki „2+”: układ listy i przyciski liczby — pasek pod „Widok”, podpisany nazwą widoku.
+        // Widoki „2+”: układ listy i przyciski liczby — pasek pod „Pokaż”, podpisany nazwą widoku.
         <KvViewBar<MultiGrouping>
           label={LIST_VIEW_LABELS[multiView]}
           ariaLabel={`Układ widoku ${LIST_VIEW_LABELS[multiView]}`}
@@ -3799,7 +3799,7 @@ export default function PublicPlayersV2({
       ) : null}
       {activeTab !== 'debuts' && presentation === 'map' ? (
         <KvViewBar<MapShow>
-          label="Pokaż"
+          label="Na mapie"
           ariaLabel="Pokaż na mapie"
           active={mapShowKey}
           onChange={selectMapShow}
@@ -3808,7 +3808,7 @@ export default function PublicPlayersV2({
       ) : null}
       {activeTab === 'debuts' ? (
         <KvViewBar
-          ariaLabel="Widok listy debiutów"
+          ariaLabel="Pokaż — debiuty"
           active={ui.dgroup}
           // Widok bez wykresu (Wszyscy, Wg meczu) — wraca tabela.
           onChange={(dgroup) => update({ dgroup, ...(DEBUT_CHART_VIEWS.includes(dgroup) ? {} : { as: 'table' as const }) })}

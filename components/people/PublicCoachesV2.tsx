@@ -6,13 +6,13 @@
 // Kartki (widoki Polska / Polska a rywal; tylko mecze od 31 maja 1970 r.) · Karne i ET (karne Polski, karne rywala, dogrywki i serie) · Wiek.
 // Rywale: Ogólne (widok „Wg reprezentacji”) · Bramki · Wiek; Nr — kolejność pierwszego meczu przeciw Polsce. Trener po obu
 // stronach (Santos) — u rywali mała flaga Polski, u Polski dopisek w dymku nazwiska.
-// Pasek „Widok”: widoki zmieniają kolumny; przełączniki Polacy / Zagraniczni, progi „>1” / „>5”. Telefon: „Pokaż” + kolumna
+// Pasek „Pokaż”: widoki zmieniają kolumny; przełączniki Polacy / Zagraniczni, progi „>1” / „>5”. Telefon: „Według” + kolumna
 // stała + jedna zmienna, inicjał imienia; rozwinięcie wiersza — mecze trenera (KadraV2Expand).
 // Zakładki z liczbami: okres w nawiasie po nazwisku i fladze (komputer; telefon — w rozwinięciu): Polska — lata kadencji,
 // Rywale — lata meczów przeciw Polsce.
 // Polska → Ogólne → Wszyscy: forma „Wykres” — także „Polacy a zagraniczni”, średnie obu grup (CoachesVersusChart).
 // Chronologia: Nr (kolejność chronologiczna). Wykresy słupkowe (CoachesBarsChart, tylko komputer): Ogólne — bilans
-// Z / R / P albo Pkt/mecz (belka „Pokaż” razem z „Polacy a zagraniczni”), Chronologia — długość kadencji, Bramki →
+// Z / R / P albo Pkt/mecz (belka „Na wykresie” razem z „Polacy a zagraniczni”), Chronologia — długość kadencji, Bramki →
 // Bilans — strzelone i stracone na mecz w dwie strony, Zawodnicy → Wszyscy — zmiany w 1. składzie albo wiek składu,
 // Kartki → Polska a rywal — kartki na mecz Polski i rywala, para słupków, Wiek — kadencje: wiek trenera (słupek od–do)
 // albo długość kadencji.
@@ -214,12 +214,12 @@ type UiState = MatchFilterState & {
   view: View
   nat: Nationality
   minApps: MinApps
-  // Telefon: statystyka w kolumnie zmiennej, gdy „Pokaż” wskazuje kolumnę stałą albo numer (ostatnio wybrana).
+  // Telefon: statystyka w kolumnie zmiennej, gdy „Według” wskazuje kolumnę stałą albo numer (ostatnio wybrana).
   show: SortKey | null
   // Forma prezentacji (`as=chart`): Polska → Ogólne → Wszyscy, Chronologia, Bramki → Bilans, Zawodnicy → Wszyscy,
   // Kartki → Polska a rywal.
   as: 'table' | 'chart'
-  // Wykres Ogólnych — „Pokaż” (`cshow`): bilans meczów Z / R / P (domyślnie), Pkt/mecz, Polacy a zagraniczni.
+  // Wykres Ogólnych — „Na wykresie” (`cshow`): bilans meczów Z / R / P (domyślnie), Pkt/mecz, Polacy a zagraniczni.
   cshow: ChartShow
 }
 
@@ -547,7 +547,7 @@ const TENURE_COLUMNS: CoachColumn[] = [
   { ...COL.losses, width: '2.25rem', sortable: false, filters: 'ignored' },
 ]
 
-// Telefon: „Pokaż” — pełne nazwy (zaczynają się od napisu z nagłówka) i opis kolejności słowami.
+// Telefon: „Według” — pełne nazwy (zaczynają się od napisu z nagłówka) i opis kolejności słowami.
 const POKAZ_LABELS: Record<SortKey, string> = {
   number: 'Nr (kolejność trenerów)',
   matches: 'Mecze',
@@ -1421,14 +1421,14 @@ const CoachesBarsChart = dynamic(() => import('@/components/people/CoachesBarsCh
     </div>
   ),
 })
-const GENERAL_CHART_TITLE = 'trenerzy chronologicznie: bilans Z / R / P, punkty na mecz albo Polacy a zagraniczni („Pokaż” nad wykresem; ta sama lista co tabela)'
+const GENERAL_CHART_TITLE = 'trenerzy chronologicznie: bilans Z / R / P, punkty na mecz albo Polacy a zagraniczni (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const CHRONOLOGY_CHART_TITLE = 'długość kadencji: słupek = kadencja, w latach i dniach (chronologicznie)'
-const SQUAD_CHART_TITLE = 'zmiany w 1. składzie na mecz albo średni wiek 1. składu — trenerzy chronologicznie („Pokaż” nad wykresem; ta sama lista co tabela)'
+const SQUAD_CHART_TITLE = 'zmiany w 1. składzie na mecz albo średni wiek 1. składu — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const SQUAD_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
   { key: 'changes', label: 'Zmiany/mecz', title: 'Zmiany w 1. składzie na mecz: ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja)' },
   { key: 'age', label: 'Wiek składu', title: 'Średni wiek zawodników 1. składu w dniu meczu (kropka) i zakres od najmłodszego do najstarszego składu (kreska)' },
 ]
-const AGE_CHART_TITLE = 'wiek trenera albo długość kadencji — kadencje chronologicznie, w całości („Pokaż” nad wykresem)'
+const AGE_CHART_TITLE = 'wiek trenera albo długość kadencji — kadencje chronologicznie, w całości (wybór w pasku „Na wykresie”)'
 const AGE_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
   { key: 'coachAge', label: 'Wiek', title: 'Wiek trenera w kadencji: słupek od wieku w pierwszym do wieku w ostatnim meczu (długość słupka = lata kadencji)' },
   { key: 'tenure', label: 'Długość kadencji', title: 'Długość kadencji w latach i dniach (jak wykres w Chronologii)' },
@@ -1522,7 +1522,7 @@ export default function PublicCoachesV2({
   const perspective: Perspective = isPoland ? 'poland' : 'opponent'
   const activeTab: Tab = tabAllowed(ui.tab, ui.mode) ? ui.tab : 'general'
   const view: View = viewAllowed(ui.view, ui.mode, activeTab) ? ui.view : defaultViewOf(ui.mode, activeTab)
-  // Wykresy (Polska): Ogólne → Wszyscy — belka „Pokaż”: słupki Mecze (Z / R / P) i Pkt/mecz (tylko komputer) albo
+  // Wykresy (Polska): Ogólne → Wszyscy — belka „Na wykresie”: słupki Mecze (Z / R / P) i Pkt/mecz (tylko komputer) albo
   // „Polacy a zagraniczni” (także telefon — tam tylko ten; bez przełącznika Polacy / Zagraniczni, bo sam je porównuje);
   // Chronologia — długość kadencji, Bramki → Bilans — strzelone i stracone (tylko komputer; telefon: `as=chart` → tabela).
   const isDesktop = useKvDesktop()
@@ -1727,7 +1727,7 @@ export default function PublicCoachesV2({
   const sortKey: SortKey = requestedSort ?? defaultSortKey
   const sortDir: SortDir = requestedSort ? ui.dir : defaultSortDir
 
-  // Telefon (Ogólne): kolumna stała Mecze + zmienna — statystyka z „Pokaż”; przy sortowaniu po Meczach albo numerze
+  // Telefon (Ogólne): kolumna stała Mecze + zmienna — statystyka z „Według”; przy sortowaniu po Meczach albo numerze
   // zostaje ostatnio wybrana (`show`), na start Pkt/mecz.
   const companion: SortKey = companionOf(activeTab, view)
   const variableKeys: readonly SortKey[] = sortSpec.keys
@@ -2363,7 +2363,7 @@ export default function PublicCoachesV2({
     }
     const groups = groupsOf(activeTab, view)
     const columns = groups.flatMap((group) => group.columns)
-    // Lp | Nr | Trener (okres) | grupy kolumn. Telefon: Nr | Trener | Mecze | kolumna zmienna („Pokaż”).
+    // Lp | Nr | Trener (okres) | grupy kolumn. Telefon: Nr | Trener | Mecze | kolumna zmienna („Według”).
     const desktop = `2.25rem 2.75rem minmax(13rem,1fr) ${groups.map((group) => groupWidth(group.columns)).join(' ')}`
     const mobileKeys: SortKey[] = ['matches', generalVariable]
     const columnOf = (key: SortKey) => columns.find((column) => column.key === key) ?? COL.matches
@@ -2693,7 +2693,7 @@ export default function PublicCoachesV2({
       width: isPoland ? '8rem' : '7rem',
       filters: 'applied',
     }
-    // Telefon: Nr | Trener | Wiek | kolumna zmienna — rok meczu z wiekiem albo statystyka z „Pokaż”.
+    // Telefon: Nr | Trener | Wiek | kolumna zmienna — rok meczu z wiekiem albo statystyka z „Według”.
     const variable: 'year' | SortKey = sortKey === 'birth' || sortKey === 'matches' || sortKey === 'span' ? sortKey : 'year'
     const variableHead: KvHeadColumn = variable === 'year'
       ? { key: 'year', label: 'Rok', title: 'Rok meczu, w którym trener miał wiek z kolumny obok', sortable: false, width: MOBILE_COL }
@@ -2986,7 +2986,7 @@ export default function PublicCoachesV2({
   }
 
   // Wiek → Wykres (Polska, tylko komputer; 2026-12-08, pomysł użytkownika): kadencje chronologicznie, w całości (bez
-  // filtrów meczów i progów, działa wyszukiwarka); trener z dwiema kadencjami — dwa razy. „Pokaż”: Wiek — słupek od
+  // filtrów meczów i progów, działa wyszukiwarka); trener z dwiema kadencjami — dwa razy. „Na wykresie”: Wiek — słupek od
   // wieku w pierwszym do wieku w ostatnim meczu kadencji (oś przybliżona do pełnych 5 lat; długość słupka = lata
   // kadencji, więc oś nie od zera nie przekłamuje), Długość kadencji — wykres Chronologii. Wspólne prowadzenie — każdy
   // trener osobno (jak bilans i numer: każdy dostaje cały mecz), w dymku „Wspólnie z”. Zastępstwa — węższe, przygaszone.
@@ -3058,7 +3058,7 @@ export default function PublicCoachesV2({
     return [...entries].sort((a, b) => firstDate(a).localeCompare(firstDate(b)) || POLISH_COLLATOR.compare(displayName(a.coach), displayName(b.coach)))
   }
 
-  // Ogólne → Wszyscy → Wykres (tylko komputer): trener = słupek, chronologicznie; „Pokaż”: Mecze — bilans Z / R / P
+  // Ogólne → Wszyscy → Wykres (tylko komputer): trener = słupek, chronologicznie; „Na wykresie”: Mecze — bilans Z / R / P
   // (od dołu), Pkt/mecz — skala 0–3, nad słupkiem liczba meczów, przerywana linia — średnia Polski. Ta sama lista co
   // tabela (filtry, przełączniki, wyszukiwarka). Trener tylko w zastępstwie — węższy, przygaszony słupek.
   function renderGeneralChart() {
@@ -3156,7 +3156,7 @@ export default function PublicCoachesV2({
     )
   }
 
-  // Zawodnicy → Wszyscy → Wykres (tylko komputer): trener chronologicznie; „Pokaż”: Zmiany/mecz — słupek (zmiany
+  // Zawodnicy → Wszyscy → Wykres (tylko komputer): trener chronologicznie; „Na wykresie”: Zmiany/mecz — słupek (zmiany
   // w 1. składzie z meczu na mecz w kadencji), Wiek składu — kropka (średni wiek 1. składu w dniu meczu) z kreską od
   // najmłodszego do najstarszego składu (mecze z co najmniej 9 zawodnikami 1. składu z datą urodzenia); oś wieku nie od
   // zera — przy kropce liczy się położenie (2026-12-08, decyzja użytkownika zamiast słupków od zera). Przerywana linia —
@@ -3302,7 +3302,7 @@ export default function PublicCoachesV2({
   }
 
   // -------------------------------------------------------------------------
-  // Trzy liczby (według zakładki) i pasek „Widok”
+  // Trzy liczby (według zakładki) i pasek „Pokaż”
   // -------------------------------------------------------------------------
 
   const chronologyStats = useMemo(() => {
@@ -3576,9 +3576,9 @@ export default function PublicCoachesV2({
               { key: 'foreign', label: 'Zagraniczni', title: 'Tylko trenerzy z innym krajem reprezentowanym niż Polska. Łączy się z progami „>1” / „>5” i z wykresem.', active: nationality === 'foreign', onToggle: () => update({ nat: nationality === 'foreign' ? 'all' : 'foreign' }) },
             ]
           : []),
-        { key: 'gt1', label: '>1', title: 'Tylko trenerzy z więcej niż jednym meczem (z uwzględnieniem filtrów). Łączy się z każdym widokiem.', active: minApps === 'gt1', onToggle: () => update({ minApps: minApps === 'gt1' ? 'all' : 'gt1' }) },
+        { key: 'gt1', label: '>1', title: 'Tylko trenerzy z więcej niż jednym meczem (z uwzględnieniem filtrów). Łączy się z każdym wyborem w „Pokaż”.', active: minApps === 'gt1', onToggle: () => update({ minApps: minApps === 'gt1' ? 'all' : 'gt1' }) },
         ...(isPoland
-          ? [{ key: 'gt5', label: '>5', title: 'Tylko trenerzy z więcej niż pięcioma meczami (z uwzględnieniem filtrów). Łączy się z każdym widokiem.', active: minApps === 'gt5', onToggle: () => update({ minApps: minApps === 'gt5' ? 'all' : 'gt5' }) }]
+          ? [{ key: 'gt5', label: '>5', title: 'Tylko trenerzy z więcej niż pięcioma meczami (z uwzględnieniem filtrów). Łączy się z każdym wyborem w „Pokaż”.', active: minApps === 'gt5', onToggle: () => update({ minApps: minApps === 'gt5' ? 'all' : 'gt5' }) }]
           : []),
       ]
 
@@ -3662,7 +3662,7 @@ export default function PublicCoachesV2({
       }
       tabs={tabs}
       activeTab={activeTab}
-      tabsAriaLabel="Widok listy trenerów"
+      tabsAriaLabel="Zakładki karty trenerów"
       activeFilterCount={activeFilterCount}
       onTabChange={(tab) => {
         setExpandedKey(null)
@@ -3671,10 +3671,10 @@ export default function PublicCoachesV2({
         update({ tab, view: nextView, sort: null, dir: sortSpecOf(ui.mode, tab, nextView).dir, show: null, as: 'table' }, true)
       }}
     >
-      {/* Pasek „Widok” na każdej zakładce — zawsze w tym samym miejscu. Widok zmienia kolumny (kolejność domyślna);
-          „Wszyscy” wyłącza też przełączniki. */}
+      {/* Pasek „Pokaż” (widoki) na każdej zakładce — zawsze w tym samym miejscu. Widok zmienia kolumny (kolejność
+          domyślna); „Wszyscy” wyłącza też przełączniki. */}
       <KvViewBar<View>
-        ariaLabel="Widok listy trenerów"
+        ariaLabel="Pokaż — lista trenerów"
         active={view === 'all' && toggleOn ? null : view}
         onChange={(next) => {
           setExpandedKey(null)
@@ -3702,12 +3702,12 @@ export default function PublicCoachesV2({
           />
         ) : undefined}
       />
-      {/* Wykres Ogólnych: druga belka „Pokaż” — co pokazuje wykres (jak miara przy mapach); na telefonie tylko
+      {/* Wykres Ogólnych: druga belka „Na wykresie” — co pokazuje wykres (jak miara przy mapach); na telefonie tylko
           „Polacy a zagraniczni” — bez belki. „Polacy a zagraniczni” tylko bez przełącznika Polacy / Zagraniczni. */}
       {activeTab === 'general' && presentation === 'chart' ? (
         <div className="max-md:hidden">
           <KvViewBar<ChartShow>
-            label="Pokaż"
+            label="Na wykresie"
             ariaLabel="Pokaż na wykresie"
             active={generalShow}
             onChange={(cshow) => update({ cshow })}
@@ -3715,13 +3715,13 @@ export default function PublicCoachesV2({
           />
         </div>
       ) : null}
-      {/* Wykres Zawodników → Wszyscy (tylko komputer): „Pokaż” — zmiany w 1. składzie albo wiek składu. */}
+      {/* Wykres Zawodników → Wszyscy (tylko komputer): „Na wykresie” — zmiany w 1. składzie albo wiek składu. */}
       {activeTab === 'squad' && presentation === 'chart' ? (
-        <KvViewBar<ChartShow> label="Pokaż" ariaLabel="Pokaż na wykresie" active={squadShow} onChange={(cshow) => update({ cshow })} options={SQUAD_SHOW_OPTIONS} />
+        <KvViewBar<ChartShow> label="Na wykresie" ariaLabel="Pokaż na wykresie" active={squadShow} onChange={(cshow) => update({ cshow })} options={SQUAD_SHOW_OPTIONS} />
       ) : null}
-      {/* Wykres Wieku (tylko komputer): „Pokaż” — wiek trenera albo długość kadencji. */}
+      {/* Wykres Wieku (tylko komputer): „Na wykresie” — wiek trenera albo długość kadencji. */}
       {ageChart ? (
-        <KvViewBar<ChartShow> label="Pokaż" ariaLabel="Pokaż na wykresie" active={ageShow} onChange={(cshow) => update({ cshow })} options={AGE_SHOW_OPTIONS} />
+        <KvViewBar<ChartShow> label="Na wykresie" ariaLabel="Pokaż na wykresie" active={ageShow} onChange={(cshow) => update({ cshow })} options={AGE_SHOW_OPTIONS} />
       ) : null}
       {!data ? (
         <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie trenerów…'}</KvPanelMessage>

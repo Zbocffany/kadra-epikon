@@ -26,15 +26,15 @@ na trenera) — przy przebudowie Kraje → Rywale dodać tam serie rzutów karny
 według reprezentacji.
 
 Przed każdą kartą — tabela ustaleń z użytkownikiem (lista 9 punktów z sekcji 18: kolumna rozpoznawcza, kolumna stała,
-statystyki w „Pokaż”, kolumna zmienna i kolejność na start, opis kolejności słowami, trzy liczby, Widok / progi /
+statystyki w „Według”, kolumna zmienna i kolejność na start, opis kolejności słowami, trzy liczby, Pokaż (widoki) / progi /
 grupowania, rozwinięcie wiersza, inne formy — wykres / mapa / animacja). Na każdej karcie:
 
 - **Szkielet zakładek**: belka nagłówkowa tabeli tej samej wysokości (`KV_HEAD_HEIGHT`), bez ramek wokół grup kolumn,
-  podpis grupy małą linijką; pasek „Widok” zawsze (Wszyscy / Wszystkie, progi jako przełączniki, grupowania; z prawej
+  podpis grupy małą linijką; pasek „Pokaż” zawsze (Wszyscy / Wszystkie, progi jako przełączniki, grupowania; z prawej
   formy prezentacji, jeśli są).
 - **Trzy liczby według zakładki**: pierwsza = liczba pozycji na liście (po filtrach), dwie najważniejsze dla zakładki;
   dodatkowe informacje w dymku. Liczby drużyny (mecze, gole) z katalogu meczów, bez walkowerów (zgodne z kartą Mecze).
-- **Tabela na telefonie**: poniżej 768 px bez przewijania w bok — „Pokaż” + kolumna stała + jedna zmienna, nazwa
+- **Tabela na telefonie**: poniżej 768 px bez przewijania w bok — „Według” + kolumna stała + jedna zmienna, nazwa
   w jednej linijce; bilans w jednej kolumnie („30-12-14” w kolorach Z / R / P); pozostałe liczby w rozwinięciu.
   Wiersz meczu w jednej linijce: data · skróty FIFA · wynik z flagami.
 - **Rozwijane wiersze** (`KadraV2Expand`) zamiast dzisiejszych własnych list w rozwinięciach.

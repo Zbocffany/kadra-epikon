@@ -271,12 +271,9 @@ html.theme-dark .public-theme .table-data-row:hover {
   background-color: #117d3a !important;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
+/* Bez własnej reguły `button, input, select, textarea { font: inherit }` (usunięta 2026-12-08): Tailwind robi to samo
+   w preflight (warstwa base), a reguła poza warstwami wygrywała z każdą klasą — przyciski i pola nie dostawały
+   rozmiaru ani grubości z klas text-[…] / font-… (np. „Rozwiń” 16 px zamiast 12 px, zakładki bez pogrubienia). */
 
 .pl-flag-scene {
   width: min(70vw, 720px);
@@ -562,7 +559,7 @@ html.theme-light .kadra-v2 .kv-side-item--special {
   box-shadow: var(--kv-green-glow);
 }
 
-/* Pasek „Widok”: niezaznaczone przyciski z szarym tłem (bez ramki) — od razu widać, że można je kliknąć. */
+/* Pasek „Pokaż” (`KvViewBar`): niezaznaczone przyciski z szarym tłem (bez ramki) — od razu widać, że można je kliknąć. */
 .kadra-v2 .kv-view-bar .kv-side-item:not(.kv-side-item--active) {
   border-color: transparent;
   background: rgba(148, 163, 184, 0.16);

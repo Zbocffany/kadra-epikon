@@ -93,6 +93,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   zielony aktywny #23a85c→#168044 (jasny #4ade80), Z #3ddc5f / R #e8edf2 / P #f2414b.
 - W kartach V2 nie używać `bg/text/border-neutral-*` ani `text-white`
   (nadpisuje je `.public-theme`). Ikony: `components/kadra-v2/KadraV2Icons.tsx`; piłka/gole = `GoalIcon` z `components/icons`. Czcionka karty: `font-barlow` na root.
+- W `app/globals.css` żadnych reguł dla samych znaczników (`button`, `input`, `select`, `a`…) poza warstwami: w Tailwind 4
+  klasy są w `@layer utilities`, a reguła poza warstwą wygrywa z każdą z nich. Do 2026-12-08 `button, input, select,
+  textarea { font: inherit }` odbierała przyciskom i polom rozmiar i grubość z klas („Rozwiń” 16 px zamiast 12 px,
+  zakładki i Polska / Rywale bez pogrubienia). Ustawienia bazowe — w `@layer base` (preflight Tailwinda już dziedziczy
+  czcionkę w polach i przyciskach).
 - Wzorzec referencyjny: `components/people/PublicPlayersV2.tsx`, `components/matches/PublicMatchesV2.tsx`,
   `components/people/PublicCoachesV2.tsx` i `components/people/PublicRefereesV2.tsx`.
 - Tabele list osób: wspólne elementy w `components/kadra-v2/KadraV2Table.tsx` (kolumny o stałej szerokości `KvStatCells`,
@@ -102,7 +107,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   na tytuł, przełącznik trybu pod tytułem (`KvModeSwitch`, np. Polska / Rywale, Rozegrane / Najbliższe), ramkę statystyk
   (zawsze 3 liczby o stałej szerokości), lewy panel filtrów (15rem), zakładki i panel treści — przełączenie karty zmienia
   tylko treść, nie układ. Wczytywanie danych = ten sam szkielet z komunikatem w panelu (`KvPanelMessage`).
-- Zakładki = inna lista / tabela (co oglądam). Grupowanie listy = pasek „Widok” nad listą (`KvViewBar`: Wszystkie /
+- Zakładki = inna lista / tabela (co oglądam). Grupowanie listy = pasek „Pokaż” nad listą (`KvViewBar`: Wszystkie /
   Wg lat / Wg dekad …). Sortowanie = nagłówki kolumn (dwustanowe). Filtry = lewy panel (`MatchFiltersPanel`).
   Przełączniki zmieniające tylko podsumowanie nie są zakładkami.
 - Panel filtrów (wzór od 2026-11-30, `components/kadra-v2/KadraV2Filters.tsx`):
@@ -126,13 +131,13 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     `disabled` (klucz → powód) — sekcja wyszarzona z dymkiem, wartość nie zawęża (`withoutDisabled`), nie liczy się
     do „Skasuj filtry” (np. Rywal na karcie Kraje). Opis włączonych filtrów: `activeMatchFilters` (lib/public/filters).
 - Szkielet zakładki (wzór od 2026-11-29 na Piłkarzach, wdrażany karta po karcie — `TODO.md`), komputer i telefon:
-  * pasek „Widok” na **każdej** zakładce: „Wszyscy” / „Wszystkie”, „>1” (jeśli dotyczy) i grupowania; później po prawej
+  * pasek „Pokaż” na **każdej** zakładce: „Wszyscy” / „Wszystkie”, „>1” (jeśli dotyczy) i grupowania; później po prawej
     Tabela / Wykres / Mapa. „>1” = tylko pozycje z więcej niż jednym wystąpieniem głównej liczby zakładki (mecze —
     trenerzy, sędziowie, kraje, miasta, stadiony; występy — piłkarze; zawodnicy — kluby), po filtrach; stan w URL
     (`view=multi`); bez przycisku tam, gdzie zawsze jest 1 (Debiuty). Widok nie liczy się do „Skasuj filtry”.
     Piłkarze: progi to przełączniki (sekcja 18) — Ogólne Polski: „>0” (`min=0`, co najmniej jeden występ — bez tylko
     ławki; dawne `view=played`), „>1”, „>5”; „Bez występu” (`view=zero`) jest widokiem Występów.
-    Niezaznaczone przyciski paska „Widok” mają szare tło (`.kv-view-bar`, bez ramki), żeby było widać, że są klikalne.
+    Niezaznaczone przyciski paska „Pokaż” mają szare tło (`.kv-view-bar`, bez ramki), żeby było widać, że są klikalne.
   * trzy liczby ramki statystyk **według zakładki**: pierwsza = liczba pozycji na liście poniżej (po filtrach i „>1”),
     dwie pozostałe — najważniejsze dla zakładki; dodatkowe informacje w dymku liczby. Bez podsumowań w belce
     nagłówkowej tabeli (np. „441 zawodników + 45 bez występu”).
@@ -310,7 +315,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Chronologia · Bramki ·
   Zawodnicy · Kartki · Karne i ET · Wiek; Rywale — Ogólne · Bramki · Wiek (bez kartek, karnych
   i zawodników rywali; Karne i ET usunięte 2026-12-08, decyzja użytkownika — po kilka serii i dogrywek; serie, dogrywki
-  i karne rywali Polski mają trafić do karty Kraje → Rywale, TODO.md; stary `coachMode=rivals&tab=decide` → Ogólne). Pasek „Widok”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
+  i karne rywali Polski mają trafić do karty Kraje → Rywale, TODO.md; stary `coachMode=rivals&tab=decide` → Ogólne). Pasek „Pokaż”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
   Bramki: Bilans · Atak · Obrona · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Ulubieni · Kapitanowie · Debiuty; Kartki: Polska · Polska a rywal; Karne i ET (tylko Polska): Karne Polski · Karne rywala · Dogrywki i serie (2026-12-08: Seria karnych i Dogrywki
   połączone — 4 serie i 3 dogrywki od 1987 r.; stary `view=shootout` → Dogrywki i serie); Chronologia: tylko
   „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni (tylko Ogólne), progi „>1” / „>5” (Rywale bez „>5”;
@@ -366,7 +371,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Karne rywala — Trenerzy · Karne · Obronione; Dogrywki i serie — Trenerzy · Dogrywki · Serie (Z / R / P i wygrane /
   przegrane w dymkach); Wiek — Trenerzy · Najmłodszy (w 1. meczu) · Najstarszy (w ostatnim; 2026-12-03, jak zakładka Wiek
   w Piłkarzach — nazwisko, data i rywal w dymku). Sumy z różnych meczów: każdy mecz raz (wspólne prowadzenie).
-- Telefon: Nr · nazwisko · Mecze (stała) · zmienna z „Pokaż” (na start: Ogólne — Pkt/mecz, Bramki — +/− · + · − (Bilans · Atak · Obrona, jak sortowanie domyślne),
+- Telefon: Nr · nazwisko · Mecze (stała) · zmienna z „Według” (na start: Ogólne — Pkt/mecz, Bramki — +/− · + · − (Bilans · Atak · Obrona, jak sortowanie domyślne),
   Zawodnicy — Zawodnicy, Ulubieni — % meczów, Kapitanowie — Kapitanowie, Debiuty — Debiutanci, Kartki — Żółte / +/− (Polska / Polska a rywal), Karne Polski / Karne rywala / Dogrywki i serie — Karne / Karne / Dogrywki);
   Wiek — Wiek (stała) · zmienna; Chronologia — Nr · nazwisko · Mecze · Długość (lata i dni, oba dni włącznie). Pozostałe liczby — linijka
   nad meczami w rozwinięciu.
@@ -400,7 +405,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
   Format 2 (077): miasto `[id, name, voivodeship, countryName, countryFifa]` — województwo (dzisiejsze, np. 'Śląskie')
   i dzisiejszy kraj miasta (tylko gdy brak województwa, np. Lwów → Ukraina); używa go mapa „Skąd pochodzą” w Piłkarzach.
-- Widok: Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).
+- Pokaż (widoki): Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).
 
 ## 14) Kraje (karta V2, migracja 070)
 
@@ -415,7 +420,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (także „poza konfederacjami”) w `tbl_Country_Federation_Periods` (sekcja „Wcześniejsze konfederacje” na stronie kraju
   w adminie; obie daty włącznie, puste „od” = od początku, okresy nie mogą nachodzić). Konfederacja meczu =
   `federation_of_country_on(kraj rywala, dzień meczu)`. FIFA nie jest konfederacją (nie ma jej w wyborze okresów).
-- Widok: Wszystkie / Wg konfederacji (kraj, który zmienił konfederację, jest w obu grupach — każda ze swoimi meczami).
+- Pokaż (widoki): Wszystkie / Wg konfederacji (kraj, który zmienił konfederację, jest w obu grupach — każda ze swoimi meczami).
 - Strony pojedynczych krajów (`/countries/[id]`) zostają do przebudowy; liczą jeszcze tylko mecze VERIFIED.
 
 ## 15) Kluby — dawne nazwy (migracja 071)
@@ -475,7 +480,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 
 - Pasek karty (`.kv-compact`, od 2026-11-30 **na stałe** pod górną belką, w układzie strony — `sticky`; `h-10 lg:h-11`,
   wysokość mierzona na stronie i podawana w `--kv-compact-offset`; nic się nie przesuwa przy przewijaniu):
-  * komputer (od `lg`): flaga, `shortTitle` (np. „Piłkarze”) · tryb (`modeLabel`) · zakładka │ „Widok: X” (`view` —
+  * komputer (od `lg`): flaga, `shortTitle` (np. „Piłkarze”) · tryb (`modeLabel`) · zakładka │ „Pokaż: X” (`view` —
     zielony, gdy nie domyślny) │ działające filtry jako zielone pigułki z „×” (`activeFilters`, `activeFilterChips`
     z KadraV2Filters; najwyżej 4, dalej „+N” z listą w dymku); po prawej trzy liczby i „↑” dopiero po przewinięciu
     (gdy zniknie ramka statystyk; miejsce zarezerwowane — `invisible`);
@@ -493,18 +498,28 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Ramka statystyk i flaga w głowie karty są mniejsze poniżej `sm`.
 - Tabele na telefonie (poniżej `md` = 768 px; wzorzec: Piłkarze, ustalone 2026-12-01) — bez przewijania w bok:
   * kolumny: pozycja (stała szerokość — nie zależy od liczby cyfr) · nazwa · **kolumna stała** · **kolumna zmienna**.
-    Stała = najważniejsza liczba zakładki (Piłkarze → Ogólne, Kartki: Mecze); zmienna = statystyka z „Pokaż”
+    Stała = najważniejsza liczba zakładki (Piłkarze → Ogólne, Kartki: Mecze); zmienna = statystyka z „Według”
     (na start: Ogólne — Gole, Kartki — Żółte). Debiuty: data (z lewej, zamiast pozycji) · nazwisko · zmienna (na start
     Wiek); grupy Wg lat / dekad: rok · Liczba (stała) · zmienna; Wg meczu: data · rywal · Liczba · Gole.
     Widoki, w których kolumna zmienna byłaby same zera (Ogólne „0” — liczy się ławka; Kartki „Bez żółtej” — liczą
-    się występy): jedna kolumna (Ławka / Mecze), druga dopiero po wybraniu w „Pokaż” innej statystyki.
-- Pasek „Widok” (`KvViewBar`): zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze); gdy przyciski
+    się występy): jedna kolumna (Ławka / Mecze), druga dopiero po wybraniu w „Według” innej statystyki.
+- Nazwy pasków (decyzja użytkownika 2026-12-08; wcześniej pasek nazywał się „Widok”, a wybór na telefonie „Pokaż”):
+  „Widok” mylił się z formą prezentacji (tabela / wykres / mapa — ikonki z prawej), a przyciski wybierają, **którą
+  listę** pokazać. Dziś: pasek widoków — **„Pokaż”** (w kodzie dalej widoki: `KvViewBar`, `view`; także w pasku karty
+  „Pokaż: X”); drugi pasek pod nim — podpis według tego, co wybrano wyżej: **„Na mapie”** (miara mapy), **„Na wykresie”**
+  (co pokazuje wykres), nazwa widoku („Gole 2+”); wybór statystyki nad tabelą na telefonie (`KvMobileSort`) —
+  **„Według”** (dwa „Pokaż” jeden pod drugim znaczyłyby co innego). Podpis paska na komputerze ma stałą szerokość
+  (`KV_VIEW_LABEL_CLASS`, = najdłuższy podpis „Na wykresie”) — przyciski obu pasków zaczynają się w tej samej linii;
+  na telefonie szerokość naturalna (stała zabierała po jednym przycisku: Piłkarze → Ogólne „>1 >5”, Występy „Ławka”,
+  Trenerzy „Zagraniczni”). Nowy podpis dłuższy od „Na wykresie” — poszerzyć stałą. Dymki przełączników: „Łączy się
+  z każdym wyborem w »Pokaż«” (nie „z każdym widokiem”).
+- Pasek „Pokaż” (`KvViewBar`): zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze); gdy przyciski
   się nie mieszczą — tyle, ile się zmieści, i „+N” (ile ukrytych, zielony tekst; po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
   wybrany widok i włączone przełączniki zawsze widoczne; wybór widoku zwija pasek.
   `toggles` — przełączniki łączące się z każdym widokiem, za kreską (na telefonie bez kreski), np. Kartki „Po 1970”:
   tylko mecze od 31 maja 1970 r. (kartki wprowadzone na MŚ 1970; napis na przycisku — sam rok, data w dymku).
   „Wszyscy” = lista bez żadnych ograniczeń: dotknięcie wyłącza też przełączniki, a przy włączonym przełączniku
-  „Wszyscy” się nie świeci (`active={null}`; w pasku karty sam przełącznik, np. „Widok: Bez bramkarzy”).
+  „Wszyscy” się nie świeci (`active={null}`; w pasku karty sam przełącznik, np. „Pokaż: Bez bramkarzy”).
   Progi występów „>1” / „>5” to przełączniki (od 2026-12-01, wcześniej widoki) — łączą się z każdym widokiem
   (np. „Kapitan + >5”, „Bez gola + >5”); Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski;
   bez progu w widoku „Bez występu”. „>0” (2026-12-02) tylko w Ogólnych Polski (tam lista ma też zawodników tylko
@@ -563,13 +578,13 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   pełny czas (mówi o czym innym) — wojny nie odejmować.
   Widoki tylko z kolumnami, które coś w nich mówią (2026-12-07): Gole → „Bez gola” — same Mecze; „Samobójcze” — Mecze ·
   Gole · Samob.; Kartki → „Bez żółtej” — Mecze i Czerwone bez sortowania (czerwoną ma tam 2 z 265 zawodników —
-  informacja, nie ranking; kolumna bez sortowania = sam napis w nagłówku, poza „Pokaż”).
+  informacja, nie ranking; kolumna bez sortowania = sam napis w nagłówku, poza „Według”).
   Gole: tylko zawodnicy z występem (Rywale: z golem / asystą); widok „Samobójcze”. Polska → „Wszyscy”
   (2026-12-07): kolumna „% z golem” po „Śr. na mecz” — mecze z co najmniej jednym golem / występy (regularność; średnią
   zawyża jeden mecz z kilkoma golami); w dymku „Gol w 61 z 172 meczów”; nie u Rywali (1–3 mecze z Polską) ani w „Bez
   gola”; bez mapy; małe próbki — przyciski „>1” / „>5”.
   Gole — widoki „2+” (2026-12-07, Polska i Rywale): „Gole 2+” / „Asysty 2+” / „Punkty 2+” (gol + asysta) — mecze
-  z co najmniej 2 według widoku; gole z karnych się liczą, samobójcze nie. Po wybraniu widoku drugi pasek pod „Widok”,
+  z co najmniej 2 według widoku; gole z karnych się liczą, samobójcze nie. Po wybraniu widoku drugi pasek pod „Pokaż”,
   podpisany nazwą widoku: układ „Wg meczów” (wiersz = jeden mecz zawodnika: liczba · Mecz (data, wynik; bez
   sortowania) · Wiek w dniu meczu; Punkty — Pkt · G · A; kolejność od największej liczby, potem od najnowszego meczu;
   telefon: liczba albo wiek + rok meczu) / „Wg piłkarzy” (ranking: 2+ · 3+ · 4+ · Klasyczne) i przyciski progu
@@ -592,12 +607,12 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   % obron.). Konfiguracja zakładki według widoku: `rankGroupsFor`, `VIEW_*` / `TAB_*` (kolumna stała, zmienna na
   start, kolejność domyślna) — tabele zamiast funkcji, bo React Compiler inaczej nie zapamiętuje listy.
   Szerokość kolumn na komputerze — `width` kolumny (domyślnie 5,5 rem), szerokość tabeli liczona z kolumn.
-  * nad tabelą `KvMobileSort` („Pokaż: X” + przycisk kolejności słowami — `KV_ORDER_COUNT` najwięcej / najmniej,
-    `KV_ORDER_DATE` najnowsze / najstarsze, `KV_ORDER_AGE` najstarsi / najmłodsi). „Pokaż” zawsze mówi, według czego
+  * nad tabelą `KvMobileSort` („Według: X” + przycisk kolejności słowami — `KV_ORDER_COUNT` najwięcej / najmniej,
+    `KV_ORDER_DATE` najnowsze / najstarsze, `KV_ORDER_AGE` najstarsi / najmłodsi). „Według” zawsze mówi, według czego
     ułożona jest lista — dlatego na liście jest też kolumna stała i rozpoznawcza (Mecze, Data debiutu, Rok). Wybrana
     statystyka spoza kolumny stałej wchodzi w kolumnę zmienną (wyróżniona); kolumny stałe nigdy nie znikają. Wybór
     kolumny stałej (także nagłówkiem) zostawia w zmiennej ostatnio wybraną statystykę (parametr `show`), żeby kolumna
-    nie skakała. Nazwy w „Pokaż” zaczynają się od napisu z nagłówka kolumny (np. „Bezpośrednie czerwone” — „Bezpośr.”).
+    nie skakała. Nazwy w „Według” zaczynają się od napisu z nagłówka kolumny (np. „Bezpośrednie czerwone” — „Bezpośr.”).
   * nagłówki kolumn sortują tak samo (skrót); przy nieaktywnych znak ⬍ (`KvHeadGroup sortHint`, `KvSortHintIcon`).
   * nazwa w jednej linijce: na telefonie inicjał imienia (`shortDisplayName`; gdy ten sam skrót ma kilka osób
     w trybie — pełne imię); gdy mimo to się nie mieści — ucięta „…”, **nigdy w dwóch linijkach**.
@@ -631,15 +646,15 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Formy prezentacji — Tabela / Wykres / Mapa / Animacja (zasada ustalona 2026-12-02, wzór: Piłkarze → Debiuty;
   `components/kadra-v2/KadraV2Presentation.tsx`, ikonki w `KadraV2Icons`):
   * ta sama lista w innej formie: zakładka, widok i filtry te same; wybrana forma zastępuje tabelę (ramka liczb,
-    pasek „Widok” i filtry zostają). Forma w adresie (`as=chart`); kod wykresu ładowany dopiero po wybraniu
+    pasek „Pokaż” i filtry zostają). Forma w adresie (`as=chart`); kod wykresu ładowany dopiero po wybraniu
     (`next/dynamic`, `ssr: false`).
-  * ikonki z prawej strony paska „Widok” (`KvViewBar presentation`, przyciski widoków mieszczą się obok) — tylko wtedy,
+  * ikonki z prawej strony paska „Pokaż” (`KvViewBar presentation`, przyciski widoków mieszczą się obok) — tylko wtedy,
     gdy jest wybór: formy działające w bieżącym widoku; brak innej formy niż tabela — brak przełącznika (także bez
     ikonki tabeli). Formy z innych widoków nie są pokazywane (decyzja użytkownika 2026-12-07): wcześniej kliknięcie
     przechodziło do widoku z tą formą (mylące), potem ikonka była przygaszona i nieaktywna — za mało różniła się od
     zwykłej. Przyciski widoków stoją z lewej, ikonki z prawej — znikające ikonki niczego nie przesuwają (wysokość paska
     ta sama).
-  * ikonki mają dokładnie wysokość przycisków widoków (`FilterChip`) — pasek „Widok” ma tę samą wysokość na każdej
+  * ikonki mają dokładnie wysokość przycisków widoków (`FilterChip`) — pasek „Pokaż” ma tę samą wysokość na każdej
     zakładce, z ikonkami i bez (wcześniej 28 px ikonki podnosiły pasek o 2,5 px i treść przeskakiwała). Każdy nowy element
     wspólnego paska: zmierzyć wysokość paska i położenie elementów pod nim na wszystkich zakładkach (komputer i telefon).
   * komputer: ikonka tabeli + ikonki form (wybrana podświetlona); telefon: bez ikonki bieżącej formy — tylko te, na
@@ -651,7 +666,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (kariery w Występach — decyzja użytkownika 2026-12-07).
   * zmiana widoku na widok bez tej formy, zakładki albo trybu — wraca tabela; pasek karty: „Wg lat · Wykres”.
   * ikonka w widokach, w których forma pokazuje te same dane co tabela — zwykle w widokach grupujących (Wg lat,
-    Wg dekad); dodatkowych przełączników na samym wykresie nie ma (grupowanie wybiera „Widok”).
+    Wg dekad); dodatkowych przełączników na samym wykresie nie ma (grupowanie wybiera „Pokaż”).
   * wykres (zasady dataviz): dwie miary o różnych skalach = dwa panele ze wspólną osią, nigdy dwie osie Y; jedna
     seria w panelu — bez legendy, tytuł panelu; słupki ≤ 24 px z zaokrąglonym końcem, linia 2 px, siatka włoskowata;
     kolory `--kv-chart-*` (sprawdzone walidatorem palety w obu motywach). Najechanie — dymek obok kreski celownika;
@@ -670,7 +685,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (dotknięcie obsłużone na `pointerup`, bez zależności od „click”). Klawiatura: ↑ ↓ zawodnik, ← → mecz, Enter.
     W pozostałych widokach Występów — bez ikonki (jak mapa). Wcześniejszy wykres „ilu zawodników zagrało co
     najmniej N meczów” odrzucony tego samego dnia — nic nowego nie mówił.
-  * Trenerzy → Ogólne (Polska), widok „Wszyscy”: jedna ikonka wykresu, na komputerze druga belka „Pokaż” (`cshow`):
+  * Trenerzy → Ogólne (Polska), widok „Wszyscy”: jedna ikonka wykresu, na komputerze druga belka „Na wykresie” (`cshow`):
     Mecze · Pkt/mecz (słupki, niżej) · Polacy a zagraniczni; na telefonie tylko „Polacy a zagraniczni”, bez belki (bez
     przełącznika Polacy / Zagraniczni — wtedy bez ikonki). „Polacy a zagraniczni” (`CoachesVersusChart`, 2026-12-07;
     przełączniki Polacy / Zagraniczni schowane, a gdy któryś włączony — opcji nie ma) — „pojedynek”: Polacy z lewej, zagraniczni
@@ -684,7 +699,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     od najstarszych z lewej, niezależnie od sortowania tabeli; podpisy nazwisk ukośnie; liczby nad słupkami tylko gdy
     się mieszczą; średnia — przerywana linia z podpisem na prawym marginesie; dymek i kliknięcie → wiersz w tabeli):
     - Ogólne → Wszyscy (słupek = trener z listy; filtry, przełączniki i wyszukiwarka działają; trener tylko
-      w zastępstwie — węższy, przygaszony, „(Z)”), „Pokaż”: Mecze — bilans Z / R / P od dołu
+      w zastępstwie — węższy, przygaszony, „(Z)”), „Na wykresie”: Mecze — bilans Z / R / P od dołu
       (`--kv-chart-win/draw/loss`: szary remis rozdziela zielony i czerwony — walidator: sąsiednie pary ΔE ≥ 9,7
       w obu motywach; gdy remisów brak — przerwa 2 px, stała kolejność, legenda), nad słupkiem liczba meczów;
       Pkt/mecz — skala 0–3, nad słupkiem liczba meczów (jeden mecz = 0 albo 3 pkt), średnia Polski (każdy mecz raz).
@@ -694,7 +709,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     - Kolejność warstw: słupki → średnie → liczby (obwódka liczb przerywa linię średniej).
     - Bramki → Bilans (Polska; trener z listy, filtry i przełączniki działają): słupki w dwie strony — strzelone na
       mecz w górę (zielone, `--kv-chart-win`), stracone w dół (czerwone, `--kv-chart-loss`), legenda; dwie średnie; liczby tylko w dymku (dwie przy każdym słupku to za dużo).
-    - Zawodnicy → Wszyscy (2026-12-08; filtry i progi działają), „Pokaż”: Zmiany/mecz (zmiany w 1. składzie, średnia
+    - Zawodnicy → Wszyscy (2026-12-08; filtry i progi działają), „Na wykresie”: Zmiany/mecz (zmiany w 1. składzie, średnia
       ważona parami meczów) · Wiek składu — wykres punktowy (kropka = średni wiek 1. składu, kreska z daszkami = od najmłodszego do najstarszego
       składu w meczach trenera, tylko mecze z ≥ 9 zawodnikami 1. składu z datą urodzenia; dymek — oba mecze). Oś przybliżona
       (pełne lata, `axis.min` w `CoachesBarsChart`) — przy kropce liczy się położenie, nie długość; słupki zawsze od zera.
@@ -709,7 +724,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
       100% mniej / tyle samo / więcej kartek niż rywal (mniej bezpośrednie), lustro jak w Bramkach (kartki rywala to nie
       „ujemne” kartki), same Kartki/mecz (pokazują epokę), kołowy (nie porównuje trenerów), czerwone (0–5 na trenera).
     - Wiek (2026-12-08, tylko Polska; słupek = kadencja, chronologicznie — trener z dwiema kadencjami dwa razy),
-      „Pokaż”: Wiek — słupek od–do: wiek w pierwszym i ostatnim meczu kadencji (`range` w `CoachesBarsChart`; oś
+      „Na wykresie”: Wiek — słupek od–do: wiek w pierwszym i ostatnim meczu kadencji (`range` w `CoachesBarsChart`; oś
       przybliżona do pełnych 5 lat — liczy się położenie, długość = lata kadencji, najkrótszy 6 px), średnia = wiek
       w 1. meczu kadencji bez zastępstw; Długość kadencji — ten sam wykres co w Chronologii (powtórzenie celowe:
       oba pytania o trenerów w jednym miejscu). Kadencje w całości: filtry meczów i progi nie działają (wyszarzone
@@ -739,8 +754,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Zawodnicy · Mecze · Mecze na zawodnika; Gole — Gole · Gole na zawodnika · % strzelców; Kartki — Żółte na mecz;
     Bramkarze — Bramkarze · Mecze. Inne widoki tych zakładek — bez ikonki mapy, przejście do innego
     widoku wraca do tabeli. Wiek, Debiuty, Karne i ET oraz Rywale (miejsca urodzenia tylko reprezentantów Polski) — bez
-    ikonki mapy. Przy mapie pod paskiem „Widok” drugi pasek „Pokaż” (ten sam `KvViewBar`, `label="Pokaż"`,
-    ta sama wysokość, na telefonie z „+”; zawsze, nawet z jednym przyciskiem — zastępuje „Pokaż” tabeli na telefonie):
+    ikonki mapy. Przy mapie pod paskiem „Pokaż” drugi pasek „Na mapie” (ten sam `KvViewBar`, `label="Na mapie"`,
+    ta sama wysokość, na telefonie z „+”; zawsze, nawet z jednym przyciskiem — zastępuje „Według” tabeli na telefonie):
     osobna lista mapy — nie wszystkie kolumny tabeli mają sens na mapie, mogą też być pozycje tylko na mapie (Mecze na
     zawodnika, Gole na zawodnika, % strzelców; „Żółte na zawodnika” usunięte 2026-12-03 — „na zawodnika” = suma ÷ liczba zawodników z
     województwa; % strzelców mniej zależy od jednego rekordzisty). Kartki (Wszyscy): mapa liczy wszystkich zawodników,
@@ -759,9 +774,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     na końcu „brak danych” (`lib/public/players/birthMap.ts`). Rywale — bez mapy (bez ikonki).
     Kolejne pomysły: Kraje — mapa świata (strona Statystyki); animacja „wyścig” rankingu występów / goli.
 - Nowa zakładka / widok na telefon — co ustalić z użytkownikiem przed wdrożeniem: (1) kolumna rozpoznawcza (nazwisko,
-  data, rok, mecz…); (2) kolumna stała; (3) statystyki w „Pokaż” — pełna nazwa na liście, krótka w nagłówku;
+  data, rok, mecz…); (2) kolumna stała; (3) statystyki w „Według” — pełna nazwa na liście, krótka w nagłówku;
   (4) kolumna zmienna na start i domyślna kolejność; (5) opis kolejności słowami; (6) trzy liczby paska karty;
-  (7) Widok — „>1”, grupowania; (8) co pokazuje rozwinięcie wiersza; (9) inne formy — wykres / mapa / animacja:
+  (7) Pokaż (widoki) — „>1”, grupowania; (8) co pokazuje rozwinięcie wiersza; (9) inne formy — wykres / mapa / animacja:
   w których widokach i co pokazują.
 - Test w przeglądarce: prawdziwe zdarzenia (kółko myszy, `Input.dispatchMouseEvent`), nie `.click()` — pasek karty
   schowany leży pod belką z `pointer-events: none`, a przyciski belki muszą dalej działać.

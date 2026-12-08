@@ -487,12 +487,12 @@ Następca: ${row.name}`}
       }
       tabs={tabs}
       activeTab={ui.tab}
-      tabsAriaLabel="Widok karty krajów"
+      tabsAriaLabel="Zakładki karty krajów"
       activeFilterCount={activeFilterCount}
       onTabChange={() => undefined}
     >
       <KvViewBar
-        ariaLabel="Widok listy krajów"
+        ariaLabel="Pokaż — lista krajów"
         active={ui.view}
         onChange={(view) => {
           setExpandedKey(null)

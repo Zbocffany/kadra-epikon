@@ -2,7 +2,7 @@
 
 // Mapa „Skąd pochodzą” (Piłkarze Polski — każda zakładka poza Debiutami, forma „Mapa”) — ładowana dopiero po wybraniu.
 //
-// Ta sama lista co tabela zakładki (filtry, wyszukiwarka, status, widok, przełączniki). Miara („Pokaż” nad mapą):
+// Ta sama lista co tabela zakładki (filtry, wyszukiwarka, status, widok, przełączniki). Miara (pasek „Na mapie” nad mapą):
 // „Zawodnicy” albo kolumna tabeli — suma albo średnia liczona z sum województwa (`BirthMapMetric`).
 // Układ (szeroki pojemnik — obok siebie, wąski — jeden pod drugim):
 // - mapa dzisiejszych województw: kolor = miara (skala „jak mapa wysokości” w klasach, legenda pod mapą), wartość w każdym

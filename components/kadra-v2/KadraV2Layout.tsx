@@ -51,12 +51,21 @@ export function KvModeSwitch<K extends string>({
   )
 }
 
-// Pasek „Widok” nad listą: sposób ułożenia (grupowanie). Filtry są w lewym panelu, sortowanie w nagłówkach.
+// Pasek „Pokaż” nad listą (do 2026-12-08 podpisany „Widok”; w kodzie nadal widoki — `view`): którą listę pokazać
+// (widoki, grupowania, przełączniki). Filtry są w lewym panelu, sortowanie w nagłówkach. Ten sam pasek pod spodem jako
+// drugi pasek z podpisem według tego, co wybrano wyżej („Na mapie”, „Na wykresie”, nazwa widoku „Gole 2+”).
+// Komputer: podpis ma stałą szerokość (`KV_VIEW_LABEL_CLASS`) — przyciski obu pasków zaczynają się w tej samej linii.
 // Zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze): gdy przyciski się nie mieszczą (telefon) —
 // tyle, ile się zmieści, i z prawej „+N” — ile ukrytych, zielonym tekstem (po dotknięciu wszystkie w kolejnych rzędach
 // i „−”), jak zakładki (`KvTabs`).
 // Wybrany widok i włączone przełączniki zawsze widoczne. Szerokości z niewidocznej kopii, pomiar przy zmianie szerokości.
 // Z prawej (opcjonalnie) przełącznik form prezentacji (`KvPresentationSwitch`) — zawsze widoczny, widoki mieszczą się obok.
+// Podpis paska (zmierzone 2026-12-08, Barlow Condensed 12 px, wersaliki): „Pokaż” 31 px, „Na mapie” 45, „Gole 2+” 39,
+// „Punkty 2+” 53, „Na wykresie” 65. Komputer — stała szerokość = najdłuższy („Na wykresie”); nowy, dłuższy podpis
+// rozsunie pasek (min-w) — wtedy poszerzyć tu. Telefon — szerokość naturalna: stała (53 px) zabierała miejsce jednego
+// przycisku na najczęstszych zakładkach (Piłkarze → Ogólne „>1 >5”, Występy „Ławka”, Trenerzy „Zagraniczni”),
+// a przesunięcie przycisków drugiego paska na wąskim ekranie jest małe (8–22 px).
+const KV_VIEW_LABEL_CLASS = 'shrink-0 text-[12px] font-bold uppercase tracking-wider md:min-w-[4.25rem]'
 const VIEW_CHIP_CLASS = 'kv-side-item rounded-md border px-2 py-0.5'
 const VIEW_CHIP_TEXT = 'block whitespace-nowrap text-[13px] font-semibold'
 
@@ -65,7 +74,7 @@ export function KvViewBar<K extends string>({
   active,
   onChange,
   ariaLabel,
-  label = 'Widok',
+  label = 'Pokaż',
   disabled = false,
   toggles,
   presentation,
@@ -76,7 +85,7 @@ export function KvViewBar<K extends string>({
   active: K | null
   onChange: (key: K) => void
   ariaLabel: string
-  // Podpis z lewej (ten sam pasek służy też jako „Pokaż” nad mapą — wybór miary).
+  // Podpis z lewej: „Pokaż” (pasek główny) albo drugi pasek — „Na mapie” / „Na wykresie” (wybór miary), nazwa widoku.
   label?: string
   disabled?: boolean
   // Przełączniki niezależne od widoku — łączą się z każdym (np. „Po 1970” w Kartkach); po kresce, za widokami.
@@ -115,7 +124,7 @@ export function KvViewBar<K extends string>({
       const widths = [...measure.children].map((child) => child.getBoundingClientRect().width)
       const gap = parseFloat(style.columnGap) || 0
       const end = endRef.current?.getBoundingClientRect().width ?? 0
-      // Kopia: „Widok”, pozycje, kreska (na telefonie 0), „+”. Przełącznik form z prawej zabiera swoją szerokość.
+      // Kopia: podpis, pozycje, kreska (na telefonie 0), „+”. Przełącznik form z prawej zabiera swoją szerokość.
       setFit({
         available: row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (end > 0 ? end + gap : 0),
         gap,
@@ -128,7 +137,8 @@ export function KvViewBar<K extends string>({
     observer.observe(row)
     if (endRef.current) observer.observe(endRef.current)
     return () => observer.disconnect()
-  }, [itemsKey, hasPresentation])
+  // Podpis w zależnościach: drugi pasek zmienia podpis bez zmiany przycisków (np. „Gole 2+” → „Asysty 2+”).
+  }, [itemsKey, hasPresentation, label])
 
   // Szerokość rzędu z wybranymi pozycjami (kreska przed pierwszym przełącznikiem).
   const rowWidth = (indices: readonly number[]) => {
@@ -162,7 +172,7 @@ export function KvViewBar<K extends string>({
         aria-label={ariaLabel}
         aria-disabled={disabled || undefined}
       >
-        <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{label}</span>
+        <span className={`${KV_VIEW_LABEL_CLASS} text-[var(--kv-text-subtle)]`}>{label}</span>
         {items.map((item, index) =>
           shown.has(index) ? (
             <Fragment key={item.key}>
@@ -177,7 +187,7 @@ export function KvViewBar<K extends string>({
           <button
             type="button"
             aria-expanded={expanded}
-            aria-label={expanded ? 'Zwiń przyciski widoku' : `Pokaż wszystkie przyciski widoku (jeszcze ${items.length - shown.size})`}
+            aria-label={expanded ? `Zwiń przyciski paska ${label}` : `Rozwiń wszystkie przyciski paska ${label} (jeszcze ${items.length - shown.size})`}
             onClick={() => setExpanded((value) => !value)}
             className="shrink-0 rounded-md border border-transparent px-2 py-0.5 text-[var(--kv-green-bright)] hover:underline"
           >
@@ -190,11 +200,11 @@ export function KvViewBar<K extends string>({
           </div>
         ) : null}
       </div>
-      {/* Niewidoczna kopia do pomiaru: „Widok”, wszystkie pozycje, kreska, „+”. W pudełku 0×0 z przycinaniem — nie
+      {/* Niewidoczna kopia do pomiaru: podpis, wszystkie pozycje, kreska, „+”. W pudełku 0×0 z przycinaniem — nie
           poszerza strony (na telefonie szersza strona wypychała panel filtrów i pasek karty poza ekran). */}
       <div aria-hidden className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden">
         <div ref={measureRef} className="flex w-max items-center">
-          <span className="text-[12px] font-bold uppercase tracking-wider">{label}</span>
+          <span className={KV_VIEW_LABEL_CLASS}>{label}</span>
           {items.map((item) => (
             <span key={item.key} className={`${VIEW_CHIP_CLASS} border-transparent`}>
               <span className={VIEW_CHIP_TEXT}>{item.label}</span>
@@ -258,7 +268,7 @@ export function KvCardLayout<T extends string>({
   modeSwitch?: ReactNode
   // Nazwa wybranego trybu (np. „Rywale”) — do paska karty.
   modeLabel?: string
-  // Bieżący widok (pasek „Widok”) — w pasku karty; brak = zakładka bez paska „Widok”.
+  // Bieżący widok (pasek „Pokaż”) — w pasku karty; brak = zakładka bez paska „Pokaż”.
   view?: { label: string; isDefault: boolean }
   // Działające filtry — zielone pigułki z „×” w pasku karty (komputer).
   activeFilters?: KvActiveFilterChip[]
@@ -351,7 +361,7 @@ export function KvCardLayout<T extends string>({
     <KvFilterStatusContext.Provider value={activeFilterCount ?? null}>
     <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
       {/* Pasek karty — na stałe, pod górną belką (w układzie strony: nie zasłania głowy karty).
-          Komputer: karta · tryb · zakładka │ Widok │ aktywne filtry; po przewinięciu (gdy zniknie ramka statystyk)
+          Komputer: karta · tryb · zakładka │ Pokaż │ aktywne filtry; po przewinięciu (gdy zniknie ramka statystyk)
           trzy liczby i „↑” (miejsce zarezerwowane — nic się nie przesuwa).
           Telefon: trzy liczby (ramka statystyk w głowie karty jest schowana) │ „Filtry (N)” │ „↑” po przewinięciu. */}
       <div ref={compactRef} className="kv-compact sticky z-30 -mx-4 -mt-8 mb-8 sm:-mx-8" style={{ top: 'var(--kv-nav-offset, 0px)' }}>
@@ -368,7 +378,7 @@ export function KvCardLayout<T extends string>({
               <>
                 <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-divider)]" />
                 <span className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Widok</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Pokaż</span>
                   <span className={`text-[14px] font-semibold ${view.isDefault ? 'text-[var(--kv-text-muted)]' : 'text-[var(--kv-green-bright)]'}`}>{view.label}</span>
                 </span>
               </>

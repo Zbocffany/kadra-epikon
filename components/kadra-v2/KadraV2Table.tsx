@@ -289,9 +289,10 @@ export const KV_ORDER_AGE: KvOrderLabels = { desc: 'najstarsi', asc: 'najmłodsi
 // order: opis kolejności tej statystyki (domyślnie KV_ORDER_COUNT — liczby).
 export type KvMobileSortOption<K extends string> = { key: K; label: string; order?: KvOrderLabels }
 
-// Telefon: „Pokaż” — wybór statystyki z listy (wszystkie kolumny z wersji na komputer); według niej ułożona jest
-// lista, a jeśli nie jest kolumną stałą — pojawia się w kolumnie zmiennej. Przycisk obok pokazuje i zmienia
-// kolejność (słowami). Nagłówki kolumn sortują tak samo (skrót). Na komputerze ukryte.
+// Telefon: „Według” (do 2026-12-08 „Pokaż” — ta nazwa przeszła na pasek widoków) — wybór statystyki z listy (wszystkie
+// kolumny z wersji na komputer); według niej ułożona jest lista, a jeśli nie jest kolumną stałą — pojawia się
+// w kolumnie zmiennej. Przycisk obok pokazuje i zmienia kolejność (słowami). Nagłówki kolumn sortują tak samo (skrót).
+// Na komputerze ukryte.
 export function KvMobileSort<K extends string>({
   options,
   active,
@@ -311,7 +312,7 @@ export function KvMobileSort<K extends string>({
   return (
     <div className="mb-2 flex items-center gap-2 md:hidden">
       <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-semibold text-[var(--kv-text-muted)]">
-        <span className="shrink-0">Pokaż</span>
+        <span className="shrink-0">Według</span>
         <select value={active} onChange={(event) => onSelect(event.target.value as K)} className={`${FILTER_SELECT_CLASS} min-w-0 py-1.5`}>
           {options.map((option) => (
             <option key={option.key} value={option.key}>{option.label}</option>

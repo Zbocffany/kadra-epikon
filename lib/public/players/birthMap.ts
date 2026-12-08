@@ -52,11 +52,11 @@ export type BirthMapPerson = {
   city: BirthCity | null
   appearances: number
   goals: number
-  // Statystyki zawodnika z listy (po filtrach) — z nich mapa liczy wybraną miarę („Pokaż”).
+  // Statystyki zawodnika z listy (po filtrach) — z nich mapa liczy wybraną miarę („Na mapie”).
   stats: BirthMapStats
 }
 
-// Miara mapy („Pokaż”): „Zawodnicy” albo kolumna tabeli. Suma — wartości zawodników dodane; średnia / procent —
+// Miara mapy („Na mapie”): „Zawodnicy” albo kolumna tabeli. Suma — wartości zawodników dodane; średnia / procent —
 // liczona z sum grupy (np. gole ÷ występy wszystkich zawodników z województwa), nie średnia ze średnich.
 export type BirthMapMetric = {
   key: string

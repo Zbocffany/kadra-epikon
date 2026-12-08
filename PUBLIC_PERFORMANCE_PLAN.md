@@ -590,3 +590,31 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Wiek u Rywali: bez kolumny „Ostatni” (powtarzała rok z kolumny Mecz; punkt w czasie — Nr), Wiek i Rozpiętość węższe
   (7 rem) — nazwiska z flagami i datą urodzenia mieszczą się w całości (przy 1440 px żadne nie jest ucięte); bez progu
   „>1” (wiek to fakt, nie wskaźnik — próg z innych zakładek zostaje w adresie i tam wraca).
+
+## [2026-12-08] Paski kart: „Widok” → „Pokaż”, drugi pasek według wyboru, telefon „Według”
+
+- Pomysł użytkownika: „Widok” mylił się z formą prezentacji (ikonki Tabela / Wykres / Mapa z prawej strony tego samego
+  paska), a przyciski wybierają, którą listę pokazać. Pasek widoków na wszystkich kartach V2 nazywa się teraz „Pokaż”
+  (także w pasku karty: „Pokaż: Wszyscy · Mapa”); w kodzie nazwy bez zmian (`KvViewBar`, `view`).
+- Drugi pasek podpisany według tego, co wybrano wyżej: „Na mapie” (Piłkarze), „Na wykresie” (Trenerzy: Ogólne,
+  Zawodnicy, Wiek), nazwa widoku przy „Gole 2+” / „Asysty 2+” / „Punkty 2+” (jak dotąd).
+- Telefon: wybór statystyki nad tabelą — „Według” zamiast „Pokaż” (inaczej dwa „Pokaż” jeden pod drugim).
+- Podpis paska na komputerze ma stałą szerokość (najdłuższy — „Na wykresie”, 65 px) — przyciski obu pasków w jednej
+  linii. Na telefonie szerokość naturalna: sprawdzone przy 390 px — stała szerokość chowała po jednym przycisku
+  (Piłkarze → Ogólne „>1 >5”, Występy „Ławka”, Trenerzy „Zagraniczni”), a drugi pasek przesuwa się tylko o 8–22 px.
+  Wysokość pasków bez zmian (39,5 px) na każdej zakładce; bez przewijania w bok na telefonie.
+- Dymki przełączników: „Łączy się z każdym wyborem w »Pokaż«”; etykiety dla czytników ekranu: zakładki — „Zakładki
+  karty …”, pasek — „Pokaż — lista …”.
+
+## [2026-12-08] Czcionki przycisków i pól zgodne z klasami
+
+- Przyczyna nierównych „Rozwiń” / „Zwiń” w panelu filtrów (uwaga użytkownika): reguła `button, input, select, textarea
+  { font: inherit }` w `app/globals.css` stała poza warstwami Tailwinda i wygrywała z każdą klasą — przyciski i pola
+  na wszystkich stronach miały 16 px i zwykłą grubość niezależnie od klas. Usunięta (preflight Tailwinda robi to samo
+  w warstwie base).
+- Teraz zgodnie z projektem: „Rozwiń” 12 px półgrube (równo z nagłówkiem sekcji), zakładki 17 px półgrube, Polska /
+  Rywale pogrubione, przyciski górnej belki półgrube, „▼ najwięcej” 13 px, „Pokaż więcej” 15 px, pola wyboru według klas.
+- Sprawdzone na wszystkich kartach (1440 i 390 px): niezgodnych czcionek 0 (wcześniej 14–22 na kartę); belka
+  zakładek 51,5 px zamiast 50 (tak samo na każdej karcie), wiersz „Według” na telefonie 33,5 px zamiast 38; paski
+  „Pokaż”, sekcje filtrów, belka i pasek karty bez zmian; liczba zakładek mieszczących się na telefonie bez zmian;
+  bez przewijania w bok.
