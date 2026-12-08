@@ -618,3 +618,150 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   zakładek 51,5 px zamiast 50 (tak samo na każdej karcie), wiersz „Według” na telefonie 33,5 px zamiast 38; paski
   „Pokaż”, sekcje filtrów, belka i pasek karty bez zmian; liczba zakładek mieszczących się na telefonie bez zmian;
   bez przewijania w bok.
+
+## [2026-12-08] Sędziowie — szkielet V2: Nr, Pkt/mecz, „Wg krajów”, Wiek na sędziego
+
+- Tabela ustaleń (9 punktów) potwierdzona przez użytkownika z poprawkami: Pkt/mecz tak, % zwycięstw nie; dymek
+  nazwiska — data i kraj urodzenia, bez wieku; tylko próg „>1”. Od razu także widok „Wg krajów” i Nr sędziego.
+- Szkielet jak Trenerzy: belka nagłówkowa `KV_HEAD_HEIGHT` z podpisami grup (Bilans Polski · Bramki Polski · Pkt/mecz),
+  pasek „Pokaż” (Wszyscy · Wg krajów · >1; Wiek — Wszyscy), telefon „Według” + Mecze + zmienna (Pkt/mecz), inicjał
+  imienia, flaga także na telefonie; rozwinięcie `KvExpansion` (mecze od najnowszego, po 10, „Strona sędziego”).
+- Okres przy nazwisku zamiast osobnej kolumny „Okres”; dzisiejszy wiek „(N l.)” usunięty.
+- Nr (`numberReferees`): kolejność pierwszego meczu z Polską, bez filtrów (358 sędziów, numery bez powtórzeń).
+- „Wg krajów”: 71 krajów (następcy jak karta Kraje: Czechy w tym Czechosłowacja); na górze Niemcy i Włochy (po 30 meczów).
+- Wiek: wiersz = sędzia (do dziś wiersz = mecz); najmłodszy Treimanis (26 l. 9 dni, 2011), najstarszy Sliva (49 l. 205 dni, 1992).
+- Sprawdzone w Edge (1440 i 390 px): belka nagłówkowa 56 px na obu zakładkach, bez przewijania w bok na telefonie,
+  rozwinięcia wierszy i krajów, bez błędów w konsoli. tsc, eslint, testy `referees` (7) — bez błędów.
+
+## [2026-12-08] Wiersze grup: zwinięta = wiersz, otwarta = belka
+
+- Pytanie użytkownika: dlaczego „Wg krajów” (Sędziowie) i „Wg reprezentacji” (Trenerzy rywali) wyglądają inaczej niż
+  pozostałe tabele. Powód: każda grupa była belką `kv-bar` (jak belka roku na liście meczów) — czerwony pasek, jaśniejsze
+  tło, nazwa 17 px, flaga 27 px, duże okrągłe kółko; po zwinięciu cała tabela to ściana belek.
+- Porównanie na zrzutach trzech wersji (dziś / zawsze wiersz z członkami w przyciemnionym polu / mieszana); wybrana
+  mieszana: zwinięta grupa jak zwykły wiersz (16 px, flaga jak przy nazwiskach, mała strzałka), otwarta — tło belki
+  z czerwonym paskiem. Wersja „zawsze wiersz” odrzucona: przyciemnienie pola prawie niewidoczne, przy dwóch otwartych
+  grupach nie widać granicy (zwłaszcza na telefonie).
+- Wspólna klasa `kvGroupRowClass(open)` (`KadraV2Expand.tsx`); pasek 4 px zawsze (zwinięty — przezroczysty) — przy
+  otwieraniu nic się nie przesuwa (sprawdzone: wysokość 42 px, Lp i flaga w tym samym miejscu, 1440 i 390 px), tło
+  belki działa także po najechaniu. Zasada w sekcji 18 dokumentacji.
+- Także Piłkarze → Debiuty „Wg lat” / „Wg dekad” / „Wg meczu” (pytanie użytkownika — początkowo zostawione jako
+  nagłówki chronologiczne; ten sam problem ściany belek): rok 17 px zamiast 20, mała strzałka przy roku / rywalu,
+  usunięta ostatnia kolumna siatki (miejsce na okrągłą strzałkę) — na telefonie kolumna zmienna wiersza roku stoi teraz
+  równo z kolumną zmienną zawodników (wcześniej 1,75 rem w lewo). Sprawdzone 1440 / 390 px: kolumny wiersza grupy
+  i zawodnika równo, wysokość 44 px przed i po otwarciu, bez przewijania w bok.
+- Karty jeszcze nieprzebudowane (Mecze, Kraje, Kluby, Miasta i stadiony) — przy przebudowie według nowej zasady.
+
+## [2026-12-08] Liczba pozycji w belce nagłówkowej — na każdej karcie, w linii z kolumnami
+
+- Pytanie użytkownika: dlaczego część kart ma w belce nagłówkowej liczbę („358 sędziów”, „71 krajów”), a część nie.
+  Powód: Mecze (pierwsza karta V2) miały „N meczów” z dymkiem o walkowerach, Kraje / Kluby / Miasta i pierwsza wersja
+  Trenerów to skopiowały; przy przebudowie Piłkarzy (2026-11-29) zapisano „bez podsumowań w belce nagłówkowej” (było
+  „441 zawodników + 45 bez występu”) — liczbę przejęła ramka statystyk; Trenerzy przebudowani później zachowali swoją,
+  Sędziowie skopiowali ją od Trenerów.
+- Decyzja użytkownika: liczba wszędzie (mówi, czym jest wiersz — w widokach grupujących ramka liczy osoby, a wiersze to
+  kraje), ale „wyrównaj jej wysokość”: miała 13 px i własny odstęp, więc linia pisma wypadała ok. 2 px wyżej niż napisy
+  kolumn (zmierzone: środek 21,5 px od dołu belki zamiast 20).
+- Wspólny `KvHeadCount` (`KadraV2Table.tsx`): 12 px jak napisy w `KvHeadGroup`, dół belki — Sędziowie, Trenerzy
+  (z Chronologią „N kadencji + N zastępstw”), Piłkarze (ranking „N zawodników”; widoki „2+” Wg meczów „N występów” —
+  wiersz to występ zawodnika w meczu). Debiuty: „Wszyscy” — „N debiutantów”, „Wg meczu” — „N meczów”; „Wg lat” /
+  „Wg dekad” bez liczby (nad kolumną nazw stoi przycisk „Liczba debiutantów”). W belce Debiutów (przyciski 13 px
+  wyśrodkowane w wierszu siatki) liczba 13 px w tej samej linii tekstu co przyciski.
+- Sprawdzone w Edge 1440 / 390 px: każdy napis w belce (liczba, Nr, kolumny) ma ten sam środek — 20 px od dołu
+  (Debiuty: jak „Data debiutu”).
+- Karty ze starym nagłówkiem (Mecze, Kraje, Kluby, Miasta i stadiony; belka 74 px, liczba wyśrodkowana) — przy
+  przebudowie na `KvHeadGroup` + `KvHeadCount`.
+
+## [2026-12-08] Sędziowie — Kartki i karne, widok „Nieneutralni”; poprawki danych sędziów
+
+- Dane (SQL uruchomiony przez użytkownika): scalony podwójny rekord Hermanna Albrechta (Niemcy, mecze 1996 i 2002 —
+  zostaje rekord z datą urodzenia 1.09.1961), daty urodzenia Rocchiego, Clattenburga, Juga, Lindhouta, Kefalasa
+  i Purcella. Po zmianie: 357 sędziów, 15 bez daty urodzenia.
+- Zakładka Kartki i karne (ustalona z użytkownikiem): Mecze · Kartki Polski (żółta | czerwona) · Kartki rywala ·
+  Kartki/mecz (obu drużyn) · Karne dla (Polski | Rywala). Konwencja kartek jak u Trenerów (żółte z drugą żółtą,
+  czerwone razem z kartkami za drugą żółtą); kartki tylko od 31 maja 1970 r., karne (bez serii) ze wszystkich meczów.
+  Kartki/mecz przesunięte przed Karne (w propozycji było na końcu) — stoi obok kolumn kartek, których dotyczy.
+  Zbiory piłkarzy Polski i rywali dopiero po wejściu na zakładkę. Rozwinięcie — tylko mecze z kartką albo karnym,
+  nazwiska w dymkach. Sumy zgodne z analizą danych: 1472 kartki (Polska 666, rywale 806), 103 karne (57 dla Polski,
+  46 dla rywali).
+- Widok „Nieneutralni” w pasku „Pokaż” (Ogólne, Kartki i karne) zamiast filtra bocznego (decyzja użytkownika): kraj
+  sędziego w dniu meczu = Polska albo kraj rywala; dwie grupy „Z kraju rywala” (17 meczów, 16 sędziów, bilans 9-4-4)
+  i „Z Polski” (Werner, Polska–Litwa 1993); na start zwinięte jak kraje (pierwsza wersja miała je otwarte — użytkownik
+  wolał zwinięte), przy „Z kraju rywala” „flaga świata” (`WorldFlag`: niebieska z globusem, rozmiar flagi) — bez niej
+  nazwa stała krzywo względem „Z Polski” z flagą Polski. Pomysł „listy zdarzeń zamiast rankingu” wycofany — ranking (np. kto
+  podyktował najwięcej karnych przeciw Polsce) jest w kolumnach.
+- Belka: kolumny kartek z samą ikoną (napisy nie mieszczą się przy 1280 px — kolumna nazwiska 194 px); pierwszy pomiar
+  pokazał podpisy „Kartki Polski” / „Kartki rywala” 2 px niżej niż „Karne dla” (przycisk bez linijki tekstu był
+  niższy) — napis z niewidocznej spacji wyrównał. Sprawdzone w Edge 1440 / 1280 / 390 px: bez przewijania w bok,
+  wszystkie napisy kolumn ze środkiem 20 px od dołu belki, wysokość belki bez zmian (56 / 44 px).
+- Dalej: przegląd pozostałych zakładek, potem mapa świata z sędziami.
+
+## [2026-12-08] Kartki zawsze od 1970 r. — bez przełącznika „Po 1970” w Piłkarzach, jedna zasada dla kart
+
+- Pomysł użytkownika: usunąć „Po 1970” z Piłkarze → Kartki, a informację o 1970 r. dać do dymku „Bez żółtej”.
+  Zrobione szerzej (po ocenie zagrożeń, zgoda użytkownika): zakładka Kartki liczy zawsze tylko mecze od 31 maja 1970 r.
+  — w obu trybach (Polska i Rywale; Rywale nie mieli przełącznika i liczyli wszystkie mecze).
+- Dziś zmiana prawie niczego nie przesuwa: w danych jest 11 występów Polaków i 12 rywali sprzed 1970 r. i ani jednej
+  kartki z tamtych lat. Ważna po uzupełnieniu składów 1922–1970: bez niej „Bez żółtej” objęłoby wszystkich zawodników
+  sprzed 1970 r., a średnie (Śr. na mecz, Żółta/min) u grających przed i po 1970 r. byłyby zaniżone.
+- Wspólny moduł `lib/public/cards.ts` (data, opis do dymków, komunikat pustej listy) zamiast trzech kopii stałej
+  (Piłkarze, Trenerzy, Sędziowie); na nim też przyszłe kartki na kartach Kraje i Kluby.
+- Dymki z dopiskiem o 1970 r.: „Bez żółtej”, kolumna Mecze na Kartkach (pokazuje tylko występy od 1970 r., u zawodników
+  z obu epok mniej niż w Ogólnych), Zawodnicy / Mecze / Występy w ramce. Filtry kończące się przed 1970 r. — komunikat
+  „Kartki liczone są od 31 maja 1970 r. … filtry nie obejmują żadnego meczu od tego dnia” zamiast „Brak zawodników”
+  (Piłkarze, Trenerzy — także pod wykresem Kartek).
+- Bez zmian (same liczby kartek, bez średnich i „bez kartki”): Debiuty → Kartki w debiucie, mapa województw
+  w Statystykach, strona zawodnika.
+- Sprawdzone w Edge: pasek „Pokaż” bez „Po 1970” (wysokość 39,5 px bez zmian), ramka Polski 658 żółtych / 25 czerwonych,
+  Rywale 792 / 31, komunikat przy filtrze 1950–1969 (Piłkarze Polski i Rywali, Trenerzy), stary `since1970=1` pomijany.
+
+## [2026-12-08] Mapa świata — kraje sędziów (Sędziowie → Ogólne), wspólny komponent `KvWorldMap`
+
+- Prośba użytkownika: mapa świata z sędziami w tym samym stylu co mapa Polski. Uzgodnione: tylko Ogólne → Wszyscy,
+  tylko Sędziowie · Mecze · Pkt/mecz („pozostałe statystyki średnio nadają się na mapę”), dwa ujęcia: Europa (na start)
+  i Świat.
+- `lib/public/maps/worldMap.ts` — kształty krajów (world-atlas 1:50 mln, bez Antarktydy; Wielka Brytania z home nations,
+  Gujana Francuska osobno, Kosowo = KOS, kształty bez kodu ISO zostają lądem) i klasy koloru (`worldMapClasses`, do 5
+  różnych wartości — każda osobno, inaczej kwantyle; zero jako wynik dla Pkt/mecz). Testy: 4.
+- `components/kadra-v2/KvWorldMap.tsx` — mapa + ranking + szczegóły kraju (wzór: mapa Polski w Piłkarzach), ładowana
+  przez `next/dynamic` dopiero po wyborze ikonki mapy (world-atlas ok. 240 KB po kompresji nie trafia do zwykłej paczki).
+  Europa: rzut azymutalny równopolowy przycięty do ramki Islandia–Kaukaz–Izrael (ok. 90% meczów to sędziowie z UEFA);
+  Świat: Equal Earth. Liczby w krajach, gdy się mieszczą; małe kraje — kółka bez nakładania; NRD — „poza mapą”.
+- Mapa Statystyk (`WorldStatisticsMap`) korzysta z tych samych kształtów (usunięte lokalne kopie funkcji).
+- Sprawdzone w Edge: oba paski 39,5 px (z ikonką mapy i bez), Europa 42 liczby + 3 znaczniki, Świat 17 + 20, telefon
+  390 px bez poziomego przewijania, jasny i ciemny motyw, szczegóły kraju (Niemcy: 21 sędziów, 30 meczów, 1,67),
+  powrót do tabeli przy zmianie zakładki i widoku, mapa Statystyk (244 kształty) bez błędów.
+
+## [2026-12-08] Mapy: stałe pole pod mapą zamiast dymka; mapa świata na całą szerokość
+
+- Uwagi użytkownika po pierwszej wersji mapy sędziów: dymek po najechaniu zasłaniał dużą część mapy, poruszał się
+  nieprzewidywalnie i przy narożnikach zasłaniał kraj, który chciało się wskazać (256 px dymku przy 505 px mapy; przy
+  prawej krawędzi cofany pod kursor). Mapa świata za mała (505×230 px przy 1440 px).
+- Decyzje (wszystkie mapy, „ważne dla wielu kolejnych map świata i Europy”): liczby wskazanego obszaru w stałym polu
+  pod mapą (`components/kadra-v2/KvMapReadout.tsx`, stała wysokość — 50 px szeroko, 66 px wąsko), także na mapie Polski
+  w Piłkarzach. Telefon: pierwsze dotknięcie — pole, drugie — lista (wcześniej pierwsze od razu przewijało do listy).
+- Mapa świata na całą szerokość karty, ranking pod nią w dwóch kolumnach, szczegóły kraju w dwóch kolumnach; Europa
+  w kadrze 1,6 : 1 (tylko w szerokim pojemniku). Mapa Polski zostaje obok listy (decyzja użytkownika).
+- Rozmiary po zmianie: 1440 px — Europa 960×600 (46 liczb w krajach, było 42), świat 960×438 (31 liczb, było 17);
+  1280 px — 881×551 / 881×402; telefon 390 px — 338×293 / 338×154 (było 314 — mapa do krawędzi panelu).
+- Sprawdzone w Edge: pole 50 px bez wskazania i ze wskazaniem, oba paski 39,5 px, dotyk (emulacja): pierwsze
+  dotknięcie — pole bez otwierania listy, drugie — szczegóły; mapa Polski (najechanie, dotyk), jasny motyw, bez błędów.
+
+## [2026-12-08] Skala kolorów map: liczby w naturalnych przerwach, średnie w kwantylach
+
+- Uwaga użytkownika: na mapie sędziów 1–4 miało trzy kolory, a 10–21 jeden. Przyczyna: kwantyle (tyle samo krajów
+  w kolorze) przy długim ogonie (32 z 71 krajów ma 1–2 sędziów). Po dopisaniu ok. 500 starszych meczów czołówka urośnie
+  (symulacja ×2: najwyższa klasa 19–42).
+- Porównane: kwantyle, naturalne przerwy, stałe progi 1-2-5 (przy filtrach cała mapa w 1–2 kolorach, po dopisaniu
+  meczów do przestawienia), równe przedziały (44 z 71 krajów w najjaśniejszym kolorze), osobna skala dla ujęcia Europa
+  (kraj zmieniałby kolor między ujęciami), więcej klas (paleta 5 kolorów sprawdzona pod daltonizm).
+- Decyzja (po analizie map Polski — Zawodnicy, Mecze, Gole, mecze bramkarzy): jedna zasada dla wszystkich map —
+  liczby (sumy) w naturalnych przerwach, średnie i procenty w kwantylach. Wspólny lekki moduł
+  `lib/public/maps/mapClasses.ts` (Jenks na różnych wartościach z wagami, O(klasy · n²)); `worldMapClasses` i
+  `birthMapClasses` z niego korzystają. Testy: 4 nowe (dane sędziów i województw z dnia zmiany).
+- Wyniki: Sędziowie 1–2 · 3–5 · 6–9 · 10–15 · 16–21; Mecze sędziów 1–2 · 3–6 · 7–12 · 13–17 · 18–30; Polska — Gole
+  1–16 · 17–40 · 41–84 · 85–124 · 125–155, Mecze 1–173 · … · 951–1338, Zawodnicy 1–12 · 13–24 · 25–34 · 35–59 · 60–74.
+  Pkt/mecz, Gole na zawodnika i inne średnie — bez zmian.
+- Przy okazji: odmiana po liczbie „74 zawodników” / „3 debiutantów” (wcześniej „zawodnicy”, „debiutanci” dla 2–4)
+  w mapie Polski, wykresie Debiutów i opisie wykresu karier.
+

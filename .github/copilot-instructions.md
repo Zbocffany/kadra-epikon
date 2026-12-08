@@ -139,11 +139,18 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     ławki; dawne `view=played`), „>1”, „>5”; „Bez występu” (`view=zero`) jest widokiem Występów.
     Niezaznaczone przyciski paska „Pokaż” mają szare tło (`.kv-view-bar`, bez ramki), żeby było widać, że są klikalne.
   * trzy liczby ramki statystyk **według zakładki**: pierwsza = liczba pozycji na liście poniżej (po filtrach i „>1”),
-    dwie pozostałe — najważniejsze dla zakładki; dodatkowe informacje w dymku liczby. Bez podsumowań w belce
-    nagłówkowej tabeli (np. „441 zawodników + 45 bez występu”).
+    dwie pozostałe — najważniejsze dla zakładki; dodatkowe informacje w dymku liczby.
   * belka nagłówkowa o stałej wysokości `KV_HEAD_HEIGHT` (telefon 44 px, komputer 56 px), treść `items-end pb-2`;
     grupy kolumn przez `KvHeadGroup` — bez ramek, kreski jak w wierszach, ikona obok napisu, podpis grupy małą
     linijką (miejsce zarezerwowane także bez podpisu). Stary `KvSortHeaderGroup` (ramka) — do wymiany przy przebudowie karty.
+  * nad kolumną nazw liczba pozycji listy — `KvHeadCount` (decyzja użytkownika 2026-12-08: na każdej karcie i zakładce;
+    rzeczownik = czym jest wiersz: „358 sędziów”, „71 krajów”, „N występów” w Piłkarze → „2+” Wg meczów). Wymiary jak
+    napisy kolumn (12 px, dół belki) — stoi z nimi w jednej linii (do 2026-12-08 13 px, ok. 2 px wyżej). Inna belka
+    (Debiuty: przyciski 13 px wyśrodkowane w siatce) — liczba w tych samych wymiarach co napisy obok. Gdzie nad kolumną
+    nazw stoi przycisk sortowania (Debiuty „Wg lat” / „Wg dekad”: „Liczba debiutantów”) — bez liczby. Bez innych
+    podsumowań w belce (do 2026-11-29 Piłkarze: „441 zawodników + 45 bez występu”); wyjątek — Chronologia Trenerów
+    „N kadencji + N zastępstw” (dwa rodzaje wierszy). Po zmianie w belce zmierz środek każdego napisu względem dołu
+    belki (komputer i telefon) — mają być równe.
 - Zasada nadrzędna — intuicyjność przed minimalizmem: serwis jest dla kibica szukającego konkretnej statystyki.
   Gdy dojście do niej wymaga zbyt wielu kliknięć w filtrach, dajemy bezpośredni skrót (widok, zakładkę, przycisk,
   kolumnę), nawet jeśli dubluje funkcję dostępną inaczej (np. widoki Dogrywki / Walkowery, przycisk „O stawkę”).
@@ -311,7 +318,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   początku linijki w rozwinięciu (nie kolumna). Chronologia — tak samo, okres danej kadencji (dawniej kolumna „Okres”);
   Wiek ma własne kolumny. Rywale (Ogólne, Bramki) — tak samo, lata pierwszego i ostatniego meczu przeciw Polsce (wg filtrów; dawniej kolumna „Okres”).
   „Wg reprezentacji” — lata meczów reprezentacji z Polską tak samo przy jej nazwie (do 2026-12-08 osobna komórka
-  przesuwała liczby o kolumnę); kolumna Nr belki reprezentacji pusta, na telefonie — jej miejsce na liście.
+  przesuwała liczby o kolumnę); kolumna Nr wiersza reprezentacji pusta, na telefonie — jej miejsce na liście; wygląd
+  wiersza grupy — sekcja 18 („Wiersze grup”, `kvGroupRowClass`).
 - Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Chronologia · Bramki ·
   Zawodnicy · Kartki · Karne i ET · Wiek; Rywale — Ogólne · Bramki · Wiek (bez kartek, karnych
   i zawodników rywali; Karne i ET usunięte 2026-12-08, decyzja użytkownika — po kilka serii i dogrywek; serie, dogrywki
@@ -516,8 +524,15 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Pasek „Pokaż” (`KvViewBar`): zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze); gdy przyciski
   się nie mieszczą — tyle, ile się zmieści, i „+N” (ile ukrytych, zielony tekst; po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
   wybrany widok i włączone przełączniki zawsze widoczne; wybór widoku zwija pasek.
-  `toggles` — przełączniki łączące się z każdym widokiem, za kreską (na telefonie bez kreski), np. Kartki „Po 1970”:
-  tylko mecze od 31 maja 1970 r. (kartki wprowadzone na MŚ 1970; napis na przycisku — sam rok, data w dymku).
+  `toggles` — przełączniki łączące się z każdym widokiem, za kreską (na telefonie bez kreski), np. „Bez bramkarzy”.
+  Kartki od 1970 r. to nie przełącznik, tylko zasada (2026-12-08): zakładki kartek na wszystkich kartach liczą zawsze
+  tylko mecze od 31 maja 1970 r. — `lib/public/cards.ts` (`CARDS_SINCE`, `cardsCount`, opis `CARDS_SINCE_NOTE` do
+  dymków, `anyCardMatch` + `NO_CARD_MATCHES_MESSAGE` — komunikat pustej listy, gdy filtry kończą się przed 1970 r.).
+  Wcześniej kartek nie było: stare mecze zaniżałyby średnie na mecz, a „Bez żółtej” objęłoby wszystkich zawodników
+  sprzed 1970 r. Informacja w dymkach (kolumna Mecze, widoki, ramka); Mecze na zakładce kartek = mecze od 1970 r. (u
+  zawodników grających przed i po 1970 mniej niż w Ogólnych). Same liczby kartek bez średnich (Debiuty → Kartki
+  w debiucie, mapa województw w Statystykach, strona zawodnika) — bez zmian. Sędziowie → Kartki i karne: kartki od
+  1970 r., karne i Mecze ze wszystkich meczów.
   „Wszyscy” = lista bez żadnych ograniczeń: dotknięcie wyłącza też przełączniki, a przy włączonym przełączniku
   „Wszyscy” się nie świeci (`active={null}`; w pasku karty sam przełącznik, np. „Pokaż: Bez bramkarzy”).
   Progi występów „>1” / „>5” to przełączniki (od 2026-12-01, wcześniej widoki) — łączą się z każdym widokiem
@@ -525,7 +540,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   bez progu w widoku „Bez występu”. „>0” (2026-12-02) tylko w Ogólnych Polski (tam lista ma też zawodników tylko
   z ławką; gdzie indziej i u Rywali nic by nie zmieniał); kolejność rosnąco „>0 >1 >5”. „>0” nie zawęża liczb drużyny
   w ramce (Mecze, Gole zostają jak na karcie Mecze — nie usuwa żadnego meczu ani strzelca); działa też na mapę. Zasada: widok decyduje, co pokazuje lista (podzbiór, kolumny), przełącznik ogranicza zestaw.
-  Piłkarze: „Bez występu” tylko Występy Polski; „Bez żółtej” i „Po 1970” tylko Kartki;
+  Piłkarze: „Bez występu” tylko Występy Polski; „Bez żółtej” tylko Kartki Polski (przełącznik „Po 1970” usunięty
+  2026-12-08 — Kartki zawsze od 1970 r., Polska i Rywale; stary `since1970=1` w adresie pomijany);
   „Bez gola” oraz przełączniki „Bez bramkarzy” / „Bramkarze” (pozycja w meczu — liczone tylko mecze w polu / w bramce)
   tylko Gole.
 - Zakładki (`KvTabs`): gdy wszystkie się nie mieszczą (telefon) — tyle, ile się zmieści, i z prawej „+N” — ile ukrytych,
@@ -643,6 +659,16 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * przy nazwie wiersza `KvExpandChevron` (▾ / ▴); jeden wiersz rozwinięty naraz; nazwisko — odnośnik do strony osoby,
     dotknięcie wiersza — rozwinięcie (także Debiuty: mecz debiutu + dorobek);
   * telefon: nad listą linijka z liczbami z kolumn, które się nie mieszczą.
+- Wiersze grup w widokach grupujących (decyzja użytkownika 2026-12-08; Sędziowie → „Wg krajów”, Trenerzy rywali →
+  „Wg reprezentacji”, Piłkarze → Debiuty „Wg lat” / „Wg dekad” / „Wg meczu”; kolejne karty przy przebudowie): zwinięta grupa wygląda jak zwykły wiersz listy — ten sam rozmiar
+  nazwy (16 px) i flagi, mała strzałka `KvExpandChevron` (nie okrągłe kółko `KvChevronCircle`), bez czerwonego paska;
+  otwarta — tło belki z czerwonym paskiem z lewej (`kvGroupRowClass(open)` w `KadraV2Expand.tsx`), pod nią członkowie
+  grupy wcięci (`md:pl-8`). Pasek 4 px jest zawsze (zwinięty — przezroczysty) — przy otwieraniu nic się nie przesuwa.
+  Grup można otworzyć kilka naraz (wiersze osób — jeden). Powód: zwinięta lista samych belek (`kv-bar`, duże kółko,
+  17 px) wyglądała jak inny element niż pozostałe tabele; wariant „zawsze wiersz, członkowie w przyciemnionym polu”
+  odrzucony — przy kilku otwartych grupach nie widać, gdzie kończy się jedna i zaczyna następna (zrzuty 2026-12-08).
+  Grupowania po czasie (rok, dekada, mecz) — tak samo (rok 17 px, strzałka przy roku); w Debiutach bez osobnej kolumny
+  na strzałkę (do 2026-12-08 ostatnia kolumna siatki). Belka `kv-bar` zostaje tylko jako nagłówek tabeli.
 - Formy prezentacji — Tabela / Wykres / Mapa / Animacja (zasada ustalona 2026-12-02, wzór: Piłkarze → Debiuty;
   `components/kadra-v2/KadraV2Presentation.tsx`, ikonki w `KadraV2Icons`):
   * ta sama lista w innej formie: zakładka, widok i filtry te same; wybrana forma zastępuje tabelę (ramka liczb,
@@ -732,8 +758,17 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
       Szkolnikowski) — każdy trener osobno, jak w tabeli (każdemu cały mecz), w dymku „Wspólnie z: …” (też w Chronologii).
       Bez daty urodzenia — brak słupka. Kliknięcie → wiersz trenera w tabeli.
     - Odrzucona tego samego dnia „Oś czasu kadencji” (kreska = mecz na osi lat) — użytkownik wolał słupki.
-  * mapa (zasady dataviz): skala w klasach (`--kv-map-0..5`: 0 = neutralny, 1–5 = kwantyle, do 5 różnych wartości —
-    każda osobno) „jak mapa wysokości” (2026-12-07, po uwagach testerów — viridis z 2026-12-02 była dla nich
+  * mapa (zasady dataviz): skala w klasach (`--kv-map-0..5`: 0 = neutralny, 1–5 = klasy, do 5 różnych wartości —
+    każda osobno). Podział na klasy (`lib/public/maps/mapClasses.ts`, decyzja użytkownika 2026-12-08, wszystkie mapy):
+    liczby (sumy: zawodnicy, mecze, gole, sędziowie; `integer` miary) — naturalne przerwy (Jenks na różnych
+    wartościach z wagami — równe wartości zawsze w jednej klasie); średnie i procenty — kwantyle. Powód: liczby mają długi
+    ogon małych wartości — kwantyle (tyle samo obszarów w kolorze) dawały na mapie sędziów 1 · 2 · 3–4 · 5–9 · 10–21
+    (Hiszpania 21 = Turcja 10), a po dopisaniu starszych meczów czołówka jeszcze urośnie; naturalne przerwy: 1–2 · 3–5 ·
+    6–9 · 10–15 · 16–21. Na mapie Polski (przeanalizowane przed zmianą) liderzy dostają osobne kolory (Gole: Mazowieckie
+    155 i Śląskie 124 już nie w jednym kolorze z Łódzkim 84), a prawie równe wartości nie są rozdzielane (Małopolskie 47
+    i Łódzkie 48); cena — najjaśniejszy kolor obejmuje więcej województw (Gole: 8 z 16), dokładna liczba i tak stoi
+    w każdym obszarze. Średnie zostają w kwantylach — naturalne przerwy wydzielałyby tam skrajne 0,00 i 3,00 obszarów
+    z jednym meczem „jak mapa wysokości” (2026-12-07, po uwagach testerów — viridis z 2026-12-02 była dla nich
     nieintuicyjna): blady zielony → żółty → pomarańczowy → czerwony, w obu motywach to samo znaczenie (zielony = mało,
     czerwony = dużo); jasny motyw kończy się ciemnoczerwonym, ciemny — jaśniejszą czerwienią (ciemnoczerwony zlewałby się
     z tłem). Warunki (sprawdzone walidatorem palety): jasność maleje klasa po klasie, sąsiednie klasy ΔE ≥ 9 przy każdym
@@ -743,13 +778,39 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Legenda pod mapą, liczba w każdym obszarze (kolor napisu
     `--kv-map-ink-N` wg kontrastu), granice w kolorze tła (bez obwódek). Obok (wąsko — pod) panel z zestawieniem tych
     samych liczb (paski) — to także dostęp dla klawiatury i czytników; najechanie na wiersz podświetla obszar.
+    Liczby wskazanego obszaru — w stałym polu pod mapą, nad legendą (`KvMapReadout`, decyzja użytkownika 2026-12-08;
+    wszystkie mapy), nie w dymku przy kursorze: dymek zasłaniał pół mapy, skakał za kursorem, a przy prawej i dolnej
+    krawędzi wchodził pod kursor i zasłaniał obszar, który chciało się wskazać. Pole ma stałą wysokość (wąsko dwie
+    linijki szczegółów, szeroko jedna — nic nie skacze): nazwa, miara i wartość; podstawa średniej, liczby obszaru,
+    pierwsze nazwiska. Bez wskazania — wskazówka (osobna dla myszy i dotyku, `pointer-coarse`) albo obszar wybrany.
+    Mysz: najechanie → pole, kliknięcie → wybór. Dotyk: pierwsze dotknięcie → pole (i obrys), drugie → wybór (jak
+    liczby w stałym polu pod wykresem). Wiersz zestawienia (najechanie, fokus) też wypełnia pole.
     Wybór (obszar, wiersz, kraj) — panel pokazuje listę zawodników stamtąd, reszta mapy przygaszona; „← Wszystkie” wraca.
-    Telefon: wybór na mapie przewija do panelu. Komputer: mapa przypięta przy przewijaniu długiej listy. Kształty —
+    Telefon: wybór na mapie przewija do panelu; mapa do krawędzi panelu (bez wewnętrznego marginesu). Komputer: mapa
+    Polski przypięta przy przewijaniu długiej listy. Kształty —
     gotowe ścieżki SVG (`scripts/build-poland-voivodeships-map.mjs` → `lib/public/maps/polandVoivodeships.ts`), bez d3
     w przeglądarce; lekka lista nazw do grupowania — `voivodeshipKeys.ts` (zgodność pilnuje test).
+  * mapa świata (2026-12-08, `components/kadra-v2/KvWorldMap.tsx` + `lib/public/maps/worldMap.ts`): ten sam styl co mapa
+    Polski (klasy `--kv-map-*`, liczby w krajach, pole pod mapą, legenda, ranking i szczegóły kraju, przygaszanie
+    przy wyborze). Układ inny niż mapa Polski (decyzja użytkownika 2026-12-08, po pierwszej wersji z mapą obok listy —
+    świat 505×230 px przy 1440 px był za mały): mapa na całą szerokość karty (świat ok. 960×440, Europa 960×600), pod
+    nią ranking krajów w dwóch kolumnach (kolejność w dół kolumn) albo szczegóły kraju (szeroko: z lewej kraj i trzy
+    liczby, z prawej lista osób); wybór na mapie przewija do szczegółów, gdy ich początku nie widać. Mapa Polski zostaje
+    obok listy — prawie kwadratowa, na całą szerokość byłaby wyższa niż ekran. Granice world-atlas 1:50 mln + d3-geo w przeglądarce — ładowane dopiero po wyborze mapy
+    (`next/dynamic`, ok. 240 KB po kompresji); kraj ↔ kod FIFA jak w mapie Statystyk (ISO → kod flagi → bieżący FIFA),
+    Wielka Brytania podzielona na Anglię, Szkocję, Walię i Irlandię Płn. (`/maps/uk-home-nations.geojson`), Gujana
+    Francuska osobno, Kosowo jako KOS; kształty bez kodu ISO zostają lądem (bez dziury na Bałkanach). Dwa ujęcia
+    (decyzja użytkownika): „Europa” na start (rzut azymutalny równopolowy, ramka Islandia–Kaukaz–Izrael; liczba Rosji
+    w jej europejskiej części; w pojemniku od 600 px kadr 1,6 : 1 — po bokach więcej Atlantyku i Rosji, mapa z polem
+    i legendą mieści się na ekranie laptopa; węziej kadr dopasowany do Europy, bo szeroki zmniejszyłby kraje na
+    telefonie) i „Świat” (Equal Earth) — przyciski w nagłówku mapy, w adresie `mregion=world`. Bez
+    przybliżania (na telefonie walczyłoby z przewijaniem). Liczba w kraju, gdy się mieści; kraje za małe — kółko
+    (znacznik) w kolorze klasy, bez nakładania się. Kraje bez kształtu na dzisiejszej mapie (NRD) — w panelu pod
+    rankingiem „Kraje, których nie ma na dzisiejszej mapie”. Ranking po 20 krajów („Pokaż więcej”), szczegóły kraju:
+    trzy liczby i lista osób (po 12). Mapa Statystyk (`WorldStatisticsMap`) korzysta z tych samych kształtów.
   * Piłkarze Polski — mapa okrojona 2026-12-07 (wcześniej na każdej zakładce i w każdym widoku — za dużo, większość
     pokazywała szum): mapa ma sens przy dużych liczbach i geograficznym „dlaczego”, nie przy udziałach i rzadkich
-    zdarzeniach. Zasada: mapa tylko w widoku „Wszyscy” (z przełącznikami: progi, „Po 1970”, bramkarze) i tylko o temacie
+    zdarzeniach. Zasada: mapa tylko w widoku „Wszyscy” (z przełącznikami: progi, bramkarze) i tylko o temacie
     zakładki (`TAB_MAP_SHOW`; powtórzenia celowe — intuicyjność): Ogólne — Zawodnicy · Mecze · Gole; Występy —
     Zawodnicy · Mecze · Mecze na zawodnika; Gole — Gole · Gole na zawodnika · % strzelców; Kartki — Żółte na mecz;
     Bramkarze — Bramkarze · Mecze. Inne widoki tych zakładek — bez ikonki mapy, przejście do innego
@@ -759,7 +820,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     osobna lista mapy — nie wszystkie kolumny tabeli mają sens na mapie, mogą też być pozycje tylko na mapie (Mecze na
     zawodnika, Gole na zawodnika, % strzelców; „Żółte na zawodnika” usunięte 2026-12-03 — „na zawodnika” = suma ÷ liczba zawodników z
     województwa; % strzelców mniej zależy od jednego rekordzisty). Kartki (Wszyscy): mapa liczy wszystkich zawodników,
-    którzy zagrali (te same filtry, „Po 1970”, progi), nie tylko ukaranych z listy tabeli — inaczej „na mecz” byłoby
+    którzy zagrali (te same filtry, mecze od 1970 r., progi), nie tylko ukaranych z listy tabeli — inaczej „na mecz” byłoby
     zawyżone; lista po wyborze województwa pokazuje wtedy też zawodników bez kartek. Na mapie pełniejsze nazwy (`MAP_LABELS`: „Żółte na mecz”, „Gole na
     zawodnika”…) — legenda i nagłówek mówią, co znaczy kolor. Tabela → mapa: sortowanie tabeli, jeśli jest na liście
     mapy, inaczej mapa na start (`TAB_MAP_DEFAULT`). Mapa → tabela: wybór kolumny tabeli ustawia
@@ -799,3 +860,56 @@ Osoba ma kilka „krajów”; każde miejsce odpowiada na jedno z trzech pytań 
 - Nowa osoba w panelu (pole „Reprezentowany kraj” = lista krajów osoby): zawodnik — domyślnie kraj drużyny z meczu
   (skład i import z pliku); trener i sędzia — kraj urodzenia (trener nie reprezentuje prowadzonej drużyny:
   Urugwajczyk prowadzący Kostarykę to Urugwaj; dwa obywatelstwa — oba kraje). Import: `lib/matchImport/apply.ts`.
+
+## 20) Sędziowie (karta V2, migracje 067, 082, 084)
+
+- Zbiór `referees` (`get_public_referees_data`) — sędzia główny meczów Polski; logika `lib/public/referees/referees.ts`
+  (bilans z perspektywy Polski, karne = remis; `numberReferees`), karta `components/people/PublicRefereesV2.tsx`.
+  Szkielet V2 uzgodniony z użytkownikiem 2026-12-08 (tabela 9 punktów z sekcji 18).
+- Kraj sędziego w meczu (082) doliczany do następcy jak na karcie Kraje (084): RFN → Niemcy, ZSRR → Rosja,
+  Czechosłowacja → Czechy; NRD i Słowacja osobno. Tak liczą: filtr „Kraj sędziego” (opcje „Niemcy (w tym RFN)”),
+  liczba Kraje w ramce i widok „Wg krajów”.
+- Nr sędziego: kolejność pierwszego meczu Polski, który sędziował — bez filtrów, jak numer trenera rywala (ten sam
+  pierwszy mecz = ten sam numer; w danych nie występuje). Kolumna Nr na obu zakładkach; ▲ od pierwszego, ▼ od najnowszego.
+- Ogólne: Lp · Nr · sędzia (flaga, okres w nawiasie — lata meczów wg filtrów, dymek z datami) · Bilans Polski
+  (Mecze Z R P) · Bramki Polski (+ − +/−) · Pkt/mecz (bez % zwycięstw — decyzja użytkownika). Na start Mecze ▼.
+  Widoki: Wszyscy · „Wg krajów” (wiersz kraju — sekcja 18 „Wiersze grup”: bilans meczów jego sędziów, lata, liczba sędziów; dymek nazwy — kraje
+  doliczone, np. „W tym sędziowie z: Czechosłowacja”; po rozwinięciu sędziowie z tego kraju, sortowani jak lista;
+  po Nr — kraje według pierwszego meczu). Przełącznik „>1” (bez „>5” — spełnia go jeden sędzia).
+- Kartki i karne (2026-12-08): Lp · Nr · sędzia · Mecze · Kartki Polski (żółta | czerwona) · Kartki rywala (żółta |
+  czerwona) · Kartki/mecz · Karne dla (Polski | Rywala). Zbiory `players-poland` i `players-rivals` pobierane dopiero po
+  wejściu na zakładkę (`PublicRefereesTable`, jak u Trenerów). Żółte = żółte + druga żółta, czerwone = wszystkie (także
+  za drugą żółtą), Kartki/mecz = kartki obu drużyn (żółte + bezpośrednie czerwone) / mecze — konwencja Trenerów.
+  Kartki tylko z meczów od 31 maja 1970 r. (`CARDS_SINCE`; sędzia bez takiego meczu — „–” z dymkiem, na końcu listy),
+  karne podyktowane (gol + obroniony + spudłowany, w czasie gry, bez serii) — ze wszystkich meczów; Mecze — wszystkie.
+  Kolumny kartek z samą ikoną pod podpisem grupy (napisy „Żółte” / „Czerwone” nie mieszczą się przy 1280 px); napis
+  kolumny to niewidoczna spacja (`ICON_ONLY`), żeby przycisk miał wysokość linijki tekstu — bez niej podpis grupy
+  i strzałka stały 2 px niżej niż w sąsiednich grupach. Na start Żółte Polski ▼. Widoki jak w Ogólnych (Wszyscy, Wg
+  krajów — liczby kraju z jego meczów, Nieneutralni) i „>1”. Rozwinięcie — tylko mecze z kartką albo karnym (przed 1970
+  — tylko karne): ikony Polski, rywal w nawiasie (jak Kartki u Trenerów), nazwiska w dymkach; na telefonie komórka
+  ma najwyżej 7,5 rem i zawija rywala do drugiej linijki. Trzy liczby: Sędziowie · Kartki (obu drużyn) · Karne.
+- Widok „Nieneutralni” (Ogólne, Kartki i karne; 2026-12-08): tylko mecze z sędzią z Polski albo z kraju rywala — kraj
+  sędziego w dniu meczu (`row.country`, bez następców) równy „Polska” albo `match.opponentCountryName`; miejsce meczu bez
+  znaczenia. Dwie grupy w stałej kolejności, na start zwinięte (jak kraje — decyzja użytkownika): „Z kraju rywala”
+  („flaga świata” `WorldFlag` z `CountryFlag.tsx` — niebieska z globusem, ten sam rozmiar co flaga, żeby nazwy grup
+  stały w jednej linii) i „Z Polski”. Ramka i liczba w belce — tylko te mecze i ich sędziowie.
+- Wiek (2026-12-08, wcześniej wiersz = mecz): jeden wiersz na sędziego, jak u Trenerów — Lp · Nr · sędzia · Wiek · Mecz
+  (rok, wynik z flagami); ▲ wiek w pierwszym meczu (najmłodsi, na start), ▼ w ostatnim (najstarsi); w rozwinięciu
+  wszystkie mecze z wiekiem. Bez progów.
+- Dymek nazwiska: data i kraj urodzenia — bez dzisiejszego wieku (decyzja użytkownika; dawny dopisek „(N l.)” przy
+  nazwisku usunięty). Flaga kraju sędziego także na telefonie (jak u trenerów rywali).
+- Trzy liczby: Ogólne — Sędziowie · Kraje · Mecze (mecze sędziów z listy); Kartki i karne — wyżej; Wiek — Sędziowie · Najmłodszy (w 1. meczu) ·
+  Najstarszy (w ostatnim), nazwisko, data i mecz w dymku.
+- Telefon: Nr · nazwisko (inicjał imienia) · Mecze (stała) · zmienna z „Według” (na start Pkt/mecz; Kartki i karne —
+  sortowana statystyka, ikona + „PL” / „Ryw.”, przy sortowaniu po Meczach — Kartki/mecz); Wiek — Wiek
+  (stała) · rok meczu. Okres i pozostałe liczby — linijka nad meczami w rozwinięciu.
+- Rozwinięcie (`KadraV2Expand`): mecze sędziego od najnowszego, przy sortowaniu po Z / R / P / + / − / +/− / Pkt/mecz
+  (i po kolumnach kartek i karnych) — na górze mecze z największą wartością; na dole „Strona sędziego”.
+- Mapa świata (2026-12-08, sekcja 18 „mapa świata”): tylko Ogólne → Wszyscy (decyzja użytkownika — pozostałe
+  statystyki słabo nadają się na mapę; w „Wg krajów”, „Nieneutralni”, Kartkach i Wieku bez ikonki). Kraje liczone jak
+  „Wg krajów” (następcy: RFN w Niemczech, ZSRR w Rosji; NRD poza mapą). „Na mapie”: Sędziowie (na start) · Mecze ·
+  Pkt/mecz (zero to wynik — klasa najniższa, nie „brak”; podstawa „bilans Z-R-P w N meczach” w dymku). Mecze
+  i Pkt/mecz ustawiają też sortowanie tabeli; tabela posortowana kliknięciem po Meczach / Pkt/mecz otwiera mapę z tą
+  miarą, domyślna kolejność (Mecze ▼) — mapę na start (Sędziowie), jak w Piłkarzach.
+  Szczegóły kraju: Sędziowie · Mecze · Pkt/mecz i lista sędziów (lata, bilans, mecze, Pkt/mecz; link do strony
+  sędziego). Przełącznik „>1” działa także na mapie. Zmiana zakładki albo widoku wraca do tabeli.

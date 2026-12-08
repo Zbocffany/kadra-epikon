@@ -8,6 +8,7 @@
 // - bez miasta, kraj urodzenia inny niż Polska → „za granicą”: dzisiejszy kraj (następca), inaczej kraj z dnia urodzenia;
 // - pozostali (miasto w Polsce bez województwa, brak miasta i kraju albo tylko „Polska”) → „brak danych”.
 
+import { mapClassBounds, type MapClassing } from '@/lib/public/maps/mapClasses'
 import type { PublicPlayer } from '@/lib/public/players/players'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
 
@@ -61,7 +62,8 @@ export type BirthMapPerson = {
 export type BirthMapMetric = {
   key: string
   label: string
-  // Wartości całkowite (liczby) — wpływa na podpisy legendy.
+  // Wartości całkowite (liczby, sumy) — podpisy legendy i skala: liczby w naturalnych przerwach, średnie i procenty
+  // w kwantylach (`mapClasses.ts`).
   integer: boolean
   value: (people: readonly BirthMapPerson[]) => number | null
   // Wartość jednego zawodnika (lista po wyborze); null = lista pokazuje mecze i gole.
@@ -136,18 +138,11 @@ export function buildBirthMap(
   }
 }
 
-// Klasy koloru: górne granice przedziałów dla wartości > 0. Do 5 różnych wartości — każda
-// osobno; więcej — kwantyle (5 klas). Zero ma osobny, neutralny kolor.
-export function birthMapClasses(values: readonly number[]): number[] {
-  const nonZero = values.filter((value) => value > 0).sort((a, b) => a - b)
-  const unique = [...new Set(nonZero)]
-  if (unique.length <= 5) return unique
-  const bounds: number[] = []
-  for (let index = 1; index <= 5; index += 1) {
-    const value = nonZero[Math.ceil((index * nonZero.length) / 5) - 1]
-    if (bounds.length === 0 || value > bounds[bounds.length - 1]) bounds.push(value)
-  }
-  return bounds
+// Klasy koloru: górne granice przedziałów dla wartości > 0. Do 5 różnych wartości — każda osobno; więcej — 5 klas:
+// liczby (Zawodnicy, Mecze, Gole) w naturalnych przerwach, średnie i procenty w kwantylach (`mapClasses.ts` — zasada
+// wspólna z mapą świata). Zero ma osobny, neutralny kolor.
+export function birthMapClasses(values: readonly number[], classing: MapClassing = 'quantiles'): number[] {
+  return mapClassBounds(values.filter((value) => value > 0), classing)
 }
 
 // Numer klasy: 0 = zero, 1..n = przedział.

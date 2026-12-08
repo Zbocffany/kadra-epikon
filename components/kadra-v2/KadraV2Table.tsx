@@ -12,6 +12,7 @@ import { KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
 import { FILTER_SELECT_CLASS } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip, useKvFilterCount, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
+import { formatNumber, pluralPl } from '@/lib/public/format'
 
 export type KvSortDir = 'asc' | 'desc'
 export type KvTone = 'win' | 'draw' | 'loss'
@@ -164,6 +165,30 @@ export function KvHeadGroup({
         })}
       </div>
     </div>
+  )
+}
+
+// Liczba pozycji na liście w belce nagłówkowej — nad kolumną nazw, na każdej karcie i zakładce; rzeczownik mówi, czym
+// jest wiersz („358 sędziów”, „71 krajów”, „24 kadencje”, „412 występów”). Wymiary jak napisy kolumn w KvHeadGroup
+// (12 px, ta sama interlinia, dół belki), więc stoi z nimi w jednej linii — do 2026-12-08 miała 13 px i wypadała
+// ok. 2 px wyżej. `children` — dopisek za liczbą (np. „+ 1 zastępstwo” w Chronologii Trenerów).
+// className: belka o innym układzie (Debiuty: przyciski 13 px wyśrodkowane w wierszu siatki) podaje własne wymiary.
+export function KvHeadCount({
+  count,
+  words,
+  children,
+  className = 'min-w-0 self-end truncate pb-0.5 text-[12px]',
+}: {
+  count: number
+  words: readonly [one: string, few: string, many: string]
+  children?: ReactNode
+  className?: string
+}) {
+  return (
+    <span className={`font-semibold text-[var(--kv-text-muted)] ${className}`}>
+      {formatNumber(count)} {pluralPl(count, ...words)}
+      {children}
+    </span>
   )
 }
 

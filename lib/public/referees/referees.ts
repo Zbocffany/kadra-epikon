@@ -86,11 +86,13 @@ export type RefereeStats = {
   losses: number
   scored: number
   conceded: number
+  // Średnia punktów Polski na mecz (3 za zwycięstwo, 1 za remis; karne = remis, jak u trenerów); null = brak meczów.
+  pointsPerMatch: number | null
 }
 
 // Bilans Polski w meczach sędziego.
 export function refereeStats(rows: readonly RefereeRow[]): RefereeStats {
-  const stats: RefereeStats = { matches: 0, wins: 0, draws: 0, losses: 0, scored: 0, conceded: 0 }
+  const stats: RefereeStats = { matches: 0, wins: 0, draws: 0, losses: 0, scored: 0, conceded: 0, pointsPerMatch: null }
   for (const row of rows) {
     stats.matches += 1
     if (row.outcome === 'W') stats.wins += 1
@@ -99,5 +101,25 @@ export function refereeStats(rows: readonly RefereeRow[]): RefereeStats {
     stats.scored += row.goalsFor
     stats.conceded += row.goalsAgainst
   }
+  if (stats.matches > 0) stats.pointsPerMatch = (stats.wins * 3 + stats.draws) / stats.matches
   return stats
+}
+
+// Numer sędziego (Nr na karcie): kolejność pierwszego meczu Polski, który sędziował — ze wszystkich meczów, bez filtrów
+// (jak numer trenera rywala). Ten sam pierwszy mecz = ten sam numer, następny pomija zajęte miejsca (1, 1, 3) — w danych
+// się nie zdarza (jeden sędzia główny w meczu), ale reguła jak u trenerów.
+export function numberReferees(referees: readonly PublicReferee[]): Map<string, number> {
+  const ordered = referees
+    .filter((referee) => referee.rows.length > 0)
+    .map((referee) => ({ id: referee.id, first: referee.rows[0].match }))
+    .sort((a, b) => a.first.date.localeCompare(b.first.date) || a.first.idx - b.first.idx)
+  const numbers = new Map<string, number>()
+  let number = 0
+  let previousMatchIdx: number | null = null
+  for (const [index, { id, first }] of ordered.entries()) {
+    if (first.idx !== previousMatchIdx) number = index + 1
+    previousMatchIdx = first.idx
+    numbers.set(id, number)
+  }
+  return numbers
 }

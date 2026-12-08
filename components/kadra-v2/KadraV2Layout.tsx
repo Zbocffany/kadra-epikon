@@ -88,7 +88,7 @@ export function KvViewBar<K extends string>({
   // Podpis z lewej: „Pokaż” (pasek główny) albo drugi pasek — „Na mapie” / „Na wykresie” (wybór miary), nazwa widoku.
   label?: string
   disabled?: boolean
-  // Przełączniki niezależne od widoku — łączą się z każdym (np. „Po 1970” w Kartkach); po kresce, za widokami.
+  // Przełączniki niezależne od widoku — łączą się z każdym (np. „>1” w Sędziach); po kresce, za widokami.
   toggles?: ReadonlyArray<{ key: string; label: string; title?: string; active: boolean; onToggle: () => void }>
   // Ikonki form prezentacji (Tabela / Wykres / Mapa) — prawy koniec paska.
   presentation?: ReactNode

@@ -21,6 +21,11 @@ Karne i ET (Karne Polski · Karne rywala · Dogrywki i serie; u Rywali zakładka
 w kadencji · długość kadencji) — przegląd zakładek Trenerów Polski zakończony 2026-12-08. Rywale: Nr (kolejność
 pierwszego meczu z Polską) i trener po obu stronach (mała flaga Polski) — 2026-12-08.
 
+Sędziowie: szkielet przebudowany 2026-12-08 (Nr sędziego, Pkt/mecz, widok „Wg krajów”, Wiek — wiersz na sędziego;
+dokumentacja — sekcja 20). Gotowe 2026-12-08: zakładka Kartki i karne, widok „Nieneutralni” (Ogólne, Kartki i karne),
+mapa świata krajów sędziów (Ogólne → Wszyscy: Sędziowie · Mecze · Pkt/mecz; ujęcia Europa / Świat; `KvWorldMap` —
+gotowa też dla karty Kraje). Otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
+
 Uwaga do karty **Kraje** (2026-12-08): z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek
 na trenera) — przy przebudowie Kraje → Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski)
 według reprezentacji.
@@ -44,7 +49,7 @@ grupowania, rozwinięcie wiersza, inne formy — wykres / mapa / animacja). Na k
 |---|---|
 | Trenerzy — Ogólne | Nr · nazwisko · Mecze · bilans |
 | Trenerzy — Chronologia / Wiek | nazwisko · okres / wiek · M albo wynik |
-| Sędziowie — Ogólne / Wiek | nazwisko · Mecze · bilans / wiek · wynik |
+| Sędziowie — Ogólne / Kartki i karne / Wiek | nazwisko · Mecze · bilans / statystyka z „Według” / wiek · wynik |
 | Mecze — lista | data · mecz skrótami FIFA · wynik z flagami |
 | Mecze — Wg lat / dekad… | rok · Mecze · bilans |
 | Kraje | kraj · Mecze · bilans |

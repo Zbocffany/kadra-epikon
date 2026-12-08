@@ -6,16 +6,10 @@ import { geoEqualEarth, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import 'd3-transition'
 import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom'
-import { feature } from 'topojson-client'
-import type { Feature, FeatureCollection, Geometry, MultiPolygon, Polygon } from 'geojson'
-import type { GeometryCollection, Topology } from 'topojson-specification'
-import lookup from 'country-code-lookup'
-import worldTopologyJson from 'world-atlas/countries-50m.json'
 import type { PolandCountryStatistic } from '@/lib/db/statistics'
-import {
-  getCurrentFifaCodeForFlagAsset,
-  isHistoricalFifaCode,
-} from '@/lib/flags/fifaFlagMap'
+import { isHistoricalFifaCode } from '@/lib/flags/fifaFlagMap'
+// Granice krajów (world-atlas, Wyspy Brytyjskie z osobnego pliku, Gujana Francuska osobno) — wspólne z mapą kart V2.
+import { loadHomeNations, worldBaseFeatures, type WorldFeature } from '@/lib/public/maps/worldMap'
 
 const WIDTH = 1000
 const HEIGHT = 520
@@ -26,76 +20,6 @@ type TooltipState = {
   x: number
   y: number
   statistic: PolandCountryStatistic
-}
-
-type RenderFeature = {
-  key: string
-  fifaCode: string | null
-  geometry: Feature<Geometry>
-}
-
-const HOME_NATION_FIFA_CODES: Record<string, string> = {
-  ENG: 'ENG',
-  NIR: 'NIR',
-  SCT: 'SCO',
-  WLS: 'WAL',
-}
-
-function getFeatureFifaCode(mapFeature: Feature<Geometry>): string | null {
-  const country = lookup.byIso(Number(mapFeature.id))
-  return getCurrentFifaCodeForFlagAsset(country?.iso2?.toLowerCase())
-}
-
-function normalizeD3PolygonWinding(geometry: Geometry): Geometry {
-  if (geometry.type === 'Polygon') {
-    return {
-      ...geometry,
-      coordinates: geometry.coordinates.map((ring) => [...ring].reverse()),
-    } satisfies Polygon
-  }
-  if (geometry.type === 'MultiPolygon') {
-    return {
-      ...geometry,
-      coordinates: geometry.coordinates.map((polygon) =>
-        polygon.map((ring) => [...ring].reverse()),
-      ),
-    } satisfies MultiPolygon
-  }
-  return geometry
-}
-
-function splitFranceAndFrenchGuiana(mapFeature: Feature<Geometry>): RenderFeature[] {
-  if (mapFeature.geometry.type !== 'MultiPolygon') {
-    return [{ key: 'world-250', fifaCode: 'FRA', geometry: mapFeature }]
-  }
-
-  const frenchGuianaPolygons = mapFeature.geometry.coordinates.filter((polygon) =>
-    polygon[0]?.some(([longitude, latitude]) => longitude < -40 && latitude < 10),
-  )
-  const francePolygons = mapFeature.geometry.coordinates.filter((polygon) =>
-    !polygon[0]?.some(([longitude, latitude]) => longitude < -40 && latitude < 10),
-  )
-
-  return [
-    {
-      key: 'world-250',
-      fifaCode: 'FRA',
-      geometry: {
-        ...mapFeature,
-        geometry: { type: 'MultiPolygon', coordinates: francePolygons },
-      },
-    },
-    {
-      key: 'world-guf',
-      fifaCode: 'GUF',
-      geometry: {
-        ...mapFeature,
-        id: 'GUF',
-        properties: { ...mapFeature.properties, name: 'French Guiana' },
-        geometry: { type: 'MultiPolygon', coordinates: frenchGuianaPolygons },
-      },
-    },
-  ]
 }
 
 function getFill(matches: number, maxMatches: number): string {
@@ -124,25 +48,14 @@ export default function WorldStatisticsMap({
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity)
   const [hoveredCode, setHoveredCode] = useState<string | null>(null)
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
-  const [homeNationFeatures, setHomeNationFeatures] = useState<RenderFeature[]>([])
+  const [homeNationFeatures, setHomeNationFeatures] = useState<WorldFeature[]>([])
 
   const statisticByFifaCode = useMemo(
     () => new Map(statistics.map((statistic) => [statistic.fifaCode, statistic])),
     [statistics],
   )
 
-  const mapFeatures = useMemo(() => {
-    const topology = worldTopologyJson as unknown as Topology<{
-      countries: GeometryCollection<{ name: string }>
-    }>
-    const collection = feature(
-      topology,
-      topology.objects.countries,
-    ) as FeatureCollection<Geometry, { name: string }>
-    return collection.features.filter(
-      (mapFeature) => mapFeature.id != null && Number(mapFeature.id) !== 10,
-    )
-  }, [])
+  const mapFeatures = useMemo(() => worldBaseFeatures().map((item) => item.feature), [])
 
   const projection = useMemo(
     () => geoEqualEarth().fitExtent([[12, 12], [WIDTH - 12, HEIGHT - 12]], {
@@ -157,18 +70,7 @@ export default function WorldStatisticsMap({
     (statistic) => isHistoricalFifaCode(statistic.fifaCode) && statistic.matches > 0,
   )
 
-  const renderFeatures = useMemo<RenderFeature[]>(() => [
-    ...mapFeatures
-      .filter((mapFeature) => Number(mapFeature.id) !== 826)
-      .flatMap((mapFeature, featureIndex) => Number(mapFeature.id) === 250
-        ? splitFranceAndFrenchGuiana(mapFeature)
-        : [{
-            key: `world-${String(mapFeature.id)}-${featureIndex}`,
-            fifaCode: getFeatureFifaCode(mapFeature),
-            geometry: mapFeature,
-          }]),
-    ...homeNationFeatures,
-  ], [homeNationFeatures, mapFeatures])
+  const renderFeatures = useMemo<WorldFeature[]>(() => [...worldBaseFeatures(), ...homeNationFeatures], [homeNationFeatures])
 
   const orderedFeatures = useMemo(() => {
     if (!hoveredCode) return renderFeatures
@@ -181,33 +83,13 @@ export default function WorldStatisticsMap({
 
   useEffect(() => {
     let active = true
-
-    void fetch('/maps/uk-home-nations.geojson')
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.json() as Promise<FeatureCollection<Geometry, { gu_a3?: string }>>
-      })
-      .then((collection) => {
-        if (!active) return
-        setHomeNationFeatures(collection.features.flatMap((homeNation) => {
-          const sourceCode = homeNation.properties?.gu_a3?.trim().toUpperCase() ?? ''
-          const fifaCode = HOME_NATION_FIFA_CODES[sourceCode]
-          return fifaCode
-            ? [{
-                key: `home-nation-${fifaCode}`,
-                fifaCode,
-                geometry: {
-                  ...homeNation,
-                  geometry: normalizeD3PolygonWinding(homeNation.geometry),
-                },
-              }]
-            : []
-        }))
+    loadHomeNations()
+      .then((features) => {
+        if (active) setHomeNationFeatures(features)
       })
       .catch((error: unknown) => {
         console.error('[WorldStatisticsMap] Nie udało się wczytać granic home nations:', error)
       })
-
     return () => {
       active = false
     }
@@ -273,7 +155,7 @@ export default function WorldStatisticsMap({
               const fifaCode = mapFeature.fifaCode
               const statistic = fifaCode ? statisticByFifaCode.get(fifaCode) : undefined
               const isHovered = Boolean(fifaCode && fifaCode === hoveredCode)
-              const pathData = path(mapFeature.geometry)
+              const pathData = path(mapFeature.feature)
               if (!pathData) return null
 
               return (

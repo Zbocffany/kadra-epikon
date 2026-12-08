@@ -22,11 +22,11 @@ import {
 import BenchIcon from '@/components/icons/BenchIcon'
 import ClockIcon from '@/components/icons/ClockIcon'
 import { PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { KvChevronCircle, KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
+import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { activeFilterChips, FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
-import { KvExpandChevron, KvExpansion, KvExpansionLink, KvMatchLine, kvOrderExpansion, KvSubOffArrow, KvSubOnArrow } from '@/components/kadra-v2/KadraV2Expand'
+import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion, KvSubOffArrow, KvSubOnArrow } from '@/components/kadra-v2/KadraV2Expand'
 import { kvPresentationLabel, KvPresentationSwitch, useKvDesktop, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import type { CareerPlayer } from '@/components/people/CareersChart'
 import type { DebutChartGroup } from '@/components/people/DebutsChart'
@@ -34,7 +34,7 @@ import { buildBirthMap, type BirthMapMetric, type BirthMapPerson } from '@/lib/p
 import { findComebacks, WAR_BREAK, type ComebackGap } from '@/lib/public/players/comebacks'
 import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
-import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KV_TONE_CLASS, KvBadge, kvGridStyle, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels, type KvTone } from '@/components/kadra-v2/KadraV2Table'
+import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KV_TONE_CLASS, KvBadge, kvGridStyle, KvHeadCount, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels, type KvTone } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -49,6 +49,7 @@ import {
 } from '@/lib/public/filters/matchFilters'
 import { teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
+import { anyCardMatch, cardsCount, CARDS_SINCE_NOTE, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import { displayName as getPersonDisplayName, POLISH_COLLATOR, shortDisplayName } from '@/lib/public/people'
 import type { PlayerRow, PlayersMode, PublicPlayer } from '@/lib/public/players/players'
 
@@ -195,8 +196,6 @@ type UiState = MatchFilterState & {
   // meczowej (na ławce); tylko w Kartkach: „Bez żółtej” = co najmniej jeden występ i żadnej żółtej kartki.
   // Liczone po filtrach.
   listView: ListView
-  // Kartki: „Po 1970” — tylko mecze od CARDS_SINCE (łączy się z każdym widokiem).
-  since1970: boolean
   // Gole: „Bez bramkarzy” / „Bramkarze” — tylko mecze zagrane w polu / w bramce (pozycja w meczu).
   keepers: Keepers
   // Próg występów „>1” / „>5” — przełącznik łączący się z każdym widokiem (Ogólne, Występy, Gole, Kartki, Bramkarze).
@@ -396,9 +395,9 @@ function multiBucketLabel(view: MultiView, bucket: Exclude<MultiBucket, 'all'>):
   return bucket === 'classic' ? 'Klasyczne' : MULTI_WORDS[view][bucket]
 }
 
-// Kartki: żółte i czerwone kartki od 31 maja 1970 r. (MŚ w Meksyku) — „Po 1970” liczy tylko mecze od tego dnia.
-const CARDS_SINCE = '1970-05-31'
-const CARDS_SINCE_TITLE = 'Tylko mecze od 31 maja 1970 r. — od tego dnia obowiązują żółte i czerwone kartki (wprowadzone na mistrzostwach świata w Meksyku; pierwsza żółta w meczu otwarcia Meksyk – ZSRR). Łączy się z każdym wyborem w „Pokaż”.'
+// Kartki: zakładka liczy zawsze tylko mecze od 31 maja 1970 r. (MŚ w Meksyku; `lib/public/cards`) — Polska i Rywale.
+// Do 2026-12-08 był przełącznik „Po 1970”; bez niego stare mecze zaniżały średnie, a „Bez żółtej” obejmowało wszystkich
+// zawodników sprzed 1970 r. (decyzja użytkownika). Stary `since1970=1` w adresie pomijany.
 
 type DebutGrouping = 'none' | 'year' | 'decade' | 'match'
 
@@ -465,7 +464,6 @@ function parseUiState(search: string): UiState {
     ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
     dgroup: (['year', 'decade', 'match'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
     listView: legacyAge && rawView === 'age' ? 'all' : LIST_VIEWS.find((view) => view === rawView) ?? 'all',
-    since1970: params.get('since1970') === '1',
     keepers: params.get('gk') === 'outfield' ? 'outfield' : params.get('gk') === 'only' ? 'only' : 'all',
     // Dawne adresy `view=multi` / `view=over5` (gdy „>1” / „>5” były widokami).
     // Dawne adresy: `view=played` (gdy „>0” był widokiem Ogólnych), `view=multi` / `view=over5`.
@@ -498,7 +496,6 @@ function buildSearch(state: UiState): string {
   if (state.dsort && state.ddir === 'asc') params.set('ddir', 'asc')
   if (state.mode === 'poland' && state.dgroup !== 'none') params.set('dgroup', state.dgroup)
   if (state.listView !== 'all') params.set('view', state.listView)
-  if (state.since1970) params.set('since1970', '1')
   if (state.keepers !== 'all') params.set('gk', state.keepers)
   if (state.minApps !== 'all') params.set('min', state.minApps === 'gt5' ? '5' : state.minApps === 'gt1' ? '1' : '0')
   if (state.show) params.set('show', state.show)
@@ -747,6 +744,10 @@ function debutantsWord(count: number): string {
   return count === 1 ? 'debiutant' : 'debiutantów'
 }
 
+// Liczba pozycji w belce nagłówkowej (KvHeadCount) — rzeczownik = czym jest wiersz.
+const PLAYER_WORDS = ['zawodnik', 'zawodników', 'zawodników'] as const
+const DEBUTANT_WORDS = ['debiutant', 'debiutantów', 'debiutantów'] as const
+
 function pluralPl(count: number, one: string, few: string, many: string): string {
   if (count === 1) return one
   const mod10 = count % 10
@@ -761,11 +762,11 @@ function ageInDays(birthDate: string | null, date: string): number | null {
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(by, bm - 1, bd)) / 86_400_000)
 }
 
-// Kolumny wiersza debiutu: numer | data | nazwisko (trener) | wiek | gole | kartki | mecz | dorobek | strzałka.
-// Ostatnia kolumna to miejsce na strzałkę belki, żeby nagłówki i wiersze miały tę samą siatkę.
-const DEBUT_GRID = 'grid grid-cols-[2.25rem_6rem_minmax(11rem,1fr)_6.75rem_4rem_4rem_8.5rem_6.25rem_1.75rem] items-center gap-2'
-// Belka meczu (widok „Wg meczu”): data | rywal (trener) | liczba debiutantów | rozgrywki | wynik | gole debiutantów | strzałka.
-const MATCH_GRID = 'grid grid-cols-[8.25rem_minmax(11rem,1fr)_8rem_7rem_8.5rem_6rem_1.75rem] items-center gap-2'
+// Kolumny wiersza debiutu: numer | data | nazwisko (trener) | wiek | gole | kartki | mecz | dorobek. Do 2026-12-08
+// ostatnia kolumna była miejscem na okrągłą strzałkę belki grupy — teraz strzałka stoi przy roku / meczu (`kvGroupRowClass`).
+const DEBUT_GRID = 'grid grid-cols-[2.25rem_6rem_minmax(11rem,1fr)_6.75rem_4rem_4rem_8.5rem_6.25rem] items-center gap-2'
+// Wiersz meczu (widok „Wg meczu”): data | rywal (trener) | liczba debiutantów | rozgrywki | wynik | gole debiutantów.
+const MATCH_GRID = 'grid grid-cols-[8.25rem_minmax(11rem,1fr)_8rem_7rem_8.5rem_6rem] items-center gap-2'
 
 
 function formatNumber(value: number): string {
@@ -1075,8 +1076,10 @@ const GK_SHOOTOUT_GROUPS: StatGroup[] = [
   },
 ]
 
+// Mecze na Kartkach — tylko występy od 1970 r. (u zawodników grających przed i po 1970 mniej niż w Ogólnych).
+const COL_CARD_APPEARANCES: StatColumn = { ...COL_APPEARANCES, title: `Występy. ${CARDS_SINCE_NOTE}` }
 const CARD_GROUPS: StatGroup[] = [
-  { label: 'Występy', columns: [COL_APPEARANCES] },
+  { label: 'Występy', columns: [COL_CARD_APPEARANCES] },
   {
     label: 'Kartki',
     columns: [
@@ -1092,7 +1095,7 @@ const CARD_GROUPS: StatGroup[] = [
 // „Bez żółtej” (2026-12-07): Mecze i Czerwone bez sortowania — żółte i średnie zawsze zerowe; czerwoną ma tu garstka
 // zawodników (2 z 265), więc to informacja przy nazwisku, nie ranking.
 const CARD_NOYELLOW_GROUPS: StatGroup[] = [
-  { label: 'Występy', columns: [COL_APPEARANCES] },
+  { label: 'Występy', columns: [COL_CARD_APPEARANCES] },
   { label: 'Kartki', columns: [{ ...COL_RED, sortable: false }] },
 ]
 
@@ -1983,7 +1986,7 @@ export default function PublicPlayersV2({
     )
   }, [modePlayers, ui.q, ui.status])
 
-  const cardsSince1970 = ui.mode === 'poland' && ui.tab === 'cards' && ui.since1970
+  const cardsTab = ui.tab === 'cards'
   // Widoki „2+” (tylko Gole — tam aktywna zakładka i widok to zawsze te z adresu).
   const multiView: MultiView | null = ui.tab === 'goals' && isMultiView(ui.listView) ? ui.listView : null
   const multiGrouping: MultiGrouping = multiView ? ui.mgroup : 'match'
@@ -2000,7 +2003,7 @@ export default function PublicPlayersV2({
   const gt0Tab = ui.tab === 'general' && ui.mode === 'poland' && ui.listView !== 'balance'
   const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') || (ui.minApps === 'gt0' && !gt0Tab) ? 'all' : ui.minApps
   // Czy działa któryś przełącznik paska „Pokaż” (łączący się z widokiem).
-  const viewToggleOn = cardsSince1970 || goalKeepers !== 'all' || minApps !== 'all'
+  const viewToggleOn = goalKeepers !== 'all' || minApps !== 'all'
   // Powroty (Występy, Polska): przerwy liczone tylko w tym widoku; opuszczone mecze — mecze kadry w zakresie filtrów
   // (rozegrane, bez walkowerów), rosnąco po dacie.
   const comebacksView = ui.mode === 'poland' && ui.tab === 'apps' && ui.listView === 'comebacks'
@@ -2014,7 +2017,7 @@ export default function PublicPlayersV2({
     return searchedPlayers.map(({ player, modeRows }) => {
       const filteredRows = modeRows.filter((row) =>
         allowed[row.match.idx] === 1
-        && (!cardsSince1970 || row.match.date >= CARDS_SINCE)
+        && (!cardsTab || cardsCount(row.match.date))
         && (goalKeepers === 'all' || (goalKeepers === 'only') === (row.position === 'GK'))
         && (!keepersTab || row.position === 'GK')
       )
@@ -2036,7 +2039,7 @@ export default function PublicPlayersV2({
         comebacks,
       }
     })
-  }, [searchedPlayers, allowed, ui.mode, cardsSince1970, goalKeepers, keepersTab, multiView, comebacksView, scopeDates])
+  }, [searchedPlayers, allowed, ui.mode, cardsTab, goalKeepers, keepersTab, multiView, comebacksView, scopeDates])
 
   // Debiut = pierwszy występ w ogóle (bez filtrów); numer nadawany chronologicznie wszystkim reprezentantom.
   const allDebuts = useMemo<DebutEntry[]>(() => {
@@ -2108,10 +2111,10 @@ export default function PublicPlayersV2({
     : isDebutStat(debutSortKey) ? debutSortKey : DEBUT_STATS.find((stat) => stat === ui.show) ?? 'age'
   const mobileOnlyIf = (key: DebutStat) => (debutVariable === key ? '' : 'max-md:hidden')
   // Szerokości kolumn na telefonie (literalnie — Tailwind generuje tylko pełne nazwy klas).
-  // Wiersz: data | nazwisko | zmienna; belka grupy: rok | liczba | zmienna | strzałka; belka meczu: data | rywal | liczba | gole | strzałka.
+  // Wiersz: data | nazwisko | zmienna; wiersz grupy: rok | liczba | zmienna; wiersz meczu: data | rywal | liczba | gole.
   const debutRowGrid = debutVariable === 'age' ? 'max-md:grid-cols-[5.25rem_minmax(0,1fr)_5rem]' : 'max-md:grid-cols-[5.25rem_minmax(0,1fr)_3.25rem]'
-  const debutGroupGrid = debutVariable === 'age' ? 'max-md:grid-cols-[minmax(0,1fr)_3.25rem_5rem_1.75rem]' : 'max-md:grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_1.75rem]'
-  const DEBUT_MATCH_GRID_M = 'max-md:grid-cols-[5.25rem_minmax(0,1fr)_3.25rem_3.25rem_1.75rem] max-md:gap-1.5'
+  const debutGroupGrid = debutVariable === 'age' ? 'max-md:grid-cols-[minmax(0,1fr)_3.25rem_5rem]' : 'max-md:grid-cols-[minmax(0,1fr)_3.25rem_3.25rem]'
+  const DEBUT_MATCH_GRID_M = 'max-md:grid-cols-[5.25rem_minmax(0,1fr)_3.25rem_3.25rem] max-md:gap-1.5'
 
   const sortedDebuts = useMemo(() => {
     // Wewnątrz grup: Rok = chronologicznie, Liczba debiutantów = kolejność domyślna.
@@ -2201,8 +2204,8 @@ export default function PublicPlayersV2({
   const activeTab: Tab = ui.mode === 'rivals' && (ui.tab === 'debuts' || ui.tab === 'apps') ? 'general' : ui.tab
   const listView: ListView = viewAllowed(ui.listView, activeTab, ui.mode) ? ui.listView : 'all'
   const rankTab: RankTab = activeTab === 'debuts' ? 'general' : activeTab
-  // Mapa (TAB_MAP_SHOW): Polska, zakładki z listą mapy, tylko widok „Wszyscy” (z przełącznikami: progi, „Po 1970”,
-  // bramkarze — ta sama lista co tabela). Ikonka tylko tam, gdzie mapa jest.
+  // Mapa (TAB_MAP_SHOW): Polska, zakładki z listą mapy, tylko widok „Wszyscy” (z przełącznikami: progi, bramkarze —
+  // ta sama lista co tabela; Kartki — mecze od 1970 r.). Ikonka tylko tam, gdzie mapa jest.
   const birthMapTab = ui.mode === 'poland' && activeTab !== 'debuts' && TAB_MAP_SHOW[rankTab] !== undefined && listView === 'all'
   // Wykres Występów (kariery): Polska, Występy, widoki „Wszyscy” i „Rozpiętość” (kariery od najdłuższej), tylko na
   // komputerze (na telefonie oś lat za wąska — decyzja 2026-12-07; adres z `as=chart` pokazuje tam tabelę).
@@ -2585,7 +2588,7 @@ export default function PublicPlayersV2({
         filters: 'applied' as const,
       }
   // Mapa „Skąd pochodzą”: zawodnicy z listy zakładki z dorobkiem po filtrach, według miejsca urodzenia.
-  // Kartki (Wszyscy): wszyscy zawodnicy, którzy zagrali (te same filtry, „Po 1970”, progi) — lista tabeli ma tylko
+  // Kartki (Wszyscy): wszyscy zawodnicy, którzy zagrali (te same filtry, mecze od 1970 r., progi) — lista tabeli ma tylko
   // ukaranych, a „na mecz” trzeba liczyć także z czystych (inaczej wynik zawyżony).
   const mapPlayedBase = activeTab === 'cards' && listView === 'all'
   const birthMap = useMemo(() => {
@@ -2776,7 +2779,7 @@ export default function PublicPlayersV2({
               ]
             : []),
           ...(activeTab === 'cards' && ui.mode === 'poland'
-            ? [{ key: 'noyellow' as const, label: 'Bez żółtej', title: 'Tylko zawodnicy bez żółtej kartki — z co najmniej jednym występem (z uwzględnieniem filtrów); kolejność wg występów' }]
+            ? [{ key: 'noyellow' as const, label: 'Bez żółtej', title: `Tylko zawodnicy bez żółtej kartki — z co najmniej jednym występem (z uwzględnieniem filtrów); kolejność wg występów. ${CARDS_SINCE_NOTE}` }]
             : []),
           ...(activeTab === 'goals' && ui.mode === 'poland'
             ? [{ key: 'nogoal' as const, label: 'Bez gola', title: 'Tylko zawodnicy bez gola — z co najmniej jednym występem (z uwzględnieniem filtrów); kolejność wg występów' }]
@@ -2883,7 +2886,6 @@ export default function PublicPlayersV2({
           <span className="inline-flex items-center gap-1"><PitchIcon className="h-4 w-4 text-[var(--kv-icon)]" />{entry.career.appearances}</span>
           <span className="inline-flex items-center gap-1"><GoalIcon className="h-4 w-4" />{entry.career.goals}</span>
         </span>
-        <span aria-hidden className="max-md:hidden" />
       </div>
       {isOpen ? (
         // Mecz debiutu (z tym, co zawodnik w nim zrobił) + dorobek w reprezentacji.
@@ -2965,16 +2967,23 @@ export default function PublicPlayersV2({
       )
     }
 
+    // Liczba pozycji nad kolumną nazw (KvHeadCount) — napis 13 px jako inline-block w zwykłej linii tekstu, jak w przyciskach
+    // `header` obok: linia ma wysokość czcionki belki, więc sam napis 13 px stałby ok. 1 px wyżej niż „Data debiutu”.
+    const debutHeadCount = (count: number, words: readonly [string, string, string]) => (
+      <span className="min-w-0">
+        <KvHeadCount count={count} words={words} className="inline-block whitespace-nowrap text-[13px] leading-tight" />
+      </span>
+    )
+
     if (ui.dgroup === 'match') {
       return (
         <div className={`${MATCH_GRID} w-full ${DEBUT_MATCH_GRID_M}`}>
           <span />
-          <span />
+          {debutHeadCount(debutGroups.length, ['mecz', 'mecze', 'meczów'])}
           {header('count', 'Liczba debiutantów', `Liczba debiutantów w meczu — razem ${formatNumber(list.length)} ${debutantsWord(list.length)}`, '', 'Liczba')}
           <span className="max-md:hidden" />
           <span className="max-md:hidden" />
           {header('goals', 'Gole debiutantów', `Gole debiutantów w meczu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`, '', 'Gole')}
-          <span />
         </div>
       )
     }
@@ -2984,7 +2993,7 @@ export default function PublicPlayersV2({
         {ui.dgroup === 'none' ? (
           <>
             {header('number', 'Data debiutu', `Data debiutu (kolejność debiutantów) — ${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'col-span-2 max-md:col-span-1 max-md:justify-self-start')}
-            <span />
+            {debutHeadCount(list.length, DEBUTANT_WORDS)}
           </>
         ) : (
           <>
@@ -2995,10 +3004,9 @@ export default function PublicPlayersV2({
         {header('age', 'Wiek', `Wiek w dniu debiutu — średnio ${avgLabel}`, mobileOnlyIf('age'))}
         {header('goals', 'Gole w debiucie', `Gole w meczu debiutu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`, mobileOnlyIf('goals'), 'Gole')}
         {header('cards', 'Kartki w debiucie', `Kartki w meczu debiutu — razem ${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`, mobileOnlyIf('cards'), 'Kartki')}
-        {/* Telefon: miejsce na strzałkę belki (grupy). */}
+        {/* Kolumny Mecz i Dorobek — bez nagłówka (tylko komputer). */}
         <span className="max-md:hidden" />
         <span className="max-md:hidden" />
-        <span className={ui.dgroup === 'none' ? 'max-md:hidden' : ''} />
       </div>
     )
   }
@@ -3009,7 +3017,8 @@ export default function PublicPlayersV2({
     return `${years} l. ${Math.round(days - years * 365.2425)} dni`
   }
 
-  // Belka grupy (rok / dekada) z sumami w tych samych kolumnach co wiersze zawodników.
+  // Wiersz grupy (rok / dekada) z sumami w tych samych kolumnach co wiersze zawodników; zwinięty — jak zwykły wiersz,
+  // otwarty — tło belki (`kvGroupRowClass`, sekcja 18 dokumentacji „Wiersze grup”).
   function renderDebutGroup(group: DebutGroup) {
     const isOpen = openBars.has(group.key)
     return (
@@ -3020,10 +3029,13 @@ export default function PublicPlayersV2({
             event.preventDefault()
             toggleBar(group.key)
           }}
-          className={`kv-bar ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none max-md:pr-2 ${debutGroupGrid}`}
+          className={`kv-row ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none py-1.5 pl-1.5 pr-3 marker:content-none max-md:pr-2 ${debutGroupGrid} ${kvGroupRowClass(isOpen)}`}
         >
-          {/* Telefon: rok | liczba debiutantów | kolumna zmienna („Według”) | strzałka. */}
-          <span className="col-span-2 whitespace-nowrap pl-2 font-barlow text-[20px] font-bold tabular-nums max-md:col-span-1">{group.label}</span>
+          {/* Telefon: rok | liczba debiutantów | kolumna zmienna („Według”). */}
+          <span className="col-span-2 flex items-center gap-1.5 whitespace-nowrap pl-2 text-[17px] font-bold tabular-nums max-md:col-span-1">
+            {group.label}
+            <KvExpandChevron open={isOpen} />
+          </span>
           <span className="text-[14px] text-[var(--kv-text-muted)] max-md:text-center">
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span><span className="max-md:hidden"> {debutantsWord(group.entries.length)}</span>
           </span>
@@ -3036,14 +3048,13 @@ export default function PublicPlayersV2({
           </span>
           <span className="max-md:hidden" />
           <span className="max-md:hidden" />
-          <KvChevronCircle />
         </summary>
         {isOpen ? group.entries.map((entry) => renderDebutRow(entry)) : null}
       </details>
     )
   }
 
-  // Belka meczu (widok „Wg meczu”); po rozwinięciu — debiutanci z tego meczu.
+  // Wiersz meczu (widok „Wg meczu”, wygląd jak wiersz grupy); po rozwinięciu — debiutanci z tego meczu.
   function renderMatchGroup(group: DebutGroup) {
     const match = group.match
     if (!match) return null
@@ -3058,20 +3069,21 @@ export default function PublicPlayersV2({
             event.preventDefault()
             toggleBar(group.key)
           }}
-          className={`kv-bar ${MATCH_GRID} min-h-[44px] cursor-pointer list-none rounded-none py-1.5 pl-1.5 pr-3 marker:content-none ${DEBUT_MATCH_GRID_M} max-md:pr-2`}
+          className={`kv-row ${MATCH_GRID} min-h-[44px] cursor-pointer list-none py-1.5 pl-1.5 pr-3 marker:content-none ${DEBUT_MATCH_GRID_M} max-md:pr-2 ${kvGroupRowClass(isOpen)}`}
         >
-          {/* Telefon: data | rywal | liczba debiutantów | gole debiutantów | strzałka. */}
+          {/* Telefon: data | rywal | liczba debiutantów | gole debiutantów. */}
           <span className="pl-2 max-md:pl-0.5">
             <span className="kv-chip inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.match.date)}</span>
           </span>
-          <span className="min-w-0 leading-tight max-md:truncate">
-            <span className="text-[16px] font-bold max-md:hidden">{group.label}</span>
+          <span className="flex min-w-0 items-center gap-1.5 leading-tight">
+            <span className="min-w-0 truncate text-[16px] font-bold max-md:hidden">{group.label}</span>
             {/* Telefon: flaga i skrót FIFA rywala zamiast pełnej nazwy. */}
-            <span className="inline-flex items-center gap-1.5 text-[16px] font-bold md:hidden">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[16px] font-bold md:hidden">
               <CountryFlag fifaCode={opponentFifa(match)} countryName={group.label} glossy className="h-[12px] w-[18px] shrink-0" />
-              {opponentFifa(match) ?? group.label}
+              <span className="truncate">{opponentFifa(match) ?? group.label}</span>
             </span>
-            {coach ? <span className="text-[13px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Trener Polski"> ({coach})</span> : null}
+            {coach ? <span className="min-w-0 truncate text-[13px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Trener Polski">({coach})</span> : null}
+            <KvExpandChevron open={isOpen} />
           </span>
           <span
             className="text-center text-[14px] text-[var(--kv-text-muted)]"
@@ -3096,7 +3108,6 @@ export default function PublicPlayersV2({
               </>
             ) : null}
           </span>
-          <KvChevronCircle />
         </summary>
         {isOpen ? group.entries.map((entry) => renderDebutRow(entry)) : null}
       </details>
@@ -3181,8 +3192,9 @@ export default function PublicPlayersV2({
     return formatStat(entry.stats, key, compact)
   }
 
-  // Szkielet tabeli (ranking i lista „Wg meczów”): „Pokaż” (telefon), belka z nagłówkami kolumn, wiersze, „Pokaż więcej”.
-  function renderTable(body: ReactNode, remaining: number) {
+  // Szkielet tabeli (ranking i lista „Wg meczów”): „Według” (telefon), belka z nagłówkami kolumn (nad nazwiskami liczba
+  // pozycji — `count`), wiersze, „Pokaż więcej”.
+  function renderTable(body: ReactNode, remaining: number, count: ReactNode) {
     return (
       <>
         <KvMobileSort
@@ -3200,7 +3212,7 @@ export default function PublicPlayersV2({
               {/* Górna belka bloku z nagłówkami kolumn — jak rozwinięta belka „Wszyscy” w Debiutach. */}
               <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`} style={gridStyle}>
                 <span />
-                <span />
+                {count}
                 {groups.map((group) => (
                   <KvHeadGroup
                     key={group.label}
@@ -3361,6 +3373,7 @@ export default function PublicPlayersV2({
         )
       ),
       ranking.length - visible.length,
+      <KvHeadCount count={ranking.length} words={PLAYER_WORDS} />,
     )
   }
 
@@ -3431,6 +3444,8 @@ export default function PublicPlayersV2({
         )
       ),
       sortedMultiItems.length - visible.length,
+      // Wiersz = występ zawodnika w meczu (dwóch zawodników z dubletem w jednym meczu to dwa wiersze).
+      <KvHeadCount count={sortedMultiItems.length} words={['występ', 'występy', 'występów']} />,
     )
   }
   // -------------------------------------------------------------------------
@@ -3450,7 +3465,6 @@ export default function PublicPlayersV2({
                 multiView && multiGrouping === 'player' ? 'Wg piłkarzy' : null,
                 multiView && multiBucket !== 'all' ? multiBucketLabel(multiView, multiBucket) : null,
                 minApps === 'gt0' ? '>0' : minApps === 'gt1' ? '>1' : minApps === 'gt5' ? '>5' : null,
-                cardsSince1970 ? 'Po 1970' : null,
                 goalKeepers !== 'all' ? KEEPERS_LABELS[goalKeepers] : null,
                 kvPresentationLabel(presentation),
               ].filter(Boolean).join(' · '),
@@ -3483,7 +3497,6 @@ export default function PublicPlayersV2({
               sort: keepView && listView === 'zero' ? 'bench' : null,
               dir: 'desc',
               show: null,
-              since1970: false,
               keepers: 'all',
               as: 'table',
               mshow: null,
@@ -3586,13 +3599,13 @@ export default function PublicPlayersV2({
               ]
           : activeTab === 'cards' && listView === 'noyellow'
             ? [
-                { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy na liście — bez żółtej kartki, co najmniej jeden występ', filters: 'applied' },
-                { value: formatNumber(listSummary.matchCount), label: 'Mecze', title: 'Mecze reprezentacji z udziałem zawodników z listy', filters: 'applied' },
-                { value: formatNumber(listSummary.appearances), label: 'Występy', title: 'Występy zawodników z listy (razem) — wszystkie bez żółtej kartki', filters: 'applied' },
+                { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: `Zawodnicy na liście — bez żółtej kartki, co najmniej jeden występ. ${CARDS_SINCE_NOTE}`, filters: 'applied' },
+                { value: formatNumber(listSummary.matchCount), label: 'Mecze', title: `Mecze reprezentacji z udziałem zawodników z listy. ${CARDS_SINCE_NOTE}`, filters: 'applied' },
+                { value: formatNumber(listSummary.appearances), label: 'Występy', title: `Występy zawodników z listy (razem) — wszystkie bez żółtej kartki. ${CARDS_SINCE_NOTE}`, filters: 'applied' },
               ]
           : activeTab === 'cards'
             ? [
-                { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy na liście (z co najmniej jedną kartką)', filters: 'applied' },
+                { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: `Zawodnicy na liście (z co najmniej jedną kartką). ${CARDS_SINCE_NOTE}`, filters: 'applied' },
                 { value: formatNumber(listSummary.yellow), label: 'Żółte', title: 'Żółte kartki zawodników z listy (także druga żółta)', filters: 'applied' },
                 { value: formatNumber(listSummary.red), label: 'Czerwone', title: 'Czerwone kartki zawodników z listy', filters: 'applied' },
               ]
@@ -3718,7 +3731,7 @@ export default function PublicPlayersV2({
         setExpandedPlayerId(null)
         // Widok niedostępny na nowej zakładce albo widok szczególny („0”, „Bez gola”, „Seria karnych”…) — wraca do
         // „Wszyscy” (w Karnych „W meczu”, w Bramkarzach „Ogólne”).
-        update({ tab, sort: null, dir: 'desc', show: null, since1970: false, keepers: 'all', as: 'table', mshow: null, mgroup: 'match', mcount: 'all', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
+        update({ tab, sort: null, dir: 'desc', show: null, keepers: 'all', as: 'table', mshow: null, mgroup: 'match', mcount: 'all', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
       }}
     >
       {/* Pasek widoku na każdej zakładce: sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników
@@ -3737,12 +3750,12 @@ export default function PublicPlayersV2({
               onChange={(next) => update({ as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table' })}
             />
           ) : undefined}
-          // „Wszyscy” = lista bez żadnych ograniczeń: przy włączonym przełączniku („Po 1970”, „Bez bramkarzy”…) nie świeci się.
+          // „Wszyscy” = lista bez żadnych ograniczeń: przy włączonym przełączniku („>1”, „Bez bramkarzy”…) nie świeci się.
           active={listView === 'all' && viewToggleOn ? null : listView}
           onChange={(view) => {
             // „Wszyscy” wyłącza też przełączniki. „0”: od razu kolejność wg ławki; „Bez żółtej” / „Bez gola”: wg występów
             // (domyślna). Wyjście z nich — kolejność domyślna.
-            const reset = view === 'all' ? { since1970: false, keepers: 'all' as const, minApps: 'all' as const } : {}
+            const reset = view === 'all' ? { keepers: 'all' as const, minApps: 'all' as const } : {}
             // Widoki „2+”: układ (Wg meczów / Wg piłkarzy) przechodzi między nimi, przycisk liczby — od nowa.
             // Mapa jest tylko w „Wszyscy”, wykres karier — w „Wszyscy” i „Rozpiętość”; inny widok wraca do tabeli.
             const multi = {
@@ -3758,8 +3771,6 @@ export default function PublicPlayersV2({
           options={viewOptions}
           toggles={[...thresholdToggles, ...(ui.mode === 'rivals'
             ? []
-            : activeTab === 'cards'
-            ? [{ key: 'since1970', label: 'Po 1970', title: CARDS_SINCE_TITLE, active: ui.since1970, onToggle: () => update({ since1970: !ui.since1970 }) }]
             : activeTab === 'goals' && !multiView
               ? [
                   {
@@ -3875,7 +3886,7 @@ export default function PublicPlayersV2({
           </>
         )
       ) : ranking.length === 0 ? (
-        <KvPanelMessage>{multiView ? `Brak meczów ${multiScopeText(multiView, multiBucket)} w zakresie filtrów.` : 'Brak zawodników pasujących do filtrów.'}</KvPanelMessage>
+        <KvPanelMessage>{multiView ? `Brak meczów ${multiScopeText(multiView, multiBucket)} w zakresie filtrów.` : activeTab === 'cards' && !anyCardMatch(catalog, allowed) ? NO_CARD_MATCHES_MESSAGE : 'Brak zawodników pasujących do filtrów.'}</KvPanelMessage>
       ) : presentation === 'chart' ? (
         <CareersChart players={careerPlayers} onSelect={selectCareerPlayer} />
       ) : presentation === 'map' ? (

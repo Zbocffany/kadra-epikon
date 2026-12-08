@@ -32,6 +32,19 @@ export function kvOrderExpansion<T>(items: readonly T[], value: ((item: T) => nu
     .map((entry) => entry.item)
 }
 
+// Wiersz grupy w widokach grupujących (Sędziowie → „Wg krajów”, Trenerzy rywali → „Wg reprezentacji”, Piłkarze →
+// Debiuty „Wg lat” / „Wg dekad” / „Wg meczu”) — decyzja
+// użytkownika 2026-12-08 (wcześniej każda grupa była belką `kv-bar` z dużym kółkiem: zwinięta lista wyglądała jak inny
+// element niż pozostałe tabele). Zwinięta grupa = zwykły wiersz listy (klasa wiersza karty, ten sam rozmiar nazwy i flagi,
+// mała strzałka `KvExpandChevron`); otwarta — tło belki z czerwonym paskiem z lewej („jesteś w tej grupie”, granica
+// między kolejnymi otwartymi grupami). Pasek 4 px jest zawsze (zwinięty — przezroczysty), więc przy otwieraniu nic się
+// nie przesuwa — zmienia się tylko tło. `kv-row` ustawia tło poza warstwami Tailwinda — stąd `!` przy tle belki.
+export function kvGroupRowClass(open: boolean): string {
+  return open
+    ? 'border-l-4 [border-left-color:var(--kv-bar-accent)] [background-image:var(--kv-bar-bg)]! hover:[background-image:var(--kv-bar-bg-hover)]!'
+    : 'border-l-4 border-l-transparent'
+}
+
 // Strzałka przy nazwie wiersza: wiersz się rozwija (obrót po rozwinięciu).
 export function KvExpandChevron({ open }: { open: boolean }) {
   return (

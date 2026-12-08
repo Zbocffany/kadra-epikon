@@ -29,9 +29,9 @@ import CountryFlag from '@/components/CountryFlag'
 import ClockIcon from '@/components/icons/ClockIcon'
 import { CalendarIcon, PeopleIcon, PersonIcon, PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { GoalIcon, MissedPenaltyIcon, PenaltyGoalIcon, RedCardIcon, SavedPenaltyIcon, YellowCardIcon } from '@/components/icons'
-import { KvChevronCircle, KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
+import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { KvExpandChevron, KvExpansion, KvExpansionLink, KvMatchLine, kvOrderExpansion } from '@/components/kadra-v2/KadraV2Expand'
+import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion } from '@/components/kadra-v2/KadraV2Expand'
 import {
   formatPointsPerMatch,
   KV_HEAD_HEIGHT,
@@ -41,6 +41,7 @@ import {
   KvBadge,
   KvDiffValue,
   kvGridStyle,
+  KvHeadCount,
   KvHeadGroup,
   KvMobileSort,
   type KvHeadColumn,
@@ -76,6 +77,7 @@ import {
 } from '@/lib/public/coaches/coaches'
 import { buildPolandTenures, numberPolandCoaches, numberRivalCoaches, substitutedCoachByMatch, type CoachTenure } from '@/lib/public/coaches/tenures'
 import { ageOn, displayName, formatAge, POLISH_COLLATOR, shortDisplayName, type PersonAge } from '@/lib/public/people'
+import { anyCardMatch, cardsCount, CARDS_SINCE_NOTE, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
 import type { PublicPlayer } from '@/lib/public/players/players'
 
@@ -133,9 +135,7 @@ function firstDirOf(key: SortKey): SortDir {
 
 // Kartki: żółte i czerwone kartki od 31 maja 1970 r. (MŚ w Meksyku) — zakładka Kartki liczy zawsze tylko mecze od tego
 // dnia (2026-12-08: zamiast przełącznika „Po 1970” — wcześniejsze mecze tylko zaniżały średnie); informacja w dymkach
-// widoków, kolumny Mecze, ramki i pod wykresem.
-const CARDS_SINCE = '1970-05-31'
-const CARDS_SINCE_NOTE = 'Tylko mecze od 31 maja 1970 r. — wcześniej nie było kartek (wprowadzono je na mistrzostwach świata w Meksyku).'
+// widoków, kolumny Mecze, ramki i pod wykresem. Data i opis — wspólne dla kart (`lib/public/cards`).
 
 // Widoki zakładki (pierwszy = na start).
 function viewOptionsOf(mode: Mode, tab: Tab): Array<{ key: View; label: string; title?: string }> {
@@ -613,6 +613,9 @@ const POKAZ_LABELS: Record<SortKey, string> = {
 }
 // Rywale: najwyższy numer = ostatni nowy trener przeciw Polsce (u Polski — aktualny).
 const RIVAL_NUMBER_ORDER: KvOrderLabels = { desc: 'od najnowszego', asc: 'od pierwszego' }
+
+const COACH_WORDS = ['trener', 'trenerów', 'trenerów'] as const
+
 const NUMBER_TITLE: Record<Mode, string> = {
   poland: 'Numer trenera w historii reprezentacji (kolejność pierwszej kadencji)',
   rivals: 'Numer trenera przeciw Polsce — kolejność pierwszego meczu z Polską (osoba raz, także gdy prowadziła kilka reprezentacji; wspólny debiut — wspólny numer)',
@@ -1675,6 +1678,9 @@ export default function PublicCoachesV2({
 
   const filterOptions = useMemo(() => buildMatchFilterOptions(modeMatches, filters, perspective), [modeMatches, filters, perspective])
   const allowed = useMemo(() => allowedMatches(catalog, filters, perspective), [catalog, filters, perspective])
+  // Kartki: pusta lista, bo filtry kończą się przed 1970 r. — wtedy wyjaśnienie zamiast „Brak trenerów…”.
+  const noCardMatches = activeTab === 'cards' && !anyCardMatch(catalog, allowed)
+  const noEntriesMessage = noCardMatches ? NO_CARD_MATCHES_MESSAGE : 'Brak trenerów pasujących do filtrów.'
 
   function selectVenue(level: VenueLevel, id: string | null) {
     update(cascadeVenueSelection(modeMatches, level, id))
@@ -1753,7 +1759,7 @@ export default function PublicCoachesV2({
       if (!matchesQuery(coach, query)) continue
       if (nationality === 'polish' && !coach.isPolish) continue
       if (nationality === 'foreign' && coach.isPolish) continue
-      const filteredRows = modeRows.filter((row) => allowed[row.match.idx] === 1 && (activeTab !== 'cards' || row.match.date >= CARDS_SINCE))
+      const filteredRows = modeRows.filter((row) => allowed[row.match.idx] === 1 && (activeTab !== 'cards' || cardsCount(row.match.date)))
       if (filteredRows.length === 0) continue
       if (minApps === 'gt1' && filteredRows.length <= 1) continue
       if (minApps === 'gt5' && filteredRows.length <= 5) continue
@@ -2198,13 +2204,6 @@ export default function PublicCoachesV2({
   const ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4`
   const headSort = (key: string) => changeSort(key as SortKey)
 
-  function countLabel(count: number, one: string, few: string, many: string) {
-    return (
-      <span className="self-end truncate pb-0.5 text-[13px] font-semibold text-[var(--kv-text-muted)]">
-        {formatNumber(count)} {pluralPl(count, one, few, many)}
-      </span>
-    )
-  }
 
 
   // -------------------------------------------------------------------------
@@ -2357,7 +2356,7 @@ export default function PublicCoachesV2({
     }
     if (entries.length === 0) {
       const empty = activeTab !== 'decide'
-        ? 'Brak trenerów pasujących do filtrów.'
+        ? noEntriesMessage
         : view === 'extratime' ? 'Brak dogrywek i serii rzutów karnych w zakresie filtrów.' : view === 'against' ? 'Brak karnych rywala w zakresie filtrów.' : 'Brak karnych Polski w zakresie filtrów.'
       return <KvPanelMessage>{empty}</KvPanelMessage>
     }
@@ -2369,12 +2368,11 @@ export default function PublicCoachesV2({
     const columnOf = (key: SortKey) => columns.find((column) => column.key === key) ?? COL.matches
     const gridStyle = kvGridStyle(desktop, `2rem minmax(0,1fr) calc(${MOBILE_COL} + ${MOBILE_WIDE_COL} + 1px)`)
     const minRem = Math.ceil(2.25 + 2.75 + 13 + columns.reduce((sum, column) => sum + rem(column.width), 0) + 0.75 * (groups.length + 2) + 2)
-    const countWords: [string, string, string] = view === 'byteam' ? ['reprezentacja', 'reprezentacje', 'reprezentacji'] : ['trener', 'trenerów', 'trenerów']
     const header = (
       <>
         <span className="max-md:hidden" />
         <KvHeadGroup columns={[{ key: 'number', label: 'Nr', title: NUMBER_TITLE[ui.mode], filters: 'ignored' }]} activeKey={sortKey} dir={sortDir} onSort={headSort} />
-        {countLabel(view === 'byteam' ? teamGroups.length : entries.length, ...countWords)}
+        {view === 'byteam' ? <KvHeadCount count={teamGroups.length} words={['reprezentacja', 'reprezentacje', 'reprezentacji']} /> : <KvHeadCount count={entries.length} words={COACH_WORDS} />}
         {groups.map((group) => (
           <KvHeadGroup key={group.label || 'g'} label={group.label} columns={group.columns} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         ))}
@@ -2634,25 +2632,23 @@ export default function PublicCoachesV2({
                   toggleGroup(group.key)
                 }
               }}
-              className={`kv-bar ${KV_RESPONSIVE_GRID} min-h-[44px] cursor-pointer items-center gap-x-1.5 rounded-none px-2 py-1.5 md:gap-x-3 md:px-4`}
+              className={`${ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
               style={gridStyle}
             >
               <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden">{index + 1}</span>
               {/* Kolumna Nr: reprezentacja nie ma numeru — na telefonie (bez kolumny Lp) jej miejsce na liście. */}
               <span className="text-center text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] md:invisible">{index + 1}</span>
               <span className="flex min-w-0 items-center gap-2">
-                <CountryFlag fifaCode={group.fifa} countryName={group.name} glossy className="h-[14px] w-[21px] shrink-0 md:h-[18px] md:w-[27px]" />
-                <span className="truncate text-[17px] font-bold">{group.name}</span>
+                <CountryFlag fifaCode={group.fifa} countryName={group.name} glossy className="h-[12px] w-[18px] shrink-0 md:h-[14px] md:w-[21px]" />
+                <span className="truncate text-[16px] font-bold">{group.name}</span>
                 {/* Lata meczów z Polską — jak okres przy nazwisku trenera (dawniej osobna komórka przesuwała kolumny). */}
                 <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip={datesLabel(group.first, group.last)}>
                   ({formatYearRange(group.first.match.year, group.last.match.year)})
                 </span>
                 <span className="shrink-0 text-[13px] text-[var(--kv-text-muted)]" data-tooltip-info="Trenerzy tej reprezentacji przeciw Polsce">
-                  · {group.entries.length}<span className="max-md:hidden"> {pluralPl(group.entries.length, 'trener', 'trenerów', 'trenerów')}</span>
+                  · {group.entries.length}<span className="max-md:hidden"> {pluralPl(group.entries.length, ...COACH_WORDS)}</span>
                 </span>
-                <span className={`inline-flex shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}>
-                  <KvChevronCircle />
-                </span>
+                <KvExpandChevron open={isOpen} />
               </span>
               {valueCells((key) => statCell(group.stats, key))}
             </div>
@@ -2708,7 +2704,7 @@ export default function PublicCoachesV2({
       <>
         <span className="max-md:hidden" />
         <KvHeadGroup columns={[{ key: 'number', label: 'Nr', title: NUMBER_TITLE[ui.mode], filters: 'ignored' }]} activeKey={sortKey} dir={sortDir} onSort={headSort} />
-        {countLabel(entries.length, 'trener', 'trenerów', 'trenerów')}
+        <KvHeadCount count={entries.length} words={COACH_WORDS} />
         {isPoland ? (
           <KvHeadGroup columns={[{ key: 'birth', label: 'Urodzony', title: 'Data urodzenia', filters: 'ignored' }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         ) : null}
@@ -2851,10 +2847,9 @@ export default function PublicCoachesV2({
       <>
         <span className="max-md:hidden" />
         <KvHeadGroup columns={[numberColumn]} activeKey={sortKey} dir={sortDir} onSort={headSort} />
-        <span className="self-end truncate pb-0.5 text-[13px] font-semibold text-[var(--kv-text-muted)]">
-          {formatNumber(own)} {pluralPl(own, 'kadencja', 'kadencje', 'kadencji')}
+        <KvHeadCount count={own} words={['kadencja', 'kadencje', 'kadencji']}>
           <span className="max-md:hidden">{substitutes > 0 ? ` + ${formatNumber(substitutes)} ${pluralPl(substitutes, 'zastępstwo', 'zastępstwa', 'zastępstw')}` : ''}</span>
-        </span>
+        </KvHeadCount>
         <KvHeadGroup columns={[daysColumn]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup label="Bilans" columns={TENURE_COLUMNS} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <span className="self-end pb-0.5 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip-info="Pierwszy mecz kadencji">Debiut</span>
@@ -3250,7 +3245,7 @@ export default function PublicCoachesV2({
   // (z lewej) i rywala (z prawej) w tych samych meczach; oś od zera. Bez linii średnich — średnie Polski i rywala są
   // w ramce (2026-12-08, wariant A wybrany przez użytkownika: najprostsza forma, widać różnicę i wzrost w czasie).
   function renderCardsChart() {
-    if (entries.length === 0) return <KvPanelMessage>Brak trenerów pasujących do filtrów.</KvPanelMessage>
+    if (entries.length === 0) return <KvPanelMessage>{noEntriesMessage}</KvPanelMessage>
     const chronological = chronologicalEntries()
     const signed = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0')
     const bars: BarDatum[] = chronological.map((entry) => {

@@ -181,7 +181,7 @@ export default function CareersChart({ players, onSelect }: { players: readonly 
           className="block touch-manipulation select-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--kv-green-bright)]"
           role="group"
           tabIndex={0}
-          aria-label={`Kariery w kadrze: ${rows.length} ${pluralPl(rows.length, 'zawodnik', 'zawodnicy', 'zawodników')} z listy, lata ${formatYearRange(minYear, maxYear)}. Strzałki w górę i w dół — zawodnik, w lewo i w prawo — mecz, Enter — wiersz w tabeli.`}
+          aria-label={`Kariery w kadrze: ${rows.length} ${pluralPl(rows.length, 'zawodnik', 'zawodników', 'zawodników')} z listy, lata ${formatYearRange(minYear, maxYear)}. Strzałki w górę i w dół — zawodnik, w lewo i w prawo — mecz, Enter — wiersz w tabeli.`}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerMove={onPointerMove}

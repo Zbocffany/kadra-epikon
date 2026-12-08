@@ -6,7 +6,9 @@
 // „Zawodnicy” albo kolumna tabeli — suma albo średnia liczona z sum województwa (`BirthMapMetric`).
 // Układ (szeroki pojemnik — obok siebie, wąski — jeden pod drugim):
 // - mapa dzisiejszych województw: kolor = miara (skala „jak mapa wysokości” w klasach, legenda pod mapą), wartość w każdym
-//   województwie; najechanie — dymek (z podstawą średniej); kliknięcie — wybór;
+//   województwie; liczby wskazanego województwa w stałym polu pod mapą (`KvMapReadout`, z podstawą średniej — od
+//   2026-12-08 zamiast dymka przy kursorze, który zasłaniał mapę); kliknięcie — wybór (dotyk: pierwsze dotknięcie —
+//   liczby w polu, drugie — wybór);
 // - panel: zestawienie województw wg miary (pasek + wartość; to samo co mapa, także dla klawiatury i czytników ekranu),
 //   pod nim „Poza dzisiejszą Polską” w dwóch podsekcjach: urodzeni w ówczesnej Polsce (miasto dziś za granicą, np. Lwów
 //   przed wojną) i urodzeni za granicą — kafelki wg dzisiejszego kraju; na końcu brak danych.
@@ -15,7 +17,9 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import CountryFlag from '@/components/CountryFlag'
+import KvMapReadout from '@/components/kadra-v2/KvMapReadout'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
+import { mapClassingOf } from '@/lib/public/maps/mapClasses'
 import { POLAND_MAP_HEIGHT, POLAND_MAP_WIDTH, VOIVODESHIP_SHAPES } from '@/lib/public/maps/polandVoivodeships'
 import { displayName } from '@/lib/public/people'
 import {
@@ -44,11 +48,9 @@ function citiesOf(group: BirthMapGroup): string {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl')).map(([name]) => name).join(', ')
 }
 
+// Rzeczownik męskoosobowy po liczbie: „1 zawodnik”, inaczej „zawodników” („74 zawodników”, nie „74 zawodnicy”).
 function playersWord(count: number): string {
-  if (count === 1) return 'zawodnik'
-  const mod10 = count % 10
-  const mod100 = count % 100
-  return mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'zawodnicy' : 'zawodników'
+  return count === 1 ? 'zawodnik' : 'zawodników'
 }
 
 // Kolejność: wartość malejąco (brak — na końcu), potem liczba zawodników, nazwa.
@@ -68,11 +70,12 @@ function byValue(valueOf: (group: BirthMapGroup) => number | null) {
 export default function BirthMap({ map, metric, basePath }: { map: BirthMapData; metric: BirthMapMetric; basePath: string }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [hoverKey, setHoverKey] = useState<string | null>(null)
-  const [tip, setTip] = useState<{ x: number; y: number } | null>(null)
   const [visible, setVisible] = useState(PAGE)
   const [mapWidth, setMapWidth] = useState(POLAND_MAP_WIDTH)
   const mapBoxRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
+  // Rodzaj ostatniego wskazania (mysz / dotyk / pióro) — dotyk: pierwsze dotknięcie pokazuje liczby w polu, drugie wybiera.
+  const pointerRef = useRef('mouse')
 
   useEffect(() => {
     const box = mapBoxRef.current
@@ -96,8 +99,9 @@ export default function BirthMap({ map, metric, basePath }: { map: BirthMapData;
   const abroad = [...map.abroad].sort(byValue(valueOf))
 
   const regionValues = map.voivodeships.map((group) => valueOf(group) ?? 0)
-  // Granice klas o tym samym podpisie (np. 0,108 i 0,112 → „0,11”) scalone — legenda bez „0,11–0,11”.
-  const bounds = birthMapClasses(regionValues).filter((bound, index, all) => index === all.length - 1 || metric.format(bound) !== metric.format(all[index + 1]))
+  // Liczby — naturalne przerwy, średnie i procenty — kwantyle (`mapClasses.ts`). Granice klas o tym samym podpisie
+  // (np. 0,108 i 0,112 → „0,11”) scalone — legenda bez „0,11–0,11”.
+  const bounds = birthMapClasses(regionValues, mapClassingOf(metric.integer)).filter((bound, index, all) => index === all.length - 1 || metric.format(bound) !== metric.format(all[index + 1]))
   const stepOf = (value: number | null) => birthMapRampStep(birthMapClassOf(value ?? 0, bounds), bounds.length)
   const maxValue = Math.max(0, ...regionValues)
   const inPoland = map.voivodeships.reduce((sum, group) => sum + group.people.length, 0)
@@ -125,10 +129,16 @@ export default function BirthMap({ map, metric, basePath }: { map: BirthMapData;
   }
 
   function onShapeMove(event: PointerEvent<SVGPathElement>, key: string) {
-    if (event.pointerType !== 'mouse') return
-    const box = mapBoxRef.current?.getBoundingClientRect()
-    setHoverKey(key)
-    if (box) setTip({ x: event.clientX - box.left, y: event.clientY - box.top })
+    if (event.pointerType === 'mouse') setHoverKey(key)
+  }
+
+  // Mysz — wybór od razu (liczby były w polu już przy najechaniu); dotyk — najpierw liczby w polu, drugie dotknięcie wybiera.
+  function onShapeClick(key: string) {
+    if (pointerRef.current !== 'mouse' && hoverKey !== key) {
+      setHoverKey(key)
+      return
+    }
+    select(key, true)
   }
 
   // Kafelek kraju (podsekcje „Poza dzisiejszą Polską”): wartość miary, w dymku miasta i liczba zawodników.
@@ -160,8 +170,25 @@ export default function BirthMap({ map, metric, basePath }: { map: BirthMapData;
 
   const dimOthers = selected !== null
   const outlined = [...new Set([selectedKey, hoverKey].filter((key): key is string => key !== null))]
-  const hoveredValue = hovered ? valueOf(hovered) : null
-  const hoveredBasis = hovered && hovered.people.length > 0 ? metric.basis(hovered.people) : null
+  // Pole pod mapą: województwo (albo kraj z kafelka) wskazane, inaczej wybrane.
+  const shown = hovered ?? selected
+  const readout = shown
+    ? {
+        flag: shown.kind === 'abroad' || shown.kind === 'former'
+          ? <CountryFlag fifaCode={shown.fifa} countryName={shown.name} glossy className="h-[12px] w-[18px] shrink-0" />
+          : undefined,
+        name: shown.name,
+        label: metric.label,
+        value: show(valueOf(shown)),
+        details: [
+          shown.people.length > 0 ? metric.basis(shown.people) : null,
+          `${formatNumber(shown.people.length)} ${playersWord(shown.people.length)} · ${formatNumber(shown.appearances)} występów`,
+          shown.people.length > 0
+            ? `${sortedPeople(shown.people, metric).slice(0, 3).map((person) => displayName(person.player)).join(', ')}${shown.people.length > 3 ? '…' : ''}`
+            : null,
+        ].filter(Boolean).join(' · '),
+      }
+    : null
 
   return (
     <div className="@container">
@@ -172,7 +199,15 @@ export default function BirthMap({ map, metric, basePath }: { map: BirthMapData;
             <h3 className={CAPS}>Miejsce urodzenia · {metric.label}</h3>
             <span className="text-[12px] text-[var(--kv-text-subtle)]">dzisiejsze województwa</span>
           </div>
-          <div ref={mapBoxRef} className="relative mt-2" onPointerLeave={() => { setHoverKey(null); setTip(null) }}>
+          {/* Wąsko (mapa nad listą) — do krawędzi panelu, bez wewnętrznego marginesu. */}
+          <div
+            ref={mapBoxRef}
+            className="relative -mx-3 mt-2 @3xl:mx-0"
+            onPointerDown={(event) => { pointerRef.current = event.pointerType }}
+            onPointerLeave={(event) => {
+              if (event.pointerType === 'mouse') setHoverKey(null)
+            }}
+          >
             <svg
               viewBox={`0 0 ${POLAND_MAP_WIDTH} ${POLAND_MAP_HEIGHT}`}
               className="block h-auto w-full touch-manipulation select-none"
@@ -196,7 +231,7 @@ export default function BirthMap({ map, metric, basePath }: { map: BirthMapData;
                     opacity={isDim ? 0.38 : 1}
                     className="cursor-pointer transition-opacity duration-150"
                     onPointerMove={(event) => onShapeMove(event, shape.name)}
-                    onClick={() => select(shape.name, true)}
+                    onClick={() => onShapeClick(shape.name)}
                   />
                 )
               })}
@@ -238,30 +273,15 @@ export default function BirthMap({ map, metric, basePath }: { map: BirthMapData;
               })}
             </svg>
 
-            {/* Dymek (mysz): wartość miary z podstawą, zawodnicy i występy, trzy nazwiska. */}
-            {hovered && tip ? (
-              <div
-                className="kv-panel pointer-events-none absolute z-10 w-60 rounded-lg px-3 py-2 text-[13px] shadow-lg"
-                style={{ left: Math.min(tip.x + 14, Math.max(mapWidth - 240, 0)), top: Math.max(tip.y - 10, 0) }}
-              >
-                <div className="text-[15px] font-bold text-[var(--kv-text)]">{hovered.name}</div>
-                <div className="font-semibold text-[var(--kv-text)]">
-                  {metric.label}: {show(hoveredValue)}
-                  {hoveredBasis ? <span className="font-normal text-[var(--kv-text-muted)]"> ({hoveredBasis})</span> : null}
-                </div>
-                <div className="text-[var(--kv-text-muted)]">
-                  {formatNumber(hovered.people.length)} {playersWord(hovered.people.length)} · {formatNumber(hovered.appearances)} występów
-                </div>
-                {hovered.people.length > 0 ? (
-                  <div className="mt-1 text-[12px] leading-snug text-[var(--kv-text-muted)]">
-                    {sortedPeople(hovered.people, metric).slice(0, 3).map((person) => displayName(person.player)).join(', ')}
-                    {hovered.people.length > 3 ? '…' : ''}
-                  </div>
-                ) : null}
-                <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">Kliknij, aby zobaczyć listę</div>
-              </div>
-            ) : null}
           </div>
+
+          <KvMapReadout
+            item={readout}
+            hint={{
+              mouse: 'Najedź na województwo — tu pojawią się jego liczby; kliknięcie — lista zawodników',
+              touch: 'Dotknij województwa — tu pojawią się jego liczby; drugie dotknięcie — lista zawodników',
+            }}
+          />
 
           {/* Legenda: kolor = wartość miary w województwie. */}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--kv-text-muted)]">

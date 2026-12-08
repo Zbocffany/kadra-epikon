@@ -52,3 +52,27 @@ export default function CountryFlag({ fifaCode, countryName, className, glossy =
     </span>
   )
 }
+
+// „Flaga świata” — w miejscu flagi, gdy wiersz nie ma jednego kraju (Sędziowie → Nieneutralni: „Z kraju rywala” obok
+// „Z Polski” z flagą Polski), żeby nazwy stały w jednej linii. Wymiary i połysk jak CountryFlag (rozmiar — className,
+// tak samo jak przy fladze), niebieskie tło z białym globusem.
+export function WorldFlag({ className, tooltip }: { className?: string; tooltip?: string }) {
+  return (
+    <span className="relative inline-flex items-center" data-tooltip={tooltip}>
+      <span
+        role="img"
+        aria-label={tooltip ?? 'Świat'}
+        className={`inline-flex h-4 w-6 items-center justify-center rounded-[2px] border border-neutral-700 bg-[#3d7fd6] ${className ?? ''}`.trim()}
+      >
+        <svg viewBox="0 0 24 24" className="h-[80%] w-auto" fill="none" stroke="white" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+        </svg>
+      </span>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-[2px] bg-[linear-gradient(180deg,rgba(255,255,255,0.62)_0%,rgba(255,255,255,0.28)_24%,rgba(255,255,255,0)_56%),linear-gradient(125deg,rgba(255,255,255,0.42)_0%,rgba(255,255,255,0.06)_36%,rgba(255,255,255,0)_52%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.72),inset_0_-1px_1px_rgba(0,0,0,0.55)]"
+      />
+    </span>
+  )
+}

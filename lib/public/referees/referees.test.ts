@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
-import { decodeReferees, refereeStats, type RefereesDataset } from '@/lib/public/referees/referees'
+import { decodeReferees, numberReferees, refereeStats, type RefereesDataset } from '@/lib/public/referees/referees'
 import type { PublicPersonTuple } from '@/lib/public/people'
 
 // Drużyny: 0 = Polska, 1 = Niemcy, 2 = Anglia.
@@ -48,8 +48,14 @@ describe('decodeReferees', () => {
   })
 
   it('bilans i bramki z perspektywy Polski (karne = remis)', () => {
-    expect(refereeStats(referees[1].rows)).toEqual({ matches: 3, wins: 2, draws: 1, losses: 0, scored: 6, conceded: 2 })
-    expect(refereeStats(referees[0].rows)).toEqual({ matches: 1, wins: 0, draws: 0, losses: 1, scored: 0, conceded: 2 })
+    expect(refereeStats(referees[1].rows)).toEqual({ matches: 3, wins: 2, draws: 1, losses: 0, scored: 6, conceded: 2, pointsPerMatch: 7 / 3 })
+    expect(refereeStats(referees[0].rows)).toEqual({ matches: 1, wins: 0, draws: 0, losses: 1, scored: 0, conceded: 2, pointsPerMatch: 0 })
+    expect(refereeStats([]).pointsPerMatch).toBeNull()
+  })
+
+  it('numer sędziego — kolejność pierwszego meczu z Polską (bez filtrów)', () => {
+    // Orsato: pierwszy mecz 2016 (m0), Kuipers: 2019 (m3).
+    expect(Object.fromEntries(numberReferees(referees))).toEqual({ 'r-ors': 1, 'r-kui': 2 })
   })
 
   it('kraj sędziego w dniu meczu z faktu (migracja 082); bez trzeciego pola — null', () => {
