@@ -12,7 +12,7 @@ const DATASETS = ['match-catalog', 'coaches'] as const
 // Zawodnicy, Kartki, karne w meczu, Bramki → Strzelcy: piłkarze Polski (debiut, kapitanowie, kartki, karne) — pobierani dopiero po wejściu
 // na zakładkę, która ich potrzebuje.
 const PLAYER_DATASETS = ['players-poland'] as const
-// Kartki: piłkarze rywali (czerwone kartki rywala) — tylko na tej zakładce.
+// Kartki i Karne i ET → Karne rywala: piłkarze rywali (kartki i karne rywala) — tylko tam.
 const RIVAL_DATASETS = ['players-rivals'] as const
 const PLAYER_TABS = ['squad', 'cards', 'decide', 'debuts']
 
@@ -23,7 +23,10 @@ export default function PublicCoachesTable({ version, initialSearch }: { version
     const params = new URLSearchParams(initialSearch ?? '')
     return PLAYER_TABS.includes(params.get('tab') ?? '') || (params.get('tab') === 'goals' && params.get('view') === 'scorers')
   })
-  const [rivalsRequested, setRivalsRequested] = useState(() => new URLSearchParams(initialSearch ?? '').get('tab') === 'cards')
+  const [rivalsRequested, setRivalsRequested] = useState(() => {
+    const params = new URLSearchParams(initialSearch ?? '')
+    return params.get('tab') === 'cards' || (params.get('tab') === 'decide' && params.get('view') === 'against')
+  })
   const playersData = usePublicDatasets(PLAYER_DATASETS, version, playersRequested)
   const rivalsData = usePublicDatasets(RIVAL_DATASETS, version, rivalsRequested)
   const requestPlayers = useCallback(() => setPlayersRequested(true), [])

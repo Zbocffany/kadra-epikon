@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
 import { coachStats, decodeCoaches, partnersOf, rowsOfMode, type CoachesDataset, type CoachFactTuple } from '@/lib/public/coaches/coaches'
-import { buildPolandTenures, numberPolandCoaches, substitutedCoachByMatch } from '@/lib/public/coaches/tenures'
+import { buildPolandTenures, numberPolandCoaches, numberRivalCoaches, substitutedCoachByMatch } from '@/lib/public/coaches/tenures'
 import { ageOn, type PublicPersonTuple } from '@/lib/public/people'
 
 // Drużyny: 0 = Polska, 1 = Węgry, 2 = Szwecja, 3 = Anglia.
@@ -160,6 +160,18 @@ describe('kadencje i numer trenera', () => {
     const tenures = buildPolandTenures(decodeCoaches(dataset(false), matches))
     expect(tenures.filter((t) => t.coach.last_name === 'Strejlau').map((t) => t.rows.length)).toEqual([2, 2])
     expect(tenures.filter((t) => t.coach.last_name === 'Ćmikiewicz').map((t) => [t.substitute, t.rows.length])).toEqual([[false, 2], [false, 1]])
+  })
+
+  it('numer trenera rywala: pierwszy mecz przeciw Polsce, osoba raz, wspólny debiut = wspólny numer', () => {
+    const data = dataset(true)
+    // 6 = trener Węgier w m0; 7 i 8 — wspólnie Szwecja w m1, potem 7 jeszcze Węgry w m5 (druga reprezentacja).
+    const rivals: CoachesDataset = {
+      ...data,
+      people: [...people, person('p-hun', 'Kiss', null, 1, [1], 2), person('p-sw1', 'Lagerback', null, 2, [2], 2), person('p-sw2', 'Soderberg', null, 2, [2], 2)],
+      facts: [...data.facts, [6, 0, 1, 0], [7, 1, 2, 0], [8, 1, 2, 0], [7, 5, 2, 0]],
+    }
+    const numbers = numberRivalCoaches(decodeCoaches(rivals, matches))
+    expect(Object.fromEntries(numbers)).toEqual({ 'p-hun': 1, 'p-sw1': 2, 'p-sw2': 2, 'p-tay': 4 })
   })
 
   it('trener tylko w zastępstwie nie dostaje numeru', () => {

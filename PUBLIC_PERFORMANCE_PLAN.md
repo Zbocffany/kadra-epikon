@@ -477,3 +477,116 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   miasta urodzenia 16 osób z Wikidata, scalony duplikat Thorshavn, listy krajów 70 zawodników (kraj urodzenia zamiast
   reprezentacji, m.in. Holandia u 16 reprezentantów Polski z lat 90.), poprawione składy: Héctor Moreno (Meksyk 2017)
   i Christian Günter (Niemcy 2014). Nazwa kraju „USA” zamiast „Stany Zjednoczone”.
+
+## [2026-12-07] Trenerzy — okres przy nazwisku i wykres „Polacy a zagraniczni” (Ogólne)
+
+- Polska, zakładki z liczbami (Ogólne, Bramki, Zawodnicy, Kartki, Karne i ET): lata kadencji w nawiasie za nazwiskiem
+  i flagą, mniejszą szarą czcionką („(2013–2018)”, kilka kadencji po przecinku), w dymku dokładne daty — bez filtrów,
+  jak numer trenera. Na telefonie okres na początku linijki w rozwinięciu (osobna kolumna złamałaby układ „kolumna stała
+  + jedna zmienna”). Chronologia i Wiek bez zmian. Rywale — tak samo (lata meczów przeciw Polsce, wg filtrów) zamiast
+  kolumny „Okres” w Ogólnych.
+- Polska → Ogólne → Wszyscy: forma „Wykres” — „Polacy a zagraniczni”, średnie obu grup obok siebie (mecze na trenera,
+  wiek w 1. meczu, punkty, gole, debiutanci, zmiany w składzie na mecz); także telefon. Pomysł testerów — zastąpił
+  tego samego dnia wykres punktowy „Mecze a skuteczność” (kropka = trener), którego nie przyjęli. Słupki od zera,
+  różnice bywają małe (punkty 1,59 a 1,61), więc większa wartość w wierszu jest wyróżniona.
+
+## [2026-12-07] Trenerzy — Chronologia: Nr, okres przy nazwisku; wykresy słupkowe (Chronologia, Bramki)
+
+- Kolumna Nr (numer trenera; zastępstwo „Z”) z sortowaniem chronologicznym — w jednym roku bywało kilku trenerów,
+  same lata tego nie rozstrzygały. Okres kadencji w nawiasie za nazwiskiem jak w innych zakładkach (kolumna „Okres”
+  zniknęła); telefon: Nr · nazwisko · Mecze · Długość, okres w rozwinięciu. Sortowanie także po Meczach.
+- Forma „Wykres” (tylko komputer), pomysł użytkownika: słupek = kadencja, chronologicznie od lewej; belka „Pokaż”:
+  Mecze (bilans Z / R / P w kolorach tabeli, zwycięstwa na dole) · Pkt/mecz (0–3, nad słupkiem liczba meczów) ·
+  Długość (lata i dni). Najpierw zrobiona i tego samego dnia zastąpiona „Oś czasu kadencji” (kreska = mecz na osi
+  lat od 1921) — przy dzisiejszych danych głównie pusta przestrzeń.
+- Bramki → Wszyscy → Wykres: strzelone na mecz w górę (zielone), stracone w dół (czerwone), trenerzy chronologicznie;
+  średnie Polski.
+- Tego samego dnia (pomysł użytkownika) Mecze i Pkt/mecz przeniesione do Ogólnych → Wszyscy, per trener
+  (chronologicznie): ta sama ikonka co „Polacy a zagraniczni”, belka „Pokaż”: Mecze · Pkt/mecz · Polacy
+  a zagraniczni; działają filtry i przełączniki. Telefon — tylko „Polacy a zagraniczni”. W Chronologii została
+  sama długość kadencji, bez belki.
+
+## [2026-12-07] Trenerzy — Zawodnicy: widok „Ulubieni”, bez Polaków / Zagranicznych
+
+- Pomysł użytkownika: widok „Ulubieni” — Mecze · Ulubiony zawodnik (najwięcej meczów trenera; remis — więcej w 1. składzie,
+  potem alfabetycznie; „+X”) · Występy · % meczów (z meczów z wpisanym składem). Rozwinięcie — wszyscy zawodnicy trenera
+  od najczęściej grającego (po 10, „Pokaż więcej”). Ramka: Trenerzy · Zawodnicy · Ulubiony: % meczów (ważone meczami).
+  Domyślnie sortowanie po Występach — po % na górze byliby trenerzy jednego meczu (100%); progi „>1” / „>5” zostają.
+- Polacy / Zagraniczni zniknęli z Zawodników (zagranicznych trenerów kilku, skład porównuje wykres „Polacy a zagraniczni”);
+  `nat` z adresu pomijany, jak w Chronologii. Na wykresie „Polacy a zagraniczni” „>1” / „>5” zostają — zmieniają wynik
+  (np. mecze na trenera: wszyscy 19,9 / 17,3, „>1” 22,1 / 22,7).
+
+## [2026-12-08] Trenerzy — Bramki: Bez gola, Strzelcy (ilu różnych), sortowanie po „+”
+
+- Wszyscy: Mecze w osobnej grupie nagłówka (jak w innych widokach); nowa kolumna „Bez gola” (mecze bez strzelonego
+  gola) obok Czystych kont — w obu dymek z procentem meczów; domyślne sortowanie po „+” zamiast Zdob./mecz (na górze
+  był Pawlak: 1 mecz, 4,00). Kolumny średnich zwężone, żeby tabela mieściła się przy 1440 px.
+- Strzelcy: kolumna „Strzelcy” — ilu różnych zawodników strzelało u trenera (np. Janas 33, Nawałka 25).
+- Tego samego dnia „Wszyscy” (9 kolumn — za dużo naraz) podzielony na widoki Bilans (+ · − · +/− · Gole/mecz), Atak
+  (+ · Zdob./mecz · Bez gola %) i Obrona (− · Strac./mecz · Czyste konta %); wariant wybrany przez użytkownika spośród
+  trzech (druga belka „Razem / Na mecz”, widoki tematyczne, usunięcie + / −). Wykres — w Bilansie; Rywale też mają
+  trzy widoki (bez Strzelców); stary adres `view=all` → Bilans.
+- Polacy / Zagraniczni tylko w Ogólnych (decyzja użytkownika): zniknęli z Bramek, Kartek, Karnych i ET, Wieku (wcześniej
+  z Zawodników i Chronologii). Obie grupy porównuje wykres „Polacy a zagraniczni”; `nat` w adresie poza Ogólnymi pomijany.
+
+## [2026-12-08] Trenerzy — Zawodnicy: wiek składu, wykres, rankingi kapitanów, debiuty wg meczu
+
+- Wszyscy: kolumna „Wiek składu” (średni wiek 1. składu w dniu meczu, z dat urodzenia; w rozwinięciu przy meczu obok
+  zmian), wykres (komputer) — słupek = trener chronologicznie, „Pokaż”: Zmiany/mecz · Wiek składu, średnia trenerów.
+- Kapitanowie: rozwinięcie jako ranking kapitanów (jak Strzelcy, Ulubieni), remis głównego kapitana widoczny jako „+X”.
+- Debiuty: rozwinięcie — jeden wiersz na mecz z nazwiskami pod spodem (dotąd mecz powtarzany przy każdym debiutancie).
+- Wiek składu na wykresie — punktowy zamiast słupków (decyzja użytkownika): kropka = średni wiek 1. składu, kreska =
+  od najmłodszego do najstarszego składu (np. Nawałka 25,1–29,3), oś przybliżona do pełnych lat; słupki od 15 lat
+  i od średniej odrzucone.
+- Uwaga: debiutanci Łazarka (32 w 8 meczach) i z 1921 r. zawyżeni — w bazie brak meczów 1922–1986; naprawi się po
+  uzupełnieniu danych, w kodzie bez zmian.
+
+## [2026-12-08] Trenerzy — Kartki: Polska / Polska a rywal, wykres par, bez „Po 1970”
+
+- Dwa widoki zamiast jednego: Polska — Żółte · Czerwone · Kartki/mecz · Bez kartki (% meczów bez kartki Polski);
+  Polska a rywal — Kartki: Polska · Rywal · +/− · Czerwone: Polska · Rywal (dotąd z rywala tylko czerwone, choć
+  `players-rivals` ma też żółte). Porównanie w tych samych meczach jest uczciwsze niż sama średnia: kartek przybywa
+  z dekady na dekadę (Polska ok. 1,3 na mecz w latach 90., ok. 1,9 w latach 20.); za większości trenerów Polska
+  dostawała mniej kartek niż rywal, więcej — za Wójcika (+11), Piechniczka (+3), Michniewicza (+1).
+- Ramka: Polska — Trenerzy · Kartki/mecz · Czerwone; Polska a rywal — Trenerzy · Polska/mecz (1,43) · Rywal/mecz (1,73).
+- Rozwinięcie: Polska — mecze z kartką Polski; Polska a rywal — także kartki rywala w nawiasie („(rywal 🟨 2 🟥 1)”).
+- Wykres (komputer, Polska a rywal; wariant A wybrany przez użytkownika): para słupków na trenera — Polska zielona,
+  rywal szary, od zera, legenda, bez średnich (są w ramce).
+- „Po 1970” usunięty: zakładka zawsze liczy tylko mecze od 31 maja 1970 r.; informacja w dymkach widoków (pomysł
+  użytkownika — „po najechaniu na widok”), kolumny Mecze, Trenerzy w ramce i pod wykresem. Dziś zmienia to tylko
+  mecz z 1921 r. (Pozsonyi znika z zakładki) — w bazie brak meczów 1922–1986.
+
+## [2026-12-08] Trenerzy — Karne i ET: karne rywala, dogrywki i serie razem, bez Rywali
+
+- Nowy widok „Karne rywala” (karne podyktowane przeciw Polsce, z `players-rivals`): Karne · Gole · Obronione (przez
+  bramkarza Polski) · Spudłowane · Skuteczność; od 1987 r. 45 karnych rywala, 8 obronionych (np. Beenhakker — 7 karnych
+  rywala, 4 Polski; Michniewicz — 0 goli z 3). „W meczu” przemianowane na „Karne Polski”.
+- „Seria karnych” i „Dogrywki” w jednym widoku „Dogrywki i serie” (w bazie 4 serie i 3 dogrywki — osobne widoki miały
+  po 2–3 trenerów); w rozwinięciu „dogrywka · karne 5:4”.
+- Ramka: Karne Polski — Trenerzy · Karne · Skuteczność (81%); Karne rywala — Trenerzy · Karne · Obronione; Dogrywki
+  i serie — Trenerzy · Dogrywki · Serie.
+- Trenerzy rywali bez zakładki Karne i ET (decyzja użytkownika) — serie, dogrywki i karne rywali Polski w przyszłości
+  w karcie Kraje → Rywale (TODO.md). Wykresu w tej zakładce nie ma: przy tak małych liczbach pokazywałby zera i jedynki.
+
+## [2026-12-08] Trenerzy — Wiek: wykres kadencji (wiek i długość)
+
+- Wykres w Wieku (tylko Polska, komputer): słupek = kadencja, chronologicznie (dwie kadencje = dwa słupki). „Pokaż”:
+  Wiek — słupek od wieku w pierwszym do wieku w ostatnim meczu kadencji (`range` w `CoachesBarsChart`, oś przybliżona
+  30–70 lat), średnia 50,9 l. w 1. meczu; Długość kadencji — ten sam wykres co w Chronologii (celowe powtórzenie).
+- Najmłodszy: Szkolnikowski (32,8 l., 1921), z czasów nowszych Pawlak (39,3); najstarszy Santos (68,5); najdłuższy
+  słupek wieku — Nawałka (56 → 61) i Beenhakker (64 → 67).
+- Wspólne prowadzenie (1921, Pozsonyi + Szkolnikowski) — dwa słupki, dymek „Wspólnie z: …” (też w Chronologii).
+- Kadencje w całości: filtry meczów wyszarzone („nie dotyczy”), progi schowane; ramka Kadencje · Śr. wiek · Śr. długość.
+
+## [2026-12-08] Trenerzy rywali — Nr i trener po obu stronach
+
+- Nr we wszystkich zakładkach Rywali (`numberRivalCoaches`): kolejność pierwszego meczu przeciw Polsce, osoba raz,
+  wspólny debiut — wspólny numer (dziś dwa: Sigurvinsson + Ólafsson, Hipp + Griga). Dziś 285 trenerów: 1. Gyula Kiss
+  (1921), 2. Stange (1987); po uzupełnieniu lat 1922–1986 numery się przesuną — bez dopisku, projekt na pełne dane.
+- Trener po obu stronach — zasada z danych (dziś tylko Santos): mała flaga Polski u Rywali, dopisek „Przeciw Polsce:
+  Grecja, Portugalia (2011–2018)” w dymku nazwiska u Polski.
+- Naprawione „Wg reprezentacji”: osobna komórka lat reprezentacji przesuwała liczby belki o kolumnę (Pkt/mecz i % zw.
+  spadały do drugiej linijki) — lata przy nazwie reprezentacji, jak okres przy nazwisku trenera.
+- Wiek u Rywali: bez kolumny „Ostatni” (powtarzała rok z kolumny Mecz; punkt w czasie — Nr), Wiek i Rozpiętość węższe
+  (7 rem) — nazwiska z flagami i datą urodzenia mieszczą się w całości (przy 1440 px żadne nie jest ucięte); bez progu
+  „>1” (wiek to fakt, nie wskaźnik — próg z innych zakładek zostaje w adresie i tam wraca).

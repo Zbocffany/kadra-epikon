@@ -13,10 +13,14 @@
 // (jak miejsca ex aequo: 1, 1, 3) — najwyższy numer = liczba trenerów z własną kadencją.
 // Kto prowadził Polskę tylko w zastępstwie, nie ma numeru.
 //
+// Numer trenera rywala (2026-12-08): kolejność pierwszego meczu przeciw Polsce — osoba raz, niezależnie od
+// reprezentacji (Stange: NRD, potem Białoruś); wspólny debiut — wspólny numer, jak wyżej. Zastępstw u rywali
+// nie oznaczamy, więc numer ma każdy.
+//
 // Za kogo było zastępstwo: za trenera, w którego kadencji (od pierwszego do ostatniego meczu) się mieści.
 // Zastępstwo poza czyjąkolwiek kadencją (np. przed pierwszym meczem nowego trenera) zostaje bez wskazania.
 
-import { compareRowsChronologically, partnersOf, type CoachPartner, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
+import { compareRowsChronologically, partnersOf, rowsOfMode, type CoachPartner, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
 import { displayName } from '@/lib/public/people'
 
 export type CoachTenure = {
@@ -149,7 +153,21 @@ export function numberPolandCoaches(tenures: readonly CoachTenure[]): Map<string
     const current = firstOwn.get(tenure.coach.id)
     if (!current || compareRowsChronologically(tenure.first, current) < 0) firstOwn.set(tenure.coach.id, tenure.first)
   }
-  const ordered = [...firstOwn.entries()].sort((a, b) => compareRowsChronologically(a[1], b[1]))
+  return numberInOrder(firstOwn)
+}
+
+export function numberRivalCoaches(coaches: readonly PublicCoach[]): Map<string, number> {
+  const firstMatch = new Map<string, CoachRow>()
+  for (const coach of coaches) {
+    const [first] = rowsOfMode(coach, 'rivals')
+    if (first) firstMatch.set(coach.id, first)
+  }
+  return numberInOrder(firstMatch)
+}
+
+// Numery w kolejności pierwszych meczów: ten sam mecz = ten sam numer, następny pomija zajęte miejsca (1, 1, 3).
+function numberInOrder(firstRows: ReadonlyMap<string, CoachRow>): Map<string, number> {
+  const ordered = [...firstRows.entries()].sort((a, b) => compareRowsChronologically(a[1], b[1]))
   const numbers = new Map<string, number>()
   let number = 0
   let previousMatchIdx: number | null = null

@@ -5,16 +5,18 @@ type CountryFlagProps = {
   countryName: string
   className?: string
   glossy?: boolean
+  // Dymek zamiast nazwy kraju (np. „Trener reprezentacji Polski: 2023–2024” przy małej fladze w Trenerach rywali).
+  tooltip?: string
 }
 
 // Nazwa kraju w dymku: atrybut `data-tooltip` obsługuje wspólna warstwa FloatingTooltipLayer (app/layout.tsx),
 // która rysuje dymek ponad stroną — nie obcinają go tabele ani panele z `overflow: hidden`.
-export default function CountryFlag({ fifaCode, countryName, className, glossy = true }: CountryFlagProps) {
+export default function CountryFlag({ fifaCode, countryName, className, glossy = true, tooltip }: CountryFlagProps) {
   const src = getFlagAssetPath(fifaCode)
 
   if (!src) {
     return (
-      <span className="relative inline-flex items-center" data-tooltip={countryName}>
+      <span className="relative inline-flex items-center" data-tooltip={tooltip ?? countryName}>
         <span
           className={`inline-flex h-4 w-6 items-center justify-center rounded-sm border border-neutral-700 bg-neutral-900 text-[10px] font-semibold uppercase text-neutral-500 ${className ?? ''}`.trim()}
           aria-label={`Brak flagi dla ${countryName}`}
@@ -32,7 +34,7 @@ export default function CountryFlag({ fifaCode, countryName, className, glossy =
   }
 
   return (
-    <span className="relative inline-flex items-center" data-tooltip={countryName}>
+    <span className="relative inline-flex items-center" data-tooltip={tooltip ?? countryName}>
       {/* Zwykły <img>: setki maleńkich flag na stronę — optymalizacja next/image nic tu nie daje, a liczy się do limitu Vercela. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

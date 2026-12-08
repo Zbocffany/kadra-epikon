@@ -281,51 +281,107 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Mecz bez wpisanego trenera nie przerywa kadencji. Dni = od pierwszego do ostatniego meczu, z oboma dniami.
 - Numer trenera Polski: kolejność pierwszej własnej kadencji; wspólny debiut = wspólny numer, a następny pomija zajęte
   miejsca (1, 1, 3 — jak ex aequo; najwyższy numer = liczba trenerów); tylko zastępstwa = brak numeru („Z”). Numer i kadencje liczone bez filtrów karty; bilans (Ogólne) i wiek (zakładka Wiek) — według filtrów.
+- Numer trenera rywala (2026-12-08, `numberRivalCoaches`): kolejność pierwszego meczu przeciw Polsce — osoba raz, niezależnie
+  od reprezentacji (Stange: NRD, potem Białoruś); wspólny debiut = wspólny numer (jak wyżej); zastępstw u rywali nie
+  oznaczamy, więc numer ma każdy. Bez filtrów. Bez dopisku o brakujących latach — projektujemy wersję z pełnymi danymi
+  (decyzja użytkownika). Kolumna Nr we wszystkich zakładkach Rywali (jak u Polski; sortowanie ▲ od pierwszego, ▼ od
+  najnowszego); w „Wg reprezentacji” sortowanie po Nr ustawia reprezentacje według pierwszego meczu z Polską.
+- Trener po obu stronach (zasada, nie wyjątek dla jednej osoby — dziś tylko Santos; liczone z danych: prowadził Polskę
+  i rywala Polski): u Rywali mała flaga Polski na końcu komórki nazwiska (komputer: za okresem, telefon: za flagami
+  reprezentacji; dymek „Trener reprezentacji Polski: lata”, na telefonie lata także w rozwinięciu — „Trener Polski”);
+  u Polski dopisek w dymku nazwiska „Przeciw Polsce: reprezentacje (lata)” (też Chronologia). Odwrotnej flagi u Polski
+  nie ma: tam flaga przy nazwisku oznacza narodowość — myliłaby się. Znak oznacza „prowadził Polskę”, nie „Polak”.
 - Polak / zagraniczny: według krajów reprezentowanych (`tbl_Person_Countries` + reprezentacje z występów), nie kraju urodzenia.
 - Zakładka Wiek: jedna wartość „Wiek” + kolumna „Mecz” (rok, wynik z flagami) — ▲ wiek w pierwszym meczu (najmłodsi),
   ▼ i inne sortowania: wiek w ostatnim meczu (najstarsi); wg filtrów. Daje tę samą kolejność co „wiek w każdym meczu,
-  bez powtórzeń trenera”. Rywale: z lewej „Ostatni” (rok ostatniego meczu przeciw Polsce, sortowanie po dacie), data
+  bez powtórzeń trenera”. Rywale: z lewej Nr (do 2026-12-08 kolumna „Ostatni” — rok ostatniego meczu; usunięta,
+  bo powtarzała rok z kolumny Mecz, a rolę punktu w czasie przejął Nr; stary `sort=last` → domyślne), data
   urodzenia przy nazwisku, grupa „Przeciw Polsce”: Mecze i Rozpiętość (jeden mecz = „–”, na końcu).
+  Polska — też wykres (2026-12-08, opis przy wykresach Trenerów); przy wykresie ramka: Kadencje · Śr. wiek (w 1. meczu
+  kadencji) · Śr. długość — bez zastępstw.
 - Dymek na nazwisku trenera (wszystkie zakładki): data i kraj urodzenia (historyczny, z dopiskiem obecnego), data śmierci.
+- Okres przy nazwisku (Polska, zakładki z liczbami — Ogólne, Bramki, Zawodnicy, Kartki, Karne i ET; 2026-12-07): lata
+  kadencji w nawiasie za flagą, mniejszą szarą czcionką (`periodsOfTenures` — własne kadencje, a gdy ich brak —
+  zastępstwa; stykające się lata łączone, kilka po przecinku), dymek z datami; bez filtrów, jak numer. Telefon — na
+  początku linijki w rozwinięciu (nie kolumna). Chronologia — tak samo, okres danej kadencji (dawniej kolumna „Okres”);
+  Wiek ma własne kolumny. Rywale (Ogólne, Bramki) — tak samo, lata pierwszego i ostatniego meczu przeciw Polsce (wg filtrów; dawniej kolumna „Okres”).
+  „Wg reprezentacji” — lata meczów reprezentacji z Polską tak samo przy jej nazwie (do 2026-12-08 osobna komórka
+  przesuwała liczby o kolumnę); kolumna Nr belki reprezentacji pusta, na telefonie — jej miejsce na liście.
 - Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Chronologia · Bramki ·
-  Zawodnicy · Kartki · Karne i ET · Wiek; Rywale — Ogólne · Bramki · Karne i ET · Wiek (bez kartek, karnych
-  w meczu i zawodników rywali). Pasek „Widok”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
-  Bramki: Wszyscy · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Kapitanowie · Debiuty; Karne i ET: W meczu (tylko Polska) · Seria karnych · Dogrywki; Chronologia: tylko
-  „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni, progi „>1” / „>5” (Rywale bez „>5”),
-  w Kartkach „Po 1970”; Chronologia bez przełączników; Rywale — bez Polaków / Zagranicznych (2026-12-02). „Wszyscy” wyłącza przełączniki; zmiana widoku = kolejność domyślna.
+  Zawodnicy · Kartki · Karne i ET · Wiek; Rywale — Ogólne · Bramki · Wiek (bez kartek, karnych
+  i zawodników rywali; Karne i ET usunięte 2026-12-08, decyzja użytkownika — po kilka serii i dogrywek; serie, dogrywki
+  i karne rywali Polski mają trafić do karty Kraje → Rywale, TODO.md; stary `coachMode=rivals&tab=decide` → Ogólne). Pasek „Widok”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
+  Bramki: Bilans · Atak · Obrona · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Ulubieni · Kapitanowie · Debiuty; Kartki: Polska · Polska a rywal; Karne i ET (tylko Polska): Karne Polski · Karne rywala · Dogrywki i serie (2026-12-08: Seria karnych i Dogrywki
+  połączone — 4 serie i 3 dogrywki od 1987 r.; stary `view=shootout` → Dogrywki i serie); Chronologia: tylko
+  „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni (tylko Ogólne), progi „>1” / „>5” (Rywale bez „>5”;
+  Rywale → Wiek bez progów od 2026-12-08 — wiek to fakt, nie wskaźnik z małej próby; u Polski >5 w Wieku zostaje, odsiewa zastępstwa i epizody);
+  Kartki bez „Po 1970” (2026-12-08, decyzja użytkownika): zakładka zawsze liczy tylko mecze od 31 maja 1970 r. (wcześniej
+  kartek nie było, takie mecze tylko zaniżały średnie; trenerzy bez meczu od tego dnia znikają z zakładki) — informacja
+  w dymkach obu widoków, kolumny Mecze, liczby Trenerzy w ramce i pod wykresem; stary `since1970=1` w adresie pomijany. Chronologia bez przełączników; Rywale — bez Polaków / Zagranicznych (2026-12-02). Polacy /
+  Zagraniczni tylko w Polska → Ogólne (2026-12-08, decyzja użytkownika; najpierw 2026-12-07 zniknęli z Zawodników):
+  zagranicznych trenerów kilku, obie grupy porównuje wykres „Polacy a zagraniczni”; w innych zakładkach `nat` z adresu
+  pomijany (wraca po powrocie do Ogólnych). Progi „>1” / „>5” zostają wszędzie (procenty u trenera z 1 meczem — 100%). „Wszyscy” wyłącza przełączniki; zmiana widoku = kolejność domyślna.
   Stare adresy: `tab=debuts` → Zawodnicy / Debiuty, `view=polish|foreign` → przełącznik (`nat=pl|zag`), `view=tenure` → Chronologia.
-- Kolumny: Ogólne — bilans + „% zw.” (zwycięstwa / mecze) obok Pkt/mecz; Bramki — Mecze · + · − · +/− · Zdob./mecz ·
-  Strac./mecz · Gole/mecz (obie drużyny, z wyniku) · Czyste konta; Strzelcy — Mecze · + · Najlepszy strzelec (remis w golach:
+- Kolumny: Ogólne — bilans + „% zw.” (zwycięstwa / mecze) obok Pkt/mecz; Bramki (2026-12-08: jeden szeroki
+  widok „Wszyscy” — 9 kolumn — podzielony na trzy, wariant wybrany przez użytkownika): Bilans — Mecze · + · − · +/− ·
+  Gole/mecz (obie drużyny, z wyniku); Atak — Mecze · + · Zdob./mecz · Bez gola; Obrona — Mecze · − · Strac./mecz ·
+  Czyste konta (Bez gola / Czyste konta — % meczów, liczba w dymku). Domyślne sortowanie po liczbie (Bilans +/−, Atak +,
+  Obrona −; jak Strzelcy po Golach, Ulubieni po Występach — po średniej / procencie na górze byliby trenerzy jednego
+  meczu); Strzelcy — Mecze · + · Strzelcy (ilu różnych, 2026-12-08) · Najlepszy strzelec (remis w golach:
   więcej goli w meczach o stawkę, potem alfabetycznie po nazwisku; „+X” = ilu jeszcze ma tyle samo goli) · Gole · % goli
   (jego gole / gole drużyny z wyników — także samobóje rywali i mecze bez wpisanych strzelców), rozwinięcie — ranking
   strzelców trenera (miejsce ex aequo wg goli, gole, % goli; wiersz → strona zawodnika), ramka Trenerzy · Strzelcy · Gole; Zawodnicy — Mecze · Zawodnicy (różni, którzy zagrali) ·
-  Zmiany/mecz; Kapitanowie — Mecze · Kapitanowie (różni) · Główny kapitan (najczęściej z opaską; remis — ten, który nosił
-  ją później) · Z opaską (% meczów z wpisanym kapitanem); Debiuty — Mecze · Debiutanci · Gole (w meczu debiutu) ·
-  Na mecz; Kartki — Mecze · Żółte (z drugą żółtą) · Czerwone · Kartki/mecz ((żółte + bezpośrednie czerwone) / mecze) ·
-  Czerw. rywala; Karne w meczu — Karne · Gole · Obronione · Spudłowane · Skuteczność; Seria karnych — Serie · Wygrane ·
-  Przegrane; Dogrywki — Dogrywki · Z · R (dalej karne) · P. Wszystko wg filtrów.
+  1. skład: Zmiany/mecz · Wiek składu (2026-12-08: średni wiek zawodników 1. składu w dniu meczu, z dat urodzenia;
+  pierwsze kliknięcie — od najmłodszego); Ulubieni (2026-12-07, pomysł użytkownika) — Mecze · Ulubiony zawodnik (najwięcej meczów trenera, w których
+  zagrał choćby minutę; remis — więcej meczów w 1. składzie, potem alfabetycznie; „+X” = ilu jeszcze tyle samo) · Występy ·
+  % meczów (z meczów z wpisanym składem), rozwinięcie — wszyscy zawodnicy trenera (miejsce ex aequo wg występów,
+  występy z 1. składem / z ławki w dymku, % meczów; wiersz → strona zawodnika); Kapitanowie — Mecze · Kapitanowie (różni) · Główny kapitan (najczęściej z opaską; remis — ten, który nosił
+  ją później, „+X” = ilu jeszcze tyle samo, 2026-12-08) · Z opaską (% meczów z wpisanym kapitanem), rozwinięcie — ranking
+  kapitanów (miejsce ex aequo wg meczów z opaską, „C” + liczba, % meczów; wiersz → strona zawodnika; 2026-12-08 zamiast
+  listy meczów); Debiuty — Mecze · Debiutanci · Gole (w meczu debiutu) · Na mecz, rozwinięcie — jeden wiersz na mecz
+  (liczba debiutantów i ich gole), pod spodem nazwiska z golami (odnośniki do zawodników; 2026-12-08 zamiast wiersza
+  na debiutanta z powtarzanym meczem); Kartki (2026-12-08; kartki = żółte z drugą żółtą + bezpośrednie czerwone) →
+  Polska — Mecze · Żółte (z drugą żółtą) · Czerwone · Kartki/mecz · Bez kartki (% meczów bez kartki Polski, liczba
+  w dymku; jak Czyste konta), domyślnie po Żółtych; → Polska a rywal — Mecze · Kartki: Polska · Rywal · +/− (Polska minus
+  rywal, ze znakiem, bez koloru) · Czerwone: Polska · Rywal, domyślnie po +/− (od największej — Polska z największą
+  nadwyżką kartek na górze). Porównanie z rywalem w tych samych meczach (ci sami sędziowie, ta sama epoka) — sama liczba
+  kartek na mecz rośnie z dekady na dekadę (Polska: lata 90. ok. 1,3, lata 20. ok. 1,9), więc Kartki/mecz porównuje
+  bardziej epoki niż trenerów. Kolumny o tym samym napisie w dwóch grupach (Polska / Rywal) mają `short` — napis na
+  telefonie (nagłówek kolumny zmiennej, linijka nad rozwinięciem): Kartki PL, Kartki ryw., Czerw. PL, Czerw. ryw.;
+  Karne Polski — Karne · Gole · Obronione · Spudłowane · Skuteczność (karne w czasie gry); Karne rywala (2026-12-08) —
+  te same kolumny dla karnych podyktowanych przeciw Polsce, Obronione = przez bramkarza Polski; Dogrywki i serie —
+  Dogrywki: Dogrywki · Z · R (dalej karne) · P | Seria karnych: Serie · Wygrane · Przegrane, domyślnie po Dogrywkach.
+  Wszystko wg filtrów.
 - Źródła: bilans, bramki, serie i dogrywki — zbiór `coaches` + katalog meczów (seria = `PENALTIES` / `EXTRA_TIME_AND_PENALTIES`,
   wynik serii z `homeShootoutGoals`/`awayShootoutGoals` po stronie trenera; dogrywka = `EXTRA_TIME` /
   `EXTRA_TIME_AND_PENALTIES` / `GOLDEN_GOAL`, Z/R/P z wyniku meczu). Zawodnicy, kapitanowie, kartki i karne w meczu —
-  `players-poland` (pobierany dopiero na Zawodnikach, Kartkach i „W meczu”); czerwone rywala — `players-rivals` (tylko
-  Kartki). Debiut = pierwszy występ zawodnika (jak karta Piłkarze, bez filtrów), przypisany trenerowi(-om) meczu debiutu.
+  `players-poland` (pobierany dopiero na Zawodnikach, Kartkach i „W meczu”); kartki rywala (żółte i czerwone) —
+  `players-rivals` (Kartki i Karne rywala — także karne rywala w czasie gry). Debiut = pierwszy występ zawodnika (jak karta Piłkarze, bez filtrów), przypisany trenerowi(-om) meczu debiutu.
   W widokach Karne i ET lista tylko trenerów z co najmniej jednym zdarzeniem.
 - Trzy liczby: Ogólne Polski — Trenerzy · Polacy · Zagraniczni; Rywale → Ogólne — Trenerzy · Reprezentacje · Mecze (zamiast „Polacy”, 2026-12-03:
   bez zawężenia listy — mecze w zakresie filtrów jak karta Mecze, przy wyszukiwarce / progu — mecze trenerów z listy);
-  Chronologia — Kadencje · Zastępstwa · średnia długość; Bramki — Trenerzy · Zdob./mecz · Strac./mecz; Zawodnicy —
-  Trenerzy · Zawodnicy · Zmiany/mecz (Kapitanowie: Trenerzy · Kapitanowie · Z opaską gł. kap.; Debiuty: Trenerzy · Debiutanci · Gole w debiucie); Kartki — Trenerzy · Żółte ·
-  Czerwone; Karne — Trenerzy · Karne · Gole; Serie — Trenerzy · Serie · Wygrane; Dogrywki — Trenerzy · Dogrywki ·
-  Zwycięstwa; Wiek — Trenerzy · Najmłodszy (w 1. meczu) · Najstarszy (w ostatnim; 2026-12-03, jak zakładka Wiek
+  Chronologia — Kadencje · Zastępstwa · średnia długość; Bramki → Bilans — Trenerzy · Zdob./mecz · Strac./mecz (Atak — Trenerzy · Zdob./mecz · Bez gola %, Obrona — Trenerzy · Strac./mecz · Czyste konta %); Zawodnicy —
+  Trenerzy · Zawodnicy · Zmiany/mecz (Ulubieni: Trenerzy · Zawodnicy · Ulubiony: % meczów — ważone meczami; Kapitanowie: Trenerzy · Kapitanowie · Z opaską gł. kap.; Debiuty: Trenerzy · Debiutanci · Gole w debiucie); Kartki → Polska — Trenerzy ·
+  Kartki/mecz · Czerwone, → Polska a rywal — Trenerzy · Polska/mecz · Rywal/mecz; Karne Polski — Trenerzy · Karne · Skuteczność;
+  Karne rywala — Trenerzy · Karne · Obronione; Dogrywki i serie — Trenerzy · Dogrywki · Serie (Z / R / P i wygrane /
+  przegrane w dymkach); Wiek — Trenerzy · Najmłodszy (w 1. meczu) · Najstarszy (w ostatnim; 2026-12-03, jak zakładka Wiek
   w Piłkarzach — nazwisko, data i rywal w dymku). Sumy z różnych meczów: każdy mecz raz (wspólne prowadzenie).
-- Telefon: Nr (Rywale: Lp) · nazwisko · Mecze (stała) · zmienna z „Pokaż” (na start: Ogólne — Pkt/mecz, Bramki — Zdob./mecz,
-  Zawodnicy — Zawodnicy, Kapitanowie — Kapitanowie, Debiuty — Debiutanci, Kartki — Żółte, Karne / Serie / Dogrywki — Karne / Serie / Dogrywki);
-  Wiek — Wiek (stała) · zmienna; Chronologia — Okres · Długość (lata i dni, oba dni włącznie). Pozostałe liczby — linijka
+- Telefon: Nr · nazwisko · Mecze (stała) · zmienna z „Pokaż” (na start: Ogólne — Pkt/mecz, Bramki — +/− · + · − (Bilans · Atak · Obrona, jak sortowanie domyślne),
+  Zawodnicy — Zawodnicy, Ulubieni — % meczów, Kapitanowie — Kapitanowie, Debiuty — Debiutanci, Kartki — Żółte / +/− (Polska / Polska a rywal), Karne Polski / Karne rywala / Dogrywki i serie — Karne / Karne / Dogrywki);
+  Wiek — Wiek (stała) · zmienna; Chronologia — Nr · nazwisko · Mecze · Długość (lata i dni, oba dni włącznie). Pozostałe liczby — linijka
   nad meczami w rozwinięciu.
+- Chronologia (2026-12-07): Lp · Nr · trener (okres) · Długość · Bilans (M Z R P) · Debiut. Nr = numer trenera,
+  zastępstwo — „Z” w kolumnie Nr (bez drugiego znaczka przy nazwisku); sortowanie po Nr = chronologicznie od początku
+  kadencji (w jednym roku bywało kilku trenerów), zastępstwo pod kadencją, w której było; sortowanie także po Długości
+  i Meczach.
 - Rozwinięcie: mecze trenera (`KvExpansion` / `KvMatchLine`), odnośnik „Strona trenera”. Komórka meczu według zakładki:
-  wspólnie / „Z”, wiek (Wiek), zmiany w 1. składzie z nazwiskami w dymku (Zawodnicy → Wszyscy), kapitan
-  (Kapitanowie), kartki Polski i czerwona rywala (Kartki), ikony karnych (W meczu),
-  „wygrana” / „przegrana” (Seria karnych — wynik serii w dymku), „dogrywka” / „dogr. + karne” / „złoty gol” (Dogrywki).
-  W widokach z kartkami i karnymi — tylko mecze ze zdarzeniem; Debiuty — debiutanci z meczem debiutu.
+  wspólnie / „Z”, wiek (Wiek), zmiany w 1. składzie z nazwiskami w dymku i średni wiek 1. składu
+  (Zawodnicy → Wszyscy), kartki Polski (Kartki → Polska; tylko mecze z kartką Polski), kartki Polski i w nawiasie
+  rywala (Polska a rywal; mecze z kartką którejkolwiek strony), ikony karnych (Karne Polski; Karne rywala — karne Polski i w nawiasie
+  rywala, tylko mecze z karnym rywala), „dogrywka” (telefon „dogr.”) / „złoty gol” z wynikiem po dogrywce w dymku i „karne 5:4”
+  (zielone — wygrana, czerwone — przegrana) (Dogrywki i serie).
+  W widokach z kartkami i karnymi — tylko mecze ze zdarzeniem. Własne rozwinięcia (ranking, nie mecze): Strzelcy, Ulubieni,
+  Kapitanowie; Debiuty — mecze z debiutami, nazwiska pod meczem.
 - Stabilność składu (Zmiany/mecz, 2026-12-02): ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera;
   średnia z par kolejnych meczów (wg filtrów) w tej samej kadencji (`buildPolandTenures`), oba z pełną jedenastką.
   Nie zależy od liczby meczów (w odróżnieniu od „zawodnicy / mecze”), liczy tylko 1. skład (liczba zmienników zależy
@@ -558,7 +614,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     **komórka zakładki** — to, co w tej zakładce ważne, widoczna także na telefonie (np. minuty z zieloną strzałką
     w górę — wszedł, czerwoną w dół — zszedł; gole, gol z karnego — piłka z „K”, kartki, karne, puszczone / ✓);
     ikona zdarzenia zawsze z liczbą obok, także „1” (2026-12-02; dotyczy też komórek tabel, np. Debiuty — zamiast
-    powtarzanych ikon); zdarzenia rywala w nawiasie, za zdarzeniami drużyny (Trenerzy → Kartki: „(rywal 🟥 1)”, na
+    powtarzanych ikon); zdarzenia rywala w nawiasie, za zdarzeniami drużyny (Trenerzy → Kartki → Polska a rywal: „(rywal 🟨 2 🟥 1)”, na
     telefonie bez słowa „rywal”);
     na telefonie wynik na końcu linijki, o stałej szerokości (ramki jedna pod drugą);
   * od najnowszego; `KvExpansion`: pierwsze 10, dalej „Pokaż więcej”; na dole `KvExpansionLink` do strony osoby;
@@ -614,6 +670,53 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (dotknięcie obsłużone na `pointerup`, bez zależności od „click”). Klawiatura: ↑ ↓ zawodnik, ← → mecz, Enter.
     W pozostałych widokach Występów — bez ikonki (jak mapa). Wcześniejszy wykres „ilu zawodników zagrało co
     najmniej N meczów” odrzucony tego samego dnia — nic nowego nie mówił.
+  * Trenerzy → Ogólne (Polska), widok „Wszyscy”: jedna ikonka wykresu, na komputerze druga belka „Pokaż” (`cshow`):
+    Mecze · Pkt/mecz (słupki, niżej) · Polacy a zagraniczni; na telefonie tylko „Polacy a zagraniczni”, bez belki (bez
+    przełącznika Polacy / Zagraniczni — wtedy bez ikonki). „Polacy a zagraniczni” (`CoachesVersusChart`, 2026-12-07;
+    przełączniki Polacy / Zagraniczni schowane, a gdy któryś włączony — opcji nie ma) — „pojedynek”: Polacy z lewej, zagraniczni
+    z prawej, wiersz = średnia (Trener: mecze na trenera, wiek w 1. meczu; Wyniki na mecz: punkty, gole obu drużyn,
+    strzelone, stracone; Skład na mecz: debiutanci, zmiany w 1. składzie). Na mecz — z meczów grupy (każdy mecz raz);
+    mecze i wiek — średnia trenerów. Słupki od środka, od zera, skala własna w każdym wierszu; większa liczba
+    wyróżniona (pełny kolor, pogrubienie), mniejsza przygaszona — „większa” nie znaczy „lepsza”. Dymki: z czego
+    policzone. Odrzucony tego samego dnia wykres punktowy „Mecze a skuteczność” (kropka = trener) — testerzy go nie
+    przyjęli; zamiast niego to porównanie (ich propozycja).
+  * Trenerzy, tylko komputer — słupki `CoachesBarsChart` (2026-12-07; oś pozioma = kolejni trenerzy chronologicznie,
+    od najstarszych z lewej, niezależnie od sortowania tabeli; podpisy nazwisk ukośnie; liczby nad słupkami tylko gdy
+    się mieszczą; średnia — przerywana linia z podpisem na prawym marginesie; dymek i kliknięcie → wiersz w tabeli):
+    - Ogólne → Wszyscy (słupek = trener z listy; filtry, przełączniki i wyszukiwarka działają; trener tylko
+      w zastępstwie — węższy, przygaszony, „(Z)”), „Pokaż”: Mecze — bilans Z / R / P od dołu
+      (`--kv-chart-win/draw/loss`: szary remis rozdziela zielony i czerwony — walidator: sąsiednie pary ΔE ≥ 9,7
+      w obu motywach; gdy remisów brak — przerwa 2 px, stała kolejność, legenda), nad słupkiem liczba meczów;
+      Pkt/mecz — skala 0–3, nad słupkiem liczba meczów (jeden mecz = 0 albo 3 pkt), średnia Polski (każdy mecz raz).
+      Do 2026-12-07 te dwa wykresy były w Chronologii (per kadencja) — przeniesione, bo w Ogólnych działają filtry.
+    - Chronologia (słupek = kadencja; zastępstwo węższe, przygaszone, „(Z)”; bez belki): długość w latach i dniach
+      („4 l.” / „226 d.”), średnia bez zastępstw.
+    - Kolejność warstw: słupki → średnie → liczby (obwódka liczb przerywa linię średniej).
+    - Bramki → Bilans (Polska; trener z listy, filtry i przełączniki działają): słupki w dwie strony — strzelone na
+      mecz w górę (zielone, `--kv-chart-win`), stracone w dół (czerwone, `--kv-chart-loss`), legenda; dwie średnie; liczby tylko w dymku (dwie przy każdym słupku to za dużo).
+    - Zawodnicy → Wszyscy (2026-12-08; filtry i progi działają), „Pokaż”: Zmiany/mecz (zmiany w 1. składzie, średnia
+      ważona parami meczów) · Wiek składu — wykres punktowy (kropka = średni wiek 1. składu, kreska z daszkami = od najmłodszego do najstarszego
+      składu w meczach trenera, tylko mecze z ≥ 9 zawodnikami 1. składu z datą urodzenia; dymek — oba mecze). Oś przybliżona
+      (pełne lata, `axis.min` w `CoachesBarsChart`) — przy kropce liczy się położenie, nie długość; słupki zawsze od zera.
+      Decyzja użytkownika 2026-12-08: odrzucone słupki od 15 lat (przekłamują proporcje) i od średniej (wyglądają na
+      „ujemny wiek”); zastępstwo — mniejsza, przygaszona kropka.
+      Wykresu debiutów nie ma: brak meczów 1922–1986 w bazie zawyża debiutantów (Łazarek, 1921).
+    - Kartki → Polska a rywal (2026-12-08, wariant A wybrany przez użytkownika; filtry i progi działają): para słupków
+      na trenera — kartki na mecz Polski (`--kv-chart-mark`, z lewej) i rywala (`--kv-chart-draw`, szary — porównanie;
+      walidator: ΔE 9,7 deutan / 17 normalnie w ciemnym, 10,8 / 18,1 w jasnym, „chroma floor” celowo niespełniony
+      przez szary), przerwa 2 px, od zera, legenda; bez liczb nad słupkami (wartości w dymku) i bez linii średnich
+      (średnie Polski i rywala w ramce). `pair` w `CoachesBarsChart`. Odrzucone: wykres hantlowy (mniej znany), słupki
+      100% mniej / tyle samo / więcej kartek niż rywal (mniej bezpośrednie), lustro jak w Bramkach (kartki rywala to nie
+      „ujemne” kartki), same Kartki/mecz (pokazują epokę), kołowy (nie porównuje trenerów), czerwone (0–5 na trenera).
+    - Wiek (2026-12-08, tylko Polska; słupek = kadencja, chronologicznie — trener z dwiema kadencjami dwa razy),
+      „Pokaż”: Wiek — słupek od–do: wiek w pierwszym i ostatnim meczu kadencji (`range` w `CoachesBarsChart`; oś
+      przybliżona do pełnych 5 lat — liczy się położenie, długość = lata kadencji, najkrótszy 6 px), średnia = wiek
+      w 1. meczu kadencji bez zastępstw; Długość kadencji — ten sam wykres co w Chronologii (powtórzenie celowe:
+      oba pytania o trenerów w jednym miejscu). Kadencje w całości: filtry meczów i progi nie działają (wyszarzone
+      „nie dotyczy”, przełączniki schowane), wyszukiwarka działa. Wspólne prowadzenie (dziś tylko 1921: Pozsonyi +
+      Szkolnikowski) — każdy trener osobno, jak w tabeli (każdemu cały mecz), w dymku „Wspólnie z: …” (też w Chronologii).
+      Bez daty urodzenia — brak słupka. Kliknięcie → wiersz trenera w tabeli.
+    - Odrzucona tego samego dnia „Oś czasu kadencji” (kreska = mecz na osi lat) — użytkownik wolał słupki.
   * mapa (zasady dataviz): skala w klasach (`--kv-map-0..5`: 0 = neutralny, 1–5 = kwantyle, do 5 różnych wartości —
     każda osobno) „jak mapa wysokości” (2026-12-07, po uwagach testerów — viridis z 2026-12-02 była dla nich
     nieintuicyjna): blady zielony → żółty → pomarańczowy → czerwony, w obu motywach to samo znaczenie (zielony = mało,

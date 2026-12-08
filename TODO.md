@@ -10,8 +10,20 @@ Stan na 2026-12-07. Karta Piłkarze gotowa na ten etap (wzór kart V2; kronika �
 ### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
 Każdą kartę przebudować raz, w całości, według zasad z sekcji 7 i 18 dokumentacji. Kolejność (ustalona 2026-12-02):
-**Trenerzy** (karta osobowa jak Piłkarze — wzór przenosi się najprościej) → **Sędziowie** → **Mecze** → **Kraje** (razem
-z mapą świata) → **Kluby** → **Miasta i stadiony**.
+**Trenerzy** → **Sędziowie** → **Mecze** → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**.
+
+Trenerzy: szkielet przebudowany 2026-12-02; od 2026-12-07 przegląd zawartości zakładek po kolei (zmiany + pomysł na
+wykres / mapę). Gotowe: Ogólne (okres przy nazwisku; wykres — Mecze Z / R / P · Pkt/mecz · Polacy a zagraniczni),
+Chronologia (Nr, słupki długości kadencji); Bramki (widoki Bilans · Atak · Obrona · Strzelcy, wykres w dwie strony, Bez gola, Strzelcy — ilu różnych);
+Zawodnicy (Ulubieni, Wiek składu, wykres Zmiany/mecz (słupki) · Wiek składu (kropki), ranking kapitanów, debiuty wg meczu); Polacy / Zagraniczni już tylko w Ogólnych;
+Kartki (widoki Polska · Polska a rywal, kartki rywala, Bez kartki, wykres par Polska / rywal, bez „Po 1970”);
+Karne i ET (Karne Polski · Karne rywala · Dogrywki i serie; u Rywali zakładka usunięta); Wiek (wykres Polski: wiek od–do
+w kadencji · długość kadencji) — przegląd zakładek Trenerów Polski zakończony 2026-12-08. Rywale: Nr (kolejność
+pierwszego meczu z Polską) i trener po obu stronach (mała flaga Polski) — 2026-12-08.
+
+Uwaga do karty **Kraje** (2026-12-08): z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek
+na trenera) — przy przebudowie Kraje → Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski)
+według reprezentacji.
 
 Przed każdą kartą — tabela ustaleń z użytkownikiem (lista 9 punktów z sekcji 18: kolumna rozpoznawcza, kolumna stała,
 statystyki w „Pokaż”, kolumna zmienna i kolejność na start, opis kolejności słowami, trzy liczby, Widok / progi /
@@ -50,16 +62,11 @@ Ustalenia panelu filtrów (2026-11-30, obowiązują przy przebudowie każdej kar
 
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 
-Kolejność: oś czasu → „Atak i obrona” (ten sam silnik wykresu punktowego od razu w Zawodnikach i Ogólnych).
+Ogólne, Chronologia i Bramki — słupki zrobione 2026-12-07 (Mecze i Pkt/mecz w Ogólnych, długość w Chronologii;
+„Atak i obrona” zastąpiony słupkami w dwie strony). Uwaga (2026-12-07): wykres punktowy w Ogólnych (kropka =
+trener) testerzy odrzucili — wolą proste porównania; przed wykresem punktowym Zawodników zapytać, czy w ogóle.
 
-- **Oś czasu kadencji** (Chronologia → Wykres): poziome paski kadencji na osi lat 1921–dziś, kolor = Pkt/mecz (jedna
-  skala od słabego do dobrego), zastępstwa jako znaczniki; widać „złote okresy”, serie krótkich kadencji, przerwy
-  (wojna). Dymek: daty, długość, bilans; kliknięcie rozwija wiersz kadencji (jak słupek w wykresie Debiutów).
-- **„Atak i obrona”** (Bramki → Wykres): wykres punktowy — oś pozioma Zdob./mecz, pionowa Strac./mecz (odwrócona,
-  „lepiej” u góry), wielkość kropki = mecze, linie średnich dzielą na ćwiartki; podpisy nazwisk przy kropkach.
-  Rywale (266 kropek) — z przełącznikiem „>5”.
-- **Ten sam wykres punktowy**: Zawodnicy — Zmiany/mecz a Pkt/mecz (czy stabilny skład idzie w parze z wynikami);
-  Ogólne — Mecze a Pkt/mecz (długość kadencji a skuteczność).
+- **Ten sam wykres punktowy**: Zawodnicy — Zmiany/mecz a Pkt/mecz (czy stabilny skład idzie w parze z wynikami).
 - **Mapa** — nie mapa Polski (23 trenerów, część urodzona za granicą — województwa po 0–1). Później, razem z mapą
   świata z karty Kraje: Rywale → skąd pochodzą trenerzy rywali / bilans Polski przeciw trenerom z danego kraju.
 - **„Wyścig”** (animowany ranking Meczów / Zwycięstw rok po roku) — dodatek, na końcu.
