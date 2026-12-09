@@ -367,6 +367,12 @@ html.theme-dark .public-theme .table-data-row:hover {
   --kv-chart-win: #1fa855;
   --kv-chart-draw: #7d8a97;
   --kv-chart-loss: #e5484d;
+  /* frekwencja (Mecze → Frekwencja → Wykres): słupki średniej — kolor = wybrane miejsce (jedna seria naraz): Dom,
+     Wyjazd / neutralny, mecze z różnych miejsc (ciepła szarość — celowo bez barwy; walidator: odróżnialna od niebieskiego
+     i kontrast z tłem --kv-row-bg w obu motywach) */
+  --kv-chart-home: #1fa855;
+  --kv-chart-away: #0ea5e9;
+  --kv-chart-all: #a8a29e;
   /* mapy: skala „jak mapa wysokości” (2026-12-07, uwagi testerów; wcześniej viridis): blady zielony → żółty →
      pomarańczowy → czerwony — w obu motywach to samo znaczenie (zielony = mało, czerwony = dużo). Jasność maleje
      klasa po klasie, więc kolejność widać też przy daltonizmie (walidator: sąsiednie klasy ΔE ≥ 9 przy każdym rodzaju;
@@ -443,6 +449,9 @@ html.theme-light .kadra-v2 {
   --kv-chart-win: #166534;
   --kv-chart-draw: #7b8798;
   --kv-chart-loss: #f05252;
+  --kv-chart-home: #16a34a;
+  --kv-chart-away: #0284c7;
+  --kv-chart-all: #78716c;
   --kv-map-0: #e2e8f0;
   --kv-map-1: #c8e69c;
   --kv-map-2: #f1c43c;

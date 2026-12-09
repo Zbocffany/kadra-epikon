@@ -809,3 +809,49 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   z San Marino 2021, Rasiak dwa razy), Wg piłkarzy na górze Rasiak (2).
 - Sprawdzone w Edge: komputer, telefon, jasny motyw, Rywale bez widoku i pola.
   Pasek Gole na laptopie 1280 px: „Bramkarze” pod „+1” (1440 px — wszystko w jednym rzędzie).
+
+## [2026-12-09] Mecze → Frekwencja (pierwsza nowa zakładka karty Mecze)
+
+- Zakres i nazwy ustalone z użytkownikiem 2026-12-09 (tabela 9 punktów): Pokaż — Wszystkie · Wg lat · Wg dekad ·
+  „Dom / wyjazd” (nie „Wg miejsca” — sugerowało miasto lub stadion) │ ☐ „Z meczami bez kibiców” (pomysł użytkownika:
+  pole wyboru zamiast osobnego widoku, domyślnie bez tych meczów); ramka Mecze · Średnio · Rekord; wykres kropkowy
+  ze średnią roczną. Druga linijka wiersza meczu bez trenera i stadionu — także na zakładce Mecze.
+- Dane (dev, 2026-12-09): 466 meczów z widzami (474 z meczami bez kibiców — 8 meczów z 0 widzów, IX 2020 – III 2021),
+  średnio 23 992, rekord 85 186 (Anglia – Polska, Wembley, 15.10.2013). Dom 214 / 27 750 średnio, Wyjazd 176 / 23 097,
+  Neutralny 76 / 15 485.
+- Średnia Widzów w Wg lat / dekad na zakładce Mecze też bez meczów bez kibiców (te same liczby na obu zakładkach).
+- Dogrywki / Po karnych / Walkowery — decyzja: przejdą do przyszłej zakładki Wyniki (stare adresy `?view=…` — przekierowanie).
+- Sprawdzone w Edge: komputer 1440 px i telefon 390 px, jasny motyw; pasek „Pokaż” 39,5 px i belka 56 / 44 px — te same
+  na Meczach i Frekwencji (także z wykresem); telefon bez przewijania w bok. Na telefonie „Dom / wyjazd” i pole
+  „Z meczami bez kibiców” są pod „+2” (wybrany widok zostaje na wierzchu).
+- Wykres (druga runda tego samego dnia, decyzje użytkownika): kropkowy (mecz = kropka, średnia roczna) usunięty —
+  zamiast niego słupki średniej w Wg lat (tylko komputer) i Wg dekad, jedna seria naraz (średnich nie da się składać
+  w jeden słupek). Belka „Na wykresie”: Dom · Wyjazd i neutralny · Wszystkie = skrót filtra miejsca, na start Dom.
+  Dom pokazuje wyraźną historię: lata 90. 6–20 tys., 2001–2011 15–25 tys., od 2012 (stadiony na Euro) 43–54 tys.;
+  wyjazdy skaczą z roku na rok (4–49 tys.) zależnie od rywala i turnieju. Kliknięcie słupka — tabela z rozwiniętym
+  rokiem / dekadą. Lint: tablice kluczy sortowania jako stałe modułu (React Compiler nie zachowywał `useMemo`).
+- Poprawki użytkownika (ten sam dzień): filtr Dom ustawiony przez wykres zdejmowany po wyjściu z wykresu (wraca filtr
+  sprzed wykresu; kliknięcie słupka go zostawia); zakładka Mecze **bez kolumny Widzowie** (lista i Wg lat / dekad;
+  telefon — na start +/−). Najmniejsza szerokość tabeli Meczów: lista 51 → 45 rem, Wg lat 53 → 47 rem; przewijanie
+  w bok (pomiar w Edge): telefon — nigdzie; z panelem filtrów lista mieści się od ok. 1095 px (było ok. 1190), Wg lat od
+  ok. 1125 px (było ok. 1220); bez panelu (768–1023 px) — od ok. 835 / 865 px. Przy 1024 px tabele wszystkich kart
+  wychodzą poza kartę (od 1024 px `overflow: visible` — dla przyklejonej belki), przy większym nadmiarze przewija się
+  cała strona (Piłkarze, Sędziowie, Trenerzy też) — punkt 2 TODO „Szerokości pośrednie”.
+- Na później (TODO): mapka na zakładce Frekwencja — pomysł po zatwierdzeniu wykresów.
+
+## [2026-12-09] Mecze — uspójnienie tabeli z kartami wzorcowymi (przed przeglądem zakładek)
+
+- Decyzja użytkownika: najpierw doprowadzić kartę Mecze do mechanizmów kart wzorcowych (Piłkarze, Trenerzy, Sędziowie),
+  potem zakładki. Ustalone 2026-12-09: telefon jak w Debiutach, wiersz meczu dalej prowadzi do strony meczu (bez
+  rozwinięcia), pasek „Pokaż” także w Najbliższych.
+- Belka nagłówkowa: `KvHeadGroup` bez ramek, `KV_HEAD_HEIGHT` (56 px / telefon 44 px; było 74 px), podpisy grup małą
+  linijką, „478 meczów” (`KvHeadCount`) w jednej linii z napisami kolumn; wszystkie środki napisów 20 px nad dołem belki
+  — jak u Sędziów.
+- Wg lat / Wg dekad: zwinięty rok = zwykły wiersz z małą strzałką przy roku, otwarty — tło belki z czerwonym paskiem,
+  mecze wcięte (`kvGroupRowClass`; było: każdy rok jako belka z dużym kółkiem).
+- Telefon: bez przewijania w bok (było 896 px tabeli na 340 px) — data · „POL – SWE” · wynik z małymi flagami · kolumna
+  zmienna z „Według” (na start Widzowie); lata / dekady — rok · Mecze · bilans „7-2-1”; Po karnych — wynik karnych.
+- Najbliższe: pasek „Pokaż” z samym „Wszystkie” (tabela nie podskakuje przy zmianie trybu), sortowanie po dacie
+  w obie strony. Dziś brak zaplanowanych meczów — układ tej tabeli niesprawdzony na danych.
+- Kod: wspólne elementy (`KV_TONE_CLASS`, `KvDiffValue`, `KvHeadGroup`, `KvMobileSort`, `kvGridStyle`) zamiast kopii;
+  ramka statystyk bez zmian (w widokach Dogrywki / Po karnych / Walkowery — do ustalenia przy przeglądzie zakładek).

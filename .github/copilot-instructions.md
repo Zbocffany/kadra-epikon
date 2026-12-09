@@ -669,6 +669,28 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * Technika: siatka `KV_RESPONSIVE_GRID` + `kvGridStyle(komputer, telefon)`, komórki `max-md:hidden` / `md:hidden`,
     pojemnik `kv-table-scroll kv-table-compact` + `md:min-w-[…]` (na telefonie nagłówek kolumn też się przykleja);
     szerokości kolumn w klasach `max-md:grid-cols-[…]` pisane w całości (Tailwind nie składa nazw klas).
+  * Mecze (uspójnienie z kartami wzorcowymi 2026-12-09, decyzje użytkownika): lista — data (zamiast pozycji) · mecz
+    skrótami FIFA („POL – SWE”, pełne nazwy w dymku) · wynik z małymi flagami · kolumna zmienna; „Według”: Data,
+    +, −, +/−, na start +/−; Po karnych — zamiast zmiennej wynik karnych, Walkowery i Najbliższe — bez kolumny zmiennej
+    (Najbliższe — szersza kolumna wyniku na „Dni do: N”). Wg lat / dekad — rok · Mecze · kolumna zmienna, na start
+    bilans „7-2-1” w kolorach Z / R / P (wybór Z / R / P / bramek w „Według” — ta liczba). Druga linijka:
+    numer meczu · rozgrywki · miasto — tylko na komputerze (na telefonie na stronie meczu); bez trenera i stadionu
+    (nazwy stadionów za długie; decyzja użytkownika 2026-12-09, na wszystkich zakładkach). Zakładka Mecze bez kolumny
+    Widzowie (lista i Wg lat / dekad) — widzowie są na zakładce Frekwencja (decyzja użytkownika 2026-12-09: jedna
+    zakładka, jeden temat; tabela węższa o ok. 100 px). Wiersz meczu = odnośnik do strony meczu,
+    bez rozwinięcia (mecz niczego nie sumuje). Najbliższe: pasek „Pokaż” z samym „Wszystkie” (wcześniej bez paska —
+    tabela podskakiwała przy przełączeniu trybu), sortowanie tylko po dacie (na start ▲ „najbliższe”). Kolumna zmienna
+    przy sortowaniu po kolumnie stałej (data / rok, Mecze) — parametr `show`, jak u Sędziów.
+  * Mecze → Frekwencja (2026-12-09, tylko Rozegrane; `tab=attendance`): mecze z liczbą widzów (bez walkowerów). Pokaż:
+    Wszystkie (na start Widzowie ▼ — rekordy na górze; kolumny: data · mecz · wynik · Widzowie, telefon bez kolumny
+    zmiennej) · Wg lat · Wg dekad · Dom / wyjazd (grupy Dom / Wyjazd / Neutralny — nazwy jak w filtrze miejsca, bez
+    sortowania po nazwie, na start Średnio ▼); grupy: Mecze | Widzowie: Średnio · Najwięcej · Najmniej · Razem (który
+    mecz — w dymku liczby), po rozwinięciu mecze (ułożone po widzach, gdy grupy są ułożone według widzów); telefon —
+    grupa · Mecze · zmienna (na start Średnio). Pole „Z meczami bez kibiców” (`empty=1`, domyślnie odznaczone; nazwa
+    „dołączająca”, bo pozostałe pola zawężają): odznaczone — mecze z 0 widzów (2020–2021) poza listą, średnimi,
+    „Najmniej” i ramką (liczba pominiętych — w dymku liczby meczów w belce); nad kolumną Widzowie bez napisu
+    „Frekwencja” (to nazwa zakładki). Ramka: Mecze · Średnio · Rekord (mecz w dymku). Zmiana
+    zakładki: widok zostaje, jeśli jest na nowej (Wszystkie / Wg lat / Wg dekad), sortowanie i forma — od nowa.
 - Rozwijane wiersze (zasada ustalona 2026-12-01, wzór: Piłkarze; wspólne elementy w `components/kadra-v2/KadraV2Expand.tsx`):
   * rozwinięcie pokazuje to, z czego powstały liczby wiersza — te same filtry, widok i przełączniki; w zakładkach
     „zdarzeń” (Kartki, Karne, Samobójcze, karne bramkarzy) tylko mecze ze zdarzeniem; w zakładkach liczących — mecze
@@ -692,7 +714,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     dotknięcie wiersza — rozwinięcie (także Debiuty: mecz debiutu + dorobek);
   * telefon: nad listą linijka z liczbami z kolumn, które się nie mieszczą.
 - Wiersze grup w widokach grupujących (decyzja użytkownika 2026-12-08; Sędziowie → „Wg krajów”, Trenerzy rywali →
-  „Wg reprezentacji”, Piłkarze → Debiuty „Wg lat” / „Wg dekad” / „Wg meczu”; kolejne karty przy przebudowie): zwinięta grupa wygląda jak zwykły wiersz listy — ten sam rozmiar
+  „Wg reprezentacji”, Piłkarze → Debiuty „Wg lat” / „Wg dekad” / „Wg meczu”, Mecze → „Wg lat” / „Wg dekad” od 2026-12-09;
+  kolejne karty przy przebudowie): zwinięta grupa wygląda jak zwykły wiersz listy — ten sam rozmiar
   nazwy (16 px) i flagi, mała strzałka `KvExpandChevron` (nie okrągłe kółko `KvChevronCircle`), bez czerwonego paska;
   otwarta — tło belki z czerwonym paskiem z lewej (`kvGroupRowClass(open)` w `KadraV2Expand.tsx`), pod nią członkowie
   grupy wcięci (`md:pl-8`). Pasek 4 px jest zawsze (zwinięty — przezroczysty) — przy otwieraniu nic się nie przesuwa.
@@ -734,6 +757,17 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * Piłkarze → Debiuty: wykres w Wg lat / Wg dekad (Debiutanci — słupki; Średni wiek debiutanta — linia).
   * Piłkarze → Gole → Z ławki (Polska, także telefon): „Gole według dekad” (`SubGoalsChart`, 2026-12-09) — słupek
     z dwóch części (1. skład / z ławki) z legendą i procentem nad słupkiem; bez przejścia do tabeli (opis w Piłkarzach).
+  * Mecze → Frekwencja → Wg lat (tylko komputer) / Wg dekad: „Średnio widzów na meczu” (`AttendanceChart`, decyzje
+    użytkownika 2026-12-09) — słupek = średnia z roku / dekady (średnich nie składa się w jeden słupek — jedna seria
+    naraz). Druga belka „Na wykresie”: Dom · Wyjazd i neutralny · Wszystkie — skrót filtra „Miejsce rozegrania meczu”
+    (ten sam stan: wykres, tabela i ramka zgodne; inny wybór w filtrze — nic nie świeci, wykres pokazuje ten wybór);
+    wejście na wykres bez filtra miejsca ustawia Dom; po wyjściu z wykresu (ikonka tabeli, inny widok, zakładka, tryb)
+    filtr miejsca wraca do stanu sprzed wykresu — zwykle zdjęty (decyzja użytkownika 2026-12-09); kliknięcie słupka
+    filtr zostawia (tabela pokazuje to, z czego policzono słupek). Kolor słupków = wybrane miejsce (`--kv-chart-home` /
+    `--kv-chart-away` / `--kv-chart-all` — ciepła szarość dla meczów z różnych miejsc), nazwa serii w tytule, bez
+    legendy. Dymek: średnia, liczba meczów, mecz z największą frekwencją; kliknięcie słupka — tabela z rozwiniętym
+    rokiem / dekadą na środku ekranu (Wstecz — wykres). Wykres kropkowy (mecz = kropka) usunięty tego samego dnia
+    (decyzja użytkownika — za gęsty; przekaz niosła tylko średnia).
   * Piłkarze → Występy (Polska), widoki „Wszyscy” i „Rozpiętość”, tylko komputer: „Kariery w kadrze” (`CareersChart`, 2026-12-07) —
     wiersz = zawodnik z listy w kolejności tabeli (po 30, „Pokaż więcej”), oś pozioma = lata (od pierwszego do ostatniego
     meczu pokazanych zawodników), kreska = mecz w zakresie filtrów, cienka linia od pierwszego do ostatniego meczu,

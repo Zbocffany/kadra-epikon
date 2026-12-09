@@ -3,7 +3,10 @@
 Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopisać wpis do kroniki
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-Stan na 2026-12-07. Karta Piłkarze gotowa na ten etap (wzór kart V2; kronika — wpisy z 2026-12-02 i 2026-12-07).
+Stan na 2026-12-09. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
+Ostatnio (2026-12-08–09): pasek „Pokaż” — przełączniki jako pola wyboru, „Wszyscy” to widok; Piłkarze → Kartki „Ukarani”;
+Piłkarze → Gole „Z ławki” (widok, wykres dekad, pole „Z ławki” w widokach „2+”). Teraz: **Mecze** — uspójnienie
+z kartami wzorcowymi i zakładka **Frekwencja** zrobione 2026-12-09; dalej według planu zakładek (punkt 1b).
 
 ## Najbliżej
 
@@ -65,6 +68,42 @@ Ustalenia panelu filtrów (2026-11-30, obowiązują przy przebudowie każdej kar
 - Stały układ w obrębie karty; między kartami wspólne sekcje wyglądają tak samo i są w tej samej kolejności.
 - Sekcja „Rywal” (Reprezentacja + Konfederacja); na karcie Kraje wyszarzona; „Rosja” = także ZSRR.
 
+### 1b. Mecze — zakładki (ustalenia 2026-12-09; szczegóły każdej zakładki — tabela 9 punktów przed wdrożeniem)
+
+Zasada: wiersz = mecz (albo okres, który sumuje mecze); rekordy meczów i trendy w czasie — osoby, rywale i miejsca
+mają własne karty. **Turnieje (edycje MŚ / ME, eliminacje) — nie tutaj, będą gdzie indziej**; **Serie — osobna karta**
+(niżej, „Później”). Decyzje użytkownika 2026-12-09.
+
+Najpierw (kolejność użytkownika 2026-12-09):
+
+1. **Frekwencja — mapka** — do przemyślenia (wykresy Wg lat / Wg dekad zaakceptowane 2026-12-09). Uwaga: frekwencja
+   wg miast i stadionów to też temat karty Miasta i stadiony — mapka tutaj ma pokazać coś innego.
+2. **Wg rozgrywek** — nowy widok na zakładce Mecze.
+3. **Wykresy zakładki Mecze** — do opracowania.
+
+- **Mecze** (nazwa zostaje — to też lista wszystkich meczów): Wszystkie · Wg lat · Wg dekad · **Wg rozgrywek** (MŚ, ME,
+  LN, towarzyskie — bilans grupy; zostaje tutaj, mimo turniejów gdzie indziej); „Wg wyniku” (1:0, 2:1… — siatka
+  wyników) — tu albo w Wynikach; wykres bilansu Z / R / P w czasie; mapa świata — kraje rozegrania meczów.
+- **Wyniki** (nowa, obok Meczów): przebieg wyniku — do przerwy, wynik końcowy, kto strzelił pierwszy, najwyższe
+  prowadzenie; widoki Odwrócone (przegrywali → wygrali / zremisowali), Roztrwonione (prowadzili → przegrali /
+  zremisowali), Do przerwy (bilans końcowy wg wyniku do przerwy), Pierwszy gol; wykres „co po przerwie” (Z / R / P
+  w % dla prowadzenia / remisu / straty do przerwy). Wymaga minut zdarzeń (`tbl_Match_Events`). **Dogrywki, Po karnych
+  i Walkowery przechodzą tutaj z zakładki Mecze** (decyzja użytkownika 2026-12-09) — razem z powstaniem Wyników, nie
+  wcześniej; stare adresy `?view=extra|penalties|walkovers` przekierować na Wyniki. Te trzy widoki i „Wg wyniku”
+  potrzebują tylko katalogu meczów — Wyniki mogą powstać wcześniej, bez widoków z minutami.
+- **Gole**, **Kartki** (od 1970), **Skład** (zawodnicy, zmiany, debiutanci — „Debiutanci” wcześniej odłożone) —
+  zakres potwierdzony, zawartość do ustalenia w tabelach. Pytania: Gole — nazwiska strzelców w wierszu; Kartki — sędzia
+  w wierszu. Wiersz meczu wszędzie: druga linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie
+  ustalane osobno dla każdej zakładki.
+- Frekwencja — na później: % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (za długie —
+  dlatego nie ma ich w drugiej linijce).
+- **Wiek** — do decyzji: osobna zakładka (jak Wiek u Piłkarzy, Trenerów, Sędziów) czy kolumny w Składzie.
+- Dane: zamiast pełnych zbiorów piłkarzy — mały zbiór „podsumowanie meczu” (strzelcy, kartki Polski i rywala, zmiany,
+  debiutanci, wiek składu, minuty zdarzeń); przed nim pomiar wczytywania zbiorów na każdej karcie (punkt „Mniejsze
+  zbiory danych” niżej).
+- Kolejność (Frekwencja zrobiona): pomiar i zbiór „podsumowanie meczu” → Gole / Kartki / Skład (/ Wiek) → Wyniki
+  (minuty zdarzeń; razem z przeniesieniem Dogrywek, Po karnych i Walkowerów).
+
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 
 Ogólne, Chronologia i Bramki — słupki zrobione 2026-12-07 (Mecze i Pkt/mecz w Ogólnych, długość w Chronologii;
@@ -103,7 +142,19 @@ potem przy przebudowie kolejnych kart.
 - **Strony pojedyncze** (osoba, klub, miasto, kraj, mecz…) — duża przebudowa koncepcyjna na wzór kart V2.
   Strona osoby: pierwsze wejście bez cache ok. 7 s (kilkanaście zapytań zamiast zbioru danych).
 - **Kolejne zakładki** na kartach, które mają jedną (Kraje, Kluby).
-- **Osobne wersje danych dla grup** (mecze / osoby / geografia / kluby) — gdy kart przybędzie (dokumentacja: Roadmapa).
+- **Mniejsze zbiory danych i osobne wersje dla grup** (mecze / osoby / geografia / kluby; dokumentacja: Roadmapa).
+  Użytkownik 2026-12-09: wczytywanie już trochę trwa — nowe statystyki mogą mieć własne zbiory („jeśli coś potrzebne,
+  dorobić zbiór”), a przy okazji dzielić duże na mniejsze. Najpierw pomiar (rozmiar i czas wczytania na każdej karcie,
+  porównanie z `public-data-size-baseline`), potem podział; pierwszy nowy — „podsumowanie meczu” dla zakładek Meczów.
+- **Karta „Serie”** (decyzja użytkownika 2026-12-09: osobna karta w menu — miejsce po zdjęciu „Polska” i „Statystyki”
+  z górnej belki; na razie bez serii w Meczach, Piłkarzach i Trenerach). Zakładki Polska · Piłkarze · Trenerzy, jeden
+  mechanizm liczenia; wiersz = seria (od–do, długość, „trwa nadal”), rozwinięcie — mecze serii; filtry meczów działają
+  (np. bez porażki u siebie w meczach o stawkę). Rodzaje: Polska — zwycięstwa, bez porażki, porażki, bez zwycięstwa,
+  bez straconego gola, z golem, bez gola; Piłkarze — mecze z golem, występy, w 1. składzie, z opaską, bez porażki
+  z nim na boisku; Trenerzy — zwycięstwa / bez porażki w kadencji. Do ustalenia: „z rzędu” u piłkarza — kolejne mecze
+  kadry (opuszczony przerywa) czy kolejne jego występy. Odsyłacze z innych kart (pomysł użytkownika): np. Trenerzy —
+  kolumna „najdłuższa seria bez porażki”, Piłkarze — „gole w kolejnych meczach”, z odnośnikiem do karty Serie.
+  Wykres: „pasek formy” (mecz = kwadracik Z / R / P na osi czasu, serie zaznaczone).
 - **Odporność na niedostępną bazę**: strona ma pokazywać ostatnie dane z cache / CDN zamiast wisieć
   (awaria bazy 2026-11-28 na planie Free).
 - **Logi produkcji** — sprawdzić źródła wpisów w logach (punkt z wcześniejszej rozmowy, do doprecyzowania).
