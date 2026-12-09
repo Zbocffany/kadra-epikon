@@ -789,3 +789,22 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Sprawdzone w Edge: Sędziowie „Wszyscy” + ☑ „>1” → „Wg krajów” → „Wszyscy” — „>1” zostaje (`?min=1`); Trenerzy ☑ Polacy
   + ☑ „>5”, potem „>1” odznacza „>5”; Piłkarze → Gole ☑ Bez bramkarzy przez Bez gola → Wszyscy; jasny motyw (biały ptaszek);
   telefon — zwinięty pasek z „+N” bez przycięć.
+
+## [2026-12-08] Piłkarze → Kartki: widok „Ukarani” zamiast „Wszyscy”
+
+- Lista Kartek (Polska i Rywale) ma tylko zawodników z co najmniej jedną kartką — „Wszyscy” mówiło nieprawdę. Teraz
+  „Ukarani” (dymek: z co najmniej jedną kartką, mecze od 1970 r.); także w pasku karty. Adres bez zmian (`view` domyślny).
+
+## [2026-12-09] Piłkarze → Gole: widok „Z ławki”, wykres dekad, „Z ławki” w widokach „2+”
+
+- Prośba użytkownika: ile goli strzelili zawodnicy z 1. składu, a ile po wejściu z ławki, procenty, gole 2+ rezerwowych.
+  Dane: w każdym występie znacznik 1. skład / z ławki — liczone na karcie, bez zmian w bazie i zbiorach.
+- Widok „Z ławki” (Polska): Wejścia · Gole · Gol/min (z ławki) | Gole · % z ławki; ramka Zawodnicy · Gole z ławki ·
+  „% wszystkich goli” (dziś 387 · 118 · 16%); na górze Piątek 6, Buksa 5, Saganowski 5 (wszystkie z ławki).
+- Wykres (forma „Wykres”, `SubGoalsChart`): gole według dekad, 1. skład + z ławki, procent nad słupkiem (1981–1990 14%,
+  1991–2000 7%, 2001–2010 24%, 2011–2020 13%, 2021– 18%); dekada — liczby w dymku, bez przejścia do tabeli (zasada
+  wykresów: bez filtra nakładanego z wykresu).
+- Widoki „Gole 2+”, „Asysty 2+”, „Punkty 2+”: pole „Z ławki” (`sub=1`) — 6 meczów z 2+ golami po wejściu (Buksa 3
+  z San Marino 2021, Rasiak dwa razy), Wg piłkarzy na górze Rasiak (2).
+- Sprawdzone w Edge: komputer, telefon, jasny motyw, Rywale bez widoku i pola.
+  Pasek Gole na laptopie 1280 px: „Bramkarze” pod „+1” (1440 px — wszystko w jednym rzędzie).

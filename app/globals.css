@@ -357,6 +357,10 @@ html.theme-dark .public-theme .table-data-row:hover {
   --kv-chart-mark: #1fa855;
   --kv-chart-mark-active: #4ade80;
   --kv-chart-grid: rgba(148, 163, 184, 0.16);
+  /* słupek z dwóch części jednej zieleni (Piłkarze → Gole → Z ławki: 1. skład / z ławki) — część wyróżniona jaśniejsza;
+     sprawdzone walidatorem palety (jeden odcień, różnica jasności, kontrast z tłem ≥ 2:1) */
+  --kv-chart-stack-base: #196e3f;
+  --kv-chart-stack-top: #4ade80;
   /* słupki bilansu (Z / R / P, od dołu w tej kolejności — szary remis rozdziela zielony i czerwony, więc sąsiednie
      odcinki rozróżnia też daltonista; walidator: sąsiednie pary ΔE ≥ 9,7; gdy remisów brak — przerwa 2 px, stała
      kolejność i legenda) */
@@ -434,6 +438,8 @@ html.theme-light .kadra-v2 {
   --kv-chart-mark: #16a34a;
   --kv-chart-mark-active: #15803d;
   --kv-chart-grid: rgba(15, 23, 42, 0.12);
+  --kv-chart-stack-base: #52b87a;
+  --kv-chart-stack-top: #15803d;
   --kv-chart-win: #166534;
   --kv-chart-draw: #7b8798;
   --kv-chart-loss: #f05252;

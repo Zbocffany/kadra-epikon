@@ -544,7 +544,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   „Wszyscy” / „Wszystkie” to widok (cała lista bez zawężenia widokiem), nie filtr: świeci się także przy zaznaczonym
   przełączniku („Wszyscy” + ☑ „>1”), a jego wybór nie wyłącza przełączników — wyłącza się je odznaczeniem (2026-12-08;
   wcześniej gasło i działało jak „wyczyść przełączniki”). W pasku karty bez nazwy widoku domyślnego, sam przełącznik
-  (np. „Pokaż: Bez bramkarzy”).
+  (np. „Pokaż: Bez bramkarzy”). Nazwa widoku mówi, co jest na liście: Piłkarze → Kartki — „Ukarani” (lista ma tylko
+  zawodników z kartką; decyzja użytkownika 2026-12-08), nie „Wszyscy”.
   Progi występów „>1” / „>5” to przełączniki (od 2026-12-01, wcześniej widoki) — łączą się z każdym widokiem
   (np. „Kapitan + >5”, „Bez gola + >5”); Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski;
   bez progu w widoku „Bez występu”. „>0” (2026-12-02) tylko w Ogólnych Polski (tam lista ma też zawodników tylko
@@ -624,7 +625,23 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (migracja 085, liczy baza — karta nie zna kolejności goli): trzy gole z rzędu tego samego zawodnika w jednej
   połowie, bez żadnego innego gola pomiędzy (także samobójczego i gola bez strzelca); dogrywka to dwie osobne połowy;
   znaczek „klas.” (nie „K” — to litera na ikonie gola z karnego). Adres: `view=goals2|assists2|points2`,
-  `mg=player`, `mc=3|4|classic`. Karne i ET
+  `mg=player`, `mc=3|4|classic`, `sub=1`. „Z ławki” (2026-12-09, tylko Polska, decyzja użytkownika — we wszystkich
+  trzech widokach): pole wyboru na drugim pasku, łączy się z przyciskiem liczby — liczą się tylko mecze po wejściu
+  z ławki (dziś 6 meczów z 2+ golami); zostaje między widokami „2+”, poza nimi i przy zmianie zakładki — wyłączone.
+  W rozwinięciu i liście meczów minuty ze strzałką wejścia (`MinutesMark`).
+  Gole → „Z ławki” (`view=subgoals`, 2026-12-09, tylko Polska — u Rywali składy bywają niepełne; decyzja użytkownika):
+  zawodnicy z co najmniej jednym wejściem z ławki. Kolumny: Z ławki — Wejścia · Gole · Gol/min (co ile minut gry po
+  wejściach gol; „nigdy” — bez gola z ławki, w dymku minuty) | Wszystkie gole — Gole · % z ławki (część goli zawodnika).
+  Gole z 1. składu = różnica, bez kolumny; w „Wszyscy” kolumny „Z ławki” nie ma (decyzja użytkownika). Kolejność:
+  gole z ławki, przy remisie mniej minut po wejściach wyżej; telefon: Wejścia + wybrana. Rozwinięcie: mecze po wejściu
+  z ławki. Ramka: Zawodnicy · Gole z ławki · „16% wszystkich goli” — procent z goli wszystkich zawodników w zakresie
+  filtrów, wyszukiwania i progu (nie tylko listy widoku; nieznany skład — pominięty). Forma „Wykres” (`SubGoalsChart`,
+  także telefon): gole według dekad (jak w Debiutach, 1981–1990), słupek = 1. skład (dół) + z ławki (góra), nad
+  słupkiem procent z ławki; dwa stopnie jednej zieleni `--kv-chart-stack-base/top` (walidator palety), legenda nad
+  wykresem; najechanie / dotknięcie — liczby dekady, bez przejścia do tabeli (widok nie ma grup dekad, a filtr nałożony
+  z wykresu okazał się nieczytelny — zasada wykresów niżej). Samo porównanie „1. skład
+  a ławka” to jedna proporcja (ramka) — wykres pokazuje zmianę w czasie; wykres zawodników odrzucony (92 gole
+  Lewandowskiego spłaszczają resztę). Karne i ET
   (do 2026-12-02 „Karne”): widoki „W meczu” / „Seria karnych” (różne kolumny: Karne · Gole/Strzelone · Obronione ·
   Spudłowane · Skuteczność; kolumna stała na telefonie — Karne) / „Dogrywki” (Dogrywki · Z · R · P · Minuty · Gole —
   tylko zawodnicy, którzy grali w dogrywce; kolumna stała Dogrywki, zmienna na start Minuty; ramka Zawodnicy ·
@@ -715,6 +732,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     strzałki i Enter. Kliknięcie słupka — tabela w tym samym widoku z rozwiniętą belką tego okresu, przewiniętą na
     środek (filtry bez zmian — przejście do innego widoku z nałożonym filtrem okazało się nieczytelne); Wstecz — wykres.
   * Piłkarze → Debiuty: wykres w Wg lat / Wg dekad (Debiutanci — słupki; Średni wiek debiutanta — linia).
+  * Piłkarze → Gole → Z ławki (Polska, także telefon): „Gole według dekad” (`SubGoalsChart`, 2026-12-09) — słupek
+    z dwóch części (1. skład / z ławki) z legendą i procentem nad słupkiem; bez przejścia do tabeli (opis w Piłkarzach).
   * Piłkarze → Występy (Polska), widoki „Wszyscy” i „Rozpiętość”, tylko komputer: „Kariery w kadrze” (`CareersChart`, 2026-12-07) —
     wiersz = zawodnik z listy w kolejności tabeli (po 30, „Pokaż więcej”), oś pozioma = lata (od pierwszego do ostatniego
     meczu pokazanych zawodników), kreska = mecz w zakresie filtrów, cienka linia od pierwszego do ostatniego meczu,
@@ -834,7 +853,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     ta sama wysokość, na telefonie z „+”; zawsze, nawet z jednym przyciskiem — zastępuje „Według” tabeli na telefonie):
     osobna lista mapy — nie wszystkie kolumny tabeli mają sens na mapie, mogą też być pozycje tylko na mapie (Mecze na
     zawodnika, Gole na zawodnika, % strzelców; „Żółte na zawodnika” usunięte 2026-12-03 — „na zawodnika” = suma ÷ liczba zawodników z
-    województwa; % strzelców mniej zależy od jednego rekordzisty). Kartki (Wszyscy): mapa liczy wszystkich zawodników,
+    województwa; % strzelców mniej zależy od jednego rekordzisty). Kartki (Ukarani): mapa liczy wszystkich zawodników,
     którzy zagrali (te same filtry, mecze od 1970 r., progi), nie tylko ukaranych z listy tabeli — inaczej „na mecz” byłoby
     zawyżone; lista po wyborze województwa pokazuje wtedy też zawodników bez kartek. Na mapie pełniejsze nazwy (`MAP_LABELS`: „Żółte na mecz”, „Gole na
     zawodnika”…) — legenda i nagłówek mówią, co znaczy kolor. Tabela → mapa: sortowanie tabeli, jeśli jest na liście
