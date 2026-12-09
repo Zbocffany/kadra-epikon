@@ -84,10 +84,9 @@ type StatKey =
   | 'goalsAssists'
   // Procent meczów z golem (Polska → Gole → Wszyscy): mecze z co najmniej jednym golem / występy.
   | 'goalMatchesPct'
-  // Z ławki (Gole, Polska, 2026-12-09): gole po wejściu z ławki, co ile minut gry po wejściach gol („nigdy” — bez gola
-  // z ławki), część wszystkich goli zawodnika strzelona z ławki.
+  // Z ławki (Gole, Polska, 2026-12-09): gole po wejściu z ławki, część wszystkich goli zawodnika strzelona z ławki.
+  // Bez „Gol/min z ławki” (użytkownik 2026-12-09: niepotrzebne, a nawet mylące).
   | 'subGoals'
-  | 'minutesPerSubGoal'
   | 'subGoalsPct'
   // Występy: w pierwszym składzie, wejścia z ławki, zmieniony (z pierwszego składu, zszedł przed końcem),
   // pełne mecze (od początku do końca, bez czerwonej kartki), minuty na mecz, mecze z opaską kapitana.
@@ -174,13 +173,12 @@ type StatKey =
 // Wartości, których może nie być (np. „co ile minut” bez goli, skuteczność bez karnych) — zawsze na końcu listy.
 type ComebackKey = 'cbGap' | 'cbYears' | 'cbMissed' | 'cbBeforeApps' | 'cbBeforeGoals' | 'cbAfterApps' | 'cbAfterGoals'
 const COMEBACK_KEYS: readonly ComebackKey[] = ['cbGap', 'cbYears', 'cbMissed', 'cbBeforeApps', 'cbBeforeGoals', 'cbAfterApps', 'cbAfterGoals']
-type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'minutesPerSubGoal' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'age' | 'ageMatch' | ComebackKey
-const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'minutesPerSubGoal', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'age', 'ageMatch', ...COMEBACK_KEYS]
+type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'age' | 'ageMatch' | ComebackKey
+const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'age', 'ageMatch', ...COMEBACK_KEYS]
 // firstDay / lastDay — pierwszy i ostatni zagrany mecz (dzień od 1970-01-01; okres, rozpiętość) — liczby, jak reszta (mapa).
 // goalMatches — zagrane mecze z co najmniej jednym golem (licznik „% z golem”, do dymku).
-// subMinutes — minuty gry po wejściach z ławki (mianownik „Gol/min z ławki”, dymek „nigdy”).
 // (Powroty — lista przerw w PlayerEntry.comebacks; tu tylko liczby, jak reszta — mapa liczy na statystykach.)
-type PlayerStats = Record<Exclude<StatKey, NullableStat>, number> & Record<NullableStat, number | null> & { rows: number; firstDay: number | null; lastDay: number | null; goalMatches: number; subMinutes: number }
+type PlayerStats = Record<Exclude<StatKey, NullableStat>, number> & Record<NullableStat, number | null> & { rows: number; firstDay: number | null; lastDay: number | null; goalMatches: number }
 const DAY_MS = 86_400_000
 const dayOf = (date: string) => Math.round(Date.parse(date) / DAY_MS)
 const dateOfDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10)
@@ -433,7 +431,7 @@ const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'year', 'count', 'ag
 
 const STAT_KEYS: readonly StatKey[] = [
   'appearances', 'starts', 'startsPct', 'subIn', 'subInPct', 'subOff', 'fullMatches', 'minutesPerMatch', 'captain', 'captainGoals', 'captainPct', 'minutes', 'bench',
-  'goals', 'goalsPerMatch', 'goalMatchesPct', 'minutesPerGoal', 'assists', 'goalsAssists', 'ownGoals', 'subGoals', 'minutesPerSubGoal', 'subGoalsPct',
+  'goals', 'goalsPerMatch', 'goalMatchesPct', 'minutesPerGoal', 'assists', 'goalsAssists', 'ownGoals', 'subGoals', 'subGoalsPct',
   'penTaken', 'penGoals', 'penSaved', 'penMissed', 'penRate', 'soTaken', 'soScored', 'soSaved', 'soMissed', 'soRate',
   'yellow', 'yellowPerMatch', 'minutesPerYellow', 'red', 'redDirect', 'redSecondYellow',
   'gkConceded', 'gkConcededPerMatch', 'minutesPerConceded', 'cleanSheets',
@@ -563,7 +561,7 @@ function opponentFifa(row: PlayerRow): string | null {
 }
 
 function emptyStats(): PlayerStats {
-  const stats: Record<string, number | null> = { rows: 0, firstDay: null, lastDay: null, goalMatches: 0, subMinutes: 0 }
+  const stats: Record<string, number | null> = { rows: 0, firstDay: null, lastDay: null, goalMatches: 0 }
   for (const key of STAT_KEYS) stats[key] = NULLABLE_STATS.includes(key) ? null : 0
   return stats as PlayerStats
 }
@@ -631,7 +629,6 @@ function computeStats(rows: readonly PlayerRow[], multi: ((row: PlayerRow) => nu
       } else if (row.isStarting === false) {
         stats.subIn += 1
         stats.subGoals += row.goals
-        stats.subMinutes += row.minutes
       }
       if (row.isCaptain) {
         stats.captain += 1
@@ -689,7 +686,6 @@ function computeStats(rows: readonly PlayerRow[], multi: ((row: PlayerRow) => nu
   stats.goalsPerMatch = stats.appearances > 0 ? stats.goals / stats.appearances : 0
   stats.goalMatchesPct = stats.appearances > 0 ? stats.goalMatches / stats.appearances : null
   stats.minutesPerGoal = everyMinutes(stats.minutes, stats.goals)
-  stats.minutesPerSubGoal = everyMinutes(stats.subMinutes, stats.subGoals)
   stats.subGoalsPct = stats.goals > 0 ? stats.subGoals / stats.goals : null
   stats.goalsAssists = stats.goals + stats.assists
   stats.points = stats.wins * 3 + stats.draws
@@ -720,11 +716,7 @@ function computeStats(rows: readonly PlayerRow[], multi: ((row: PlayerRow) => nu
 // bramkarz bez puszczonego gola był na dole także przy „najrzadziej” (najlepsi na górze). Zapis jako nieskończoność:
 // przy „najrzadziej” na górze, przy „najczęściej” na dole, między sobą — po minutach. Bez minut — brak danych („–”).
 const NEVER = Number.POSITIVE_INFINITY
-const EVERY_MINUTES_KEYS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'minutesPerConceded', 'minutesPerSubGoal']
-// Minuty, z których liczona jest kolumna „co ile minut” (Gol/min z ławki — tylko minuty po wejściach).
-function everyMinutesBase(stats: PlayerStats, key: StatKey): number {
-  return key === 'minutesPerSubGoal' ? stats.subMinutes : stats.minutes
-}
+const EVERY_MINUTES_KEYS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'minutesPerConceded']
 function everyMinutes(minutes: number, events: number): number | null {
   if (events > 0) return minutes / events
   return minutes > 0 ? NEVER : null
@@ -734,7 +726,6 @@ function neverTooltip(key: StatKey, minutes: number): string {
   const time = `${formatNumber(minutes)} min`
   if (key === 'minutesPerConceded') return `Nie puścił gola — ${time} w bramce`
   if (key === 'minutesPerGoal') return `Bez gola — ${time} na boisku`
-  if (key === 'minutesPerSubGoal') return `Bez gola z ławki — ${time} na boisku po wejściach z ławki`
   return `Bez żółtej kartki — ${time} na boisku (mecze od 1970 r.)`
 }
 
@@ -945,16 +936,15 @@ const GOAL_POLAND_GROUPS: StatGroup[] = [
   { label: 'Występy', columns: [COL_APPEARANCES] },
   { label: 'Gole', columns: [COL_GOAL, COL_GOALS_PER_MATCH, COL_GOAL_MATCHES_PCT, ...GOAL_REST_COLUMNS] },
 ]
-// Z ławki (Polska, decyzja użytkownika 2026-12-09): wejścia, gole po wejściu i co ile minut gry po wejściach gol, potem
-// wszystkie gole i jaka ich część padła z ławki. Gole z 1. składu = różnica — bez osobnej kolumny. Lista: zawodnicy
-// z co najmniej jednym wejściem z ławki. Wykres (forma „Wykres”): gole z 1. składu i z ławki według dekad.
+// Z ławki (Polska, decyzja użytkownika 2026-12-09): wejścia i gole po wejściu, potem wszystkie gole i jaka ich część
+// padła z ławki. Bez „Gol/min z ławki” (użytkownik: niepotrzebne, a nawet mylące). Gole z 1. składu = różnica — bez
+// osobnej kolumny. Lista: zawodnicy z co najmniej jednym wejściem z ławki. Wykres (forma „Wykres”): gole z 1. składu i z ławki według dekad.
 const GOAL_SUB_GROUPS: StatGroup[] = [
   {
     label: 'Z ławki',
     columns: [
       { key: 'subIn', label: 'Wejścia', title: 'Wejścia z ławki (mecze, w których wszedł w trakcie gry)', icon: <SubOnPitchIcon className={ICON} />, pokaz: 'Wejścia z ławki' },
       { key: 'subGoals', label: 'Gole', title: 'Gole po wejściu z ławki (także z karnych; bez samobójczych)', icon: <GoalIcon className={ICON} />, pokaz: 'Gole z ławki', summary: 'Gole z ławki' },
-      { key: 'minutesPerSubGoal', label: 'Gol/min', title: 'Co ile minut gry po wejściach z ławki gol (minuty po wejściach / gole z ławki); „nigdy” — bez gola z ławki', icon: null, pokaz: 'Gol/min z ławki (co ile minut po wejściu)', summary: 'Gol/min z ławki' },
     ],
   },
   {
@@ -1248,7 +1238,7 @@ const colWidth = (column: StatColumn) => column.width ?? COL_WIDTH_REM
 const MOBILE_COL_REM = 3.25
 // Kolumny z dłuższym napisem w nagłówku — gdy któraś jest widoczna, obie kolumny liczb są szersze.
 const MOBILE_WIDE_KEYS: readonly StatKey[] = [
-  'yellowPerMatch', 'minutesPerYellow', 'goalsPerMatch', 'goalMatchesPct', 'minutesPerGoal', 'goalsAssists', 'subGoals', 'minutesPerSubGoal', 'subGoalsPct',
+  'yellowPerMatch', 'minutesPerYellow', 'goalsPerMatch', 'goalMatchesPct', 'minutesPerGoal', 'goalsAssists', 'subGoals', 'subGoalsPct',
   'starts', 'subIn', 'subOff', 'minutesPerMatch', 'captain', 'ownGoals', 'startsPct', 'subInPct', 'captainGoals', 'captainPct', 'bench',
   'penSaved', 'penMissed', 'penRate', 'soScored', 'soSaved', 'soMissed', 'soRate',
   'cleanSheets', 'gkConceded', 'gkConcededPerMatch', 'minutesPerConceded',
@@ -1261,7 +1251,7 @@ const MOBILE_WIDE_COL_REM = 4.75
 // Żółta/min i Gol/min: mniej minut = częściej — rosnąco to „najczęściej”.
 const FREQUENCY_ORDER: KvOrderLabels = { desc: 'najrzadziej', asc: 'najczęściej' }
 // Bramkarze: Pusz./min — więcej minut = rzadziej (malejąco „najrzadziej”, najlepsi na górze); Pusz./mecz — rosnąco.
-const FIRST_DIR: Partial<Record<StatKey, SortDir>> = { minutesPerYellow: 'asc', minutesPerGoal: 'asc', minutesPerSubGoal: 'asc', gkConcededPerMatch: 'asc', age: 'asc' }
+const FIRST_DIR: Partial<Record<StatKey, SortDir>> = { minutesPerYellow: 'asc', minutesPerGoal: 'asc', gkConcededPerMatch: 'asc', age: 'asc' }
 
 // Mapa: średnie i procenty województwa liczone z sum (licznik, mianownik, podstawa w dymku) — jak w `computeStats`,
 // ale dla wszystkich zawodników z województwa razem (nie średnia ze średnich).
@@ -1355,7 +1345,6 @@ function playersMapMetric(label: string): BirthMapMetric {
 const ORDER_LABELS: Partial<Record<StatKey, KvOrderLabels>> = {
   minutesPerYellow: FREQUENCY_ORDER,
   minutesPerGoal: FREQUENCY_ORDER,
-  minutesPerSubGoal: FREQUENCY_ORDER,
   minutesPerConceded: FREQUENCY_ORDER,
   span: { desc: 'najdłuższa', asc: 'najkrótsza' },
   cbGap: { desc: 'najdłuższa', asc: 'najkrótsza' },
@@ -1381,7 +1370,6 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   goalMatchesPct: '% z golem (część meczów)',
   minutesPerGoal: 'Gol/min (co ile minut gol)',
   subGoals: 'Gole z ławki',
-  minutesPerSubGoal: 'Gol/min z ławki (co ile minut po wejściu)',
   subGoalsPct: '% z ławki (część wszystkich goli)',
   assists: 'Asysty',
   goalsAssists: 'Gole+asysty',
@@ -1758,7 +1746,6 @@ function rowValueOf(key: StatKey): ((row: PlayerRow) => number) | null {
       return (row) => row.goals
     case 'goalMatchesPct': return (row) => (row.played && row.goals > 0 ? 1 : 0)
     case 'subGoals':
-    case 'minutesPerSubGoal':
     case 'subGoalsPct':
       return (row) => (isSubEntry(row) ? row.goals : 0)
     case 'assists': return (row) => row.assists
@@ -2496,14 +2483,14 @@ export default function PublicPlayersV2({
       const va = valueOf(a)
       const vb = valueOf(b)
       if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1
-      if (va === vb) return va === NEVER ? factor * (everyMinutesBase(a.stats, sortKey) - everyMinutesBase(b.stats, sortKey)) : 0
+      if (va === vb) return va === NEVER ? factor * (a.stats.minutes - b.stats.minutes) : 0
       return factor * (va - vb)
     }
     // Widoki „2+” przy równej liczbie: więcej meczów z 2+, potem z 3+, potem z 4+.
     const multiTie = (a: PlayerEntry, b: PlayerEntry) =>
       multiView ? b.stats.mMatches - a.stats.mMatches || b.stats.m3 - a.stats.m3 || b.stats.m4 - a.stats.m4 : 0
-    // Z ławki przy równej liczbie: mniej minut po wejściach wyżej (szybciej do tego doszedł).
-    const subTie = (a: PlayerEntry, b: PlayerEntry) => (listView === 'subgoals' ? a.stats.subMinutes - b.stats.subMinutes : 0)
+    // Z ławki przy równej liczbie: mniej wejść wyżej (widoczna kolumna; bez minut — „Gol/min z ławki” usunięty jako mylący).
+    const subTie = (a: PlayerEntry, b: PlayerEntry) => (listView === 'subgoals' ? a.stats.subIn - b.stats.subIn : 0)
     return list.sort((a, b) =>
       compare(a, b)
       || multiTie(a, b)
@@ -3344,7 +3331,7 @@ export default function PublicPlayersV2({
     }
     // „Nigdy” (Żółta/min, Gol/min, Pusz./min bez zdarzenia) — w dymku minuty.
     if (EVERY_MINUTES_KEYS.includes(key) && entry.stats[key] === NEVER) {
-      return <span data-tooltip={neverTooltip(key, everyMinutesBase(entry.stats, key))}>{formatStat(entry.stats, key, compact)}</span>
+      return <span data-tooltip={neverTooltip(key, entry.stats.minutes)}>{formatStat(entry.stats, key, compact)}</span>
     }
     // „% z golem” — w dymku liczby, z których wyszedł procent.
     if (key === 'goalMatchesPct' && entry.stats.appearances > 0) {

@@ -630,10 +630,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   z ławki (dziś 6 meczów z 2+ golami); zostaje między widokami „2+”, poza nimi i przy zmianie zakładki — wyłączone.
   W rozwinięciu i liście meczów minuty ze strzałką wejścia (`MinutesMark`).
   Gole → „Z ławki” (`view=subgoals`, 2026-12-09, tylko Polska — u Rywali składy bywają niepełne; decyzja użytkownika):
-  zawodnicy z co najmniej jednym wejściem z ławki. Kolumny: Z ławki — Wejścia · Gole · Gol/min (co ile minut gry po
-  wejściach gol; „nigdy” — bez gola z ławki, w dymku minuty) | Wszystkie gole — Gole · % z ławki (część goli zawodnika).
+  zawodnicy z co najmniej jednym wejściem z ławki. Kolumny: Z ławki — Wejścia · Gole | Wszystkie gole — Gole · % z ławki
+  (część goli zawodnika). Bez „Gol/min z ławki” — był, użytkownik usunął go jako niepotrzebny, a nawet mylący; nie wracać.
   Gole z 1. składu = różnica, bez kolumny; w „Wszyscy” kolumny „Z ławki” nie ma (decyzja użytkownika). Kolejność:
-  gole z ławki, przy remisie mniej minut po wejściach wyżej; telefon: Wejścia + wybrana. Rozwinięcie: mecze po wejściu
+  gole z ławki, przy remisie mniej wejść wyżej; telefon: Wejścia + wybrana. Rozwinięcie: mecze po wejściu
   z ławki. Ramka: Zawodnicy · Gole z ławki · „16% wszystkich goli” — procent z goli wszystkich zawodników w zakresie
   filtrów, wyszukiwania i progu (nie tylko listy widoku; nieznany skład — pominięty). Forma „Wykres” (`SubGoalsChart`,
   także telefon): gole według dekad (jak w Debiutach, 1981–1990), słupek = 1. skład (dół) + z ławki (góra), nad

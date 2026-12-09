@@ -799,8 +799,9 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 
 - Prośba użytkownika: ile goli strzelili zawodnicy z 1. składu, a ile po wejściu z ławki, procenty, gole 2+ rezerwowych.
   Dane: w każdym występie znacznik 1. skład / z ławki — liczone na karcie, bez zmian w bazie i zbiorach.
-- Widok „Z ławki” (Polska): Wejścia · Gole · Gol/min (z ławki) | Gole · % z ławki; ramka Zawodnicy · Gole z ławki ·
-  „% wszystkich goli” (dziś 387 · 118 · 16%); na górze Piątek 6, Buksa 5, Saganowski 5 (wszystkie z ławki).
+- Widok „Z ławki” (Polska): Wejścia · Gole | Gole · % z ławki (kolumnę „Gol/min z ławki” użytkownik usunął po
+  pierwszym wypchnięciu — niepotrzebna, a nawet myląca; przy remisie goli z ławki teraz mniej wejść wyżej); ramka
+  Zawodnicy · Gole z ławki · „% wszystkich goli” (dziś 387 · 118 · 16%); na górze Piątek 6, Buksa 5, Saganowski 5 (wszystkie z ławki).
 - Wykres (forma „Wykres”, `SubGoalsChart`): gole według dekad, 1. skład + z ławki, procent nad słupkiem (1981–1990 14%,
   1991–2000 7%, 2001–2010 24%, 2011–2020 13%, 2021– 18%); dekada — liczby w dymku, bez przejścia do tabeli (zasada
   wykresów: bez filtra nakładanego z wykresu).
