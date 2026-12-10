@@ -2667,20 +2667,43 @@ export default function PublicPlayersV2({
       average: count > 0 ? `${(total / count / 365.2425).toFixed(1).replace('.', ',')} l.` : '–',
     }
   })()
-  // Powroty w ramce: najdłuższa przerwa (nazwisko i lata w dymku) i średnia najdłuższych przerw zawodników z listy.
+  // Powroty w ramce: liczba wszystkich powrotów (zawodnik może wracać kilka razy — w dymku ilu wracało więcej niż raz
+  // i kto najczęściej) oraz najdłuższa przerwa (nazwisko i lata w dymku). Do 2026-12-10 zamiast liczby powrotów była
+  // „Średnia” najdłuższych przerw — mało czytelna.
   const comebackRecord = (() => {
-    if (!comebacksView) return { longest: '–', title: '', average: '–' }
+    if (!comebacksView) return { longest: '–', title: '', count: 0, repeaters: 0, mostTimes: 0, mostNames: [] as string[] }
     let best: PlayerEntry | null = null
-    let total = 0
+    let count = 0
+    let repeaters = 0
+    let mostTimes = 0
+    let mostNames: string[] = []
     for (const entry of ranking) {
-      total += entry.stats.cbGap ?? 0
+      const times = entry.comebacks.length
+      count += times
+      if (times > 1) repeaters += 1
+      if (times > mostTimes) {
+        mostTimes = times
+        mostNames = []
+      }
+      if (times === mostTimes) mostNames.push(getPersonDisplayName(entry.player))
       if (!best || (entry.stats.cbGap ?? 0) > (best.stats.cbGap ?? 0)) best = entry
     }
     return {
       longest: best ? formatComeback(best.comebacks[0], 'cbGap') : '–',
       title: best ? `${getPersonDisplayName(best.player)} — ${formatComeback(best.comebacks[0], 'cbYears')}` : '',
-      average: ranking.length > 0 ? `${(total / ranking.length / 365.2425).toFixed(1).replace('.', ',')} l.` : '–',
+      count,
+      repeaters,
+      mostTimes,
+      mostNames,
     }
+  })()
+  // Dymek liczby powrotów: kilka powrotów i rekordziści (najwyżej czterech z nazwiska).
+  const comebackCountTitle = (() => {
+    const { count, repeaters, mostTimes, mostNames } = comebackRecord
+    const base = `Powroty do gry w kadrze po co najmniej roku przerwy — ${formatNumber(count)} ${pluralPl(count, 'powrót', 'powroty', 'powrotów')} u ${formatNumber(listSummary.players)} ${pluralPl(listSummary.players, 'zawodnika', 'zawodników', 'zawodników')}`
+    if (repeaters === 0) return base
+    const names = mostNames.length > 4 ? `${mostNames.slice(0, 4).join(', ')} i ${formatNumber(mostNames.length - 4)} innych` : mostNames.join(', ')
+    return `${base}. Więcej niż raz wracało: ${formatNumber(repeaters)} · najwięcej razy (${mostTimes}): ${names}`
   })()
   // Bilans w ramce: drużyna (Polska; u Rywali — rywale przeciw Polsce) — mecze w zakresie filtrów, przy liście
   // zawężonej — mecze zagrane przez zawodników z listy.
@@ -3811,9 +3834,9 @@ export default function PublicPlayersV2({
                 ]
               : activeTab === 'apps' && listView === 'comebacks'
                 ? [
-                    { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy, którzy wrócili do gry w kadrze po co najmniej roku przerwy (z uwzględnieniem filtrów)', filters: 'applied' },
+                    { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy, którzy wrócili do gry w kadrze po co najmniej roku przerwy', filters: 'applied' },
+                    { value: formatNumber(comebackRecord.count), label: 'Powroty', title: comebackCountTitle, filters: 'applied' },
                     { value: comebackRecord.longest, label: 'Najdłuższa', title: `Najdłuższa przerwa: ${comebackRecord.title}`, filters: 'applied' },
-                    { value: comebackRecord.average, label: 'Średnia', title: 'Średnia najdłuższa przerwa zawodników z listy', filters: 'applied' },
                   ]
               : activeTab === 'apps' && listView === 'starting'
                 ? [
