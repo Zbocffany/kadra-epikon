@@ -1,91 +1,77 @@
 'use client'
 
 // Mapa świata kart V2 (Sędziowie → Ogólne; później Kraje) — ten sam wygląd co mapa Polski „Skąd pochodzą”
-// (components/people/BirthMap.tsx): kolory w klasach (`--kv-map-0…5`, legenda pod mapą), wartość wpisana w kraj, stałe
-// pole z liczbami wskazanego kraju pod mapą (`KvMapReadout`), kliknięcie — wybór (reszta przygaszona, panel pokazuje
-// osoby z tego kraju). Ładowana dopiero po wybraniu formy „Mapa” (next/dynamic).
+// (components/people/BirthMap.tsx): kolory w klasach (`--kv-map-0…5`, legenda pod mapą), stałe pole z liczbami
+// wskazanego kraju pod mapą (`KvMapReadout`), kliknięcie — wybór (reszta przygaszona, panel pokazuje osoby z tego kraju).
+// Ładowana dopiero po wybraniu formy „Mapa” (next/dynamic).
+//
+// Same kolory, bez liczb w krajach i bez kółek przy małych krajach (decyzja użytkownika 2026-12-09, po mapie Frekwencji:
+// pięciocyfrowe średnie mieściły się tylko w dużych krajach — część krajów z liczbą, część bez, małe z kółkiem — szum).
+// Liczby są w polu pod mapą i w zestawieniu. Kraj za mały, żeby było widać obrys (Malta, Luksemburg, San Marino…) —
+// wskazany albo wybrany (także z zestawienia) dostaje pierścień w swoim miejscu na mapie.
 //
 // Układ (decyzja użytkownika 2026-12-08, po pierwszej wersji z mapą obok listy — świat miał 505×230 px): mapa na całą
 // szerokość karty, pod nią zestawienie krajów (szeroko — dwie kolumny) albo szczegóły wybranego kraju. Mapa Polski
 // zostaje obok listy (prawie kwadratowa — na całą szerokość byłaby wyższa niż ekran).
 //
-// Ujęcia (decyzja użytkownika 2026-12-08): „Europa” (na start — tam większość krajów i meczów; w małych krajach widać
-// liczby) i „Świat”. Europa szeroko w kadrze 1000×625 (po bokach więcej Atlantyku i Rosji — mapa z polem i legendą mieści
+// Ujęcia (decyzja użytkownika 2026-12-08): „Europa” (na start — tam większość krajów i meczów; małe kraje większe niż
+// na świecie) i „Świat”. Europa szeroko w kadrze 1000×625 (po bokach więcej Atlantyku i Rosji — mapa z polem i legendą mieści
 // się na ekranie laptopa), wąsko (telefon) — w kadrze dopasowanym do Europy (szeroki zmniejszyłby tam kraje). Bez
-// swobodnego przybliżania (na telefonie walczyłoby z przewijaniem strony). Kraje za małe na liczbę (Malta, Luksemburg,
-// Singapur…) — kółko w kolorze klasy (bez nakładania się kółek). Kraje bez kształtu na dzisiejszej mapie (NRD) — kafelki
-// pod listą, jak „Poza dzisiejszą Polską” na mapie Polski.
+// swobodnego przybliżania (na telefonie walczyłoby z przewijaniem strony). Kraje bez kształtu na dzisiejszej mapie
+// (NRD) — kafelki pod listą, jak „Poza dzisiejszą Polską” na mapie Polski.
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { geoAzimuthalEqualArea, geoEqualEarth, geoPath, type GeoPermissibleObjects } from 'd3-geo'
 import type { Polygon } from 'geojson'
-import CountryFlag from '@/components/CountryFlag'
 import KvMapReadout from '@/components/kadra-v2/KvMapReadout'
-import { mapClassingOf } from '@/lib/public/maps/mapClasses'
-import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
-import { formatNumber, pluralPl } from '@/lib/public/format'
 import {
-  loadHomeNations,
-  worldBaseFeatures,
-  worldMapClasses,
-  worldMapClassLabel,
-  worldMapClassOf,
-  worldMapRampStep,
-  type WorldFeature,
-} from '@/lib/public/maps/worldMap'
+  byRegionValue,
+  KvMapLegend,
+  KvMapListHeader,
+  KvMapRegionChip,
+  KvMapRegionDetails,
+  KvMapRegionFlag,
+  KvMapRegionList,
+  MAP_CAPS,
+  MAP_PAGE,
+  MAP_PANEL,
+  MAP_ROWS_PAGE,
+  type MapMetric,
+  type MapRegion,
+  type MapRow,
+} from '@/components/kadra-v2/KvMapRegions'
+import { mapClassingOf, regionMapClasses, regionMapClassOf, regionMapRampStep } from '@/lib/public/maps/mapClasses'
+import { loadHomeNations, worldBaseFeatures, type WorldFeature } from '@/lib/public/maps/worldMap'
 
 export type WorldMapFrame = 'europe' | 'world'
 
-export type WorldMapMetric = {
-  label: string
-  format: (value: number) => string
-  // Liczba (suma) — skala w naturalnych przerwach; inaczej średnia albo procent — w kwantylach.
-  integer: boolean
-  // Zero to wynik (Pkt/mecz 0,00), nie brak danych.
-  zeroCounts?: boolean
-}
+// Typy wspólne z mapą województw (`KvMapRegions.tsx`) — tu pod dawnymi nazwami.
+export type WorldMapMetric = MapMetric
+export type WorldMapRow = MapRow
+export type WorldMapRegion = MapRegion
 
-export type WorldMapRow = { key: string; name: string; href: string; sub?: string; values: readonly [string, string] }
-
-// Kraj na mapie i w panelu. Liczby i lista osób liczy karta (ta sama lista co tabela).
-export type WorldMapRegion = {
-  key: string
-  name: string
-  // Bieżący kod FIFA — dopasowanie do kształtu na mapie; bez kształtu (NRD) — kafelek pod listą.
-  fifa: string | null
-  value: number | null
-  // Podstawa miary w dymku (np. „bilans 2-1-0 w 3 meczach”).
-  basis?: string | null
-  // Liczby kraju w dymku i pod nazwą w panelu (np. „3 sędziów · 5 meczów”).
-  summary: string
-  // Pierwsze nazwiska w dymku.
-  names: readonly string[]
-  // Dopisek pod nazwą (np. „W tym sędziowie z: RFN”).
-  note?: string
-  tiles: ReadonlyArray<readonly [label: string, value: string, note: string | null]>
-  rows: readonly WorldMapRow[]
-}
-
-type Shape = { key: string; fifa: string | null; d: string; cx: number; cy: number; w: number; h: number; area: number }
+type Shape = { key: string; fifa: string | null; d: string; cx: number; cy: number; area: number }
 
 const PAD = 8
 const FRAME_WIDTH = 1000
 // Europa w szerokim pojemniku: kadr 1,6 : 1; węższy pojemnik (od `WIDE_FROM` px w dół) — kadr dopasowany do Europy.
 const EUROPE_WIDE_HEIGHT = 625
 const WIDE_FROM = 600
-const PAGE = 20
-const PEOPLE_PAGE = 12
-const CAPS = 'text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]'
-const PANEL = 'rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)]'
+const PAGE = MAP_PAGE
+const PEOPLE_PAGE = MAP_ROWS_PAGE
+const CAPS = MAP_CAPS
+const PANEL = MAP_PANEL
 // Europa: od Islandii i Portugalii po Kaukaz, od Przylądka Północnego po Izrael (sędziowie z UEFA).
 const EUROPE_FIT: GeoPermissibleObjects = {
   type: 'MultiPoint',
   coordinates: [[-24.5, 64], [-10, 51.5], [-9.5, 36.5], [34.6, 30.5], [49.5, 40.5], [31, 71]],
 }
 const FRAME_LABELS: Record<WorldMapFrame, string> = { europe: 'Europa', world: 'Świat' }
+// Pole kraju na ekranie (px²), poniżej którego obrys ginie — wskazany albo wybrany kraj dostaje pierścień.
+const SMALL_AREA = 150
 
-// Kształty w ujęciu: ścieżka, punkt na liczbę i wymiary największego wielokąta (np. Francja bez Korsyki, Rosja —
-// widoczna część), pole na ekranie. Europa przycięta do ramki — liczba Rosji stoi w jej europejskiej części.
+// Kształty w ujęciu: ścieżka, środek i pole największego wielokąta (np. Francja bez Korsyki) — miejsce pierścienia małego
+// kraju. Europa przycięta do ramki.
 function buildShapes(features: readonly WorldFeature[], frame: WorldMapFrame, wide: boolean): { shapes: Shape[]; width: number; height: number } {
   const projection = frame === 'europe' ? geoAzimuthalEqualArea().rotate([-15, -52]) : geoEqualEarth()
   const fitTarget: GeoPermissibleObjects = frame === 'europe' ? EUROPE_FIT : { type: 'FeatureCollection', features: features.map((item) => item.feature) }
@@ -120,25 +106,16 @@ function buildShapes(features: readonly WorldFeature[], frame: WorldMapFrame, wi
       }
     }
     if (!best) {
-      shapes.push({ key: item.key, fifa: item.fifaCode, d, cx: Number.NaN, cy: Number.NaN, w: 0, h: 0, area: 0 })
+      shapes.push({ key: item.key, fifa: item.fifaCode, d, cx: Number.NaN, cy: Number.NaN, area: 0 })
       continue
     }
     const [cx, cy] = path.centroid(best)
-    const [[bx0, by0], [bx1, by1]] = path.bounds(best)
-    shapes.push({ key: item.key, fifa: item.fifaCode, d, cx, cy, w: bx1 - bx0, h: by1 - by0, area: bestArea })
+    shapes.push({ key: item.key, fifa: item.fifaCode, d, cx, cy, area: bestArea })
   }
   return { shapes, width: FRAME_WIDTH, height }
 }
 
-// Kolejność: wartość malejąco (brak — na końcu), potem nazwa.
-function byValue(a: WorldMapRegion, b: WorldMapRegion): number {
-  if (a.value !== b.value) {
-    if (a.value === null) return 1
-    if (b.value === null) return -1
-    return b.value - a.value
-  }
-  return a.name.localeCompare(b.name, 'pl')
-}
+const byValue = byRegionValue
 
 export default function KvWorldMap({
   regions,
@@ -216,42 +193,32 @@ export default function KvWorldMap({
 
   const values = regions.map((region) => region.value).filter((value): value is number => value !== null)
   // Liczby (Sędziowie, Mecze) — naturalne przerwy, średnie (Pkt/mecz) — kwantyle (`mapClasses.ts`).
-  const classes = worldMapClasses(values, metric.zeroCounts, mapClassingOf(metric.integer))
+  const classes = regionMapClasses(values, metric.zeroCounts, mapClassingOf(metric.integer))
   // Granice klas o tym samym podpisie (np. 1,33 i 1,333) scalone — legenda bez „1,33–1,33”.
   const bounds = classes.bounds.filter((bound, index, all) => index === all.length - 1 || metric.format(bound) !== metric.format(all[index + 1]))
-  const stepOf = (value: number | null) => worldMapRampStep(worldMapClassOf(value, bounds, metric.zeroCounts), bounds.length)
+  const stepOf = (value: number | null) => regionMapRampStep(regionMapClassOf(value, bounds, metric.zeroCounts), bounds.length)
   const maxValue = Math.max(0, ...values)
   const show = (value: number | null) => (value === null ? '–' : metric.format(value))
 
-  // Napisy i kreski w jednostkach mapy — na ekranie ok. 12,5 px niezależnie od szerokości.
+  // Kreski w jednostkach mapy — na ekranie ta sama grubość niezależnie od szerokości.
   const unitsPerPx = width / Math.max(mapWidth, 1)
-  const labelSize = 12.5 * unitsPerPx
   const strokeWidth = (frame === 'europe' ? 1.2 : 0.7) * unitsPerPx
-  const markerRadius = 5 * unitsPerPx
+  const ringRadius = 8 * unitsPerPx
 
-  // Liczba w kraju, gdy się mieści; kraj za mały — kółko (od największej wartości; kółko nachodzące na inne — pominięte).
-  const { labels, markers } = useMemo(() => {
-    const labelList: Array<{ key: string; region: WorldMapRegion; x: number; y: number }> = []
-    const markerList: Array<{ key: string; region: WorldMapRegion; x: number; y: number }> = []
+  // Kraje za małe, żeby było widać ich obrys (największy wielokąt poniżej `SMALL_AREA` px²) — środek pierścienia.
+  const smallSpots = useMemo(() => {
     const best = new Map<string, Shape>()
     for (const shape of shapes) {
-      if (!shape.fifa || !regionByFifa.has(shape.fifa) || !Number.isFinite(shape.cx)) continue
+      if (!shape.fifa || !Number.isFinite(shape.cx)) continue
       const current = best.get(shape.fifa)
       if (!current || shape.area > current.area) best.set(shape.fifa, shape)
     }
-    const ordered = [...best.entries()].map(([fifa, shape]) => ({ shape, region: regionByFifa.get(fifa) as WorldMapRegion })).sort((a, b) => byValue(a.region, b.region))
-    for (const { shape, region } of ordered) {
-      const text = region.value === null ? '' : metric.format(region.value)
-      const textWidth = text.length * labelSize * 0.6
-      if (text && shape.w >= textWidth + 6 * unitsPerPx && shape.h >= labelSize * 1.15) {
-        labelList.push({ key: shape.key, region, x: shape.cx, y: shape.cy })
-      } else if (shape.area / (unitsPerPx * unitsPerPx) < 110) {
-        const overlaps = markerList.some((marker) => Math.hypot(marker.x - shape.cx, marker.y - shape.cy) < markerRadius * 2.2)
-        if (!overlaps) markerList.push({ key: shape.key, region, x: shape.cx, y: shape.cy })
-      }
+    const spots = new Map<string, { x: number; y: number }>()
+    for (const [fifa, shape] of best) {
+      if (shape.area / (unitsPerPx * unitsPerPx) < SMALL_AREA) spots.set(fifa, { x: shape.cx, y: shape.cy })
     }
-    return { labels: labelList, markers: markerList }
-  }, [shapes, regionByFifa, metric, labelSize, unitsPerPx, markerRadius])
+    return spots
+  }, [shapes, unitsPerPx])
 
   function select(key: string, fromMap = false) {
     setSelectedKey((current) => (current === key ? null : key))
@@ -280,7 +247,7 @@ export default function KvWorldMap({
     select(key, true)
   }
 
-  const flag = (region: WorldMapRegion, className = 'h-[12px] w-[18px] shrink-0') => <CountryFlag fifaCode={region.fifa} countryName={region.name} glossy className={className} />
+  const flag = (region: WorldMapRegion) => <KvMapRegionFlag region={region} />
   // Pole pod mapą: kraj wskazany (mysz, dotyk, wiersz zestawienia), inaczej wybrany.
   const shown = hovered ?? selected
   const readout = shown
@@ -299,19 +266,7 @@ export default function KvWorldMap({
   const outlinedFifas = new Set([selected?.fifa, hovered?.fifa].filter((fifa): fifa is string => Boolean(fifa)))
 
   // Kafelek kraju bez kształtu na dzisiejszej mapie.
-  const chip = (region: WorldMapRegion) => (
-    <button
-      key={region.key}
-      type="button"
-      onClick={() => select(region.key)}
-      className="kv-side-item inline-flex items-center gap-1.5 rounded-md px-2 py-1"
-      data-tooltip-info={`${region.summary}${region.note ? ` · ${region.note}` : ''}`}
-    >
-      {flag(region)}
-      <span className="whitespace-nowrap text-[13px] font-semibold">{region.name}</span>
-      <span className="text-[13px] font-bold tabular-nums">{show(region.value)}</span>
-    </button>
-  )
+  const chip = (region: WorldMapRegion) => <KvMapRegionChip key={region.key} region={region} show={show} flags onSelect={(key) => select(key)} />
 
   return (
     <div className="@container">
@@ -384,38 +339,17 @@ export default function KvWorldMap({
                   pointerEvents="none"
                 />
               ))}
-              {/* Kraje za małe na liczbę — kółko w kolorze klasy. */}
-              {markers.map(({ key, region, x, y }) => (
-                <circle
-                  key={`m-${key}`}
-                  cx={x}
-                  cy={y}
-                  r={markerRadius}
-                  fill={`var(--kv-map-${stepOf(region.value)})`}
-                  stroke={region.key === selectedKey || region.key === hoverKey ? 'var(--kv-text)' : 'var(--kv-text-muted)'}
-                  strokeWidth={1.2 * unitsPerPx}
-                  opacity={dimOthers && region.key !== selectedKey ? 0.45 : 1}
-                  className="cursor-pointer"
-                  onPointerMove={(event) => onRegionMove(event, region.key)}
-                  onClick={() => onRegionClick(region.key)}
-                />
-              ))}
-              {/* Wartość w kraju (napis w kolorze dobranym do wypełnienia). */}
-              {labels.map(({ key, region, x, y }) => (
-                <text
-                  key={`t-${key}`}
-                  x={x}
-                  y={y}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fill={`var(--kv-map-ink-${stepOf(region.value)})`}
-                  fontSize={labelSize}
-                  opacity={dimOthers && region.key !== selectedKey ? 0.45 : 1}
-                  className="pointer-events-none font-bold tabular-nums"
-                >
-                  {show(region.value)}
-                </text>
-              ))}
+              {/* Mały kraj wskazany albo wybrany — pierścień w jego miejscu (podkład w kolorze tła — widoczny na każdym kolorze). */}
+              {[...outlinedFifas].map((fifa) => {
+                const spot = smallSpots.get(fifa)
+                if (!spot) return null
+                return (
+                  <g key={`r-${fifa}`} pointerEvents="none">
+                    <circle cx={spot.x} cy={spot.y} r={ringRadius} fill="none" stroke="var(--kv-row-bg)" strokeWidth={4 * unitsPerPx} />
+                    <circle cx={spot.x} cy={spot.y} r={ringRadius} fill="none" stroke={fifa === selected?.fifa ? 'var(--kv-text)' : 'var(--kv-text-muted)'} strokeWidth={2 * unitsPerPx} />
+                  </g>
+                )
+              })}
             </svg>
 
           </div>
@@ -429,71 +363,36 @@ export default function KvWorldMap({
           />
 
           {/* Legenda: kolor = wartość miary w kraju. */}
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--kv-text-muted)]">
-            <span className="text-[var(--kv-text-subtle)]">{metric.label}:</span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-3 w-3 rounded-sm border border-[var(--kv-bar-border)]" style={{ background: 'var(--kv-map-0)' }} />
-              brak
-            </span>
-            {bounds.map((_, index) => (
-              <span key={index} className="inline-flex items-center gap-1 tabular-nums">
-                <span className="h-3 w-3 rounded-sm" style={{ background: `var(--kv-map-${worldMapRampStep(index + 1, bounds.length)})` }} />
-                {worldMapClassLabel(index + 1, bounds, metric.format, metric.integer, classes.exact)}
-              </span>
-            ))}
-          </div>
+          <KvMapLegend metric={metric} bounds={bounds} exact={classes.exact} />
         </section>
 
         {/* Panel pod mapą: zestawienie krajów (szeroko — dwie kolumny, kolejność w dół) albo wybrany kraj. */}
         <section ref={panelRef} className={`${PANEL} scroll-mt-28 p-3`} aria-live="polite">
           {selected ? (
-            <RegionDetails
+            <KvMapRegionDetails
               region={selected}
               rowHeader={rowHeader}
               visible={peopleVisible}
               onMore={() => setPeopleVisible((count) => count + PEOPLE_PAGE)}
               onBack={() => setSelectedKey(null)}
+              flags
             />
           ) : (
             <>
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className={CAPS}>{listTitle} · {metric.label}</h3>
-                <span className="text-[12px] tabular-nums text-[var(--kv-text-subtle)]">
-                  {formatNumber(regions.length)} {pluralPl(regions.length, ...regionWords)}
-                </span>
-              </div>
-              <ul className="mt-1.5 @2xl:columns-2 @2xl:gap-x-8">
-                {onMap.slice(0, visible).map((region) => (
-                  <li key={region.key} className="break-inside-avoid">
-                    <button
-                      type="button"
-                      onClick={() => select(region.key)}
-                      onMouseEnter={() => setHoverKey(region.key)}
-                      onMouseLeave={() => setHoverKey(null)}
-                      onFocus={() => setHoverKey(region.key)}
-                      onBlur={() => setHoverKey(null)}
-                      className={`grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_3.5rem] items-center gap-2 rounded-md px-2 py-[3px] text-left transition-colors hover:bg-[var(--kv-row-bg-hover)] focus-visible:bg-[var(--kv-row-bg-hover)] ${hoverKey === region.key ? 'bg-[var(--kv-row-bg-hover)]' : ''}`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        {flag(region)}
-                        <span className="truncate text-[14px] font-semibold text-[var(--kv-text)]">{region.name}</span>
-                      </span>
-                      <span className="h-2 overflow-hidden rounded-full bg-[var(--kv-chart-grid)]">
-                        <span
-                          className="block h-full rounded-full"
-                          style={{ width: `${maxValue > 0 && region.value !== null ? (Math.max(region.value, 0) / maxValue) * 100 : 0}%`, background: `var(--kv-map-${stepOf(region.value)})` }}
-                        />
-                      </span>
-                      <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text)]">{show(region.value)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {onMap.length > visible ? (
-                <button type="button" onClick={() => setVisible((count) => count + PAGE)} className="kv-tab mt-2 w-full rounded-lg py-1.5 text-[14px] font-semibold">
-                  Pokaż więcej ({Math.min(PAGE, onMap.length - visible)} z {onMap.length - visible})
-                </button>
-              ) : null}
+              <KvMapListHeader title={listTitle} metric={metric} count={regions.length} words={regionWords} />
+              <KvMapRegionList
+                regions={onMap}
+                visible={visible}
+                onMore={() => setVisible((count) => count + PAGE)}
+                hoverKey={hoverKey}
+                onHover={setHoverKey}
+                onSelect={(key) => select(key)}
+                stepOf={stepOf}
+                maxValue={maxValue}
+                show={show}
+                flags
+                className="@2xl:columns-2 @2xl:gap-x-8"
+              />
 
               {offMap.length > 0 ? (
                 <div className="mt-3 border-t border-[var(--kv-chart-grid)] pt-3">
@@ -504,71 +403,6 @@ export default function KvWorldMap({
             </>
           )}
         </section>
-      </div>
-    </div>
-  )
-}
-
-function RegionDetails({
-  region,
-  rowHeader,
-  visible,
-  onMore,
-  onBack,
-}: {
-  region: WorldMapRegion
-  rowHeader: readonly [string, string, string]
-  visible: number
-  onMore: () => void
-  onBack: () => void
-}) {
-  const shown = region.rows.slice(0, visible)
-  // Szeroko (panel na całą szerokość karty): z lewej kraj i trzy liczby, z prawej lista osób.
-  return (
-    <div className="grid gap-x-8 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @3xl:items-start">
-      <div>
-        <button type="button" onClick={onBack} className="kv-side-item rounded-md px-2 py-0.5">
-          <span className="block whitespace-nowrap text-[13px] font-semibold">← Wszystkie</span>
-        </button>
-        <div className="mt-2 flex items-center gap-2">
-          <CountryFlag fifaCode={region.fifa} countryName={region.name} glossy className="h-[16px] w-[24px] shrink-0" />
-          <h3 className="font-barlow text-[24px] font-bold leading-tight text-[var(--kv-text)]">{region.name}</h3>
-        </div>
-        <div className="text-[12px] text-[var(--kv-text-subtle)]">{[region.summary, region.note].filter(Boolean).join(' · ')}</div>
-        <dl className="mt-3 grid grid-cols-3 gap-2 rounded-lg border border-[var(--kv-chart-grid)] py-2 text-center">
-          {region.tiles.map(([label, value, note]) => (
-            <div key={label} className="flex flex-col-reverse" data-tooltip-info={note ?? undefined}>
-              <dt className="truncate px-1 text-[12px] text-[var(--kv-text-muted)]">{label}</dt>
-              <dd className="text-[20px] font-bold text-[var(--kv-text)]">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <div>
-        <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_3rem_4.5rem] gap-2 px-2 @3xl:mt-0 ${CAPS}`}>
-          <span>{rowHeader[0]}</span>
-          <span className="text-right">{rowHeader[1]}</span>
-          <span className="truncate text-right">{rowHeader[2]}</span>
-      </div>
-        <ul className="mt-1">
-          {shown.map((row) => (
-            <li key={row.key} className="grid grid-cols-[minmax(0,1fr)_3rem_4.5rem] items-center gap-2 border-t border-[var(--kv-chart-grid)] px-2 py-1.5">
-              <span className="min-w-0">
-                <SmartPrefetchLink href={row.href} className="kv-name block truncate text-[15px] font-bold hover:text-[var(--kv-green-bright)]">
-                  {row.name}
-                </SmartPrefetchLink>
-                {row.sub ? <span className="block truncate text-[12px] text-[var(--kv-text-subtle)]">{row.sub}</span> : null}
-              </span>
-              <span className="text-right text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{row.values[0]}</span>
-              <span className="text-right text-[15px] tabular-nums text-[var(--kv-text-muted)]">{row.values[1]}</span>
-            </li>
-          ))}
-        </ul>
-        {region.rows.length > shown.length ? (
-          <button type="button" onClick={onMore} className="kv-tab mt-2 w-full rounded-lg py-1.5 text-[14px] font-semibold">
-            Pokaż więcej ({Math.min(PEOPLE_PAGE, region.rows.length - shown.length)} z {region.rows.length - shown.length})
-          </button>
-        ) : null}
       </div>
     </div>
   )

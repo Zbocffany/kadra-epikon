@@ -7,7 +7,8 @@
 export const PUBLIC_DATASETS = {
   // Wspólny katalog meczów: słowniki + krotki meczów; inne zbiory wskazują mecze jego numerami.
   // Format 2 (069): kraje rozegrania z kodem FIFA. Format 3 (070): kraj rywala, jego następca i konfederacja rywala.
-  'match-catalog': { format: 3 },
+  // Format 4 (086): miasto z województwem i dzisiejszym krajem (mapa Frekwencji).
+  'match-catalog': { format: 4 },
   // Piłkarze Polski / rywali: osoby + fakty (występy) z numerami meczów z katalogu.
   'players-poland': { format: 1 },
   'players-rivals': { format: 1 },

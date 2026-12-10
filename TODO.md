@@ -6,9 +6,17 @@ w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [
 Stan na 2026-12-09. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
 Ostatnio (2026-12-08–09): pasek „Pokaż” — przełączniki jako pola wyboru, „Wszyscy” to widok; Piłkarze → Kartki „Ukarani”;
 Piłkarze → Gole „Z ławki” (widok, wykres dekad, pole „Z ławki” w widokach „2+”). Teraz: **Mecze** — uspójnienie
-z kartami wzorcowymi i zakładka **Frekwencja** zrobione 2026-12-09; dalej według planu zakładek (punkt 1b).
+z kartami wzorcowymi, zakładka **Frekwencja** (z mapą) i **Wg rozgrywek** zrobione 2026-12-09;
+dalej według planu zakładek (punkt 1b).
 
 ## Najbliżej
+
+### 0. Do sprawdzenia przez użytkownika (2026-12-10)
+
+- Ramka pasuje do widoku (nowa zasada) — wdrożone: Mecze → Wg rozgrywek, Frekwencja → Dom / wyjazd, Wg krajów,
+  Wg stadionów. Karty wzorcowe przejrzane przez użytkownika 2026-12-10: zmieniona tylko ramka Piłkarze → Powroty
+  (Zawodnicy · Powroty · Najdłuższa), reszta dobra.
+- „Najmniej” — pierwsze kliknięcie rosnąco: użytkownik pokaże testerom UX, czy usuwa problem.
 
 ### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
@@ -18,7 +26,7 @@ Każdą kartę przebudować raz, w całości, według zasad z sekcji 7 i 18 doku
 Trenerzy: szkielet przebudowany 2026-12-02; od 2026-12-07 przegląd zawartości zakładek po kolei (zmiany + pomysł na
 wykres / mapę). Gotowe: Ogólne (okres przy nazwisku; wykres — Mecze Z / R / P · Pkt/mecz · Polacy a zagraniczni),
 Chronologia (Nr, słupki długości kadencji); Bramki (widoki Bilans · Atak · Obrona · Strzelcy, wykres w dwie strony, Bez gola, Strzelcy — ilu różnych);
-Zawodnicy (Ulubieni, Wiek składu, wykres Zmiany/mecz (słupki) · Wiek składu (kropki), ranking kapitanów, debiuty wg meczu); Polacy / Zagraniczni już tylko w Ogólnych;
+Zawodnicy (Ulubieni, Wiek składu, wykres Rotacja składu (słupki) · Wiek składu (kropki), ranking kapitanów, debiuty wg meczu); Polacy / Zagraniczni już tylko w Ogólnych;
 Kartki (widoki Polska · Polska a rywal, kartki rywala, Bez kartki, wykres par Polska / rywal, bez „Po 1970”);
 Karne i ET (Karne Polski · Karne rywala · Dogrywki i serie; u Rywali zakładka usunięta); Wiek (wykres Polski: wiek od–do
 w kadencji · długość kadencji) — przegląd zakładek Trenerów Polski zakończony 2026-12-08. Rywale: Nr (kolejność
@@ -76,9 +84,17 @@ mają własne karty. **Turnieje (edycje MŚ / ME, eliminacje) — nie tutaj, bę
 
 Najpierw (kolejność użytkownika 2026-12-09):
 
-1. **Frekwencja — mapka** — do przemyślenia (wykresy Wg lat / Wg dekad zaakceptowane 2026-12-09). Uwaga: frekwencja
-   wg miast i stadionów to też temat karty Miasta i stadiony — mapka tutaj ma pokazać coś innego.
-2. **Wg rozgrywek** — nowy widok na zakładce Mecze.
+1. ~~**Frekwencja — mapka**~~ — zrobione 2026-12-09 (Dom / wyjazd → mapa, belka „Na mapie”: Dom — województwa,
+   Wyjazd / Neutralny / Wszystkie — Europa / świat; migracja 086 nałożona). Belka „Na mapie” nie zmienia już filtra
+   (uwaga użytkownika 2026-12-09 — przełączanie się nawzajem było mylące); w widoku Dom / wyjazd przyciski miejsca
+   w panelu nieaktywne. Wykres Wg lat / dekad zostaje ze skrótem filtra (decyzja użytkownika 2026-12-09).
+   Widoki „Wg krajów” i „Wg stadionów” zrobione 2026-12-09 (bez map i wykresów, pole „>1”). Przy stadionach wraca
+   punkt o porządku w nazwach stadionów (najdłuższa: 65 znaków).
+2. ~~**Wg rozgrywek**~~ — zrobione 2026-12-09 (8 wierszy, baraże osobno, bez drugiej belki); do obejrzenia przez
+   użytkownika po wdrożeniu — ewentualnie belka „Podział” (Rozgrywki i fazy / Rozgrywki / Fazy) dla sum „MŚ razem”,
+   „wielkie turnieje razem” (druga belka nie byłaby wyjątkiem — już jest w niektórych widokach; uwaga użytkownika,
+   na razie bez niej). Wykres na później: słupki 100% Z / R / P dla każdej grupy. Dodane tego samego dnia: Pkt/mecz
+   w grupach i ramka zależna od widoku (Dogrywki / Po karnych / Walkowery).
 3. **Wykresy zakładki Mecze** — do opracowania.
 
 - **Mecze** (nazwa zostaje — to też lista wszystkich meczów): Wszystkie · Wg lat · Wg dekad · **Wg rozgrywek** (MŚ, ME,
@@ -94,7 +110,8 @@ Najpierw (kolejność użytkownika 2026-12-09):
 - **Gole**, **Kartki** (od 1970), **Skład** (zawodnicy, zmiany, debiutanci — „Debiutanci” wcześniej odłożone) —
   zakres potwierdzony, zawartość do ustalenia w tabelach. Pytania: Gole — nazwiska strzelców w wierszu; Kartki — sędzia
   w wierszu. Wiersz meczu wszędzie: druga linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie
-  ustalane osobno dla każdej zakładki.
+  ustalane osobno dla każdej zakładki. **Kartki — „Wg rozgrywek”** (uwaga użytkownika 2026-12-09): też zrobić, ale może
+  tylko jako wykres porównawczy (np. kartki na mecz: turnieje / eliminacje / towarzyskie) — do rozważenia.
 - Frekwencja — na później: % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (za długie —
   dlatego nie ma ich w drugiej linijce).
 - **Wiek** — do decyzji: osobna zakładka (jak Wiek u Piłkarzy, Trenerów, Sędziów) czy kolumny w Składzie.
@@ -110,7 +127,7 @@ Ogólne, Chronologia i Bramki — słupki zrobione 2026-12-07 (Mecze i Pkt/mecz 
 „Atak i obrona” zastąpiony słupkami w dwie strony). Uwaga (2026-12-07): wykres punktowy w Ogólnych (kropka =
 trener) testerzy odrzucili — wolą proste porównania; przed wykresem punktowym Zawodników zapytać, czy w ogóle.
 
-- **Ten sam wykres punktowy**: Zawodnicy — Zmiany/mecz a Pkt/mecz (czy stabilny skład idzie w parze z wynikami).
+- **Ten sam wykres punktowy**: Zawodnicy — Rotacja składu a Pkt/mecz (czy stabilny skład idzie w parze z wynikami).
 - **Mapa** — nie mapa Polski (23 trenerów, część urodzona za granicą — województwa po 0–1). Później, razem z mapą
   świata z karty Kraje: Rywale → skąd pochodzą trenerzy rywali / bilans Polski przeciw trenerom z danego kraju.
 - **„Wyścig”** (animowany ranking Meczów / Zwycięstw rok po roku) — dodatek, na końcu.

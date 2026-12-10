@@ -62,6 +62,20 @@ describe('decodeMatchCatalog', () => {
     expect(decodeMatchCatalog(catalog)).toBe(matches)
   })
 
+  it('miasto z województwem i dzisiejszym krajem (format 4, 086); starszy format — kraj z dnia meczu', () => {
+    // Berlin w meczu z NRD w nazwie kraju (indeks 3), dziś Niemcy (indeks 1).
+    const withRegions: MatchCatalogDataset = {
+      ...catalog,
+      countries: [...catalog.countries, ['c-ddr', 'NRD']],
+      cities: [['city-waw', 'Warszawa', 'Mazowieckie', 0], ['city-ber', 'Berlin', null, 1], ['city-lis', 'Lizbona', null, 2]],
+      matches: [catalog.matches[0], tuple({ 0: 'm1', 1: '1974-06-01', 8: 1, 9: 0, 10: 2, 16: 1, 18: 3, 19: 2 })],
+    }
+    const [home, away] = decodeMatchCatalog(withRegions)
+    expect(home).toMatchObject({ venueVoivodeship: 'Mazowieckie', venueTodayCountryName: 'Polska' })
+    expect(away).toMatchObject({ venueCountryName: 'NRD', venueVoivodeship: null, venueTodayCountryName: 'Niemcy' })
+    expect(matches[1]).toMatchObject({ venueVoivodeship: null, venueTodayCountryName: 'Niemcy' })
+  })
+
   it('liczy wynik z perspektywy strony (karne = remis)', () => {
     expect(outcomeForSide(matches[0], 1)).toBe('W')
     expect(outcomeForSide(matches[0], 2)).toBe('L')
@@ -242,7 +256,7 @@ describe('loadPublicDatasets — spójność wersji', () => {
     expect(data['match-catalog'].version).toBe(8)
     expect(data['players-poland'].version).toBe(8)
     expect(requested).toEqual([
-      '/api/public/data/match-catalog?v=7&f=3',
+      '/api/public/data/match-catalog?v=7&f=4',
       '/api/public/data/players-poland?v=7&f=1',
       '/api/public/data/players-poland?v=8&f=1',
     ])

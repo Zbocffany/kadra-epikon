@@ -320,6 +320,7 @@ export function MatchFiltersPanel({
   opponentTitle = 'Rywal',
   extraSections,
   disabled,
+  venueTypeDisabled,
 }: {
   state: MatchFilterState
   options: MatchFilterOptions
@@ -330,8 +331,12 @@ export function MatchFiltersPanel({
   opponentTitle?: string
   extraSections?: ReactNode
   disabled?: DisabledMatchFilters
+  // Tylko przyciski Dom / Wyjazd / Neutralny nieaktywne (powód w dymku) — kraj, miasto i stadion działają. Np. Mecze →
+  // Frekwencja → „Dom / wyjazd”: widok sam dzieli mecze według miejsca. Wybór zostaje w adresie (świeci przygaszony),
+  // ale nie zawęża meczów — karta podaje filtry bez niego (podsumowanie sekcji też go pomija).
+  venueTypeDisabled?: string
 }) {
-  const active = activeMatchFilters(state, options)
+  const active = activeMatchFilters(venueTypeDisabled ? { ...state, venue: [] } : state, options)
   const summary = (section: MatchFilterSectionId) =>
     active.filter((filter) => filter.section === section).map((filter) => filter.label).join(', ')
   const sectionActive = (section: MatchFilterSectionId) => active.some((filter) => filter.section === section)
@@ -463,12 +468,15 @@ export function MatchFiltersPanel({
         forceOpen={Boolean(state.vcountry || state.vcity || state.vstadium)}
         disabledReason={venueDisabled}
         primary={
-          <div className="flex gap-1">
-            {VENUE_OPTIONS.map((venue) => (
-              <FilterChip key={venue.key} grow active={state.venue.includes(venue.key)} onClick={() => onChange({ venue: toggleIn(state.venue, venue.key) })}>
-                {venue.label}
-              </FilterChip>
-            ))}
+          // Dymek na zewnętrznym bloku — wnętrze `inert` nie przyjmuje wskazania.
+          <div {...infoTooltip(venueTypeDisabled, undefined, null)}>
+            <div inert={Boolean(venueTypeDisabled)} className={`flex gap-1 ${venueTypeDisabled ? 'opacity-45' : ''}`}>
+              {VENUE_OPTIONS.map((venue) => (
+                <FilterChip key={venue.key} grow active={state.venue.includes(venue.key)} onClick={() => onChange({ venue: toggleIn(state.venue, venue.key) })}>
+                  {venue.label}
+                </FilterChip>
+              ))}
+            </div>
           </div>
         }
       >

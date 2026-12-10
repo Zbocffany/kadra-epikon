@@ -44,6 +44,10 @@ const SOURCES = {
       if (!Array.isArray(catalog.federations)) {
         throw new Error('get_public_match_catalog zwraca katalog bez konfederacji — nałóż migrację 070')
       }
+      // Format 4 (086): miasto z województwem i dzisiejszym krajem — [id, name, voivodeship, todayCountryIdx].
+      if (catalog.cities.some((city) => city.length < 4)) {
+        throw new Error('get_public_match_catalog zwraca miasta bez województwa i dzisiejszego kraju — nałóż migrację 086')
+      }
       return { 'match-catalog': catalog }
     },
   },

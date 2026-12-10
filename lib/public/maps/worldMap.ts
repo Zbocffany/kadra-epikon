@@ -13,7 +13,6 @@ import type { Feature, FeatureCollection, Geometry, MultiPolygon, Polygon } from
 import type { GeometryCollection, Topology } from 'topojson-specification'
 import worldTopologyJson from 'world-atlas/countries-50m.json'
 import { getCurrentFifaCodeForFlagAsset } from '@/lib/flags/fifaFlagMap'
-import { mapClassBounds, type MapClassing } from '@/lib/public/maps/mapClasses'
 
 export type WorldFeature = {
   key: string
@@ -107,39 +106,10 @@ export function loadHomeNations(): Promise<WorldFeature[]> {
 // Klasy koloru (skala `--kv-map-1…5` jak na mapie Polski; 0 = brak danych)
 // ---------------------------------------------------------------------------
 
-// Górne granice klas dla wartości z danymi. Do 5 różnych wartości — każda osobno; więcej — 5 klas: liczby (Sędziowie,
-// Mecze) w naturalnych przerwach, średnie (Pkt/mecz) w kwantylach (`mapClasses.ts` — zasada wspólna z mapą Polski).
-// zeroCounts — zero jest wynikiem (Pkt/mecz 0,00 = same porażki), nie brakiem: należy do pierwszej klasy, a kolor
-// „brak” mają tylko kraje bez danych. W liczbach (Sędziowie, Mecze) zero = brak.
-// exact — granice to wszystkie występujące wartości (legenda podaje je wprost, bez przedziałów).
-export function worldMapClasses(values: readonly number[], zeroCounts = false, classing: MapClassing = 'quantiles'): { bounds: number[]; exact: boolean } {
-  const withData = values.filter((value) => (zeroCounts ? value >= 0 : value > 0))
-  return { bounds: mapClassBounds(withData, classing), exact: new Set(withData).size <= 5 }
-}
-
-// Numer klasy: 0 = brak danych, 1..n = przedział (granica należy do niższej klasy).
-export function worldMapClassOf(value: number | null, bounds: readonly number[], zeroCounts = false): number {
-  if (value === null || bounds.length === 0) return 0
-  if (!zeroCounts && value <= 0) return 0
-  const index = bounds.findIndex((bound) => value <= bound)
-  return index === -1 ? bounds.length : index + 1
-}
-
-// Kolory klas na skali 5 stopni (przy mniej niż 5 klasach — rozłożone równo, od jasnego do ciemnego).
-const RAMP_STEPS: Record<number, number[]> = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5] }
-export function worldMapRampStep(classIndex: number, classCount: number): number {
-  if (classIndex === 0) return 0
-  return RAMP_STEPS[classCount]?.[classIndex - 1] ?? 5
-}
-
-// Podpis klasy w legendzie. Do 5 różnych wartości (`exact`) — sama wartość; inaczej liczby całkowite „1–12”, „13–19”,
-// ułamki „do 0,50”, „0,50–1,00” (granica należy do niższej klasy).
-export function worldMapClassLabel(classIndex: number, bounds: readonly number[], format: (value: number) => string, integer: boolean, exact: boolean): string {
-  const hi = bounds[classIndex - 1]
-  if (exact) return format(hi)
-  if (integer) {
-    const lo = classIndex === 1 ? 1 : bounds[classIndex - 2] + 1
-    return lo === hi ? format(hi) : `${format(lo)}–${format(hi)}`
-  }
-  return classIndex === 1 ? `do ${format(hi)}` : `${format(bounds[classIndex - 2])}–${format(hi)}`
-}
+// Klasy koloru — wspólne z mapą województw (`mapClasses.ts`, lekki moduł bez granic krajów); tu pod dawnymi nazwami.
+export {
+  regionMapClasses as worldMapClasses,
+  regionMapClassLabel as worldMapClassLabel,
+  regionMapClassOf as worldMapClassOf,
+  regionMapRampStep as worldMapRampStep,
+} from '@/lib/public/maps/mapClasses'

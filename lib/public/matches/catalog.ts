@@ -49,7 +49,9 @@ export type MatchCatalogDataset = {
   countries: Array<[string, string, (string | null)?]>
   // [short_name, full_name] — konfederacje rywali z dnia meczu (od formatu 3).
   federations?: Array<[string, string]>
-  cities: Array<[string, string]>
+  // [id, name, voivodeship, todayCountryIdx] — dwa ostatnie od formatu 4 (086): dzisiejsze województwo (null = poza
+  // Polską albo nie wpisane) i dzisiejszy kraj miasta (numer w `countries`; kraj w krotce meczu jest z dnia meczu).
+  cities: Array<[string, string, (string | null)?, (number | null)?]>
   stadiums: Array<[string, string]>
   teams: Array<[string, string | null]>
   competitions: string[]
@@ -89,6 +91,11 @@ export type PublicMatch = {
   venueCountryFifa: string | null
   venueCityId: string | null
   venueCityName: string | null
+  // Dzisiejsze województwo miasta meczu (np. 'Śląskie'; null = poza Polską albo nie wpisane; od formatu 4).
+  venueVoivodeship: string | null
+  // Dzisiejszy kraj miasta meczu (Lipsk 1974 — Niemcy, nie NRD); bez danych — kraj z dnia meczu.
+  venueTodayCountryName: string | null
+  venueTodayCountryFifa: string | null
   venueStadiumId: string | null
   venueStadiumName: string | null
   // Miejsce z perspektywy Polski (dla rywali odwrotnie — patrz venueTypeFor w filtrach).
@@ -148,6 +155,7 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
     const city = at(catalog.cities, cityIdx)
     const stadium = at(catalog.stadiums, stadiumIdx)
     const venueCountry = at(catalog.countries, venueCountryIdx)
+    const todayCountry = at(catalog.countries, city?.[3] ?? null) ?? venueCountry
     const opponentCountry = at(catalog.countries, opponentCountryIdx)
     const opponentSuccessor = at(catalog.countries, opponentSuccessorIdx) ?? opponentCountry
     const opponentFederation = at(catalog.federations ?? [], opponentFederationIdx)
@@ -184,6 +192,9 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       venueCountryFifa: venueCountry?.[2] ?? null,
       venueCityId: city?.[0] ?? null,
       venueCityName: city?.[1] ?? null,
+      venueVoivodeship: city?.[2] ?? null,
+      venueTodayCountryName: todayCountry?.[1] ?? null,
+      venueTodayCountryFifa: todayCountry?.[2] ?? null,
       venueStadiumId: stadium?.[0] ?? null,
       venueStadiumName: stadium?.[1] ?? null,
       polandVenue: POLAND_VENUE[polandVenue] ?? null,

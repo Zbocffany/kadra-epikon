@@ -1,7 +1,8 @@
 'use client'
 
 // Karta Mecze (Kadra V2): ten sam szkielet co Piłkarze (KvCardLayout) — tryb Rozegrane / Najbliższe pod tytułem,
-// filtry meczów w lewym panelu, pasek „Pokaż” (Wszystkie / Wg lat / Wg dekad / Dogrywki / Po karnych / Walkowery)
+// filtry meczów w lewym panelu, pasek „Pokaż” (Wszystkie / Wg lat / Wg dekad / Wg rozgrywek / Dogrywki / Po karnych /
+// Walkowery)
 // i tabela z sortowaniem w nagłówkach. Tabela jak na kartach wzorcowych (sekcja 18 dokumentacji, uspójnienie
 // 2026-12-09): belka nagłówkowa `KvHeadGroup` o stałej wysokości, liczba meczów nad kolumną meczu, wiersze lat / dekad
 // jak zwykłe wiersze (otwarte — tło belki), telefon bez przewijania w bok (data · mecz skrótami FIFA · wynik · kolumna
@@ -11,7 +12,9 @@
 // Zakładka Frekwencja (2026-12-09): mecze z liczbą widzów — Wszystkie (na start rekordy na górze) / Wg lat / Wg dekad /
 // Dom / wyjazd (grupy: Mecze · Średnio · Najwięcej · Najmniej · Razem, po rozwinięciu mecze) i pole „Z meczami bez
 // kibiców” (domyślnie odznaczone: mecze z 0 widzów poza listą, średnimi, „Najmniej” i ramką). Wg lat (komputer) i Wg
-// dekad — forma „Wykres” (słupki średniej, belka „Na wykresie” = filtr miejsca, na start Dom). Tylko w trybie Rozegrane. Dogrywki / Po karnych / Walkowery przejdą do przyszłej zakładki Wyniki (decyzja 2026-12-09).
+// dekad — forma „Wykres” (słupki średniej, belka „Na wykresie” = filtr miejsca, na start Dom); Dom / wyjazd — forma „Mapa”
+// (belka „Na mapie”: Dom — mapa województw, Wyjazd / Neutralny — mapa Europy i świata; średnia widzów, 2026-12-09).
+// Tylko w trybie Rozegrane. Dogrywki / Po karnych / Walkowery przejdą do przyszłej zakładki Wyniki (decyzja 2026-12-09).
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
@@ -20,7 +23,9 @@ import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import { GoalIcon } from '@/components/icons'
 import { PeopleIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { kvPresentationLabel, KvPresentationSwitch, useKvDesktop } from '@/components/kadra-v2/KadraV2Presentation'
+import { kvPresentationLabel, KvPresentationSwitch, useKvDesktop, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
+import type { MapMetric, MapRegion, MapRow } from '@/components/kadra-v2/KvMapRegions'
+import type { WorldMapFrame } from '@/components/kadra-v2/KvWorldMap'
 import type { AttendanceChartGroup, AttendanceChartTone } from '@/components/matches/AttendanceChart'
 import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
@@ -32,6 +37,7 @@ import {
   KV_RESPONSIVE_GRID,
   KV_TONE_CLASS,
   KvDiffValue,
+  formatPointsPerMatch,
   kvGridStyle,
   KvHeadCount,
   KvHeadGroup,
@@ -57,6 +63,7 @@ import {
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
 import { decodeMatchCatalog, goalsOfSide, otherSide, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
+import type { StageKey } from '@/lib/public/matches/competition'
 import { decadeStartForYear } from '@/lib/public/matches/periods'
 import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/public/matches/stats'
 
@@ -66,25 +73,29 @@ import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/publi
 
 type Mode = 'played' | 'upcoming'
 type Tab = 'matches' | 'attendance'
-// Grupowanie: lata, dekady albo (Frekwencja) miejsce meczu — Dom / Wyjazd / Neutralny.
-type Grouping = 'none' | 'year' | 'decade' | 'venue'
-// Widok: grupowanie (Wszystkie / Wg lat / Wg dekad / Dom / wyjazd) albo podzbiór meczów (Dogrywki / Po karnych /
-// Walkowery).
+// Grupowanie: lata, dekady, rozgrywki (Mecze) albo miejsce meczu (Frekwencja) — Dom / Wyjazd / Neutralny, kraj, stadion.
+type Grouping = 'none' | 'year' | 'decade' | 'competition' | 'venue' | 'country' | 'stadium'
+// Widok: grupowanie (Wszystkie / Wg lat / Wg dekad / Wg rozgrywek / Dom / wyjazd / Wg krajów / Wg stadionów) albo
+// podzbiór meczów (Dogrywki / Po karnych / Walkowery).
 type View = Grouping | 'extra' | 'penalties' | 'walkovers'
 type ListView = 'none' | 'extra' | 'penalties' | 'walkovers' | 'attendance'
-const VIEWS: readonly View[] = ['none', 'year', 'decade', 'venue', 'extra', 'penalties', 'walkovers']
+const VIEWS: readonly View[] = ['none', 'year', 'decade', 'competition', 'venue', 'country', 'stadium', 'extra', 'penalties', 'walkovers']
 // Widoki zakładki — inny widok z adresu = Wszystkie.
 const TAB_VIEWS: Record<Tab, readonly View[]> = {
-  matches: ['none', 'year', 'decade', 'extra', 'penalties', 'walkovers'],
-  attendance: ['none', 'year', 'decade', 'venue'],
+  matches: ['none', 'year', 'decade', 'competition', 'extra', 'penalties', 'walkovers'],
+  attendance: ['none', 'year', 'decade', 'venue', 'country', 'stadium'],
 }
+// Grupy z nazwą (kraj, stadion): pole „>1” w pasku „Pokaż”, sortowanie po nazwie A–Z.
+const NAMED_GROUPINGS: readonly Grouping[] = ['country', 'stadium']
 // Wiersze meczów: data, bramki, widzowie. Wiersze grup: dodatkowo liczba meczów i Z / R / P, a we Frekwencji —
 // średnia, najwięcej, najmniej i suma widzów.
 type RowSortKey = 'date' | 'scored' | 'conceded' | 'diff' | 'attendance'
 type AttendanceSortKey = 'attAvg' | 'attMax' | 'attMin' | 'attSum'
-type GroupOnlySortKey = 'matches' | 'wins' | 'draws' | 'losses' | AttendanceSortKey
+type GroupOnlySortKey = 'matches' | 'wins' | 'draws' | 'losses' | 'ppm' | AttendanceSortKey
 type SortKey = RowSortKey | GroupOnlySortKey
 type SortDir = 'asc' | 'desc'
+// Trzy liczby ramki karty.
+type CardStats = Parameters<typeof KvCardLayout>[0]['stats']
 
 type UiState = MatchFilterState & {
   mode: Mode
@@ -97,15 +108,30 @@ type UiState = MatchFilterState & {
   show: SortKey | null
   // Frekwencja: pole „Z meczami bez kibiców” (mecze z 0 widzów).
   empty: boolean
-  // Frekwencja → Wszystkie: forma prezentacji.
-  as: 'table' | 'chart'
+  // Frekwencja → Wg krajów / Wg stadionów: pole „>1” — tylko kraje / stadiony z więcej niż jednym meczem.
+  gt1: boolean
+  // Frekwencja: forma prezentacji — Wykres (Wg lat / Wg dekad), Mapa (Dom / wyjazd).
+  as: 'table' | 'chart' | 'map'
+  // Mapa świata (Wyjazd / Neutralny / Wszystkie): ujęcie — Europa (na start) albo Świat.
+  mregion: WorldMapFrame
+  // Mapa: które mecze (pasek „Na mapie”) — Dom (województwa, na start), Wyjazd, Neutralny, Wszystkie (kraje).
+  mvenue: MapVenue
 }
+
+// Mapa frekwencji (Dom / wyjazd → Mapa; decyzje użytkownika 2026-12-09): pasek „Na mapie” wybiera, które mecze są na
+// mapie — NIE zmienia filtra miejsca (wcześniej był jego skrótem; przełączanie się nawzajem paska i panelu było mylące).
+// W tym widoku przyciski Dom / Wyjazd / Neutralny w panelu są nieaktywne — widok sam dzieli mecze według miejsca, więc
+// mapa „Dom” to wiersz „Dom” tabeli rozpisany na województwa. „Wszystkie” — kraje ze wszystkimi meczami, Polska jako
+// jeden z nich (średnia z meczów u siebie na tle wyjazdów).
+type MapVenue = 'home' | 'away' | 'neutral' | 'all'
+const MAP_VENUE_KEYS: readonly MapVenue[] = ['home', 'away', 'neutral', 'all']
 
 const ROW_SORT_KEYS: readonly RowSortKey[] = ['date', 'scored', 'conceded', 'diff', 'attendance']
 const ATTENDANCE_SORT_KEYS: readonly AttendanceSortKey[] = ['attAvg', 'attMax', 'attMin', 'attSum']
 // Zakładka Mecze: bez Widzów — są na zakładce Frekwencja (decyzja użytkownika 2026-12-09: jedna zakładka, jeden temat).
 const MATCH_ROW_SORT_KEYS: readonly SortKey[] = ['date', 'scored', 'conceded', 'diff']
-const MATCH_GROUP_SORT_KEYS: readonly SortKey[] = [...MATCH_ROW_SORT_KEYS, 'matches', 'wins', 'draws', 'losses']
+// Grupy (lata, dekady, rozgrywki): w kolejności kolumn — tak też w „Według” na telefonie.
+const MATCH_GROUP_SORT_KEYS: readonly SortKey[] = ['date', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm']
 const SORT_KEYS: readonly SortKey[] = [...MATCH_GROUP_SORT_KEYS, ...ATTENDANCE_SORT_KEYS]
 const CATALOG = ['match-catalog'] as const
 
@@ -142,7 +168,10 @@ function parseUiState(search: string): UiState {
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     show: asSortKey(params.get('show')),
     empty: params.get('empty') === '1',
-    as: params.get('as') === 'chart' ? 'chart' : 'table',
+    gt1: params.get('gt1') === '1',
+    as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'map' ? 'map' : 'table',
+    mregion: params.get('mregion') === 'world' ? 'world' : 'europe',
+    mvenue: MAP_VENUE_KEYS.find((key) => key === params.get('mvenue')) ?? 'home',
   }
 }
 
@@ -157,7 +186,10 @@ function buildSearch(state: UiState): string {
   if (state.sort && state.dir === 'asc') params.set('dir', 'asc')
   if (state.show) params.set('show', state.show)
   if (state.empty) params.set('empty', '1')
+  if (state.gt1 && (NAMED_GROUPINGS as readonly string[]).includes(state.view)) params.set('gt1', '1')
   if (state.as !== 'table') params.set('as', state.as)
+  if (state.as === 'map' && state.mvenue !== 'home') params.set('mvenue', state.mvenue)
+  if (state.as === 'map' && state.mregion !== 'europe') params.set('mregion', state.mregion)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -235,7 +267,13 @@ const VENUE_LABELS: Record<number, string> = { 1: 'Dom', 2: 'Wyjazd', 3: 'Neutra
 type MatchGroup = {
   key: string
   label: string
-  // Rok, pierwszy rok dekady albo numer miejsca (VENUE_ORDER) — sortowanie i remisy.
+  // Dymek nazwy (Wg rozgrywek: pełna nazwa i lata meczów grupy; kraj, stadion — miejsce i lata).
+  title?: string
+  // Wg krajów / Wg stadionów: flaga dzisiejszego kraju; stadion — miasto pod nazwą.
+  flag?: { fifa: string; name: string } | null
+  sub?: string
+  // Rok, pierwszy rok dekady, numer miejsca (VENUE_ORDER) albo — Wg rozgrywek — miejsce w stałej kolejności ze znakiem
+  // minus (sortowanie ▼ = od MŚ). Sortowanie i remisy.
   start: number
   entries: MatchEntry[]
   // Mecze w wierszu grupy — bez walkowerów (walkower zostaje na liście grupy, ale nie liczy się do statystyk).
@@ -245,6 +283,8 @@ type MatchGroup = {
   losses: number
   scored: number
   conceded: number
+  // Punkty Polski na mecz (3 za zwycięstwo, 1 za remis; karne = remis); null = brak meczu z wynikiem.
+  ppm: number | null
   // Widzowie: mecze z liczbą widzów, bez meczów bez kibiców (chyba że zaznaczone pole we Frekwencji) — średnia za rok
   // 2020 nie spada przez mecze przy pustych trybunach, a „Najmniej” nie wskazuje zawsze zera.
   attAvg: number | null
@@ -253,22 +293,104 @@ type MatchGroup = {
   attMin: MatchEntry | null
 }
 
-function groupStart(entry: MatchEntry, grouping: Exclude<Grouping, 'none'>): number {
-  if (grouping === 'decade') return decadeStartForYear(entry.match.year)
-  if (grouping === 'venue') return VENUE_ORDER[entry.match.polandVenue ?? ''] ?? 4
-  return entry.match.year
+// Wg rozgrywek (decyzja użytkownika 2026-12-09): MŚ i ME w fazach nazwanych jak w filtrze „Etap” (turniej /
+// eliminacje / baraże), Liga Narodów i Towarzyskie — po jednym wierszu, inne rozgrywki (dojdą ze starszymi meczami) —
+// wiersz z nazwą, wszystkie fazy razem, za stałymi, alfabetycznie. Bez podziału na edycje (turnieje — osobno).
+const STAGE_NAMES: Record<StageKey, { short: string; full: string; order: number }> = {
+  TOURNAMENT: { short: 'turniej', full: 'turniej finałowy', order: 0 },
+  QUALIFIERS: { short: 'eliminacje', full: 'eliminacje', order: 1 },
+  PLAYOFFS: { short: 'baraże', full: 'baraże', order: 2 },
+}
+
+// Wiersz grupy: identyfikator (klucz otwarcia), nazwa, pełna nazwa (dymek) i kolejność.
+type GroupSlot = { id: string; label: string; fullName?: string; order: number; flag?: { fifa: string; name: string } | null; sub?: string }
+
+// Wg krajów (decyzja użytkownika 2026-12-09): dzisiejszy kraj miasta meczu — jak mapa (Lipsk 1974 — Niemcy; dawne
+// państwo w dymku nazwy). Wg stadionów: stadion, pod nazwą miasto (nazwy powtarzają się — „Stadion Miejski”).
+function countryKeyOf(match: PublicMatch): string {
+  return match.venueTodayCountryFifa ?? `name-${match.venueTodayCountryName ?? '—'}`
+}
+
+function stadiumKeyOf(match: PublicMatch): string {
+  return match.venueStadiumId ?? `city-${match.venueCityId ?? '—'}`
+}
+
+function namedSlot(match: PublicMatch, grouping: 'country' | 'stadium'): GroupSlot {
+  const fifa = match.venueTodayCountryFifa
+  const countryName = match.venueTodayCountryName ?? 'Bez kraju'
+  const flag = fifa ? { fifa, name: countryName } : null
+  if (grouping === 'country') return { id: countryKeyOf(match), label: countryName, order: 0, flag }
+  const city = match.venueCityName ?? 'bez miasta'
+  return {
+    id: stadiumKeyOf(match),
+    label: match.venueStadiumName ?? `Bez stadionu (${city})`,
+    fullName: [match.venueStadiumName, city, countryName].filter(Boolean).join(', '),
+    order: 0,
+    flag,
+    sub: city,
+  }
+}
+
+function competitionSlot(match: PublicMatch): GroupSlot {
+  const key = match.competitionKey
+  if (key === 'WORLD_CUP' || key === 'EURO') {
+    const stage = STAGE_NAMES[match.stageKey]
+    return {
+      id: `${key}-${match.stageKey}`,
+      label: `${key === 'WORLD_CUP' ? 'MŚ' : 'ME'} — ${stage.short}`,
+      fullName: `${match.competitionName} — ${stage.full}`,
+      order: (key === 'WORLD_CUP' ? 0 : 3) + stage.order,
+    }
+  }
+  if (key === 'NATIONS_LEAGUE') return { id: key, label: 'Liga Narodów', fullName: 'Liga Narodów UEFA — wszystkie fazy', order: 6 }
+  if (key === 'FRIENDLY') return { id: key, label: 'Towarzyskie', fullName: 'Mecze towarzyskie', order: 7 }
+  const name = match.competitionName || 'Inne rozgrywki'
+  return { id: `other-${name}`, label: name, fullName: `${name} — wszystkie fazy`, order: 8 }
+}
+
+function groupSlot(entry: MatchEntry, grouping: Exclude<Grouping, 'none'>): GroupSlot {
+  if (grouping === 'competition') return competitionSlot(entry.match)
+  if (grouping === 'country' || grouping === 'stadium') return namedSlot(entry.match, grouping)
+  const start = grouping === 'decade'
+    ? decadeStartForYear(entry.match.year)
+    : grouping === 'venue' ? VENUE_ORDER[entry.match.polandVenue ?? ''] ?? 4 : entry.match.year
+  const label = grouping === 'decade' ? `${start}–${start + 9}` : grouping === 'venue' ? VENUE_LABELS[start] : String(start)
+  return { id: String(start), label, order: start }
+}
+
+// Lata meczów grupy („2002–2022”, jeden rok — „2024”).
+function yearsLabel(list: readonly MatchEntry[]): string {
+  let min = Infinity
+  let max = -Infinity
+  for (const entry of list) {
+    min = Math.min(min, entry.match.year)
+    max = Math.max(max, entry.match.year)
+  }
+  return min === max ? String(min) : `${min}–${max}`
 }
 
 function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>, withEmpty: boolean): MatchGroup[] {
-  const byStart = new Map<number, MatchEntry[]>()
+  const byId = new Map<string, { slot: GroupSlot; list: MatchEntry[] }>()
   for (const entry of entries) {
-    const start = groupStart(entry, grouping)
-    const list = byStart.get(start)
-    if (list) list.push(entry)
-    else byStart.set(start, [entry])
+    const slot = groupSlot(entry, grouping)
+    const bucket = byId.get(slot.id)
+    if (bucket) bucket.list.push(entry)
+    else byId.set(slot.id, { slot, list: [entry] })
   }
-  return [...byStart.entries()].map(([start, list]) => {
+  const buckets = [...byId.values()]
+  // Wg rozgrywek: stała kolejność (inne rozgrywki alfabetycznie), kraje i stadiony — alfabetycznie; zapisane jako ujemne
+  // miejsce (sortowanie ▼ = od MŚ / od A).
+  const rank = new Map<string, number>()
+  if (grouping === 'competition' || grouping === 'country' || grouping === 'stadium') {
+    buckets
+      .map((bucket) => bucket.slot)
+      .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'pl'))
+      .forEach((slot, index) => rank.set(slot.id, -(index + 1)))
+  }
+  return buckets.map(({ slot, list }) => {
+    const start = rank.get(slot.id) ?? slot.order
     const stats = polandResultStats(list.map((entry) => entry.match))
+    const decided = stats.wins + stats.draws + stats.losses
     const counted = list.filter((entry) => hasAttendance(entry.match, withEmpty))
     const attSum = counted.reduce((sum, entry) => sum + (entry.attendance ?? 0), 0)
     let attMax: MatchEntry | null = null
@@ -277,9 +399,17 @@ function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>,
       if (!attMax || (entry.attendance ?? 0) > (attMax.attendance ?? 0)) attMax = entry
       if (!attMin || (entry.attendance ?? 0) < (attMin.attendance ?? 0)) attMin = entry
     }
+    // Kraj: dawne państwa, w których grała Polska na terenie dzisiejszego kraju (NRD, ZSRR) — w dymku nazwy.
+    const historical = grouping === 'country'
+      ? [...new Set(list.map((entry) => entry.match.venueCountryName).filter((name): name is string => Boolean(name) && name !== slot.label))]
+      : []
+    const fullName = grouping === 'country' ? slot.label : slot.fullName
     return {
-      key: `${grouping}-${start}`,
-      label: grouping === 'decade' ? `${start}–${start + 9}` : grouping === 'venue' ? VENUE_LABELS[start] : String(start),
+      key: `${grouping}-${slot.id}`,
+      label: slot.label,
+      title: fullName ? `${fullName}, ${yearsLabel(list)}${historical.length ? ` — w tym mecze w: ${historical.join(', ')}` : ''}` : undefined,
+      flag: slot.flag,
+      sub: slot.sub,
       start,
       entries: list,
       matches: stats.totalMatches,
@@ -288,6 +418,7 @@ function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>,
       losses: stats.losses,
       scored: stats.goalsScored,
       conceded: stats.goalsConceded,
+      ppm: decided ? (3 * stats.wins + stats.draws) / decided : null,
       attAvg: counted.length ? Math.round(attSum / counted.length) : null,
       attSum: counted.length ? attSum : null,
       attMax,
@@ -306,6 +437,7 @@ function groupValue(group: MatchGroup, key: SortKey): number | null {
     case 'scored': return group.scored
     case 'conceded': return group.conceded
     case 'diff': return group.scored - group.conceded
+    case 'ppm': return group.ppm
     case 'attendance':
     case 'attAvg': return group.attAvg
     case 'attSum': return group.attSum
@@ -340,7 +472,11 @@ const BALANCE_COLUMNS: StatColumn[] = [
   { key: 'draws', label: 'R', title: 'Remisy (także mecze rozstrzygnięte w karnych)', width: '2.75rem', tone: 'draw' },
   { key: 'losses', label: 'P', title: 'Porażki', width: '2.75rem', tone: 'loss' },
 ]
-const ALL_COLUMNS: readonly StatColumn[] = [...BALANCE_COLUMNS, ...GOAL_COLUMNS, ...ATTENDANCE_COLUMNS]
+// Grupy zakładki Mecze (lata, dekady, rozgrywki): Pkt/mecz jak u Trenerów i Sędziów (decyzja użytkownika 2026-12-09).
+const POINTS_COLUMNS: StatColumn[] = [
+  { key: 'ppm', label: 'Pkt/mecz', title: 'Średnia punktów Polski na mecz (3 za zwycięstwo, 1 za remis; karne = remis)', width: '5rem' },
+]
+const ALL_COLUMNS: readonly StatColumn[] = [...BALANCE_COLUMNS, ...GOAL_COLUMNS, ...POINTS_COLUMNS, ...ATTENDANCE_COLUMNS]
 // Frekwencja — grupy: Mecze | Widzowie: Średnio · Najwięcej · Najmniej · Razem.
 const ATT_COUNT_COLUMNS: StatColumn[] = [{ key: 'matches', label: 'Mecze', title: 'Mecze z podaną liczbą widzów', width: '4rem' }]
 const ATT_STAT_COLUMNS: StatColumn[] = [
@@ -372,14 +508,16 @@ const VIEW_SUBSET: Partial<Record<View, (match: PublicMatch) => boolean>> = {
 // Kolumny listy w danym widoku: Dogrywki — bramki bez frekwencji; Po karnych — wynik karnych; Walkowery — bez numeru
 // i bez kolumn statystyk; Frekwencja — tylko Widzowie. Druga linijka wszędzie: numer · rozgrywki · miasto (bez trenera
 // i stadionu — nazwy stadionów są za długie; decyzja użytkownika 2026-12-09).
-type ListColumns = { goals: boolean; shootout: boolean; attendance: boolean; numberSlot: boolean }
+// `points` — puste miejsce pod kolumną Pkt/mecz grupy (mecze w otwartej grupie: Bramki pod Bramkami grupy).
+type ListColumns = { goals: boolean; shootout: boolean; attendance: boolean; numberSlot: boolean; points: boolean }
 const LIST_COLUMNS: Record<ListView, ListColumns> = {
-  none: { goals: true, shootout: false, attendance: false, numberSlot: true },
-  extra: { goals: true, shootout: false, attendance: false, numberSlot: true },
-  penalties: { goals: false, shootout: true, attendance: false, numberSlot: true },
-  walkovers: { goals: false, shootout: false, attendance: false, numberSlot: false },
-  attendance: { goals: false, shootout: false, attendance: true, numberSlot: true },
+  none: { goals: true, shootout: false, attendance: false, numberSlot: true, points: false },
+  extra: { goals: true, shootout: false, attendance: false, numberSlot: true, points: false },
+  penalties: { goals: false, shootout: true, attendance: false, numberSlot: true, points: false },
+  walkovers: { goals: false, shootout: false, attendance: false, numberSlot: false, points: false },
+  attendance: { goals: false, shootout: false, attendance: true, numberSlot: true, points: false },
 }
+const NESTED_GROUP_COLUMNS: ListColumns = { ...LIST_COLUMNS.none, points: true }
 
 // Sortowanie dostępne w widoku zakładki (pozostałe klucze z adresu = domyślne).
 const DATE_SORT_KEYS: readonly SortKey[] = ['date']
@@ -391,6 +529,8 @@ const VIEW_SORT_KEYS: Record<Tab, Partial<Record<View, readonly SortKey[]>>> = {
     none: MATCH_ROW_SORT_KEYS,
     year: MATCH_GROUP_SORT_KEYS,
     decade: MATCH_GROUP_SORT_KEYS,
+    // „Rozgrywki” (klucz `date`, jak „Rok”): stała kolejność ▼ od MŚ, ▲ odwrócona.
+    competition: MATCH_GROUP_SORT_KEYS,
     extra: ['date', 'scored', 'conceded', 'diff'],
     penalties: ['date'],
     walkovers: ['date'],
@@ -401,15 +541,24 @@ const VIEW_SORT_KEYS: Record<Tab, Partial<Record<View, readonly SortKey[]>>> = {
     decade: ATT_GROUP_SORT_KEYS,
     // Trzy stałe grupy — bez sortowania po nazwie.
     venue: ['matches', ...ATTENDANCE_SORT_KEYS],
+    // „Kraj” / „Stadion” (klucz `date`, jak „Rok”): ▼ A–Z, ▲ Z–A.
+    country: ATT_GROUP_SORT_KEYS,
+    stadium: ATT_GROUP_SORT_KEYS,
   },
 }
 
-// Kolejność na start: data ▼ (najnowsze); Frekwencja → Wszystkie — Widzowie ▼ (rekordy na górze), Dom / wyjazd —
-// Średnio ▼.
+// Kolejność na start: data ▼ (najnowsze); Frekwencja → Wszystkie — Widzowie ▼ (rekordy na górze), Dom / wyjazd,
+// Wg krajów, Wg stadionów — Średnio ▼.
 function defaultSortFor(tab: Tab, view: View): SortKey {
   if (tab === 'attendance' && view === 'none') return 'attendance'
-  if (tab === 'attendance' && view === 'venue') return 'attAvg'
+  if (tab === 'attendance' && (view === 'venue' || view === 'country' || view === 'stadium')) return 'attAvg'
   return 'date'
+}
+
+// Pierwsze kliknięcie kolumny: tak, jak czyta się jej nazwa (uwaga użytkownika 2026-12-10 — „Najmniej ▼” dawało na górze
+// duże liczby): „Najmniej” — od najmniejszej widowni, reszta — od największej wartości (jak Wiek / Rotacja u Trenerów).
+function firstDirOf(key: SortKey): SortDir {
+  return key === 'attMin' ? 'asc' : 'desc'
 }
 
 // Nazwy w „Według” (telefon) — zaczynają się od napisu z nagłówka kolumny.
@@ -422,6 +571,7 @@ const SORT_LABELS: Record<SortKey, string> = {
   scored: '+ (bramki zdobyte)',
   conceded: '− (bramki stracone)',
   diff: '+/− (różnica bramek)',
+  ppm: 'Pkt/mecz (punkty Polski na mecz)',
   attendance: 'Widzowie',
   attAvg: 'Średnio (widzów na meczu)',
   attMax: 'Najwięcej (widzów na meczu)',
@@ -429,6 +579,8 @@ const SORT_LABELS: Record<SortKey, string> = {
   attSum: 'Razem (widzów)',
 }
 const UPCOMING_ORDER: KvOrderLabels = { asc: 'najbliższe', desc: 'najdalsze' }
+const COMPETITION_ORDER: KvOrderLabels = { desc: 'od MŚ', asc: 'odwrotnie' }
+const NAME_ORDER: KvOrderLabels = { desc: 'A–Z', asc: 'Z–A' }
 const MATCH_WORDS = ['mecz', 'mecze', 'meczów'] as const
 const WALKOVER_WORDS = ['walkower', 'walkowery', 'walkowerów'] as const
 
@@ -475,6 +627,7 @@ function listGridStyle(columns: ListColumns, variable: PhoneVariable, upcoming: 
     columns.goals ? groupWidth(GOAL_COLUMNS) : null,
     columns.shootout ? SHOOTOUT_WIDTH : null,
     columns.attendance ? groupWidth(ATTENDANCE_COLUMNS) : null,
+    columns.points ? groupWidth(POINTS_COLUMNS) : null,
   ].filter(Boolean).join(' ')
   const mobile = `${MOBILE_DATE_COL} minmax(0,1fr) ${upcoming ? MOBILE_SCORE_WIDE_COL : MOBILE_SCORE_COL}${variable ? ` ${MOBILE_WIDE_COL}` : ''}`
   return kvGridStyle(desktop, mobile)
@@ -487,20 +640,21 @@ function listMinRem(columns: ListColumns): number {
     ...(columns.goals ? [groupRem(GOAL_COLUMNS)] : []),
     ...(columns.shootout ? [rem(SHOOTOUT_WIDTH)] : []),
     ...(columns.attendance ? [groupRem(ATTENDANCE_COLUMNS)] : []),
+    ...(columns.points ? [groupRem(POINTS_COLUMNS)] : []),
   ]
   return Math.ceil(tracks.reduce((sum, width) => sum + width, 0) + 0.75 * (tracks.length - 1) + 1.75)
 }
 
-// Wiersze lat / dekad: rok (ze strzałką) | Bilans | Bramki; Bramki w tych samych miejscach co w wierszach meczów (do
-// prawej). Telefon: rok | Mecze + kolumna zmienna.
+// Wiersze lat / dekad / rozgrywek: nazwa (ze strzałką) | Bilans | Bramki | Pkt/mecz; Bramki w tych samych miejscach co
+// w wierszach meczów otwartej grupy (pod Pkt/mecz — puste miejsce). Telefon: nazwa | Mecze + kolumna zmienna.
 const GROUP_GRID_STYLE = kvGridStyle(
-  `minmax(8rem,1fr) ${groupWidth(BALANCE_COLUMNS)} ${groupWidth(GOAL_COLUMNS)}`,
+  `minmax(8rem,1fr) ${groupWidth(BALANCE_COLUMNS)} ${groupWidth(GOAL_COLUMNS)} ${groupWidth(POINTS_COLUMNS)}`,
   `minmax(0,1fr) calc(${MOBILE_COL} + ${MOBILE_BALANCE_COL} + 1px)`
 )
 // Mecze w otwartej grupie są wcięte (md:pl-8) — tabela musi zmieścić także je.
 const GROUP_MIN_REM = Math.max(
-  Math.ceil(8 + groupRem(BALANCE_COLUMNS) + groupRem(GOAL_COLUMNS) + 0.75 * 2 + 1.75),
-  listMinRem(LIST_COLUMNS.none) + 2
+  Math.ceil(8 + groupRem(BALANCE_COLUMNS) + groupRem(GOAL_COLUMNS) + groupRem(POINTS_COLUMNS) + 0.75 * 3 + 1.75),
+  listMinRem(NESTED_GROUP_COLUMNS) + 2
 )
 // Frekwencja — grupy: rok / dekada / miejsce | Mecze | Widzowie (4 kolumny). Telefon jak wyżej (na start Średnio).
 const ATT_GROUP_GRID_STYLE = kvGridStyle(
@@ -511,6 +665,14 @@ const ATT_GROUP_MIN_REM = Math.max(
   Math.ceil(8 + groupRem(ATT_COUNT_COLUMNS) + groupRem(ATT_STAT_COLUMNS) + 0.75 * 2 + 1.75),
   listMinRem(LIST_COLUMNS.attendance) + 2
 )
+// Wg krajów / Wg stadionów: na początku pozycja na liście (ranking — uwaga użytkownika 2026-12-09), także na telefonie.
+const NAMED_POSITION_COL = '2.25rem'
+const NAMED_POSITION_COL_M = '1.75rem'
+const ATT_NAMED_GRID_STYLE = kvGridStyle(
+  `${NAMED_POSITION_COL} minmax(8rem,1fr) ${groupWidth(ATT_COUNT_COLUMNS)} ${groupWidth(ATT_STAT_COLUMNS)}`,
+  `${NAMED_POSITION_COL_M} minmax(0,1fr) calc(${MOBILE_COL} + ${MOBILE_BALANCE_COL} + 1px)`
+)
+const ATT_NAMED_MIN_REM = ATT_GROUP_MIN_REM + Math.ceil(rem(NAMED_POSITION_COL) + 0.75)
 
 const HEAD_CLASS = `kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`
 const ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] items-center gap-x-1.5 py-1.5 pl-2 pr-2 md:min-h-[48px] md:gap-x-3 md:pr-4`
@@ -629,6 +791,7 @@ function groupCell(group: MatchGroup, key: PhoneVariable): ReactNode {
     case 'scored': return group.scored
     case 'conceded': return group.conceded
     case 'diff': return <KvDiffValue value={group.scored - group.conceded} />
+    case 'ppm': return formatPointsPerMatch(group.ppm)
     case 'attendance':
     case 'attAvg':
     case 'attSum':
@@ -659,12 +822,16 @@ const MATCH_VIEW_LABELS: Record<View, string> = {
   none: 'Wszystkie',
   year: 'Wg lat',
   decade: 'Wg dekad',
+  competition: 'Wg rozgrywek',
   venue: 'Dom / wyjazd',
+  country: 'Wg krajów',
+  stadium: 'Wg stadionów',
   extra: 'Dogrywki',
   penalties: 'Po karnych',
   walkovers: 'Walkowery',
 }
 const EMPTY_TOGGLE_LABEL = 'Z meczami bez kibiców'
+const GT1_WORDS: Record<'country' | 'stadium', string> = { country: 'kraje', stadium: 'stadiony' }
 const ATTENDANCE_CHART_TITLE = 'średnia liczba widzów na meczu w każdym roku / dekadzie (miejsce meczów — w pasku „Na wykresie”)'
 
 // Pasek „Na wykresie” (Frekwencja → Wg lat / Wg dekad · Wykres): skrót filtra „Miejsce rozegrania meczu” — jeden stan,
@@ -696,6 +863,65 @@ function chartSeriesOf(venue: readonly VenueType[]): string {
   return (['HOME', 'AWAY', 'NEUTRAL'] as const).filter((value) => venue.includes(value)).map((value) => VENUE_FILTER_LABELS[value]).join(' i ')
 }
 
+// Mapa frekwencji: Dom — mapa województw (dzisiejsze województwo miasta meczu); Wyjazd, Neutralny, Wszystkie — mapa
+// Europy i świata (dzisiejszy kraj miasta: Lipsk 1974 — Niemcy). Miara: średnio widzów na meczu (kwantyle — zasada map
+// dla średnich).
+const MAP_VENUE_TYPES: Record<Exclude<MapVenue, 'all'>, VenueType> = { home: 'HOME', away: 'AWAY', neutral: 'NEUTRAL' }
+const MAP_TITLES: Record<Exclude<MapVenue, 'home'>, string> = {
+  away: 'Mecze na wyjeździe',
+  neutral: 'Mecze na terenie neutralnym',
+  all: 'Wszystkie mecze',
+}
+const ATTENDANCE_MAP_TITLE = 'średnia liczba widzów na meczu: Dom — wg województw, Wyjazd, Neutralny i Wszystkie — wg krajów (wybór w pasku „Na mapie”)'
+// Widok „Dom / wyjazd” sam dzieli mecze według miejsca — przyciski filtra miejsca nieaktywne (kraj, miasto, stadion działają).
+const VENUE_VIEW_REASON = 'Widok „Dom / wyjazd” sam dzieli mecze według miejsca — tu Dom, Wyjazd i Neutralny nie zawężają listy (kraj, miasto i stadion — tak)'
+const ATTENDANCE_METRIC: MapMetric = { label: 'Średnio widzów', format: formatNumber, integer: false }
+const REGION_MATCH_WORDS = ['mecz', 'mecze', 'meczów'] as const
+const CITY_WORDS = ['miasto', 'miasta', 'miast'] as const
+
+const matchesLabel = (count: number) => `${formatNumber(count)} ${pluralPl(count, ...REGION_MATCH_WORDS)}`
+
+// Nazwy po liczbie meczów (malejąco), potem alfabetycznie — miasta w polu pod mapą.
+function namesByCount(counts: Map<string, number>): string[] {
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl')).map(([name]) => name)
+}
+
+// Obszar mapy z meczów (liczba widzów > 0 albo 0 z polem „Z meczami bez kibiców” — mecze listy Frekwencji).
+function attendanceRegion(key: string, name: string, fifa: string | null, list: readonly PublicMatch[], rows: MapRow[], note?: string): MapRegion {
+  let sum = 0
+  let top: PublicMatch | null = null
+  const cities = new Map<string, number>()
+  for (const match of list) {
+    sum += match.attendance ?? 0
+    if (!top || (match.attendance ?? 0) > (top.attendance ?? 0)) top = match
+    if (match.venueCityName) cities.set(match.venueCityName, (cities.get(match.venueCityName) ?? 0) + 1)
+  }
+  const average = list.length ? Math.round(sum / list.length) : null
+  return {
+    key,
+    name,
+    fifa,
+    value: average,
+    summary: `${matchesLabel(list.length)} · najwięcej ${formatNumber(top?.attendance ?? 0)}`,
+    names: namesByCount(cities),
+    note,
+    tiles: [
+      ['Mecze', formatNumber(list.length), null],
+      ['Średnio', average !== null ? formatNumber(average) : '–', 'Średnia liczba widzów na meczu'],
+      ['Najwięcej', formatNumber(top?.attendance ?? 0), top ? matchTooltip(top) : null],
+    ],
+    rows,
+  }
+}
+
+const POLAND_MAP_LOADING = () => (
+  <div className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+    Wczytywanie mapy…
+  </div>
+)
+const KvPolandMap = dynamic(() => import('@/components/kadra-v2/KvPolandMap'), { ssr: false, loading: POLAND_MAP_LOADING })
+const KvWorldMap = dynamic(() => import('@/components/kadra-v2/KvWorldMap'), { ssr: false, loading: POLAND_MAP_LOADING })
+
 // Wykres frekwencji — ładowany dopiero po wybraniu formy „Wykres”.
 const AttendanceChart = dynamic(() => import('@/components/matches/AttendanceChart'), {
   ssr: false,
@@ -726,12 +952,12 @@ export default function PublicMatchesV2({
 
   // Filtr miejsca sprzed wejścia na wykres Frekwencji: „na start Dom” i pasek „Na wykresie” zmieniają filtr tylko na czas
   // wykresu — po wyjściu (ikonka tabeli, inny widok, zakładka, tryb) wraca poprzedni filtr (decyzja użytkownika
-  // 2026-12-09). Kliknięcie słupka zostawia filtr — tabela pokazuje to, z czego policzono słupek.
-  const venueBeforeChart = useRef<VenueType[] | null>(null)
+  // 2026-12-09). Kliknięcie słupka zostawia filtr — tabela pokazuje to, z czego policzono słupek. Mapa filtra nie zmienia.
+  const venueBeforeForm = useRef<VenueType[] | null>(null)
 
   useEffect(() => {
     const onPopState = () => {
-      venueBeforeChart.current = null
+      venueBeforeForm.current = null
       setUi(parseUiState(window.location.search))
     }
     window.addEventListener('popstate', onPopState)
@@ -758,13 +984,20 @@ export default function PublicMatchesV2({
   const upcoming = ui.mode === 'upcoming'
   const modeMatches = upcoming ? upcomingMatches : playedMatches
 
-  const filterOptions = useMemo(() => buildMatchFilterOptions(modeMatches, filters, 'poland'), [modeMatches, filters])
-  const allowed = useMemo(() => allowedMatches(matches, filters, 'poland'), [matches, filters])
-
   // Frekwencja tylko w trybie Rozegrane; widok spoza zakładki (np. ?view=extra na Frekwencji) = Wszystkie.
   const tab: Tab = upcoming ? 'matches' : ui.tab
   const attendanceTab = tab === 'attendance'
   const view: View = upcoming ? 'none' : TAB_VIEWS[tab].includes(ui.view) ? ui.view : 'none'
+  // Frekwencja → Dom / wyjazd: przyciski filtra miejsca nieaktywne (widok sam dzieli mecze według miejsca) — wybór
+  // zostaje w adresie i wraca w innym widoku, ale tu nie zawęża meczów, pigułek ani licznika filtrów.
+  const venueTypeOff = attendanceTab && view === 'venue'
+  const appliedFilters = useMemo<MatchFilterState>(
+    () => (venueTypeOff && filters.venue.length ? { ...filters, venue: [] } : filters),
+    [venueTypeOff, filters]
+  )
+
+  const filterOptions = useMemo(() => buildMatchFilterOptions(modeMatches, appliedFilters, 'poland'), [modeMatches, appliedFilters])
+  const allowed = useMemo(() => allowedMatches(matches, appliedFilters, 'poland'), [matches, appliedFilters])
   const withEmpty = attendanceTab && ui.empty
   // Zakładka Frekwencja: mecze z liczbą widzów. Mecze: widok-podzbiór (Dogrywki / Po karnych / Walkowery).
   const subset = useMemo<((match: PublicMatch) => boolean) | undefined>(
@@ -779,10 +1012,20 @@ export default function PublicMatchesV2({
       if (allowed[match.idx] !== 1) return false
       if (!q) return true
       const opponent = teamNameFor(match, 'opponent') ?? `${match.homeTeamName} ${match.awayTeamName}`
-      return normalizeText(opponent).includes(q) || normalizeText(match.venueCityName ?? '').includes(q)
+      return normalizeText(opponent).includes(q) || normalizeText(match.venueCityName ?? '').includes(q) || normalizeText(match.venueStadiumName ?? '').includes(q)
     })
   }, [modeMatches, allowed, ui.q])
-  const filtered = useMemo(() => (subset ? searched.filter(subset) : searched), [searched, subset])
+  // Wg krajów / Wg stadionów z polem „>1”: bez krajów / stadionów z jednym meczem (lista, grupy i ramka zgodne).
+  const namedGrouping = attendanceTab && (view === 'country' || view === 'stadium') ? view : null
+  const singlesOff = namedGrouping !== null && ui.gt1
+  const filtered = useMemo(() => {
+    const base = subset ? searched.filter(subset) : searched
+    if (!singlesOff || !namedGrouping) return base
+    const keyOf = namedGrouping === 'country' ? countryKeyOf : stadiumKeyOf
+    const counts = new Map<string, number>()
+    for (const match of base) counts.set(keyOf(match), (counts.get(keyOf(match)) ?? 0) + 1)
+    return base.filter((match) => (counts.get(keyOf(match)) ?? 0) > 1)
+  }, [searched, subset, singlesOff, namedGrouping])
 
   // Ramka statystyk: rozegrane mecze w zakresie filtrów (także w trybie Najbliższe).
   const headerStats = useMemo(() => {
@@ -809,12 +1052,102 @@ export default function PublicMatchesV2({
     return { count: filtered.length, average: filtered.length ? Math.round(sum / filtered.length) : null, record, hiddenEmpty }
   }, [attendanceTab, filtered, searched, withEmpty])
 
-  const grouping: Grouping = view === 'year' || view === 'decade' || view === 'venue' ? view : 'none'
+  // Ramka pasuje do widoku (zasada użytkownika 2026-12-10): widok może mieć własne trzy liczby, jeśli mówią coś o tym,
+  // co pokazuje; inaczej — liczby widoku Wszystkie. Widoki-podzbiory (Dogrywki / Po karnych / Walkowery): liczby
+  // z meczów listy, jak na innych kartach (np. Piłkarze → Karne → Dogrywki). Grupy z własną ramką — `viewStats` niżej.
+  const subsetStats = useMemo(() => {
+    if (attendanceTab || upcoming) return null
+    if (view === 'extra') return { kind: 'extra' as const, ...polandGlobalStats(filtered) }
+    if (view === 'penalties') {
+      let won = 0
+      let lost = 0
+      for (const match of filtered) {
+        if (match.homeShootoutGoals === null || match.awayShootoutGoals === null || match.polandSide === 0) continue
+        const own = match.polandSide === 1 ? match.homeShootoutGoals : match.awayShootoutGoals
+        const other = match.polandSide === 1 ? match.awayShootoutGoals : match.homeShootoutGoals
+        if (own > other) won += 1
+        else if (own < other) lost += 1
+      }
+      return { kind: 'penalties' as const, matches: filtered.length, won, lost }
+    }
+    if (view === 'walkovers') {
+      const won = filtered.filter((match) => match.walkoverWinnerSide !== 0 && match.walkoverWinnerSide === match.polandSide).length
+      const lost = filtered.filter((match) => match.walkoverWinnerSide !== 0 && match.walkoverWinnerSide !== match.polandSide).length
+      return { kind: 'walkovers' as const, matches: filtered.length, won, lost }
+    }
+    return null
+  }, [attendanceTab, upcoming, view, filtered])
+
+  // Ramki widoków grupujących (decyzje użytkownika 2026-12-10): Mecze → Wg rozgrywek — O stawkę · Towarzyskie · Wielkie
+  // turnieje (liczby meczów jak w wierszach, bilans w dymku); Frekwencja → Dom / wyjazd — trzy średnie obok siebie;
+  // Wg krajów — Kraje · Średnio · Rekord; Wg stadionów — Stadiony · W Polsce · Za granicą (dzisiejsze granice, jak mapa).
+  // Pozostałe widoki grupujące (lata, dekady) — ramka widoku Wszystkie.
+  const viewStats = useMemo<CardStats | null>(() => {
+    if (upcoming) return null
+    if (!attendanceTab && view === 'competition') {
+      const balance = (list: readonly PublicMatch[], what: string) => {
+        const stats = polandResultStats(list)
+        return {
+          value: formatNumber(stats.totalMatches),
+          title: `${what}: ${formatNumber(stats.totalMatches)} ${pluralPl(stats.totalMatches, ...MATCH_WORDS)}, bilans ${stats.wins}-${stats.draws}-${stats.losses} (Z-R-P), bramki ${stats.goalsScored}-${stats.goalsConceded}`,
+          filters: 'applied' as const,
+        }
+      }
+      const friendly = filtered.filter((match) => match.competitionKey === 'FRIENDLY')
+      const competitive = filtered.filter((match) => match.competitionKey !== 'FRIENDLY')
+      const tournaments = filtered.filter((match) => (match.competitionKey === 'WORLD_CUP' || match.competitionKey === 'EURO') && match.stageKey === 'TOURNAMENT')
+      return [
+        { label: 'O stawkę', ...balance(competitive, 'Mecze o stawkę (wszystkie poza towarzyskimi)') },
+        { label: 'Towarzyskie', ...balance(friendly, 'Mecze towarzyskie') },
+        { label: 'Wielkie turnieje', ...balance(tournaments, 'Mecze w turniejach finałowych MŚ i ME') },
+      ]
+    }
+    if (!attendanceTab) return null
+    if (view === 'venue') {
+      const averageOf = (venue: VenueType, label: string, what: string) => {
+        const list = filtered.filter((match) => match.polandVenue === venue)
+        const sum = list.reduce((total, match) => total + (match.attendance ?? 0), 0)
+        return {
+          value: list.length ? formatNumber(Math.round(sum / list.length)) : '–',
+          label,
+          title: `Średnia liczba widzów na meczach ${what} — z ${formatNumber(list.length)} ${pluralPl(list.length, 'meczu', 'meczów', 'meczów')}`,
+          filters: 'applied' as const,
+        }
+      }
+      return [averageOf('HOME', 'Dom', 'u siebie'), averageOf('AWAY', 'Wyjazd', 'na wyjeździe'), averageOf('NEUTRAL', 'Neutralny', 'na terenie neutralnym')]
+    }
+    if (view === 'country' && attendanceStats) {
+      const countries = new Set(filtered.map(countryKeyOf)).size
+      const record = attendanceStats.record
+      return [
+        { value: formatNumber(countries), label: 'Kraje', title: 'Kraje rozegrania meczów z listy (dzisiejsze granice, jak na mapie)', filters: 'applied' },
+        { value: attendanceStats.average !== null ? formatNumber(attendanceStats.average) : '–', label: 'Średnio', title: 'Średnia liczba widzów na meczu', filters: 'applied' },
+        { value: record?.attendance ? formatNumber(record.attendance) : '–', label: 'Rekord', title: record ? `Najwięcej widzów: ${matchTooltip(record)}` : 'Najwięcej widzów na jednym meczu', filters: 'applied' },
+      ]
+    }
+    if (view === 'stadium') {
+      const home = new Set<string>()
+      const abroad = new Set<string>()
+      for (const match of filtered) (match.venueTodayCountryFifa === 'POL' ? home : abroad).add(stadiumKeyOf(match))
+      return [
+        { value: formatNumber(home.size + abroad.size), label: 'Stadiony', title: 'Stadiony meczów z listy', filters: 'applied' },
+        { value: formatNumber(home.size), label: 'W Polsce', title: 'Stadiony w dzisiejszych granicach Polski', filters: 'applied' },
+        { value: formatNumber(abroad.size), label: 'Za granicą', title: 'Stadiony poza dzisiejszymi granicami Polski', filters: 'applied' },
+      ]
+    }
+    return null
+  }, [upcoming, attendanceTab, view, filtered, attendanceStats])
+
+  const grouping: Grouping = view === 'extra' || view === 'penalties' || view === 'walkovers' ? 'none' : view
   const listView: ListView = attendanceTab ? 'attendance' : view === 'extra' || view === 'penalties' || view === 'walkovers' ? view : 'none'
   const listColumns = LIST_COLUMNS[listView]
   // Wykres: Frekwencja → Wg lat (tylko komputer — na telefonie za wąsko na ~100 lat) i Wg dekad.
   const chartView = attendanceTab && (view === 'year' || view === 'decade')
-  const presentation = chartView && ui.as === 'chart' && (view === 'decade' || desktop) ? 'chart' : 'table'
+  // Mapa: Frekwencja → Dom / wyjazd (komputer i telefon).
+  const mapView = attendanceTab && view === 'venue'
+  const presentation: KvPresentation = chartView && ui.as === 'chart' && (view === 'decade' || desktop)
+    ? 'chart'
+    : mapView && ui.as === 'map' ? 'map' : 'table'
   // Każdy widok ma własny zestaw sortowania (np. Mecze / Z / R / P tylko w grupach) — inne klucze = domyślne.
   // Najbliższe: tylko data, na start od najbliższego meczu.
   const sortKeys: readonly SortKey[] = upcoming ? DATE_SORT_KEYS : VIEW_SORT_KEYS[tab][view] ?? DATE_SORT_KEYS
@@ -823,9 +1156,15 @@ export default function PublicMatchesV2({
   const requestedSort = ui.sort && sortKeys.includes(ui.sort) ? ui.sort : null
   const sortKey: SortKey = requestedSort ?? defaultSort
   const sortDir: SortDir = requestedSort ? ui.dir : defaultDir
-  // Mecze w otwartej grupie: po widzach, gdy grupy są ułożone według widzów, inaczej po dacie.
+  // Mecze w otwartej grupie: po widzach, gdy grupy są ułożone według widzów, inaczej po dacie. Na górze mecz, z którego
+  // jest wartość kolumny (uwaga użytkownika 2026-12-09): „Najmniej” — zawsze od najmniejszej widowni, „Najwięcej” —
+  // zawsze od największej (niezależnie od kolejności grup); Średnio i Razem — w kierunku sortowania. Wg rozgrywek przy
+  // sortowaniu po „Rozgrywkach” — zawsze od najnowszego (kierunek dotyczy kolejności rozgrywek, nie dat).
   const rowSortKey: RowSortKey = isRowSortKey(sortKey) ? sortKey : isAttendanceSortKey(sortKey) ? 'attendance' : 'date'
-  const rowSortDir: SortDir = isRowSortKey(sortKey) || isAttendanceSortKey(sortKey) ? sortDir : 'desc'
+  const rowSortDir: SortDir =
+    sortKey === 'attMin' ? 'asc'
+      : sortKey === 'attMax' ? 'desc'
+        : (isRowSortKey(sortKey) || isAttendanceSortKey(sortKey)) && !(grouping === 'competition' && sortKey === 'date') ? sortDir : 'desc'
 
   // Telefon: kolumny stałe — data (lista) albo rok i Mecze (grupy); zmienna — statystyka z „Według”, a przy
   // sortowaniu po kolumnie stałej ostatnio wybrana (`show`), na start Widzowie / bilans / wynik karnych / Średnio.
@@ -863,11 +1202,11 @@ export default function PublicMatchesV2({
     })
   }, [entries, grouping, sortKey, sortDir, withEmpty])
 
-  // Dwa stany: nowa kolumna = malejąco, kolejne kliknięcia = odwrócenie. Kolejność na start (data ▼, Najbliższe ▲,
+  // Dwa stany: nowa kolumna = malejąco („Najmniej” — rosnąco, `firstDirOf`), kolejne kliknięcia = odwrócenie. Kolejność na start (data ▼, Najbliższe ▲,
   // Frekwencja: Widzowie ▼ / Średnio ▼) — poza URL. Sortowanie po kolumnie stałej (data / rok, Mecze) zostawia
   // w kolumnie zmiennej telefonu to, co pokazywała.
   function changeSort(key: SortKey) {
-    const nextDir: SortDir = sortKey !== key ? 'desc' : sortDir === 'desc' ? 'asc' : 'desc'
+    const nextDir: SortDir = sortKey !== key ? firstDirOf(key) : sortDir === 'desc' ? 'asc' : 'desc'
     const show = fixedKeys.includes(key) && phoneVariable !== defaultVariable && isSortKey(phoneVariable) ? phoneVariable : null
     if (key === defaultSort && nextDir === defaultDir) update({ sort: null, dir: 'desc', show })
     else update({ sort: key, dir: nextDir, show })
@@ -887,7 +1226,7 @@ export default function PublicMatchesV2({
     })
   }
 
-  const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0)
+  const activeFilterCount = countActiveMatchFilters(appliedFilters) + (ui.q.trim() ? 1 : 0)
   const listHref = `${basePath}${buildSearch(ui)}`
   const matchHref = (match: PublicMatch) => `${basePath}/${match.id}?from=${encodeURIComponent(listHref)}`
 
@@ -948,13 +1287,17 @@ export default function PublicMatchesV2({
     )
   }
 
-  // Lata / dekady: liczby wierszy to sumy z zakresu filtrów. Nad rokiem — sortowanie (bez liczby pozycji, jak w Debiutach).
+  // Lata / dekady / rozgrywki: liczby wierszy to sumy z zakresu filtrów. Nad nazwą — sortowanie (bez liczby pozycji,
+  // jak w Debiutach).
   function renderGroupHeader() {
     const variable = phoneVariable ?? 'balance'
+    const first: KvHeadColumn = grouping === 'competition'
+      ? { key: 'date', label: 'Rozgrywki', title: 'Rozgrywki — MŚ i ME w fazach (turniej, eliminacje, baraże), Liga Narodów, towarzyskie. Kolejność stała: ▼ od MŚ, ▲ odwrotnie' }
+      : { key: 'date', label: grouping === 'decade' ? 'Dekada' : 'Rok', title: grouping === 'decade' ? 'Dekada rozegrania meczów' : 'Rok rozegrania meczów' }
     return (
       <>
         <KvHeadGroup
-          columns={[{ key: 'date', label: grouping === 'decade' ? 'Dekada' : 'Rok', title: grouping === 'decade' ? 'Dekada rozegrania meczów' : 'Rok rozegrania meczów' }]}
+          columns={[first]}
           activeKey={sortKey}
           dir={sortDir}
           onSort={headSort}
@@ -962,6 +1305,7 @@ export default function PublicMatchesV2({
         />
         <KvHeadGroup label="Bilans" columns={headColumns(BALANCE_COLUMNS, 'applied')} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup label="Bramki" columns={headColumns(GOAL_COLUMNS, 'applied')} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup columns={headColumns(POINTS_COLUMNS, 'applied')} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup
           columns={[phoneHead('matches', MOBILE_COL, sortKeys, 'applied'), phoneHead(variable, MOBILE_BALANCE_COL, sortKeys, 'applied')]}
           activeKey={sortKey}
@@ -1027,6 +1371,7 @@ export default function PublicMatchesV2({
             className="max-md:hidden"
           />
         ) : null}
+        {columns.points ? <span className="max-md:hidden" aria-hidden /> : null}
         {variable === 'shootout' ? (
           <span className="flex justify-center md:hidden"><ShootoutValue match={match} /></span>
         ) : variable ? (
@@ -1054,9 +1399,10 @@ export default function PublicMatchesV2({
           onKeyDown={keyboardToggle(() => toggleGroup(group.key))}
           className={`${GROUP_ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
           style={GROUP_GRID_STYLE}
+          data-group={group.key}
         >
           <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap pl-1 text-[17px] font-bold tabular-nums">
-            {group.label}
+            <span className="min-w-0 truncate" data-tooltip={group.title}>{group.label}</span>
             <KvExpandChevron open={isOpen} />
           </span>
           <ValueCells columns={BALANCE_COLUMNS} activeKey={sortKey} values={[group.matches, group.wins, group.draws, group.losses]} className="max-md:hidden" />
@@ -1066,6 +1412,7 @@ export default function PublicMatchesV2({
             values={[group.scored, group.conceded, <KvDiffValue key="diff" value={group.scored - group.conceded} />]}
             className="max-md:hidden"
           />
+          <ValueCells columns={POINTS_COLUMNS} activeKey={sortKey} values={[formatPointsPerMatch(group.ppm)]} className="max-md:hidden" />
           <div className="flex md:hidden">
             <span
               className={`shrink-0 text-center text-[16px] tabular-nums ${sortKey === 'matches' ? 'font-bold' : 'font-semibold'} ${toneClass(undefined, sortKey === 'matches')}`}
@@ -1082,20 +1429,26 @@ export default function PublicMatchesV2({
             </span>
           </div>
         </div>
-        {isOpen ? group.entries.map((entry, index) => renderRow(entry, index, LIST_COLUMNS.none, nestedVariable, true)) : null}
+        {isOpen ? group.entries.map((entry, index) => renderRow(entry, index, NESTED_GROUP_COLUMNS, nestedVariable, true)) : null}
       </Fragment>
     )
   }
 
-  // Frekwencja — grupy (lata / dekady / Dom / wyjazd): Mecze | Widzowie: Średnio · Najwięcej · Najmniej · Razem.
-  // Nad nazwą grupy: sortowanie (rok / dekada) albo sam napis „Miejsce” (trzy stałe grupy).
+  // Frekwencja — grupy (lata / dekady / Dom / wyjazd / kraje / stadiony): Mecze | Widzowie: Średnio · Najwięcej ·
+  // Najmniej · Razem. Nad nazwą grupy: sortowanie (rok / dekada, kraj / stadion A–Z) albo sam napis „Miejsce” (trzy
+  // stałe grupy).
   function renderAttendanceGroupHeader() {
     const variable = phoneVariable ?? 'attAvg'
     const first: KvHeadColumn = grouping === 'venue'
       ? { key: 'venue', label: 'Miejsce', title: 'Miejsce meczu: Dom, Wyjazd albo teren neutralny (jak w filtrze „Miejsce rozegrania meczu”)', sortable: false }
-      : { key: 'date', label: grouping === 'decade' ? 'Dekada' : 'Rok', title: grouping === 'decade' ? 'Dekada rozegrania meczów' : 'Rok rozegrania meczów' }
+      : grouping === 'country'
+        ? { key: 'date', label: 'Kraj', title: 'Dzisiejszy kraj miasta meczu (Lipsk 1974 — Niemcy; dawne państwo — w dymku nazwy). Kolejność: ▼ A–Z, ▲ Z–A' }
+        : grouping === 'stadium'
+          ? { key: 'date', label: 'Stadion', title: 'Stadion meczu, pod nazwą miasto. Kolejność: ▼ A–Z, ▲ Z–A' }
+          : { key: 'date', label: grouping === 'decade' ? 'Dekada' : 'Rok', title: grouping === 'decade' ? 'Dekada rozegrania meczów' : 'Rok rozegrania meczów' }
     return (
       <>
+        {namedGrouping ? <span /> : null}
         <KvHeadGroup columns={[first]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="justify-self-start" />
         <KvHeadGroup columns={headColumns(ATT_COUNT_COLUMNS, 'applied')} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup label="Widzowie" columns={headColumns(ATT_STAT_COLUMNS, 'applied')} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
@@ -1120,7 +1473,7 @@ export default function PublicMatchesV2({
     return <span data-tooltip={matchTooltip(entry.match)}>{formatNumber(entry.attendance)}</span>
   }
 
-  function renderAttendanceGroup(group: MatchGroup) {
+  function renderAttendanceGroup(group: MatchGroup, index: number) {
     const isOpen = openGroups.has(group.key)
     const variable = phoneVariable ?? 'attAvg'
     const variableActive = sortKey === variable
@@ -1134,13 +1487,30 @@ export default function PublicMatchesV2({
           onClick={() => toggleGroup(group.key)}
           onKeyDown={keyboardToggle(() => toggleGroup(group.key))}
           className={`${GROUP_ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
-          style={ATT_GROUP_GRID_STYLE}
+          style={namedGrouping ? ATT_NAMED_GRID_STYLE : ATT_GROUP_GRID_STYLE}
           data-group={group.key}
         >
-          <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap pl-1 text-[17px] font-bold tabular-nums">
-            {group.label}
-            <KvExpandChevron open={isOpen} />
-          </span>
+          {namedGrouping ? (
+            <span className="text-right text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)] md:text-[14px]" data-tooltip-info="Pozycja na liście">
+              {index + 1}
+            </span>
+          ) : null}
+          {namedGrouping ? (
+            // Kraj / stadion: flaga dzisiejszego kraju, nazwa (pełna — w dymku), stadion — miasto pod nazwą.
+            <span className="flex min-w-0 items-center gap-2 pl-1">
+              {group.flag ? <CountryFlag fifaCode={group.flag.fifa} countryName={group.flag.name} glossy className="h-[12px] w-[18px] shrink-0 md:h-[14px] md:w-[21px]" /> : null}
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[16px] font-bold" data-tooltip={group.title}>{group.label}</span>
+                {group.sub ? <span className="block truncate text-[12px] text-[var(--kv-text-muted)]">{group.sub}</span> : null}
+              </span>
+              <KvExpandChevron open={isOpen} />
+            </span>
+          ) : (
+            <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap pl-1 text-[17px] font-bold tabular-nums">
+              {group.label}
+              <KvExpandChevron open={isOpen} />
+            </span>
+          )}
           <ValueCells columns={ATT_COUNT_COLUMNS} activeKey={sortKey} values={[group.matches]} className="max-md:hidden" />
           <ValueCells
             columns={ATT_STAT_COLUMNS}
@@ -1190,7 +1560,9 @@ export default function PublicMatchesV2({
   }
 
   function sortLabel(key: SortKey): string {
-    if (key === 'date') return grouping === 'decade' ? 'Dekada' : grouping === 'year' ? 'Rok' : 'Data'
+    if (key === 'date') {
+      return grouping === 'decade' ? 'Dekada' : grouping === 'year' ? 'Rok' : grouping === 'competition' ? 'Rozgrywki' : grouping === 'country' ? 'Kraj' : grouping === 'stadium' ? 'Stadion' : 'Data'
+    }
     if (key === 'matches' && attendanceTab) return 'Mecze (z liczbą widzów)'
     return SORT_LABELS[key]
   }
@@ -1208,15 +1580,17 @@ export default function PublicMatchesV2({
     }])
   }, [groups, presentation])
 
+  // Wejście na wykres: bez filtra miejsca — na start Dom.
   function enterChartPatch(): Partial<UiState> {
-    if (venueBeforeChart.current === null) venueBeforeChart.current = filters.venue
+    if (venueBeforeForm.current === null) venueBeforeForm.current = filters.venue
     return { as: 'chart', ...(filters.venue.length ? {} : { venue: CHART_VENUES.home }) }
   }
 
-  function leaveChartPatch(): Partial<UiState> {
+  // Wyjście z wykresu — filtr miejsca sprzed wykresu; z mapy — tylko tabela (mapa filtra nie zmienia).
+  function leaveFormPatch(): Partial<UiState> {
     if (presentation !== 'chart') return { as: 'table' }
-    const venue = venueBeforeChart.current ?? []
-    venueBeforeChart.current = null
+    const venue = venueBeforeForm.current ?? []
+    venueBeforeForm.current = null
     return { as: 'table', venue }
   }
 
@@ -1232,6 +1606,71 @@ export default function PublicMatchesV2({
     }))
   }
 
+  // Mapa: obszary z meczów listy (te same filtry, szukaj i pole „Z meczami bez kibiców”) z miejsca wybranego w pasku
+  // „Na mapie”. Dom — województwa (wiersze szczegółów: miasta), inaczej — dzisiejsze kraje (wiersze: mecze od największej
+  // widowni); Wszystkie — także Polska (mecze u siebie).
+  const mapVenue = ui.mvenue
+  const polandMapOn = presentation === 'map' && mapVenue === 'home'
+  const mapRegions = useMemo<MapRegion[]>(() => {
+    if (presentation !== 'map') return []
+    const venueType = mapVenue === 'all' ? null : MAP_VENUE_TYPES[mapVenue]
+    const groupsByKey = new Map<string, { name: string; fifa: string | null; list: PublicMatch[]; historical: Set<string> }>()
+    for (const match of filtered) {
+      if (venueType && match.polandVenue !== venueType) continue
+      const voivodeship = match.venueVoivodeship
+      const key = polandMapOn
+        ? voivodeship ? voivodeship.toLocaleLowerCase('pl') : `city-${match.venueCityId ?? 'none'}`
+        : match.venueTodayCountryFifa ?? `country-${match.venueTodayCountryName ?? 'none'}`
+      const name = polandMapOn
+        ? voivodeship ?? match.venueCityName ?? 'Bez miasta'
+        : match.venueTodayCountryName ?? 'Bez kraju'
+      const group = groupsByKey.get(key) ?? { name, fifa: polandMapOn ? null : match.venueTodayCountryFifa, list: [], historical: new Set<string>() }
+      group.list.push(match)
+      if (!polandMapOn && match.venueCountryName && match.venueCountryName !== group.name) group.historical.add(match.venueCountryName)
+      groupsByKey.set(key, group)
+    }
+    const byAttendance = (a: PublicMatch, b: PublicMatch) => (b.attendance ?? 0) - (a.attendance ?? 0) || b.date.localeCompare(a.date)
+    return [...groupsByKey.entries()].map(([key, group]) => {
+      if (polandMapOn) {
+        // Województwo: miasta (Mecze · Średnio), od największej liczby meczów; miasto — odnośnik do jego strony.
+        const cities = new Map<string, { id: string | null; name: string; list: PublicMatch[] }>()
+        for (const match of group.list) {
+          const cityKey = match.venueCityId ?? match.venueCityName ?? '—'
+          const city = cities.get(cityKey) ?? { id: match.venueCityId, name: match.venueCityName ?? '—', list: [] }
+          city.list.push(match)
+          cities.set(cityKey, city)
+        }
+        const rows: MapRow[] = [...cities.values()]
+          .sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name, 'pl'))
+          .map((city) => {
+            const top = [...city.list].sort(byAttendance)[0]
+            const average = Math.round(city.list.reduce((sum, match) => sum + (match.attendance ?? 0), 0) / city.list.length)
+            return {
+              key: city.id ?? city.name,
+              name: city.name,
+              href: city.id ? `/cities/${city.id}` : listHref,
+              sub: `najwięcej ${formatNumber(top.attendance ?? 0)} — ${top.homeTeamName} – ${top.awayTeamName}, ${top.year}`,
+              values: [formatNumber(city.list.length), formatNumber(average)],
+            }
+          })
+        const region = attendanceRegion(key, group.name, null, group.list, rows)
+        return { ...region, summary: `${matchesLabel(group.list.length)} · ${formatNumber(cities.size)} ${pluralPl(cities.size, ...CITY_WORDS)}` }
+      }
+      // Kraj: mecze od największej widowni (wynik, widzowie); dawne państwa w dopisku („W tym: ZSRR”).
+      const rows: MapRow[] = [...group.list].sort(byAttendance).map((match) => ({
+        key: match.id,
+        name: `${match.homeTeamName} – ${match.awayTeamName}`,
+        href: `${basePath}/${match.id}?from=${encodeURIComponent(listHref)}`,
+        sub: [formatDate(match.date), match.venueCityName].filter(Boolean).join(' · '),
+        values: [match.finalScore ?? '–', formatNumber(match.attendance ?? 0)],
+      }))
+      const note = group.historical.size ? `W tym mecze w: ${[...group.historical].join(', ')}` : undefined
+      return attendanceRegion(key, group.name, group.fifa, group.list, rows, note)
+    })
+  }, [presentation, mapVenue, polandMapOn, filtered, basePath, listHref])
+
+  const worldMapTitle = mapVenue === 'home' ? MAP_TITLES.all : MAP_TITLES[mapVenue]
+
   function renderList() {
     if (!data) {
       return <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie meczów…'}</KvPanelMessage>
@@ -1245,6 +1684,38 @@ export default function PublicMatchesV2({
               ? 'Brak meczów z liczbą widzów w zakresie filtrów.'
               : subset ? 'Brak takich meczów w zakresie filtrów.' : 'Brak meczów pasujących do filtrów.'}
         </KvPanelMessage>
+      )
+    }
+    if (presentation === 'map') {
+      return polandMapOn ? (
+        <KvPolandMap
+          regions={mapRegions}
+          metric={ATTENDANCE_METRIC}
+          title="Mecze w domu"
+          subtitle="dzisiejsze województwa"
+          listTitle="Województwa"
+          regionWords={['województwo', 'województwa', 'województw']}
+          rowHeader={['Miasto', 'Mecze', 'Średnio']}
+          listName="miasta województwa"
+          offMapTitle="Miasta bez województwa w danych"
+          offMapNote="Miasto meczu nie ma jeszcze przypisanego województwa — liczone osobno"
+          ariaLabel="Mapa województw — średnia widzów na meczach Polski u siebie"
+        />
+      ) : (
+        <KvWorldMap
+          regions={mapRegions}
+          metric={ATTENDANCE_METRIC}
+          frame={ui.mregion}
+          onFrameChange={(mregion) => update({ mregion })}
+          title={worldMapTitle}
+          listTitle="Kraje"
+          regionWords={['kraj', 'kraje', 'krajów']}
+          rowHeader={['Mecz', 'Wynik', 'Widzowie']}
+          listName="lista meczów"
+          offMapTitle="Kraje, których nie ma na mapie"
+          offMapNote="Kraj meczu bez kształtu na dzisiejszej mapie — liczony osobno"
+          ariaLabel="Mapa krajów — średnia widzów na meczach Polski"
+        />
       )
     }
     if (presentation === 'chart') {
@@ -1262,7 +1733,7 @@ export default function PublicMatchesV2({
     const sortOptions: KvMobileSortOption<SortKey>[] = sortKeys.map((key) => ({
       key,
       label: sortLabel(key),
-      order: key === 'date' ? (upcoming ? UPCOMING_ORDER : KV_ORDER_DATE) : undefined,
+      order: key === 'date' ? (upcoming ? UPCOMING_ORDER : grouping === 'competition' ? COMPETITION_ORDER : namedGrouping ? NAME_ORDER : KV_ORDER_DATE) : undefined,
     }))
     const mobileSort = (
       <KvMobileSort
@@ -1279,7 +1750,13 @@ export default function PublicMatchesV2({
       return (
         <>
           {mobileSort}
-          {renderTable(ATT_GROUP_GRID_STYLE, ATT_GROUP_MIN_REM, renderAttendanceGroupHeader(), groups.map((group) => renderAttendanceGroup(group)), 0)}
+          {renderTable(
+            namedGrouping ? ATT_NAMED_GRID_STYLE : ATT_GROUP_GRID_STYLE,
+            namedGrouping ? ATT_NAMED_MIN_REM : ATT_GROUP_MIN_REM,
+            renderAttendanceGroupHeader(),
+            groups.map((group, index) => renderAttendanceGroup(group, index)),
+            0
+          )}
         </>
       )
     }
@@ -1316,12 +1793,31 @@ export default function PublicMatchesV2({
   // polu bez „Wszystkie”.
   const viewLabel = [
     view !== 'none' || !withEmpty ? MATCH_VIEW_LABELS[view] : null,
+    singlesOff ? '>1' : null,
     withEmpty ? EMPTY_TOGGLE_LABEL : null,
     kvPresentationLabel(presentation),
   ].filter(Boolean).join(' · ')
 
   const record = attendanceStats?.record ?? null
-  const stats: Parameters<typeof KvCardLayout>[0]['stats'] = attendanceStats
+  const stats: CardStats = viewStats ?? (subsetStats?.kind === 'extra'
+    ? [
+        { value: formatNumber(subsetStats.totalMatches), label: 'Dogrywki', title: 'Mecze z dogrywką (bez walkowerów)', filters: 'applied' },
+        { value: `${subsetStats.wins}-${subsetStats.draws}-${subsetStats.losses}`, label: 'Z-R-P', title: 'Zwycięstwa – remisy – porażki w meczach z dogrywką (rozstrzygnięte w karnych — remisy)', filters: 'applied' },
+        { value: `${subsetStats.goalsScored}-${subsetStats.goalsConceded}`, label: 'Bramki', title: 'Bramki zdobyte – stracone w meczach z dogrywką (cały mecz, bez serii karnych)', filters: 'applied' },
+      ]
+    : subsetStats?.kind === 'penalties'
+    ? [
+        { value: formatNumber(subsetStats.matches), label: 'Po karnych', title: 'Mecze rozstrzygnięte w serii rzutów karnych', filters: 'applied' },
+        { value: formatNumber(subsetStats.won), label: 'Wygrane', title: 'Serie rzutów karnych wygrane przez Polskę', filters: 'applied' },
+        { value: formatNumber(subsetStats.lost), label: 'Przegrane', title: 'Serie rzutów karnych przegrane przez Polskę', filters: 'applied' },
+      ]
+    : subsetStats?.kind === 'walkovers'
+    ? [
+        { value: formatNumber(subsetStats.matches), label: 'Walkowery', title: 'Mecze zakończone walkowerem (nierozegrane — poza statystykami)', filters: 'applied' },
+        { value: formatNumber(subsetStats.won), label: 'Dla Polski', title: 'Walkowery przyznane Polsce', filters: 'applied' },
+        { value: formatNumber(subsetStats.lost), label: 'Dla rywala', title: 'Walkowery przyznane rywalowi', filters: 'applied' },
+      ]
+    : attendanceStats
     ? [
         { value: formatNumber(attendanceStats.count), label: 'Mecze', title: withEmpty ? 'Mecze z podaną liczbą widzów' : 'Mecze z podaną liczbą widzów (bez meczów bez kibiców)', filters: 'applied' },
         { value: attendanceStats.average !== null ? formatNumber(attendanceStats.average) : '–', label: 'Średnio', title: 'Średnia liczba widzów na meczu', filters: 'applied' },
@@ -1336,14 +1832,14 @@ export default function PublicMatchesV2({
         { value: formatNumber(headerStats.totalMatches), label: 'Mecze', title: 'Rozegrane mecze (bez walkowerów)', filters: 'applied' },
         { value: `${headerStats.wins}-${headerStats.draws}-${headerStats.losses}`, label: 'Z-R-P', title: 'Zwycięstwa – remisy – porażki', filters: 'applied' },
         { value: `${headerStats.goalsScored}-${headerStats.goalsConceded}`, label: 'Bramki', title: 'Bramki zdobyte – stracone', filters: 'applied' },
-      ]
+      ])
 
   return (
     <KvCardLayout
       title="Mecze reprezentacji Polski"
       shortTitle="Mecze"
       view={{ label: viewLabel, isDefault: view === 'none' && !withEmpty && presentation === 'table' }}
-      activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
+      activeFilters={activeFilterChips(appliedFilters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       modeLabel={upcoming ? 'Najbliższe' : 'Rozegrane'}
       modeSwitch={
         <KvModeSwitch
@@ -1351,7 +1847,7 @@ export default function PublicMatchesV2({
           active={ui.mode}
           onChange={(mode) => {
             setOpenGroups(new Set())
-            update({ mode, tab: mode === 'upcoming' ? 'matches' : ui.tab, sort: null, dir: 'desc', show: null, ...leaveChartPatch() }, true)
+            update({ mode, tab: mode === 'upcoming' ? 'matches' : ui.tab, sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
           }}
           options={[
             { key: 'played', label: 'Rozegrane' },
@@ -1365,7 +1861,7 @@ export default function PublicMatchesV2({
         <>
           <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: rywal, miasto…" ariaLabel="Szukaj meczu" />
           <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
-          <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} />
+          <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} venueTypeDisabled={venueTypeOff ? VENUE_VIEW_REASON : undefined} />
         </>
       }
       tabs={tabs}
@@ -1373,7 +1869,7 @@ export default function PublicMatchesV2({
       onTabChange={(next) => {
         setOpenGroups(new Set())
         // Widok zostaje, jeśli jest na nowej zakładce (Wszystkie / Wg lat / Wg dekad); inaczej — Wszystkie.
-        update({ tab: next, view: TAB_VIEWS[next].includes(view) ? view : 'none', sort: null, dir: 'desc', show: null, ...leaveChartPatch() }, true)
+        update({ tab: next, view: TAB_VIEWS[next].includes(view) ? view : 'none', sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
       }}
       tabsAriaLabel="Zakładki karty meczów"
       activeFilterCount={activeFilterCount}
@@ -1384,10 +1880,11 @@ export default function PublicMatchesV2({
         ariaLabel={attendanceTab ? 'Pokaż — frekwencja' : 'Pokaż — lista meczów'}
         active={view}
         onChange={(next) => {
-          // Wykres zostaje przy przejściu Wg lat ↔ Wg dekad (Wg lat na telefonie — bez wykresu, czyli wyjście z niego).
+          // Wykres zostaje przy przejściu Wg lat ↔ Wg dekad (Wg lat na telefonie — bez wykresu, czyli wyjście z niego);
+          // inny widok — wyjście z wykresu albo mapy (z przywróceniem filtra miejsca).
           if (upcoming) return
-          const keepsChart = next === 'decade' || (next === 'year' && desktop)
-          update(keepsChart ? { view: next } : { view: next, ...leaveChartPatch() })
+          const keepsChart = presentation === 'chart' && (next === 'decade' || (next === 'year' && desktop))
+          update(keepsChart ? { view: next } : { view: next, ...leaveFormPatch() })
         }}
         options={
           upcoming
@@ -1398,11 +1895,14 @@ export default function PublicMatchesV2({
                   { key: 'year', label: 'Wg lat' },
                   { key: 'decade', label: 'Wg dekad' },
                   { key: 'venue', label: 'Dom / wyjazd', title: 'Mecze w Polsce lub u siebie, na wyjeździe i na terenie neutralnym' },
+                  { key: 'country', label: 'Wg krajów', title: 'Kraj meczu w dzisiejszych granicach (jak na mapie) — Polska to mecze u siebie' },
+                  { key: 'stadium', label: 'Wg stadionów', title: 'Stadion meczu, pod nazwą miasto' },
                 ]
               : [
                   { key: 'none', label: 'Wszystkie' },
                   { key: 'year', label: 'Wg lat' },
                   { key: 'decade', label: 'Wg dekad' },
+                  { key: 'competition', label: 'Wg rozgrywek', title: 'MŚ i ME w fazach (turniej, eliminacje, baraże), Liga Narodów, towarzyskie' },
                   { key: 'extra', label: 'Dogrywki' },
                   { key: 'penalties', label: 'Po karnych' },
                   { key: 'walkovers', label: 'Walkowery' },
@@ -1410,7 +1910,13 @@ export default function PublicMatchesV2({
         }
         toggles={
           attendanceTab
-            ? [{
+            ? [...(namedGrouping ? [{
+                key: 'gt1',
+                label: '>1',
+                title: `Tylko ${GT1_WORDS[namedGrouping]} z więcej niż jednym meczem (z uwzględnieniem filtrów). Łączy się z polem „${EMPTY_TOGGLE_LABEL}”.`,
+                active: ui.gt1,
+                onToggle: () => update({ gt1: !ui.gt1 }),
+              }] : []), {
                 key: 'empty',
                 label: EMPTY_TOGGLE_LABEL,
                 title: 'Dołącz mecze rozegrane bez kibiców (0 widzów, np. w latach 2020–2021). Odznaczone: tych meczów nie ma na liście, w średnich, w „Najmniej” i w ramce. Łączy się z każdym wyborem w „Pokaż”.',
@@ -1425,7 +1931,14 @@ export default function PublicMatchesV2({
           <KvPresentationSwitch
             active={presentation}
             options={[{ key: 'chart', title: ATTENDANCE_CHART_TITLE, desktopOnly: view === 'year' }]}
-            onChange={(next) => update(next === 'chart' ? enterChartPatch() : leaveChartPatch())}
+            onChange={(next) => update(next === 'chart' ? enterChartPatch() : leaveFormPatch())}
+          />
+        ) : mapView ? (
+          // Mapa we Frekwencji → Dom / wyjazd: na start Dom (mapa województw).
+          <KvPresentationSwitch
+            active={presentation}
+            options={[{ key: 'map', title: ATTENDANCE_MAP_TITLE }]}
+            onChange={(next) => update(next === 'map' ? { as: 'map', mvenue: 'home' } : leaveFormPatch())}
           />
         ) : undefined}
       />
@@ -1439,6 +1952,19 @@ export default function PublicMatchesV2({
             { key: 'home', label: 'Dom', title: 'Mecze u siebie — ustawia filtr „Miejsce rozegrania meczu”: Dom' },
             { key: 'away', label: 'Wyjazd i neutralny', title: 'Mecze na wyjeździe i na terenie neutralnym — ustawia filtr „Miejsce rozegrania meczu”: Wyjazd, Neutralny' },
             { key: 'all', label: 'Wszystkie', title: 'Mecze ze wszystkich miejsc — zdejmuje filtr „Miejsce rozegrania meczu”' },
+          ]}
+        />
+      ) : presentation === 'map' ? (
+        <KvViewBar<MapVenue>
+          label="Na mapie"
+          ariaLabel="Na mapie — miejsce meczów"
+          active={mapVenue}
+          onChange={(next) => update({ mvenue: next })}
+          options={[
+            { key: 'home', label: 'Dom', title: 'Mecze u siebie — mapa dzisiejszych województw' },
+            { key: 'away', label: 'Wyjazd', title: 'Mecze na wyjeździe — mapa krajów (Europa albo świat)' },
+            { key: 'neutral', label: 'Neutralny', title: 'Mecze na terenie neutralnym — mapa krajów (Europa albo świat)' },
+            { key: 'all', label: 'Wszystkie', title: 'Mecze ze wszystkich miejsc — mapa krajów; Polska jako jeden z nich (średnia z meczów u siebie)' },
           ]}
         />
       ) : null}

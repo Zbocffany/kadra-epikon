@@ -810,6 +810,23 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Sprawdzone w Edge: komputer, telefon, jasny motyw, Rywale bez widoku i pola.
   Pasek Gole na laptopie 1280 px: „Bramkarze” pod „+1” (1440 px — wszystko w jednym rzędzie).
 
+## [2026-12-09] Mecze → Wg rozgrywek
+
+- Ustalenia z użytkownikiem 2026-12-09 (tabela 9 punktów): wiersz = grupa rozgrywek — MŚ i ME w fazach (turniej /
+  eliminacje / baraże, nazwy jak w filtrze „Etap”), Liga Narodów, Towarzyskie, inne rozgrywki pod własną nazwą; kolumny
+  jak Wg lat; lata w dymku nazwy; nagłówek „Rozgrywki” = stała kolejność ▼ / odwrotnie ▲; bez drugiej belki
+  („Podział” — może po obejrzeniu).
+- Dane (dev, 479 meczów bez walkowerów): MŚ — turniej 13 (4-1-8, 10:21), eliminacje 92 (47-18-27), baraże 3 (2-0-1);
+  ME — turniej 17 (2-8-7), eliminacje 75 (39-19-17), baraże 2 (1-1-0); Liga Narodów 28 (6-7-15); Towarzyskie 249
+  (113-71-65). Filtr MŚ zostawia trzy wiersze MŚ, Etap = Eliminacje — dwa wiersze eliminacji.
+- „Według” w grupach (także Wg lat / dekad) w kolejności kolumn: nazwa, Mecze, Z, R, P, +, −, +/− (było: najpierw bramki).
+- Sprawdzone w Edge: komputer 1440 px i telefon 390 px; pasek „Pokaż” 39,5 px i belka 56 / 44 px w tym samym miejscu
+  co na Wszystkie; telefon bez przewijania w bok, „Wg rozgrywek” na wierzchu paska, reszta pod „+4”.
+- Druga runda (uwagi użytkownika): Pkt/mecz w grupach Wg lat / dekad / rozgrywek (MŚ — turniej 1,00, ME — turniej
+  0,82, Liga Narodów 0,89, eliminacje ME 1,81 / MŚ 1,73, towarzyskie 1,65). Tabela grup szersza o 5,75 rem (47 → 53 rem):
+  z panelem filtrów mieści się od ok. 1225 px (było ok. 1125), przy 1100 / 1024 px wychodzi poza stronę — punkt 2 TODO.
+  Ramka zależna od widoku: Dogrywki 3 (0-3-0, 2-2), Po karnych 4 (3 wygrane, 1 przegrana), Walkowery 1 (dla Polski).
+
 ## [2026-12-09] Mecze → Frekwencja (pierwsza nowa zakładka karty Mecze)
 
 - Zakres i nazwy ustalone z użytkownikiem 2026-12-09 (tabela 9 punktów): Pokaż — Wszystkie · Wg lat · Wg dekad ·
@@ -855,3 +872,77 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   w obie strony. Dziś brak zaplanowanych meczów — układ tej tabeli niesprawdzony na danych.
 - Kod: wspólne elementy (`KV_TONE_CLASS`, `KvDiffValue`, `KvHeadGroup`, `KvMobileSort`, `kvGridStyle`) zamiast kopii;
   ramka statystyk bez zmian (w widokach Dogrywki / Po karnych / Walkowery — do ustalenia przy przeglądzie zakładek).
+
+## [2026-12-09] Mecze → Frekwencja: mapa w widoku Dom / wyjazd
+
+- Ustalenia z użytkownikiem 2026-12-09: mapa tylko w widoku Dom / wyjazd (tam jest podział na miejsca), druga belka
+  „Na mapie”: Dom · Wyjazd · Neutralny — skrót filtra miejsca jak „Na wykresie” (wejście bez filtra = Dom, po wyjściu
+  filtr wraca do stanu sprzed mapy). Dom — mapa województw ze średnią widzów, po wyborze miasta; Wyjazd / Neutralny —
+  mapy Europy / świata ze średnią w kraju, po wyborze mecze kraju. Styl jak na istniejących mapach.
+- Dane: katalog meczów w formacie 4 (migracja 086) — miasto z województwem i dzisiejszym krajem; kraj na mapie =
+  dzisiejszy kraj miasta (Lipsk 1980 → Niemcy, z dopiskiem „W tym mecze w: NRD”). Sprawdzone na produkcji (tylko
+  odczyt): 168 miast, 90 krajów, 480 meczów; wszystkie miasta meczów mają dzisiejszy kraj z kodem FIFA. Trzy miasta
+  meczów domowych bez województwa (Bełchatów, Grodzisk Wlkp., Wronki) — uzupełnione przez użytkownika w panelu.
+- Liczby (dev): Dom — 13 województw (Mazowieckie 34 652 średnio na górze), Wyjazd — 66 krajów (Anglia 73 802),
+  Neutralny — 22 kraje (Katar 42 177).
+- Kod: wspólne części map z obszarami wydzielone z `KvWorldMap` do `KvMapRegions.tsx` (zestawienie, legenda,
+  szczegóły, kafelek); nowa `KvPolandMap` (mapa województw dla dowolnej miary); klasy kolorów obu map w
+  `mapClasses.ts`. Mapa Sędziów po zmianie — zrzut bez różnic.
+- Sprawdzone w Edge: komputer i telefon; belka „Na mapie” przestawia filtr, wyjście z mapy przywraca filtr sprzed
+  mapy. Testy: vitest 181, tsc i eslint bez błędów.
+- Wdrożenie: najpierw migracja 086 (bez niej `server.ts` odmawia zapisania katalogu bez nowych pól — karty publiczne
+  pokazują błąd wczytania danych), potem kod. Migracja nałożona przez użytkownika 2026-12-09 (sprawdzone odczytem).
+- Druga runda (uwaga użytkownika, ten sam dzień): mapy świata bez liczb w krajach i bez kółek przy małych krajach —
+  pięciocyfrowe średnie mieściły się tylko w dużych krajach (część krajów z liczbą, część bez, małe z kółkiem — szum).
+  Dotyczy wszystkich map świata (także Sędziowie). Mały kraj (poniżej 150 px²) wskazany albo wybrany — pierścień w jego
+  miejscu (sprawdzone w Edge: Luksemburg na komputerze i telefonie). Mapy Polski bez zmian.
+- Trzecia runda (uwaga użytkownika: przełączanie się nawzajem paska „Na mapie” i filtra w panelu jest mylące, ale
+  podobało się łączenie Domu z filtra z mapą wyjazdów): pasek „Na mapie” nie zmienia już filtra — wybiera mecze mapy
+  (`mvenue`), doszło „Wszystkie” (kraje ze wszystkimi meczami, Polska jako jeden z nich — 27 714 średnio, na górze
+  Anglia 73 802). W widoku Dom / wyjazd przyciski Dom / Wyjazd / Neutralny w panelu nieaktywne z dymkiem (kraj, miasto,
+  stadion działają); wybór zostaje w adresie i działa w innych widokach. Sprawdzone w Edge: `venue=HOME` w tym widoku —
+  w tabeli trzy grupy (Dom 215, Wyjazd 176, Neutralny 76), bez pigułki; klik w przycisk panelu nic nie zmienia; po
+  przejściu na Wszystkie filtr Dom znów działa; pasek „Na mapie” 39,5 px jak „Pokaż” (komputer i telefon, cztery
+  przyciski w jednej linii). Wykres („Na wykresie”) zostaje skrótem filtra (użytkownik: wykresy Wg lat / dekad są
+  w porządku — tabela tam nie dzieli meczów według miejsca, więc belka-filtr trzyma wykres, tabelę i ramkę razem).
+- Mecze w rozwiniętej grupie (uwaga użytkownika): na górze mecz, z którego jest wartość kolumny — „Najmniej” zawsze
+  od najmniejszej widowni (było: przy „Najmniej” ▼ od największej, 65 000 na górze w grupie Dom), „Najwięcej” zawsze
+  od największej, Średnio i Razem w kierunku sortowania; dotyczy Dom / wyjazd, Wg lat i Wg dekad.
+
+## [2026-12-09] Mecze → Frekwencja: widoki Wg krajów i Wg stadionów
+
+- Decyzja użytkownika: mimo częściowego dublowania (lista pod mapą, przyszła karta Miasta i stadiony) — tabela daje
+  więcej niż lista mapy (Mecze, Najwięcej, Najmniej, Razem, sortowanie, mecze po rozwinięciu); bez map i wykresów.
+- Dane (dev, 467 meczów z widzami): 70 krajów (53 z ≥ 2 meczami), 192 stadiony (77 z ≥ 2), stadion wpisany przy
+  każdym meczu. Na górze: Anglia 73 802 (7 meczów), Wembley 75 191 (6); Polska 27 714 (215), Stadion Narodowy 52 246 (52).
+  Pole „>1”: kraje → 450 meczów w ramce, stadiony → 352.
+- Sprawdzone w Edge: pasek „Pokaż” 39,5 px (komputer: treść 728 z 986 px; telefon: „Wszystkie · Wg stadionów · >1 · +5”),
+  telefon bez przewijania w bok, dymki dawnych państw (Niemcy — NRD, Rosja — ZSRR, Czechy — Czechosłowacja), sortowanie
+  A–Z, „Najmniej” ▼ z rozwiniętą grupą, szukaj „narodowy” (3 stadiony). Testy 181, tsc, eslint bez błędów.
+- Poprawka (uwaga użytkownika): pozycja na liście na początku wiersza kraju / stadionu (komputer 2,25 rem, telefon
+  1,75 rem — tam dłuższe nazwy stadionów ucina wcześniej, pełna nazwa w dymku).
+
+## [2026-12-09] Trenerzy → Zawodnicy: „Zmiany/mecz” → „Rotacja składu”
+
+- Uwaga użytkownika: „Zmiany/mecz” sugerowało zmiany w trakcie meczu (wejścia z ławki), a miara liczy, ilu zawodników
+  z 1. składu nie zaczynało poprzedniego meczu trenera. Wybrana nazwa z trzech propozycji (Rotacja składu / Roszady/mecz
+  / Zmiany składu) — para z „Wiek składu”. Zmienione wszędzie: kolumna, „Według” („Rotacja składu (zmiany w 1. składzie
+  z meczu na mecz)”), ramka, pasek „Na wykresie”, tytuł i oś wykresu, dymek w rozwiniętym meczu, wykres „Polacy
+  a zagraniczni”, kolejność na telefonie („największa / najmniejsza rotacja”). Wartości i klucz w adresie (`changesPm`)
+  bez zmian. Sprawdzone w Edge: mieści się w kolumnie (6,5 rem), ramce i pasku telefonu.
+
+## [2026-12-10] Ramka pasuje do widoku; „Najmniej” — pierwsze kliknięcie rosnąco
+
+- Zasada użytkownika (zastępuje „widoki grupujące — ramka jak Wszystkie” z 2026-12-09): widok w „Pokaż” może mieć
+  własne trzy liczby, jeśli to zasadne; nie każdy musi. Wdrożone: Mecze → Wg rozgrywek — O stawkę 231 · Towarzyskie
+  249 · Wielkie turnieje 30 (suma dwóch pierwszych = 480 meczów widoku Wszystkie; w dymku bilans, np. turnieje 6-9-15);
+  Frekwencja → Dom / wyjazd — 27 714 · 23 097 · 15 485 (Dom · Wyjazd · Neutralny); Wg krajów — Kraje 70 (z „>1” 53) ·
+  Średnio · Rekord; Wg stadionów — Stadiony 192 · W Polsce 32 · Za granicą 160. Wg lat / dekad — bez zmian.
+- Sortowanie (uwaga użytkownika: „klikam Najwięcej / Najmniej, a sortuje się odwrotnie, niż czytam”): pierwsze
+  kliknięcie „Najmniej” — rosnąco (Wg krajów: Cypr, Hiszpania, Malta, Portugalia — mecze przy 100 widzach), drugie —
+  malejąco; „Najwięcej” bez zmian (▼). Wzór: Trenerzy (Wiek, Rotacja składu). Użytkownik pokaże testerom UX.
+- Sprawdzone w Edge: komputer i telefon (podpisy mieszczą się w pasku telefonu), błędów brak; tsc i eslint czyste.
+- Przegląd ramek kart wzorcowych (użytkownik): Piłkarze → Polska → Występy → Powroty — „Średnia” (średnia najdłuższych
+  przerw) nic nie mówiła; teraz Zawodnicy 206 · Powroty 294 · Najdłuższa (Madej, 10 l. 35 dni). W dymku Powrotów:
+  68 zawodników wracało więcej niż raz, najwięcej razy (4) — Saganowski, Stolarczyk, Jegor, Kuszczak (od 2000: 135 ·
+  189, rekordzista Kuszczak). Pozostałe ramki Piłkarzy, Trenerów i Sędziów — użytkownik uznał za dobre.
