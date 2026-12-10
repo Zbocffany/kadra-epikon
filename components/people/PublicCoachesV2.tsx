@@ -13,7 +13,7 @@
 // Polska → Ogólne → Wszyscy: forma „Wykres” — także „Polacy a zagraniczni”, średnie obu grup (CoachesVersusChart).
 // Chronologia: Nr (kolejność chronologiczna). Wykresy słupkowe (CoachesBarsChart, tylko komputer): Ogólne — bilans
 // Z / R / P albo Pkt/mecz (belka „Na wykresie” razem z „Polacy a zagraniczni”), Chronologia — długość kadencji, Bramki →
-// Bilans — strzelone i stracone na mecz w dwie strony, Zawodnicy → Wszyscy — zmiany w 1. składzie albo wiek składu,
+// Bilans — strzelone i stracone na mecz w dwie strony, Zawodnicy → Wszyscy — rotacja składu albo wiek składu,
 // Kartki → Polska a rywal — kartki na mecz Polski i rywala, para słupków, Wiek — kadencje: wiek trenera (słupek od–do)
 // albo długość kadencji.
 // Zasady liczenia (wspólne prowadzenie, zastępstwa, numer) — lib/public/coaches (sekcja 12 dokumentacji).
@@ -129,7 +129,7 @@ const CHRONOLOGY_SORT: SortSpec = { keys: ['start', 'days', 'matches'], key: 'st
 
 // Pierwsze kliknięcie: wiek od najmłodszego, reszta od największej wartości.
 function firstDirOf(key: SortKey): SortDir {
-  // Wiek — od najmłodszego; Zmiany/mecz — od najstabilniejszego składu.
+  // Wiek — od najmłodszego; Rotacja składu — od najstabilniejszego składu.
   return key === 'age' || key === 'changesPm' || key === 'lineupAge' ? 'asc' : 'desc'
 }
 
@@ -148,7 +148,7 @@ function viewOptionsOf(mode: Mode, tab: Tab): Array<{ key: View; label: string; 
   }
   if (tab === 'squad') {
     return [
-      { key: 'all', label: 'Wszyscy', title: 'Zawodnicy w meczach trenera i stabilność składu (zmiany w 1. składzie z meczu na mecz)' },
+      { key: 'all', label: 'Wszyscy', title: 'Zawodnicy w meczach trenera i rotacja składu (zmiany w 1. składzie z meczu na mecz)' },
       { key: 'favorites', label: 'Ulubieni', title: 'Ulubiony zawodnik trenera — najczęściej grający w jego meczach — i w ilu procentach meczów zagrał; po rozwinięciu wszyscy zawodnicy' },
       { key: 'captains', label: 'Kapitanowie', title: 'Kapitanowie w meczach trenera: ilu różnych, główny kapitan i w ilu meczach nosił opaskę' },
       { key: 'debuts', label: 'Debiuty', title: 'Zawodnicy, którzy zadebiutowali w reprezentacji w meczach trenera' },
@@ -395,8 +395,10 @@ const SQUAD_COL: Record<'players' | 'changesPm' | 'lineupAge' | 'captains' | 'ma
   players: { key: 'players', label: 'Zawodnicy', title: 'Ilu różnych zawodników zagrało w meczach trenera', width: '6rem', filters: 'applied' },
   changesPm: {
     key: 'changesPm',
-    label: 'Zmiany/mecz',
-    title: 'Stabilność składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (w tej samej kadencji). Mniej = stabilniejszy skład. Jeden mecz — „–”.',
+    // Dawniej „Zmiany/mecz” — zmiana nazwy 2026-12-09 (decyzja użytkownika): „zmiany” kojarzyły się ze zmianami w trakcie
+    // meczu (wejścia z ławki), a miara liczy przetasowanie 1. składu między meczami.
+    label: 'Rotacja składu',
+    title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (w tej samej kadencji). Mniej = stabilniejszy skład. Jeden mecz — „–”.',
     width: '6.5rem',
     filters: 'applied',
   },
@@ -577,7 +579,7 @@ const POKAZ_LABELS: Record<SortKey, string> = {
   topGoals: 'Gole (najlepszego strzelca)',
   topShare: '% goli (najlepszego strzelca)',
   players: 'Zawodnicy (ilu różnych zagrało)',
-  changesPm: 'Zmiany/mecz (zmiany w 1. składzie)',
+  changesPm: 'Rotacja składu (zmiany w 1. składzie z meczu na mecz)',
   lineupAge: 'Wiek składu (średni wiek 1. składu)',
   captains: 'Kapitanowie (ilu różnych)',
   mainCaptain: 'Główny kapitan',
@@ -627,7 +629,7 @@ const ORDER_LABELS: Partial<Record<SortKey, KvOrderLabels>> = {
   age: KV_ORDER_AGE,
   birth: { desc: 'najmłodsi', asc: 'najstarsi' },
   span: { desc: 'najdłuższa', asc: 'najkrótsza' },
-  changesPm: { desc: 'najwięcej zmian', asc: 'najmniej zmian' },
+  changesPm: { desc: 'największa rotacja', asc: 'najmniejsza rotacja' },
   lineupAge: { desc: 'najstarszy skład', asc: 'najmłodszy skład' },
 }
 
@@ -890,7 +892,7 @@ type CoachExtra = {
   etWins: number
   etDraws: number
   etLosses: number
-  // Stabilność składu: zmiany w 1. składzie względem poprzedniego meczu trenera w tej samej kadencji (oba mecze
+  // Rotacja składu: zmiany w 1. składzie względem poprzedniego meczu trenera w tej samej kadencji (oba mecze
   // z pełną jedenastką); changesByMatch — nowi w 1. składzie (id) w meczu, który ma poprzedni mecz do porównania.
   changes: number
   pairs: number
@@ -1426,9 +1428,9 @@ const CoachesBarsChart = dynamic(() => import('@/components/people/CoachesBarsCh
 })
 const GENERAL_CHART_TITLE = 'trenerzy chronologicznie: bilans Z / R / P, punkty na mecz albo Polacy a zagraniczni (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const CHRONOLOGY_CHART_TITLE = 'długość kadencji: słupek = kadencja, w latach i dniach (chronologicznie)'
-const SQUAD_CHART_TITLE = 'zmiany w 1. składzie na mecz albo średni wiek 1. składu — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
+const SQUAD_CHART_TITLE = 'rotacja składu (zmiany w 1. składzie z meczu na mecz) albo średni wiek 1. składu — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const SQUAD_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
-  { key: 'changes', label: 'Zmiany/mecz', title: 'Zmiany w 1. składzie na mecz: ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja)' },
+  { key: 'changes', label: 'Rotacja składu', title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja)' },
   { key: 'age', label: 'Wiek składu', title: 'Średni wiek zawodników 1. składu w dniu meczu (kropka) i zakres od najmłodszego do najstarszego składu (kreska)' },
 ]
 const AGE_CHART_TITLE = 'wiek trenera albo długość kadencji — kadencje chronologicznie, w całości (wybór w pasku „Na wykresie”)'
@@ -2050,7 +2052,7 @@ export default function PublicCoachesV2({
         className="whitespace-nowrap text-[var(--kv-text-muted)]"
         data-tooltip={newcomers.length === 0
           ? 'Ten sam 1. skład co w poprzednim meczu trenera'
-          : `Zmiany w 1. składzie względem poprzedniego meczu: ${newcomers.length} — weszli: ${newcomers.map((id) => { const player = playerById.get(id); return player ? displayName(player) : '?' }).join(', ')}`}
+          : `Rotacja składu — względem poprzedniego meczu trenera nowi w 1. składzie: ${newcomers.length} (${newcomers.map((id) => { const player = playerById.get(id); return player ? displayName(player) : '?' }).join(', ')})`}
       >
         <span className="font-semibold text-[var(--kv-text)]">{newcomers.length}</span>
         <span className="md:hidden"> zm.</span>
@@ -2326,9 +2328,9 @@ export default function PublicCoachesV2({
           },
           {
             key: 'changes',
-            label: 'Zmiany w 1. składzie',
-            description: 'Ilu zawodników z wyjściowej jedenastki nie zaczynało poprzedniego meczu tego samego trenera (w tej samej kadencji; oba mecze z pełną jedenastką)',
-            ...both((group, name) => valueOf(group.pairs > 0 ? group.changes / group.pairs : null, 2, `${name}: ${count(group.changes, 'zmiana', 'zmiany', 'zmian')} w ${count(group.pairs, 'parze', 'parach', 'parach')} kolejnych meczów`, true)),
+            label: 'Rotacja składu',
+            description: 'Średnio ilu zawodników z wyjściowej jedenastki nie zaczynało poprzedniego meczu tego samego trenera (w tej samej kadencji; oba mecze z pełną jedenastką)',
+            ...both((group, name) => valueOf(group.pairs > 0 ? group.changes / group.pairs : null, 2, `${name}: ${count(group.changes, 'zmiana', 'zmiany', 'zmian')} w 1. składzie w ${count(group.pairs, 'parze', 'parach', 'parach')} kolejnych meczów`, true)),
           },
         ],
       },
@@ -3151,7 +3153,7 @@ export default function PublicCoachesV2({
     )
   }
 
-  // Zawodnicy → Wszyscy → Wykres (tylko komputer): trener chronologicznie; „Na wykresie”: Zmiany/mecz — słupek (zmiany
+  // Zawodnicy → Wszyscy → Wykres (tylko komputer): trener chronologicznie; „Na wykresie”: Rotacja składu — słupek (zmiany
   // w 1. składzie z meczu na mecz w kadencji), Wiek składu — kropka (średni wiek 1. składu w dniu meczu) z kreską od
   // najmłodszego do najstarszego składu (mecze z co najmniej 9 zawodnikami 1. składu z datą urodzenia); oś wieku nie od
   // zera — przy kropce liczy się położenie (2026-12-08, decyzja użytkownika zamiast słupków od zera). Przerywana linia —
@@ -3194,7 +3196,7 @@ export default function PublicCoachesV2({
         lines: [
           [entry.number !== null ? `Nr ${entry.number}` : 'W zastępstwie', period?.text].filter(Boolean).join(' · '),
           `${matchesPhrase(entry.stats.matches)} · ${formatNumber(entry.extra.players)} ${pluralPl(entry.extra.players, 'zawodnik', 'zawodników', 'zawodników')}`,
-          `Zmiany/mecz ${changes === null ? '–' : decimalComma(changes, 2)} · wiek składu ${lineupAge === null ? '–' : `${decimalComma(lineupAge, 1)} l.`}`,
+          `Rotacja składu ${changes === null ? '–' : decimalComma(changes, 2)} · wiek składu ${lineupAge === null ? '–' : `${decimalComma(lineupAge, 1)} l.`}`,
           ...(range
             ? [
                 `Najmłodszy skład: ${decimalComma(range.low.age, 1)} l. — ${matchName(range.low.row)}`,
@@ -3227,11 +3229,11 @@ export default function PublicCoachesV2({
       axis = { min, max: top, ticks, format: (value) => String(value), title: 'Lata' }
     } else {
       const max = Math.max(0, ...bars.map((bar) => bar.up[0]?.value ?? 0))
-      axis = { ...niceAxis(max, [1, 2]), format: (value) => String(value), title: 'Zmiany na mecz' }
+      axis = { ...niceAxis(max, [1, 2]), format: (value) => String(value), title: 'Rotacja składu (na mecz)' }
     }
     return (
       <CoachesBarsChart
-        title={age ? 'Średni wiek 1. składu · kreska: od najmłodszego do najstarszego składu' : 'Zmiany w 1. składzie na mecz'}
+        title={age ? 'Średni wiek 1. składu · kreska: od najmłodszego do najstarszego składu' : 'Rotacja składu — zmiany w 1. składzie z meczu na mecz'}
         bars={bars}
         axis={axis}
         average={average}
@@ -3343,7 +3345,7 @@ export default function PublicCoachesV2({
     for (const entry of entries) for (const row of entry.filteredRows) if (!seen.has(row.match.idx)) seen.set(row.match.idx, row)
     const rows = [...seen.values()]
     const stats = coachStats(rows)
-    // Zmiany w składzie i opaska — średnie ze wszystkich trenerów z listy (ważone parami meczów / meczami).
+    // Rotacja składu i opaska — średnie ze wszystkich trenerów z listy (ważone parami meczów / meczami).
     let changes = 0
     let pairs = 0
     let mainCaptainMatches = 0
@@ -3411,8 +3413,8 @@ export default function PublicCoachesV2({
           { value: playersValue(totals.players), label: 'Zawodnicy', title: 'Różni zawodnicy, którzy zagrali w meczach trenerów z listy', filters: 'applied' },
           {
             value: players ? decimal(frameTotals.changesPm) : '…',
-            label: 'Zmiany/mecz',
-            title: 'Stabilność składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (trenerzy z listy, mecze w tej samej kadencji)',
+            label: 'Rotacja składu',
+            title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (trenerzy z listy, mecze w tej samej kadencji)',
             filters: 'applied',
           },
         ]
@@ -3710,7 +3712,7 @@ export default function PublicCoachesV2({
           />
         </div>
       ) : null}
-      {/* Wykres Zawodników → Wszyscy (tylko komputer): „Na wykresie” — zmiany w 1. składzie albo wiek składu. */}
+      {/* Wykres Zawodników → Wszyscy (tylko komputer): „Na wykresie” — rotacja składu albo wiek składu. */}
       {activeTab === 'squad' && presentation === 'chart' ? (
         <KvViewBar<ChartShow> label="Na wykresie" ariaLabel="Pokaż na wykresie" active={squadShow} onChange={(cshow) => update({ cshow })} options={SQUAD_SHOW_OPTIONS} />
       ) : null}
