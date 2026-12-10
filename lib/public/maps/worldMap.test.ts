@@ -5,7 +5,7 @@ const comma = (value: number) => value.toFixed(2).replace('.', ',')
 
 describe('worldMapClasses', () => {
   it('do 5 różnych wartości — każda osobno, zero (liczby) = brak', () => {
-    expect(worldMapClasses([0, 3, 1, 3, 2])).toEqual({ bounds: [1, 2, 3], exact: true })
+    expect(worldMapClasses([0, 3, 1, 3, 2])).toEqual({ bounds: [1, 2, 3], exact: true, openTop: false, coreMax: 3 })
     expect(worldMapClassOf(0, [1, 2, 3])).toBe(0)
     expect(worldMapClassOf(null, [1, 2, 3])).toBe(0)
     expect(worldMapClassOf(2, [1, 2, 3])).toBe(2)

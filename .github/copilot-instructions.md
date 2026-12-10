@@ -197,6 +197,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Miasto: `[id, nazwa, województwo, dzisiejszy kraj (idx)]` (format 4, migracja 086 — mapa Frekwencji; dzisiejszy kraj
   z `tbl_Cities.current_country_id`, np. Moskwa → Rosja, Lipsk 1980 → Niemcy).
   Inne zbiory wskazują mecz numerem `idx` z `v_public_matches` (ORDER BY match_date, id) — nigdy nie kopiują opisu meczu.
+- Kraje (`countries`, `get_public_countries`, migracja 087): `[kod FIFA, nazwa]` wszystkich krajów z bazy — nazwy krajów
+  bez danych na mapach Europy i świata (`lib/public/countries/countryNames.ts`); poza `PAGE_DATASETS`, pobierany przez
+  `KvWorldMap` dopiero przy mapie.
 - Każda funkcja SQL zbioru zwraca `version` (wersja public cache z tej samej migawki). Zbiory łączone w przeglądarce
   muszą mieć tę samą wersję — `loadPublicDatasets` sam dociąga brakujące w nowszej wersji.
 - Zmiana kształtu zbioru = podbicie jego `format` w rejestrze (nowy adres, stare odpowiedzi nie trafią do nowego kodu).
@@ -704,6 +707,22 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Dogrywki — Dogrywki · Z-R-P · Bramki, Po karnych — Po karnych · Wygrane · Przegrane (serie), Walkowery —
     Walkowery · Dla Polski · Dla rywala; Wg rozgrywek (2026-12-10) — O stawkę · Towarzyskie · Wielkie turnieje (finały
     MŚ i ME; liczby meczów jak w wierszach, w dymku bilans i bramki); Wg lat / dekad — ramka jak Wszystkie.
+  * Mecze → Wszystkie → mapa świata (2026-12-10, decyzje użytkownika; kolejność wykresów i map zakładki Mecze: mapa →
+    Wg rozgrywek → Wg lat / dekad; Dogrywki, Po karnych, Walkowery — bez wykresów i map, przejdą do Wyników): ikonka
+    mapy tylko w widoku Wszystkie. Kraj = dzisiejszy kraj miasta meczu (kraj rozegrania, nie rywala — rywale to karta
+    Kraje; jak Frekwencja i Wg krajów, „W tym mecze w: NRD”); Polska = mecze u siebie. Liczby z `buildGroups(…, 'country')`
+    — te same co grupy tabeli (bez walkowerów, karne = remis). Druga belka „Na mapie” (`mshow`, w adresie tylko poza
+    Mecze): Mecze (na start; naturalne przerwy, Polska jako wartość odstająca poza wyznaczaniem klas — legenda 1–2 · 3–4 ·
+    5–6 · 7–9 · od 10) · Pierwszy mecz (rok pierwszego meczu w kraju — jak kadra „poznawała świat”; stałe epoki do 1949 · 1950–1969 ·
+    1970–1989 · 1990–2009 · od 2010, wcześniej = ciemniej, zestawienie od najwcześniejszego). Bez Pkt/mecz (usunięte
+    2026-12-10, decyzja użytkownika — „Niemcy · Pkt/mecz” na mapie miejsc czyta się jak bilans z Niemcami, a to mecze
+    rozegrane w Niemczech, także z innymi rywalami; mało wnosi). Zasada: Mecze — „gdzie”, karta Kraje — „z kim” (bilans
+    z krajem, na jej mapie według rywala). Inne miary zostają dla
+    innych zakładek (gole na mecz — Gole, kartki — Kartki, debiutanci — Skład; ostatni mecz — w dymku). Pole pod mapą:
+    liczba meczów i lata, przy Pierwszym meczu — ten mecz; miasta od największej liczby
+    meczów. Szczegóły kraju: Mecze · Miasta (w dymku do 10 miast z liczbą meczów) · Pierwszy mecz, lista meczów od najnowszego (Mecz · Wynik · Rozgrywki —
+    krótko: MŚ / ME, eliminacje …, baraże …, Liga Narodów, towarzyski; kolumna 7 rem, `lastWidth`). Filtry działają
+    jak w tabeli (Wyjazd w panelu zdejmuje Polskę z mapy). Komputer i telefon.
   * Mecze → Frekwencja (2026-12-09, tylko Rozegrane; `tab=attendance`): mecze z liczbą widzów (bez walkowerów). Pokaż:
     Wszystkie (na start Widzowie ▼ — rekordy na górze; kolumny: data · mecz · wynik · Widzowie, telefon bez kolumny
     zmiennej) · Wg lat · Wg dekad · Dom / wyjazd (grupy Dom / Wyjazd / Neutralny — nazwy jak w filtrze miejsca, bez
@@ -889,7 +908,17 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     155 i Śląskie 124 już nie w jednym kolorze z Łódzkim 84), a prawie równe wartości nie są rozdzielane (Małopolskie 47
     i Łódzkie 48); cena — najjaśniejszy kolor obejmuje więcej województw (Gole: 8 z 16), dokładna liczba i tak stoi
     w każdym obszarze. Średnie zostają w kwantylach — naturalne przerwy wydzielałyby tam skrajne 0,00 i 3,00 obszarów
-    z jednym meczem „jak mapa wysokości” (2026-12-07, po uwagach testerów — viridis z 2026-12-02 była dla nich
+    z jednym meczem. Wyjątek — lata (2026-12-10, Mecze → mapa „Pierwszy mecz”): stałe klasy z miary (`MapMetric.fixed`:
+    granice i podpisy legendy, np. epoki), a „mniej = więcej” (`lowerFirst`: wcześniejszy rok = ciemniej, dłuższy pasek,
+    wyżej w zestawieniu; `regionMapStep`, `regionOrderOf`, `regionBarOf`). Wartość odstająca (2026-12-10, decyzja
+    użytkownika po mapie Meczów — Polska 219 meczów u siebie zajmowała sama najciemniejszy kolor, „przepaść” w legendzie
+    15–219): w liczbach (przerwy) największa wartość ponad 3 razy większa od następnej (`MAP_OUTLIER_RATIO`) nie wyznacza
+    klas, trafia do najwyższej, która w legendzie jest otwarta („od 10”, `openTop`); paski zestawienia w skali bez niej,
+    jej pasek pełny z przerwą przy końcu (jak przerwana oś). Tylko gdy wartości i tak trzeba grupować (ponad 5 różnych);
+    średnie (kwantyle) — bez tej zasady. Dotyczy map z obszarami (`regionMapClasses`), nie „Skąd pochodzą”. Wcześniej
+    rozważone: kwantyle (Niemcy 14 w jednym kolorze z krajami po 6 meczów i z Polską), osobny kolor „u siebie” dla Polski
+    (przy Pkt/mecz Polska jest zwykłym krajem — zmieniałaby wygląd przy przełączaniu miary). Kolory map — „jak mapa
+    wysokości” (2026-12-07, po uwagach testerów — viridis z 2026-12-02 była dla nich
     nieintuicyjna): blady zielony → żółty → pomarańczowy → czerwony, w obu motywach to samo znaczenie (zielony = mało,
     czerwony = dużo); jasny motyw kończy się ciemnoczerwonym, ciemny — jaśniejszą czerwienią (ciemnoczerwony zlewałby się
     z tłem). Warunki (sprawdzone walidatorem palety): jasność maleje klasa po klasie, sąsiednie klasy ΔE ≥ 9 przy każdym
@@ -928,7 +957,21 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     krajach (decyzja użytkownika 2026-12-09, po mapie Frekwencji: pięciocyfrowe średnie mieściły się tylko w dużych
     krajach — część z liczbą, część bez, małe z kółkiem; wszystkie mapy świata, także Sędziowie); liczby — w polu pod
     mapą i w zestawieniu. Kraj za mały na widoczny obrys (Luksemburg, Malta, San Marino; poniżej 150 px² na ekranie) —
-    wskazany albo wybrany (także z zestawienia) dostaje pierścień w swoim miejscu. Mapy Polski — z liczbami (16
+    wskazany albo wybrany (także z zestawienia) dostaje pierścień w swoim miejscu. Główna liczba wskazanego (albo
+    wybranego) kraju także w małym polu na mapie (2026-12-10, decyzja użytkownika — pole pod wysoką mapą Europy bywa pod
+    krawędzią ekranu): dwa wiersze — flaga i kod FIFA, pod nimi „Mecze: 5” (pełna nazwa — w polu pod mapą, tam jest
+    miejsce); w obu ujęciach lewy górny róg pod tytułem — Europa ma tam Atlantyk, Świat szeroko dostaje nad lądem pusty
+    pas (`WORLD_TOP_BAND`), żeby pole nie zasłaniało Alaski. Półprzezroczyste, nie łapie myszy, `aria-hidden`
+    (czytniki — pole pod mapą). Tylko szeroko (`@2xl`) — na telefonie w rogu Europy jest Islandia, a pole pod mapą jest
+    tuż pod nią. Pole pod mapą zostaje (szczegóły i wskazówka).
+    Kraje bez danych (kolor „brak”) też reagują na wskazanie (2026-12-10, decyzja użytkownika — wszystkie mapy Europy i
+    świata): pole pod mapą „Gwinea · Mecze: 0 · Polska nie grała w tym kraju” (opis z karty, `emptyNote`; przy filtrach
+    „… w zakresie filtrów”), pole na mapie — flaga i kod. Liczby (Mecze, Sędziowie) — 0; średnie i miary o stałych
+    klasach (Pkt/mecz, widzowie, Pierwszy mecz) — „–”. Bez wyboru i listy (nie ma czego pokazać): myszą wystarczy
+    najechanie, dotyk — dotknięcie pokazuje pole. Nazwy — mały zbiór `countries` (`get_public_countries`, migracja 087:
+    wszystkie kraje z bazy z kodem FIFA — każdy z federacją piłkarską, także bez meczów z Polską; poza
+    `PAGE_DATASETS`, pobierany dopiero przy mapie). Bez zbioru (błąd, baza przed migracją) mapa działa jak dawniej —
+    kraje bez danych bez nazw. Mapy Polski — z liczbami (16
     województw zawsze je mieści). Kraje bez kształtu na dzisiejszej mapie (NRD) — w panelu pod
     rankingiem „Kraje, których nie ma na dzisiejszej mapie”. Ranking po 20 krajów („Pokaż więcej”), szczegóły kraju:
     trzy liczby i lista osób (po 12). Mapa Statystyk (`WorldStatisticsMap`) korzysta z tych samych kształtów.

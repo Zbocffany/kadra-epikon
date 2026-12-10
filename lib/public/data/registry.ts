@@ -26,6 +26,9 @@ export const PUBLIC_DATASETS = {
   // Indeks nazw dla wyszukiwarki w górnej belce (migracja 073): osoby, kluby, kraje, miasta, stadiony.
   // Pobierany dopiero po otwarciu wyszukiwarki (nie ma go w PAGE_DATASETS). Format 2 (074): wagi krajów, miast, stadionów.
   'search-index': { format: 2 },
+  // Wszystkie kraje z bazy — kod FIFA i nazwa (migracja 087): mapy Europy i świata nazywają po wskazaniu także kraj bez
+  // danych. Pobierany dopiero po otwarciu mapy (nie ma go w PAGE_DATASETS).
+  countries: { format: 1 },
 } as const satisfies Record<string, { format: number }>
 
 export type PublicDatasetName = keyof typeof PUBLIC_DATASETS

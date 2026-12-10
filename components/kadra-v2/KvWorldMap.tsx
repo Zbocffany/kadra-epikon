@@ -1,13 +1,15 @@
 'use client'
 
-// Mapa świata kart V2 (Sędziowie → Ogólne; później Kraje) — ten sam wygląd co mapa Polski „Skąd pochodzą”
+// Mapa świata kart V2 (Sędziowie → Ogólne, Mecze → Wszystkie i Frekwencja; później Kraje) — ten sam wygląd co mapa Polski „Skąd pochodzą”
 // (components/people/BirthMap.tsx): kolory w klasach (`--kv-map-0…5`, legenda pod mapą), stałe pole z liczbami
 // wskazanego kraju pod mapą (`KvMapReadout`), kliknięcie — wybór (reszta przygaszona, panel pokazuje osoby z tego kraju).
 // Ładowana dopiero po wybraniu formy „Mapa” (next/dynamic).
 //
 // Same kolory, bez liczb w krajach i bez kółek przy małych krajach (decyzja użytkownika 2026-12-09, po mapie Frekwencji:
 // pięciocyfrowe średnie mieściły się tylko w dużych krajach — część krajów z liczbą, część bez, małe z kółkiem — szum).
-// Liczby są w polu pod mapą i w zestawieniu. Kraj za mały, żeby było widać obrys (Malta, Luksemburg, San Marino…) —
+// Liczby są w polu pod mapą i w zestawieniu, a główna liczba wskazanego kraju — także w małym polu w lewym górnym rogu
+// mapy (2026-12-10, szeroko; flaga, kod FIFA i liczba). Kraj bez danych też ma po wskazaniu nazwę i zero (zbiór
+// `countries` — wszystkie kraje z bazy). Kraj za mały, żeby było widać obrys (Malta, Luksemburg, San Marino…) —
 // wskazany albo wybrany (także z zestawienia) dostaje pierścień w swoim miejscu na mapie.
 //
 // Układ (decyzja użytkownika 2026-12-08, po pierwszej wersji z mapą obok listy — świat miał 505×230 px): mapa na całą
@@ -25,7 +27,6 @@ import { geoAzimuthalEqualArea, geoEqualEarth, geoPath, type GeoPermissibleObjec
 import type { Polygon } from 'geojson'
 import KvMapReadout from '@/components/kadra-v2/KvMapReadout'
 import {
-  byRegionValue,
   KvMapLegend,
   KvMapListHeader,
   KvMapRegionChip,
@@ -36,12 +37,16 @@ import {
   MAP_PAGE,
   MAP_PANEL,
   MAP_ROWS_PAGE,
+  regionBarOf,
+  regionOrderOf,
   type MapMetric,
   type MapRegion,
   type MapRow,
 } from '@/components/kadra-v2/KvMapRegions'
-import { mapClassingOf, regionMapClasses, regionMapClassOf, regionMapRampStep } from '@/lib/public/maps/mapClasses'
+import { mapClassingOf, regionMapClasses, regionMapClassOf, regionMapStep } from '@/lib/public/maps/mapClasses'
 import { loadHomeNations, worldBaseFeatures, type WorldFeature } from '@/lib/public/maps/worldMap'
+import { countryNamesByFifa } from '@/lib/public/countries/countryNames'
+import { loadCurrentPublicDatasets } from '@/lib/public/data/client'
 
 export type WorldMapFrame = 'europe' | 'world'
 
@@ -69,6 +74,11 @@ const EUROPE_FIT: GeoPermissibleObjects = {
 const FRAME_LABELS: Record<WorldMapFrame, string> = { europe: 'Europa', world: 'Świat' }
 // Pole kraju na ekranie (px²), poniżej którego obrys ginie — wskazany albo wybrany kraj dostaje pierścień.
 const SMALL_AREA = 150
+// Świat szeroko: pusty pas nad lądem (jednostki mapy) — miejsce na pole z liczbą w lewym górnym rogu (inaczej
+// zasłaniałoby Alaskę). Europa ma tam Atlantyk.
+const WORLD_TOP_BAND = 64
+// Kraj bez danych wskazany na mapie (nazwa ze zbioru `countries`) — klucz `empty:<FIFA>`, bez wyboru i listy.
+const EMPTY_PREFIX = 'empty:'
 
 // Kształty w ujęciu: ścieżka, środek i pole największego wielokąta (np. Francja bez Korsyki) — miejsce pierścienia małego
 // kraju. Europa przycięta do ramki.
@@ -83,8 +93,10 @@ function buildShapes(features: readonly WorldFeature[], frame: WorldMapFrame, wi
   } else {
     projection.fitWidth(FRAME_WIDTH - 2 * PAD, fitTarget)
     const [[, y0], [, y1]] = geoPath(projection).bounds(fitTarget)
-    projection.translate([projection.translate()[0] + PAD, projection.translate()[1] + PAD - y0])
-    height = Math.ceil(y1 - y0 + 2 * PAD)
+    // Świat szeroko — pas nad lądem na pole z liczbą (`WORLD_TOP_BAND`).
+    const top = frame === 'world' && wide ? WORLD_TOP_BAND : 0
+    projection.translate([projection.translate()[0] + PAD, projection.translate()[1] + PAD + top - y0])
+    height = Math.ceil(y1 - y0 + 2 * PAD + top)
   }
   if (frame === 'europe') projection.clipExtent([[0, 0], [FRAME_WIDTH, height]])
   const path = geoPath(projection)
@@ -115,8 +127,6 @@ function buildShapes(features: readonly WorldFeature[], frame: WorldMapFrame, wi
   return { shapes, width: FRAME_WIDTH, height }
 }
 
-const byValue = byRegionValue
-
 export default function KvWorldMap({
   regions,
   metric,
@@ -126,9 +136,11 @@ export default function KvWorldMap({
   listTitle,
   regionWords,
   rowHeader,
+  lastWidth,
   listName,
   offMapTitle,
   offMapNote,
+  emptyNote = 'Brak danych',
   ariaLabel,
 }: {
   regions: readonly WorldMapRegion[]
@@ -141,10 +153,15 @@ export default function KvWorldMap({
   regionWords: readonly [one: string, few: string, many: string]
   // Kolumny listy osób po wyborze kraju (np. Sędzia · Mecze · Pkt/mecz).
   rowHeader: readonly [string, string, string]
+  // Szerokość ostatniej kolumny listy (słowa, np. rozgrywki meczu); na start 4,5 rem.
+  lastWidth?: string
   // Co pokazuje kliknięcie kraju — do wskazówki w polu pod mapą (np. „lista sędziów”).
   listName: string
   offMapTitle: string
   offMapNote: string
+  // Kraj bez danych po wskazaniu — zdanie w polu pod mapą (np. „Polska nie grała w tym kraju”; przy filtrach —
+  // „w zakresie filtrów”).
+  emptyNote?: string
   ariaLabel: string
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -153,6 +170,9 @@ export default function KvWorldMap({
   const [peopleVisible, setPeopleVisible] = useState(PEOPLE_PAGE)
   const [mapWidth, setMapWidth] = useState(FRAME_WIDTH)
   const [homeNations, setHomeNations] = useState<WorldFeature[]>([])
+  // Nazwy wszystkich krajów z bazy (zbiór `countries`) — kraj bez danych też ma nazwę po wskazaniu. Bez zbioru (błąd,
+  // stara baza bez migracji 087) mapa działa jak wcześniej: kraj bez danych nie reaguje.
+  const [countryNames, setCountryNames] = useState<Map<string, string> | null>(null)
   const mapBoxRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   // Rodzaj ostatniego wskazania (mysz / dotyk / pióro) — dotyk: pierwsze dotknięcie pokazuje liczby w polu, drugie wybiera.
@@ -178,27 +198,56 @@ export default function KvWorldMap({
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    loadCurrentPublicDatasets(['countries'])
+      .then(({ countries }) => {
+        if (active) setCountryNames(countryNamesByFifa(countries))
+      })
+      .catch((error: unknown) => console.error('[KvWorldMap] Nie udało się wczytać nazw krajów:', error))
+    return () => {
+      active = false
+    }
+  }, [])
+
   const features = useMemo(() => [...worldBaseFeatures(), ...homeNations], [homeNations])
   const wide = mapWidth >= WIDE_FROM
   const { shapes, width, height } = useMemo(() => buildShapes(features, frame, wide), [features, frame, wide])
 
   const regionByFifa = useMemo(() => new Map(regions.filter((region) => region.fifa).map((region) => [region.fifa as string, region])), [regions])
   const shapeFifas = useMemo(() => new Set(features.map((item) => item.fifaCode).filter(Boolean)), [features])
+  // Kolejność według miary (rok pierwszego meczu — od najwcześniejszego).
+  const byValue = regionOrderOf(metric)
   const onMap = regions.filter((region) => region.fifa && shapeFifas.has(region.fifa)).sort(byValue)
   // Granice Wysp Brytyjskich dochodzą chwilę później — do tego czasu Anglia, Szkocja i Walia nie trafiają do kafelków.
   const offMap = regions.filter((region) => !(region.fifa && (shapeFifas.has(region.fifa) || (homeNations.length === 0 && ['ENG', 'SCO', 'WAL', 'NIR'].includes(region.fifa))))).sort(byValue)
   const regionByKey = new Map(regions.map((region) => [region.key, region]))
   const selected = selectedKey ? regionByKey.get(selectedKey) ?? null : null
-  const hovered = hoverKey ? regionByKey.get(hoverKey) ?? null : null
+  // Kraj bez danych — obszar zastępczy (bez wartości, liczb i listy; w polu pod mapą zdanie `emptyNote`).
+  const emptyFifa = hoverKey?.startsWith(EMPTY_PREFIX) ? hoverKey.slice(EMPTY_PREFIX.length) : null
+  const emptyName = emptyFifa ? countryNames?.get(emptyFifa) ?? null : null
+  const hovered = hoverKey
+    ? regionByKey.get(hoverKey) ?? (emptyFifa && emptyName
+      ? { key: hoverKey, name: emptyName, fifa: emptyFifa, value: null, summary: emptyNote, names: [], tiles: [], rows: [] }
+      : null)
+    : null
+  const hoveredEmpty = emptyFifa !== null && hovered !== null
 
   const values = regions.map((region) => region.value).filter((value): value is number => value !== null)
-  // Liczby (Sędziowie, Mecze) — naturalne przerwy, średnie (Pkt/mecz) — kwantyle (`mapClasses.ts`).
-  const classes = regionMapClasses(values, metric.zeroCounts, mapClassingOf(metric.integer))
+  // Liczby (Sędziowie, Mecze) — naturalne przerwy, średnie (Pkt/mecz) — kwantyle (`mapClasses.ts`); stałe klasy
+  // (epoki pierwszego meczu) — z miary.
+  // Wartość odstająca (Polska w Meczach) — poza wyznaczaniem klas, najwyższa klasa otwarta („od 10”, `openTop`).
+  const classes = metric.fixed
+    ? { bounds: [...metric.fixed.bounds], exact: false, openTop: false, coreMax: Math.max(0, ...values) }
+    : regionMapClasses(values, metric.zeroCounts, mapClassingOf(metric.integer))
   // Granice klas o tym samym podpisie (np. 1,33 i 1,333) scalone — legenda bez „1,33–1,33”.
-  const bounds = classes.bounds.filter((bound, index, all) => index === all.length - 1 || metric.format(bound) !== metric.format(all[index + 1]))
-  const stepOf = (value: number | null) => regionMapRampStep(regionMapClassOf(value, bounds, metric.zeroCounts), bounds.length)
+  const bounds = metric.fixed ? classes.bounds : classes.bounds.filter((bound, index, all) => index === all.length - 1 || metric.format(bound) !== metric.format(all[index + 1]))
+  const stepOf = (value: number | null) => regionMapStep(regionMapClassOf(value, bounds, metric.zeroCounts), bounds.length, metric.lowerFirst)
   const maxValue = Math.max(0, ...values)
+  const barOf = regionBarOf(metric, values, classes.coreMax)
   const show = (value: number | null) => (value === null ? '–' : metric.format(value))
+  // Kraj bez danych: liczba (Mecze, Sędziowie) — 0; średnia, procent, rok — „–” (0,00 byłoby nieprawdą).
+  const emptyValue = metric.integer && !metric.fixed ? metric.format(0) : '–'
 
   // Kreski w jednostkach mapy — na ekranie ta sama grubość niezależnie od szerokości.
   const unitsPerPx = width / Math.max(mapWidth, 1)
@@ -247,6 +296,11 @@ export default function KvWorldMap({
     select(key, true)
   }
 
+  // Kraj bez danych: dotyk — liczby w polu (jak pierwsze dotknięcie kraju z danymi); mysz — nic (pole już przy najechaniu).
+  function onEmptyClick(key: string) {
+    if (pointerRef.current !== 'mouse') setHoverKey(key)
+  }
+
   const flag = (region: WorldMapRegion) => <KvMapRegionFlag region={region} />
   // Pole pod mapą: kraj wskazany (mysz, dotyk, wiersz zestawienia), inaczej wybrany.
   const shown = hovered ?? selected
@@ -255,7 +309,7 @@ export default function KvWorldMap({
         flag: flag(shown),
         name: shown.name,
         label: metric.label,
-        value: show(shown.value),
+        value: hoveredEmpty && shown === hovered ? emptyValue : show(shown.value),
         details: [shown.basis, shown.summary, shown.names.length > 0 ? `${shown.names.slice(0, 3).join(', ')}${shown.rows.length > 3 ? '…' : ''}` : null]
           .filter(Boolean)
           .join(' · '),
@@ -312,6 +366,8 @@ export default function KvWorldMap({
               {shapes.map((shape) => {
                 const region = shape.fifa ? regionByFifa.get(shape.fifa) : undefined
                 const isDim = dimOthers && region?.key !== selectedKey
+                // Kraj bez danych, ale z nazwą w bazie — wskazanie pokazuje nazwę i zero (bez wyboru).
+                const emptyKey = !region && shape.fifa && countryNames?.has(shape.fifa) ? `${EMPTY_PREFIX}${shape.fifa}` : null
                 return (
                   <path
                     key={shape.key}
@@ -322,8 +378,8 @@ export default function KvWorldMap({
                     strokeLinejoin="round"
                     opacity={isDim ? 0.38 : 1}
                     className={region ? 'cursor-pointer transition-opacity duration-150' : ''}
-                    onPointerMove={region ? (event) => onRegionMove(event, region.key) : undefined}
-                    onClick={region ? () => onRegionClick(region.key) : undefined}
+                    onPointerMove={region ? (event) => onRegionMove(event, region.key) : emptyKey ? (event) => onRegionMove(event, emptyKey) : undefined}
+                    onClick={region ? () => onRegionClick(region.key) : emptyKey ? () => onEmptyClick(emptyKey) : undefined}
                   />
                 )
               })}
@@ -352,6 +408,25 @@ export default function KvWorldMap({
               })}
             </svg>
 
+            {/* Pole na mapie, lewy górny róg pod tytułem (decyzje użytkownika 2026-12-10): pole pod mapą przy wysokiej
+                mapie bywa pod krawędzią ekranu. Dwie linijki — flaga i kod FIFA, pod nimi miara i liczba (pełna nazwa
+                w polu pod mapą); wąskie, więc mało zasłania. Europa — nad Atlantykiem; Świat — w pasie nad lądem
+                (`WORLD_TOP_BAND`, inaczej zasłaniałoby Alaskę). Tylko szeroko: na telefonie w rogu Europy jest Islandia,
+                a pole pod mapą jest tuż pod nią. Dubluje pole (czytniki — tylko pole); nie łapie myszy. */}
+            {shown && wide ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2 top-2 rounded-lg border border-[var(--kv-bar-border)] bg-[color-mix(in_srgb,var(--kv-row-bg)_88%,transparent)] px-2.5 py-1.5 leading-tight shadow-sm"
+              >
+                <span className="flex items-center gap-1.5">
+                  <KvMapRegionFlag region={shown} />
+                  <span className="text-[14px] font-bold text-[var(--kv-text)]">{shown.fifa ?? shown.name}</span>
+                </span>
+                <span className="mt-0.5 block whitespace-nowrap text-[12px] text-[var(--kv-text-muted)]">
+                  {metric.label}: <span className="text-[14px] font-bold tabular-nums text-[var(--kv-text)]">{readout?.value}</span>
+                </span>
+              </div>
+            ) : null}
           </div>
 
           <KvMapReadout
@@ -363,7 +438,7 @@ export default function KvWorldMap({
           />
 
           {/* Legenda: kolor = wartość miary w kraju. */}
-          <KvMapLegend metric={metric} bounds={bounds} exact={classes.exact} />
+          <KvMapLegend metric={metric} bounds={bounds} exact={classes.exact} openTop={classes.openTop} />
         </section>
 
         {/* Panel pod mapą: zestawienie krajów (szeroko — dwie kolumny, kolejność w dół) albo wybrany kraj. */}
@@ -372,6 +447,7 @@ export default function KvWorldMap({
             <KvMapRegionDetails
               region={selected}
               rowHeader={rowHeader}
+              lastWidth={lastWidth}
               visible={peopleVisible}
               onMore={() => setPeopleVisible((count) => count + PEOPLE_PAGE)}
               onBack={() => setSelectedKey(null)}
@@ -389,6 +465,7 @@ export default function KvWorldMap({
                 onSelect={(key) => select(key)}
                 stepOf={stepOf}
                 maxValue={maxValue}
+                barOf={barOf}
                 show={show}
                 flags
                 className="@2xl:columns-2 @2xl:gap-x-8"

@@ -15,6 +15,7 @@ import type { RefereesDataset } from '@/lib/public/referees/referees'
 import type { BirthplacesDataset } from '@/lib/public/venues/birthplaces'
 import type { PlayerClubsDataset } from '@/lib/public/clubs/clubs'
 import type { SearchIndexDataset } from '@/lib/public/search/search'
+import type { CountriesDataset } from '@/lib/public/countries/countryNames'
 
 // Typ każdego zbioru z rejestru (brak wpisu = błąd kompilacji, więc nowy zbiór trzeba tu dopisać).
 export type PublicDatasetTypes = {
@@ -27,6 +28,7 @@ export type PublicDatasetTypes = {
   'player-clubs-poland': PlayerClubsDataset
   'player-clubs-rivals': PlayerClubsDataset
   'search-index': SearchIndexDataset
+  countries: CountriesDataset
 }
 
 export type DatasetsOf<N extends PublicDatasetName> = { [K in N]: PublicDatasetTypes[K] }

@@ -98,9 +98,30 @@ export function naturalBreaks(sorted: readonly number[], count = MAP_CLASS_COUNT
 // zeroCounts — zero jest wynikiem (Pkt/mecz 0,00 = same porażki), nie brakiem: należy do pierwszej klasy, a kolor
 // „brak” mają tylko kraje bez danych. W liczbach (Sędziowie, Mecze) zero = brak.
 // exact — granice to wszystkie występujące wartości (legenda podaje je wprost, bez przedziałów).
-export function regionMapClasses(values: readonly number[], zeroCounts = false, classing: MapClassing = 'quantiles'): { bounds: number[]; exact: boolean } {
+// Wartość odstająca (decyzja użytkownika 2026-12-10, po mapie Meczów: Polska 219 meczów u siebie, następne Niemcy 14):
+// w liczbach (przerwy) największa wartość ponad `MAP_OUTLIER_RATIO` razy większa od następnej nie wyznacza klas —
+// inaczej zajmuje sama najciemniejszy kolor, a pozostałym obszarom zostają cztery. Trafia do najwyższej klasy, która
+// w legendzie jest otwarta („od 10”, `openTop`); dokładna liczba — w polu pod mapą i w zestawieniu. Tylko gdy wartości
+// i tak trzeba grupować (więcej niż 5 różnych). Średnie (kwantyle) — bez tej zasady: kwantyle nie oddają koloru
+// pojedynczej wartości. `coreMax` — największa wartość bez odstających (skala pasków zestawienia).
+export const MAP_OUTLIER_RATIO = 3
+
+export type RegionMapClasses = { bounds: number[]; exact: boolean; openTop: boolean; coreMax: number }
+
+export function regionMapClasses(values: readonly number[], zeroCounts = false, classing: MapClassing = 'quantiles'): RegionMapClasses {
   const withData = values.filter((value) => (zeroCounts ? value >= 0 : value > 0))
-  return { bounds: mapClassBounds(withData, classing), exact: new Set(withData).size <= 5 }
+  const sorted = [...withData].sort((a, b) => b - a)
+  let cut = 0
+  if (classing === 'breaks') {
+    while (cut + 1 < sorted.length && new Set(sorted.slice(cut)).size > MAP_CLASS_COUNT && sorted[cut] > MAP_OUTLIER_RATIO * sorted[cut + 1]) cut += 1
+  }
+  const core = sorted.slice(cut)
+  return {
+    bounds: mapClassBounds(core, classing),
+    exact: new Set(core).size <= MAP_CLASS_COUNT,
+    openTop: cut > 0,
+    coreMax: core.length ? core[0] : 0,
+  }
 }
 
 // Numer klasy: 0 = brak danych, 1..n = przedział (granica należy do niższej klasy).
@@ -118,14 +139,24 @@ export function regionMapRampStep(classIndex: number, classCount: number): numbe
   return RAMP_STEPS[classCount]?.[classIndex - 1] ?? 5
 }
 
+// Kolor klasy z uwzględnieniem miary „mniej = więcej” (`lowerFirst`, np. rok pierwszego meczu w kraju — wcześniej =
+// ciemniej): skala odwrócona, pierwsza klasa najciemniejsza. Klasa 0 (brak danych) bez zmian.
+export function regionMapStep(classIndex: number, classCount: number, lowerFirst = false): number {
+  return regionMapRampStep(lowerFirst && classIndex > 0 ? classCount + 1 - classIndex : classIndex, classCount)
+}
+
 // Podpis klasy w legendzie. Do 5 różnych wartości (`exact`) — sama wartość; inaczej liczby całkowite „1–12”, „13–19”,
-// ułamki „do 0,50”, „0,50–1,00” (granica należy do niższej klasy).
-export function regionMapClassLabel(classIndex: number, bounds: readonly number[], format: (value: number) => string, integer: boolean, exact: boolean): string {
+// ułamki „do 0,50”, „0,50–1,00” (granica należy do niższej klasy). Otwarta najwyższa klasa (`openTop` — z wartością
+// odstającą) — „od 10”.
+export function regionMapClassLabel(classIndex: number, bounds: readonly number[], format: (value: number) => string, integer: boolean, exact: boolean, openTop = false): string {
   const hi = bounds[classIndex - 1]
-  if (exact) return format(hi)
+  const top = openTop && classIndex === bounds.length
+  if (exact) return top ? `od ${format(hi)}` : format(hi)
   if (integer) {
     const lo = classIndex === 1 ? 1 : bounds[classIndex - 2] + 1
+    if (top) return `od ${format(lo)}`
     return lo === hi ? format(hi) : `${format(lo)}–${format(hi)}`
   }
+  if (top) return `od ${format(bounds[classIndex - 2] ?? 0)}`
   return classIndex === 1 ? `do ${format(hi)}` : `${format(bounds[classIndex - 2])}–${format(hi)}`
 }

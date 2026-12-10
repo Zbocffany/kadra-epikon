@@ -1,13 +1,14 @@
 'use client'
 
-// Wspólne części map kart V2 z obszarami — mapa świata (`KvWorldMap`: Sędziowie, Mecze → Frekwencja) i mapa województw
+// Wspólne części map kart V2 z obszarami — mapa świata (`KvWorldMap`: Sędziowie, Mecze → Wszystkie i Frekwencja) i mapa województw
 // (`KvPolandMap`: Mecze → Frekwencja): typy obszaru i miary, zestawienie obszarów (pasek + wartość), kafelek obszaru bez
 // kształtu na mapie, szczegóły wybranego obszaru (trzy liczby + lista) i legenda klas. Lekki moduł (bez granic krajów) —
 // mapa województw nie pobiera mapy świata. Mapa Polski „Skąd pochodzą” (BirthMap) ma własne części (grupy zawodników).
 
+import type { CSSProperties } from 'react'
 import CountryFlag from '@/components/CountryFlag'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
-import { regionMapClassLabel, regionMapRampStep } from '@/lib/public/maps/mapClasses'
+import { regionMapClassLabel, regionMapStep } from '@/lib/public/maps/mapClasses'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 
 export type MapMetric = {
@@ -17,6 +18,12 @@ export type MapMetric = {
   integer: boolean
   // Zero to wynik (Pkt/mecz 0,00), nie brak danych.
   zeroCounts?: boolean
+  // Stałe klasy zamiast przerw / kwantyli: górne granice (rosnąco, ostatnia obejmuje resztę) i podpisy w legendzie —
+  // np. epoki pierwszego meczu w kraju (Mecze → mapa, „Pierwszy mecz”).
+  fixed?: { bounds: readonly number[]; labels: readonly string[] }
+  // Mniejsza wartość = „więcej” (rok pierwszego meczu — wcześniej = dłużej): ciemniejszy kolor, dłuższy pasek, wyżej
+  // w zestawieniu.
+  lowerFirst?: boolean
 }
 
 export type MapRow = { key: string; name: string; href: string; sub?: string; values: readonly [string, string] }
@@ -56,6 +63,30 @@ export function byRegionValue(a: MapRegion, b: MapRegion): number {
   return a.name.localeCompare(b.name, 'pl')
 }
 
+// Kolejność według miary: „mniej = więcej” (`lowerFirst`) — wartość rosnąco (brak — na końcu), potem nazwa.
+export function regionOrderOf(metric: MapMetric): (a: MapRegion, b: MapRegion) => number {
+  if (!metric.lowerFirst) return byRegionValue
+  return (a, b) => {
+    if (a.value !== b.value) {
+      if (a.value === null) return 1
+      if (b.value === null) return -1
+      return a.value - b.value
+    }
+    return a.name.localeCompare(b.name, 'pl')
+  }
+}
+
+// Długość paska w zestawieniu (0–1): wartość / największa; przy „mniej = więcej” — odległość od największej (rok
+// pierwszego meczu: najwcześniejszy kraj — pełny pasek, najpóźniejszy — najkrótszy). `scaleMax` — skala bez wartości
+// odstającej (`regionMapClasses().coreMax`): odstająca daje ponad 1 — pełny pasek z przerwą (zestawienie).
+export function regionBarOf(metric: MapMetric, values: readonly number[], scaleMax?: number): (value: number | null) => number {
+  const max = Math.max(0, ...values)
+  const scale = scaleMax && scaleMax > 0 ? scaleMax : max
+  if (!metric.lowerFirst) return (value) => (scale > 0 && value !== null ? Math.max(value, 0) / scale : 0)
+  const min = Math.min(...values)
+  return (value) => (value === null || values.length === 0 ? 0 : (max - value + 1) / (max - min + 1))
+}
+
 export function KvMapRegionFlag({ region, className = 'h-[12px] w-[18px] shrink-0' }: { region: MapRegion; className?: string }) {
   return <CountryFlag fifaCode={region.fifa} countryName={region.name} glossy className={className} />
 }
@@ -71,6 +102,7 @@ export function KvMapRegionList({
   onSelect,
   stepOf,
   maxValue,
+  barOf,
   show,
   flags,
   className = '',
@@ -83,10 +115,14 @@ export function KvMapRegionList({
   onSelect: (key: string) => void
   stepOf: (value: number | null) => number
   maxValue: number
+  // Długość paska (0–1) — gdy inna niż wartość / największa (np. „mniej = więcej”, `regionBarOf`). Ponad 1 — wartość
+  // odstająca poza skalą: pełny pasek z przerwą przy końcu (jak przerwana oś).
+  barOf?: (value: number | null) => number
   show: (value: number | null) => string
   flags: boolean
   className?: string
 }) {
+  const bar = barOf ?? ((value: number | null) => (maxValue > 0 && value !== null ? Math.max(value, 0) / maxValue : 0))
   return (
     <>
       <ul className={`mt-1.5 ${className}`}>
@@ -106,10 +142,20 @@ export function KvMapRegionList({
                 <span className="truncate text-[14px] font-semibold text-[var(--kv-text)]">{region.name}</span>
               </span>
               <span className="h-2 overflow-hidden rounded-full bg-[var(--kv-chart-grid)]">
-                <span
-                  className="block h-full rounded-full"
-                  style={{ width: `${maxValue > 0 && region.value !== null ? (Math.max(region.value, 0) / maxValue) * 100 : 0}%`, background: `var(--kv-map-${stepOf(region.value)})` }}
-                />
+                {(() => {
+                  const fraction = bar(region.value)
+                  const color = `var(--kv-map-${stepOf(region.value)})`
+                  return (
+                    <span
+                      className="block h-full rounded-full"
+                      style={{
+                        width: `${Math.min(fraction, 1) * 100}%`,
+                        // Poza skalą — przerwa 3 px przed końcem paska.
+                        background: fraction > 1 ? `linear-gradient(90deg, ${color} calc(100% - 9px), transparent calc(100% - 9px) calc(100% - 6px), ${color} calc(100% - 6px))` : color,
+                      }}
+                    />
+                  )
+                })()}
               </span>
               <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text)]">{show(region.value)}</span>
             </button>
@@ -153,8 +199,10 @@ export function KvMapListHeader({ title, metric, count, words }: { title: string
   )
 }
 
-// Legenda: kolor = wartość miary w obszarze; „brak” — obszar bez danych.
-export function KvMapLegend({ metric, bounds, exact }: { metric: MapMetric; bounds: readonly number[]; exact: boolean }) {
+// Legenda: kolor = wartość miary w obszarze; „brak” — obszar bez danych. Stałe klasy (`metric.fixed`) — ich podpisy;
+// „mniej = więcej” (`metric.lowerFirst`) — pierwsza klasa najciemniejsza; z wartością odstającą (`openTop`) najwyższa
+// klasa otwarta („od 10”).
+export function KvMapLegend({ metric, bounds, exact, openTop = false }: { metric: MapMetric; bounds: readonly number[]; exact: boolean; openTop?: boolean }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--kv-text-muted)]">
       <span className="text-[var(--kv-text-subtle)]">{metric.label}:</span>
@@ -164,8 +212,8 @@ export function KvMapLegend({ metric, bounds, exact }: { metric: MapMetric; boun
       </span>
       {bounds.map((_, index) => (
         <span key={index} className="inline-flex items-center gap-1 tabular-nums">
-          <span className="h-3 w-3 rounded-sm" style={{ background: `var(--kv-map-${regionMapRampStep(index + 1, bounds.length)})` }} />
-          {regionMapClassLabel(index + 1, bounds, metric.format, metric.integer, exact)}
+          <span className="h-3 w-3 rounded-sm" style={{ background: `var(--kv-map-${regionMapStep(index + 1, bounds.length, metric.lowerFirst)})` }} />
+          {metric.fixed?.labels[index] ?? regionMapClassLabel(index + 1, bounds, metric.format, metric.integer, exact, openTop)}
         </span>
       ))}
     </div>
@@ -173,9 +221,11 @@ export function KvMapLegend({ metric, bounds, exact }: { metric: MapMetric; boun
 }
 
 // Szczegóły wybranego obszaru. Szeroko (kontener od 48 rem): z lewej obszar i trzy liczby, z prawej lista.
+// `lastWidth` — szerokość ostatniej kolumny listy (na start 4,5 rem; słowa, np. rozgrywki meczu — szersza).
 export function KvMapRegionDetails({
   region,
   rowHeader,
+  lastWidth = '4.5rem',
   visible,
   onMore,
   onBack,
@@ -183,12 +233,14 @@ export function KvMapRegionDetails({
 }: {
   region: MapRegion
   rowHeader: readonly [string, string, string]
+  lastWidth?: string
   visible: number
   onMore: () => void
   onBack: () => void
   flags: boolean
 }) {
   const shown = region.rows.slice(0, visible)
+  const columns: CSSProperties = { gridTemplateColumns: `minmax(0,1fr) 3rem ${lastWidth}` }
   return (
     <div className="grid gap-x-8 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @3xl:items-start">
       <div>
@@ -210,14 +262,14 @@ export function KvMapRegionDetails({
         </dl>
       </div>
       <div>
-        <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_3rem_4.5rem] gap-2 px-2 @3xl:mt-0 ${MAP_CAPS}`}>
+        <div className={`mt-3 grid gap-2 px-2 @3xl:mt-0 ${MAP_CAPS}`} style={columns}>
           <span>{rowHeader[0]}</span>
           <span className="text-right">{rowHeader[1]}</span>
           <span className="truncate text-right">{rowHeader[2]}</span>
         </div>
         <ul className="mt-1">
           {shown.map((row) => (
-            <li key={row.key} className="grid grid-cols-[minmax(0,1fr)_3rem_4.5rem] items-center gap-2 border-t border-[var(--kv-chart-grid)] px-2 py-1.5">
+            <li key={row.key} className="grid items-center gap-2 border-t border-[var(--kv-chart-grid)] px-2 py-1.5" style={columns}>
               <span className="min-w-0">
                 <SmartPrefetchLink href={row.href} className="kv-name block truncate text-[15px] font-bold hover:text-[var(--kv-green-bright)]">
                   {row.name}
@@ -225,7 +277,7 @@ export function KvMapRegionDetails({
                 {row.sub ? <span className="block truncate text-[12px] text-[var(--kv-text-subtle)]">{row.sub}</span> : null}
               </span>
               <span className="text-right text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{row.values[0]}</span>
-              <span className="text-right text-[15px] tabular-nums text-[var(--kv-text-muted)]">{row.values[1]}</span>
+              <span className="truncate text-right text-[15px] tabular-nums text-[var(--kv-text-muted)]">{row.values[1]}</span>
             </li>
           ))}
         </ul>

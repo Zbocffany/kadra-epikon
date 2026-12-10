@@ -1531,6 +1531,7 @@ export default function PublicRefereesV2({
             listName="lista sędziów"
             offMapTitle="Kraje, których nie ma na dzisiejszej mapie"
             offMapNote="Kraj sędziego w dniu meczu nie istnieje i nie ma następcy na mapie (np. NRD — liczona osobno, jak na karcie Kraje)"
+            emptyNote={activeFilterCount ? 'Brak sędziów z tego kraju w zakresie filtrów' : 'Brak sędziów z tego kraju'}
             ariaLabel="Mapa krajów sędziów"
           />
         )

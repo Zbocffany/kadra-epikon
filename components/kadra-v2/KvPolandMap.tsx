@@ -23,6 +23,7 @@ import {
   MAP_PAGE,
   MAP_PANEL,
   MAP_ROWS_PAGE,
+  regionBarOf,
   type MapMetric,
   type MapRegion,
 } from '@/components/kadra-v2/KvMapRegions'
@@ -91,6 +92,8 @@ export default function KvPolandMap({
   const bounds = classes.bounds.filter((bound, index, all) => index === all.length - 1 || metric.format(bound) !== metric.format(all[index + 1]))
   const stepOf = (value: number | null) => regionMapRampStep(regionMapClassOf(value, bounds, metric.zeroCounts), bounds.length)
   const maxValue = Math.max(0, ...values)
+  // Paski zestawienia w skali bez wartości odstającej (`regionMapClasses`); odstająca — pełny pasek z przerwą.
+  const barOf = regionBarOf(metric, values, classes.coreMax)
   const show = (value: number | null) => (value === null ? '–' : metric.format(value))
   // Napisy w jednostkach mapy — na ekranie ok. 12,5 px niezależnie od szerokości.
   const unitsPerPx = POLAND_MAP_WIDTH / Math.max(mapWidth, 1)
@@ -228,7 +231,7 @@ export default function KvPolandMap({
             }}
           />
 
-          <KvMapLegend metric={metric} bounds={bounds} exact={classes.exact} />
+          <KvMapLegend metric={metric} bounds={bounds} exact={classes.exact} openTop={classes.openTop} />
         </section>
 
         {/* Panel: zestawienie albo wybrane województwo (własny kontener — szczegóły układają się wg szerokości panelu). */}
@@ -254,6 +257,7 @@ export default function KvPolandMap({
                 onSelect={(key) => select(key)}
                 stepOf={stepOf}
                 maxValue={maxValue}
+                barOf={barOf}
                 show={show}
                 flags={false}
               />

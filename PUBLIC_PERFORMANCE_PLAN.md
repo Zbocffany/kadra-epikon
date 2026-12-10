@@ -946,3 +946,38 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   przerw) nic nie mówiła; teraz Zawodnicy 206 · Powroty 294 · Najdłuższa (Madej, 10 l. 35 dni). W dymku Powrotów:
   68 zawodników wracało więcej niż raz, najwięcej razy (4) — Saganowski, Stolarczyk, Jegor, Kuszczak (od 2000: 135 ·
   189, rekordzista Kuszczak). Pozostałe ramki Piłkarzy, Trenerów i Sędziów — użytkownik uznał za dobre.
+- Wypchnięte (da1db11..3325404, wdrożenie Vercela udane; produkcja: match-catalog w formacie 4, wersja 44402).
+
+## [2026-12-10] Mecze → Wszystkie: mapa świata
+
+- Decyzje użytkownika: wykresy i mapy zakładki Mecze w kolejności mapa → Wg rozgrywek → Wg lat / dekad; Dogrywki,
+  Po karnych, Walkowery — bez wykresów i map (przejdą do Wyników). Mapa tylko w widoku Wszystkie, kraj rozegrania
+  meczu (nie rywala — to karta Kraje), druga belka „Na mapie”: Mecze · Pkt/mecz · Pierwszy mecz.
+- Dane lokalne: 481 meczów w 71 krajach (Polska 219 — u siebie, potem Niemcy 14, Francja i Hiszpania po 11); 30 krajów
+  z jednym–dwoma meczami. Legenda Mecze: 1–2 · 3–5 · 6–9 · 10–14 · 15–219; Pkt/mecz w kwantylach; Pierwszy mecz —
+  stałe epoki (dziś Węgry 1921, reszta od 1987 — brak meczów 1922–1986, liczby same się przesuną). Filtr Wyjazd:
+  Anglia i Szwecja po 8.
+- Wspólne części map: `MapMetric.fixed` (stałe klasy) i `lowerFirst` (mniej = więcej), `KvMapRegionDetails.lastWidth`
+  (szersza ostatnia kolumna — rozgrywki meczu). Mapy Frekwencji i Sędziów bez zmian (sprawdzone).
+- Sprawdzone w Edge: komputer i telefon, trzy miary, szczegóły kraju (Niemcy, Hiszpania), błędów brak; tsc, eslint,
+  testy (181) czyste.
+- Poprawki po obejrzeniu (uwagi użytkownika tego samego dnia):
+  * kolory — algorytm ten sam co u Sędziów (naturalne przerwy dla liczb), problemem była Polska: 219 meczów, następne
+    Niemcy 14 — sama w najciemniejszym kolorze, pozostałym 70 krajom zostały cztery (1–2 · 3–5 · 6–9 · 10–14 · 15–219;
+    30 / 27 / 9 / 4 / 1). Zasada „wartość odstająca” (ponad 3× następna — poza wyznaczaniem klas, najwyższa klasa
+    otwarta): 1–2 · 3–4 · 5–6 · 7–9 · od 10 (30 / 21 / 8 / 7 / 4 + Polska); paski zestawienia w skali bez Polski, jej
+    pasek z przerwą. Sędziowie i Frekwencja bez zmian (brak wartości odstającej / średnie). Test w `mapClasses.test.ts`;
+  * pole z główną liczbą na mapach Europy i świata (wszystkie karty): Europa — lewy górny róg, Świat — lewy dolny
+    (w górnym rogu Alaska); tylko szeroko. Sprawdzone w Edge: Mecze, Sędziowie, Frekwencja; telefon — pole ukryte.
+  * pole na mapie dwuwierszowe (flaga i kod FIFA / „Mecze: 5”; pełna nazwa w polu pod mapą), w obu ujęciach u góry —
+    Świat szeroko z pustym pasem nad lądem (`WORLD_TOP_BAND`, 64 jednostki). Sprawdzone w Edge przy 1024–1920 px:
+    pod polem 0 punktów lądu (Świat), 0–1 z 221 (Europa);
+  * kraje bez danych z nazwą po wskazaniu (wszystkie mapy Europy i świata): „Uzbekistan · Mecze: 0 · Polska nie grała
+    w tym kraju”, z filtrami „… w zakresie filtrów”; średnie i Pierwszy mecz — „–”. Nazwy ze zbioru `countries`
+    (migracja 087, `get_public_countries` — 226 krajów z kodem FIFA, ok. 5 KB, pobierany dopiero przy mapie); bez
+    migracji mapa działa jak dawniej. Sprawdzone w Edge z danymi z produkcji (zbiór podstawiony): Mecze (Europa,
+    Świat, Pkt/mecz z filtrem), Sędziowie, Frekwencja, telefon — dotknięcie szarego kraju („Tunezja · Mecze: 0”).
+  * Pkt/mecz usunięte z mapy Meczów (belka „Na mapie”: Mecze · Pierwszy mecz): na mapie miejsc czytało się jak bilans
+    z krajem, a to mecze rozegrane w kraju, także z innymi rywalami. Podział: Mecze — „gdzie”, Kraje — „z kim” (mapa
+    Kraje według rywala — uwaga w TODO). W szczegółach kraju kafelek Pkt/mecz zastąpiony kafelkiem Miasta (w dymku do
+    10 miast z liczbą meczów); stare adresy z `mshow=ppm` otwierają mapę Mecze.

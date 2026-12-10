@@ -40,6 +40,9 @@ gotowa też dla karty Kraje). Otwarty pomysł: powiązanie sędziów z trenerami
 Uwaga do karty **Kraje** (2026-12-08): z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek
 na trenera) — przy przebudowie Kraje → Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski)
 według reprezentacji.
+Druga uwaga (2026-12-10, przy mapie Meczów): podział Mecze — „gdzie” (kraj rozegrania), Kraje — „z kim”. Mapa karty
+Kraje według rywala (bilans z krajem niezależnie od miejsca meczu), a w szczegółach kraju podział u siebie / na
+wyjeździe / na neutralnym (np. „z Niemcami: u siebie 6-3-2, na wyjeździe 2-4-7”).
 
 Przed każdą kartą — tabela ustaleń z użytkownikiem (lista 9 punktów z sekcji 18: kolumna rozpoznawcza, kolumna stała,
 statystyki w „Według”, kolumna zmienna i kolejność na start, opis kolejności słowami, trzy liczby, Pokaż (widoki) / progi /
@@ -95,11 +98,15 @@ Najpierw (kolejność użytkownika 2026-12-09):
    „wielkie turnieje razem” (druga belka nie byłaby wyjątkiem — już jest w niektórych widokach; uwaga użytkownika,
    na razie bez niej). Wykres na później: słupki 100% Z / R / P dla każdej grupy. Dodane tego samego dnia: Pkt/mecz
    w grupach i ramka zależna od widoku (Dogrywki / Po karnych / Walkowery).
-3. **Wykresy zakładki Mecze** — do opracowania.
+3. **Wykresy i mapy zakładki Mecze** (kolejność użytkownika 2026-12-10): ~~mapa świata w Wszystkie~~ (zrobiona
+   2026-12-10: kraj rozegrania, „Na mapie” Mecze · Pierwszy mecz; Pkt/mecz usunięte — bilans z krajem to karta Kraje) → **Wg rozgrywek** (pomysł: słupki 100%
+   Z / R / P dla każdej grupy) → **Wg lat / Wg dekad** (bilans Z / R / P w czasie). Dogrywki, Po karnych, Walkowery —
+   bez wykresów i map (przejdą do Wyników).
 
 - **Mecze** (nazwa zostaje — to też lista wszystkich meczów): Wszystkie · Wg lat · Wg dekad · **Wg rozgrywek** (MŚ, ME,
   LN, towarzyskie — bilans grupy; zostaje tutaj, mimo turniejów gdzie indziej); „Wg wyniku” (1:0, 2:1… — siatka
-  wyników) — tu albo w Wynikach; wykres bilansu Z / R / P w czasie; mapa świata — kraje rozegrania meczów.
+  wyników) — tu albo w Wynikach; wykres bilansu Z / R / P w czasie; mapa świata — kraje rozegrania meczów (zrobiona
+  2026-12-10).
 - **Wyniki** (nowa, obok Meczów): przebieg wyniku — do przerwy, wynik końcowy, kto strzelił pierwszy, najwyższe
   prowadzenie; widoki Odwrócone (przegrywali → wygrali / zremisowali), Roztrwonione (prowadzili → przegrali /
   zremisowali), Do przerwy (bilans końcowy wg wyniku do przerwy), Pierwszy gol; wykres „co po przerwie” (Z / R / P
@@ -179,6 +186,13 @@ potem przy przebudowie kolejnych kart.
   (dokumentacja: Roadmapa).
 - **Kontrola niewykorzystanych karnych** (dopisane 2026-12-04): sprawdzić wpisane mecze, czy mają nietrafione
   i obronione karne w meczu (z bramkarzem, który obronił). Zakres i źródło porównania do ustalenia.
+- **Mapy Europy i świata — osobne klasy kolorów dla ujęć** (pomysł użytkownika 2026-12-10, do rozważenia **po
+  wprowadzeniu meczów 1922–1986**): obawa — na mapie Meczów cała Europa może wpaść w najciemniejszy kolor. Najpierw
+  przeliczyć na prawdziwych danych, ile krajów Europy jest w każdym kolorze (naturalne przerwy + wartość odstająca
+  mogą wystarczyć — ogon 1–2 meczów to głównie świat poza Europą). Wady osobnych klas: ten sam kraj w innym kolorze
+  po przełączeniu Europa / Świat, inna legenda, zestawienie pod mapą (wspólne dla ujęć) w innych kolorach niż mapa.
+  Jeśli tak — przy tej zmianie **wyłączyć z ujęcia Europa kraje spoza Europy** (definicja do ustalenia: geografia czy
+  UEFA — Izrael, Turcja, Cypr, Kazachstan, Kaukaz); bez osobnych klas — zostają jako tło (Polska tam grała).
 
 ## Stałe czynności
 
