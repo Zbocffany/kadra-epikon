@@ -19,7 +19,8 @@ export type MapMetric = {
   // Zero to wynik (Pkt/mecz 0,00), nie brak danych.
   zeroCounts?: boolean
   // Stałe klasy zamiast przerw / kwantyli: górne granice (rosnąco, ostatnia obejmuje resztę) i podpisy w legendzie —
-  // np. epoki pierwszego meczu w kraju (Mecze → mapa, „Pierwszy mecz”).
+  // np. epoki pierwszego meczu (do 2026-12-14 miara „Pierwszy mecz” w Meczach; dziś nieużywane — zostaje dla animacji
+  // „kolejni rywale Polski” z TODO).
   fixed?: { bounds: readonly number[]; labels: readonly string[] }
   // Mniejsza wartość = „więcej” (rok pierwszego meczu — wcześniej = dłużej): ciemniejszy kolor, dłuższy pasek, wyżej
   // w zestawieniu.

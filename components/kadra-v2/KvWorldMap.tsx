@@ -160,8 +160,8 @@ export default function KvWorldMap({
   offMapTitle: string
   offMapNote: string
   // Kraj bez danych po wskazaniu — zdanie w polu pod mapą (np. „Polska nie grała w tym kraju”; przy filtrach —
-  // „w zakresie filtrów”).
-  emptyNote?: string
+  // „w zakresie filtrów”). Funkcja — zdanie zależne od kraju (mapa rywali: Polska nie jest swoim rywalem).
+  emptyNote?: string | ((fifa: string) => string)
   ariaLabel: string
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -228,7 +228,7 @@ export default function KvWorldMap({
   const emptyName = emptyFifa ? countryNames?.get(emptyFifa) ?? null : null
   const hovered = hoverKey
     ? regionByKey.get(hoverKey) ?? (emptyFifa && emptyName
-      ? { key: hoverKey, name: emptyName, fifa: emptyFifa, value: null, summary: emptyNote, names: [], tiles: [], rows: [] }
+      ? { key: hoverKey, name: emptyName, fifa: emptyFifa, value: null, summary: typeof emptyNote === 'function' ? emptyNote(emptyFifa) : emptyNote, names: [], tiles: [], rows: [] }
       : null)
     : null
   const hoveredEmpty = emptyFifa !== null && hovered !== null

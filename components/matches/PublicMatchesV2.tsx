@@ -142,7 +142,7 @@ type UiState = MatchFilterState & {
   mregion: WorldMapFrame
   // Mapa Frekwencji: które mecze (pasek „Na mapie”) — Dom (województwa, na start), Wyjazd, Neutralny, Wszystkie (kraje).
   mvenue: MapVenue
-  // Mapa Meczów: miara (pasek „Na mapie”) — Mecze (na start) albo Pierwszy mecz.
+  // Mapa Meczów: które kraje (pasek „Na mapie”) — Rywale (na start) albo Miejsca meczów.
   mshow: MatchMapShow
 }
 
@@ -154,14 +154,19 @@ type UiState = MatchFilterState & {
 type MapVenue = 'home' | 'away' | 'neutral' | 'all'
 const MAP_VENUE_KEYS: readonly MapVenue[] = ['home', 'away', 'neutral', 'all']
 
-// Mapa świata w Meczach → Wszystkie (decyzje użytkownika 2026-12-10): dzisiejszy kraj miasta meczu — kraj rozegrania,
-// nie rywala (rywale — karta Kraje), jak Frekwencja i Wg krajów; Polska = mecze u siebie. Pasek „Na mapie” wybiera miarę:
-// Mecze (na start) albo Pierwszy mecz (rok pierwszego meczu w kraju — jak kadra „poznawała świat”; tego nie pokażą
-// Gole, Wyniki ani Skład). Bez Pkt/mecz (usunięte tego samego dnia, decyzja użytkownika): na mapie miejsc „Niemcy ·
-// Pkt/mecz” czyta się jak bilans z Niemcami, a to mecze rozegrane w Niemczech, także z innymi rywalami — mało wnosi;
-// bilans z krajem — karta Kraje. Filtry działają jak w tabeli (Wyjazd w panelu zdejmuje Polskę z mapy).
-type MatchMapShow = 'matches' | 'first'
-const MATCH_MAP_SHOW_KEYS: readonly MatchMapShow[] = ['matches', 'first']
+// Mapa świata w Meczach → Wszystkie. Pasek „Na mapie” wybiera, które kraje (decyzja użytkownika 2026-12-14, po uwagach
+// testerów: „jest mapa, gdzie grała Polska, a nie ma, z kim grała”):
+// - Rywale (na start) — kraj rywala jak w karcie Kraje: dawne państwa u następcy (ZSRR → Rosja, w dopisku „W tym mecze
+//   z: ZSRR”); kraj bez następcy i bez kształtu na dzisiejszej mapie (NRD) — kafelek pod listą. Bilans i Pkt/mecz
+//   w szczegółach kraju — tu to naprawdę bilans z tym krajem.
+// - Miejsca meczów (decyzje 2026-12-10) — dzisiejszy kraj miasta meczu, jak Frekwencja i Wg krajów; Polska = mecze
+//   u siebie. Bez bilansu: „Niemcy · Pkt/mecz” czytałoby się jak bilans z Niemcami, a to mecze rozegrane w Niemczech.
+// Obie z miarą Mecze (bez walkowerów, jak grupy tabeli). Do 2026-12-14 była też miara „Pierwszy mecz” (rok pierwszego
+// meczu w kraju, kolory epok) — testerzy uznali ją za nieintuicyjną; animacja „kolejni rywale Polski” zapisana w TODO
+// przy Krajach. Filtry działają jak w tabeli (Wyjazd w panelu zdejmuje Polskę z mapy miejsc). Dawne `mshow=matches`
+// / `first` w adresie — Rywale.
+type MatchMapShow = 'rivals' | 'venues'
+const MATCH_MAP_SHOW_KEYS: readonly MatchMapShow[] = ['rivals', 'venues']
 
 // Wykres w Meczach → Wg lat / Wg dekad (decyzje użytkownika 2026-12-10): pasek „Na wykresie” — Bilans (słupki Z / R / P,
 // na start), Pkt/mecz (linia), Rozgrywki (słupki: turnieje, eliminacje, Liga Narodów, inne, towarzyskie). Bez bramek —
@@ -240,7 +245,7 @@ function parseUiState(search: string): UiState {
     as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'map' ? 'map' : 'table',
     mregion: params.get('mregion') === 'world' ? 'world' : 'europe',
     mvenue: MAP_VENUE_KEYS.find((key) => key === params.get('mvenue')) ?? 'home',
-    mshow: MATCH_MAP_SHOW_KEYS.find((key) => key === params.get('mshow')) ?? 'matches',
+    mshow: MATCH_MAP_SHOW_KEYS.find((key) => key === params.get('mshow')) ?? 'rivals',
     cshow: MATCHES_CHART_SHOW_KEYS.find((key) => key === params.get('cshow')) ?? 'balance',
     gshow: GROUP_SHOW_KEYS.find((key) => key === params.get('gshow')) ?? 'balance',
     csplit: COMPETITION_SPLIT_KEYS.find((key) => key === params.get('csplit')) ?? 'joint',
@@ -262,7 +267,7 @@ function buildSearch(state: UiState): string {
   if (state.gt1 && (NAMED_GROUPINGS as readonly string[]).includes(state.view)) params.set('gt1', '1')
   if (state.as !== 'table') params.set('as', state.as)
   if (state.as === 'map' && state.tab === 'attendance' && state.mvenue !== 'home') params.set('mvenue', state.mvenue)
-  if (state.as === 'map' && state.tab !== 'attendance' && state.mshow !== 'matches') params.set('mshow', state.mshow)
+  if (state.as === 'map' && state.tab !== 'attendance' && state.mshow !== 'rivals') params.set('mshow', state.mshow)
   if (state.as === 'map' && state.mregion !== 'europe') params.set('mregion', state.mregion)
   const competitionView = state.tab !== 'attendance' && state.view === 'competition'
   if (state.as === 'chart' && state.tab !== 'attendance' && !competitionView && state.cshow !== 'balance') params.set('cshow', state.cshow)
@@ -1200,23 +1205,32 @@ function attendanceRegion(key: string, name: string, fifa: string | null, list: 
   }
 }
 
-// Mapa Meczów: miary paska „Na mapie”. Mecze — liczba (naturalne przerwy), Pierwszy mecz — rok w stałych epokach,
-// wcześniej = ciemniej (`lowerFirst`; w zestawieniu od najwcześniejszego).
-const MATCH_MAP_METRICS: Record<MatchMapShow, MapMetric> = {
-  matches: { label: 'Mecze', format: formatNumber, integer: true },
-  first: {
-    label: 'Pierwszy mecz',
-    format: (value) => String(value),
-    integer: true,
-    fixed: { bounds: [1949, 1969, 1989, 2009, 9999], labels: ['do 1949', '1950–1969', '1970–1989', '1990–2009', 'od 2010'] },
-    lowerFirst: true,
+// Mapa Meczów: miara obu map — liczba meczów (naturalne przerwy).
+const MATCH_MAP_METRIC: MapMetric = { label: 'Mecze', format: formatNumber, integer: true }
+const MATCH_MAP_SHOW_OPTIONS: ReadonlyArray<{ key: MatchMapShow; label: string; title: string }> = [
+  { key: 'rivals', label: 'Rywale', title: 'Kraje, z którymi grała Polska — liczba meczów i bilans (dawne państwa u następców, np. ZSRR → Rosja; bez walkowerów)' },
+  { key: 'venues', label: 'Miejsca meczów', title: 'Kraje, w których grała Polska — liczba meczów (dzisiejsze granice; bez walkowerów); Polska — mecze u siebie' },
+]
+const MATCH_MAP_TITLE = 'z kim i gdzie grała Polska (dzisiejsze granice) — wybór w pasku „Na mapie”'
+// Napisy mapy według paska „Na mapie”.
+const MATCH_MAP_TEXTS: Record<MatchMapShow, { title: string; listTitle: string; offMapTitle: string; offMapNote: string; empty: string; ariaLabel: string }> = {
+  rivals: {
+    title: 'Z kim grała Polska',
+    listTitle: 'Rywale',
+    offMapTitle: 'Rywale, których nie ma na mapie',
+    offMapNote: 'Kraj bez następcy i bez kształtu na dzisiejszej mapie — liczony osobno',
+    empty: 'Polska nie grała z tym krajem',
+    ariaLabel: 'Mapa krajów, z którymi grała Polska',
+  },
+  venues: {
+    title: 'Gdzie grała Polska',
+    listTitle: 'Kraje',
+    offMapTitle: 'Kraje, których nie ma na mapie',
+    offMapNote: 'Kraj meczu bez kształtu na dzisiejszej mapie — liczony osobno',
+    empty: 'Polska nie grała w tym kraju',
+    ariaLabel: 'Mapa krajów, w których grała Polska',
   },
 }
-const MATCH_MAP_SHOW_OPTIONS: ReadonlyArray<{ key: MatchMapShow; label: string; title: string }> = [
-  { key: 'matches', label: 'Mecze', title: 'Mecze Polski rozegrane w kraju (dzisiejsze granice; bez walkowerów); Polska — mecze u siebie' },
-  { key: 'first', label: 'Pierwszy mecz', title: 'Rok pierwszego meczu Polski w kraju — im wcześniej, tym ciemniej (epoki w legendzie)' },
-]
-const MATCH_MAP_TITLE = 'kraje, w których grała Polska (dzisiejsze granice); na mapie mecze albo rok pierwszego meczu — wybór w pasku „Na mapie”'
 
 // Rozgrywki meczu w liście kraju na mapie — krótko (kolumna ~7 rem): MŚ / ME (turniej), eliminacje, baraże, Liga Narodów,
 // towarzyski; inne — nazwa.
@@ -1240,10 +1254,10 @@ function cityList(cities: Map<string, number>): string | null {
   return names.length > CITY_LIST_MAX ? `${shown} i jeszcze ${names.length - CITY_LIST_MAX}` : shown
 }
 
-// Kraj na mapie Meczów — z grupy „Wg krajów” (te same liczby co grupy tabeli: bez walkowerów, karne = remis). Lista:
-// mecze od najnowszego; w polu pod mapą miasta od największej liczby meczów, dawne państwa w dopisku. Szczegóły kraju:
-// Mecze · Miasta · Pierwszy mecz (bez bilansu — patrz `MatchMapShow`).
-function matchMapRegion(group: MatchGroup, show: MatchMapShow, rowOf: (match: PublicMatch) => MapRow): MapRegion {
+// Kraj na mapie miejsc meczów — z grupy „Wg krajów” (te same liczby co grupy tabeli: bez walkowerów, karne = remis).
+// Lista: mecze od najnowszego; w polu pod mapą miasta od największej liczby meczów, dawne państwa w dopisku. Szczegóły
+// kraju: Mecze · Miasta · Pierwszy mecz (bez bilansu — patrz `MatchMapShow`).
+function venueMapRegion(group: MatchGroup, rowOf: (match: PublicMatch) => MapRow): MapRegion {
   const played = group.entries.filter((entry) => entry.number !== null).map((entry) => entry.match)
   const byDate = group.entries.map((entry) => entry.match).sort((a, b) => dateValue(b) - dateValue(a))
   let first: PublicMatch | null = null
@@ -1257,14 +1271,12 @@ function matchMapRegion(group: MatchGroup, show: MatchMapShow, rowOf: (match: Pu
     if (match.venueCityName) cities.set(match.venueCityName, (cities.get(match.venueCityName) ?? 0) + 1)
   }
   const historical = [...new Set(byDate.map((match) => match.venueCountryName).filter((name): name is string => Boolean(name) && name !== group.label))]
-  const value = show === 'first' ? first?.year ?? null : group.matches || null
   const years = first && last ? (first.year === last.year ? String(first.year) : `${first.year}–${last.year}`) : null
   return {
     key: group.key,
     name: group.label,
     fifa: group.flag?.fifa ?? null,
-    value,
-    basis: show === 'first' && first ? `${formatDate(first.date)} — ${first.homeTeamName} – ${first.awayTeamName}` : null,
+    value: group.matches || null,
     summary: [matchesLabel(group.matches), years].filter(Boolean).join(' · '),
     names: namesByCount(cities),
     note: historical.length ? `W tym mecze w: ${historical.join(', ')}` : undefined,
@@ -1275,6 +1287,48 @@ function matchMapRegion(group: MatchGroup, show: MatchMapShow, rowOf: (match: Pu
     ],
     rows: byDate.map(rowOf),
   }
+}
+
+// Kraj na mapie rywali — rywal jak w karcie Kraje (`opponentSuccessor*`: dawne państwa u następcy). Liczby jak w grupach
+// tabeli (bez walkowerów, karne = remis; walkowery są na liście meczów). Mecz bez kraju rywala — pominięty. Szczegóły:
+// Mecze · Bilans (bramki w dymku) · Pkt/mecz; w polu pod mapą bilans.
+function rivalMapRegions(entries: readonly MatchEntry[], rowOf: (match: PublicMatch) => MapRow): MapRegion[] {
+  const byId = new Map<string, { name: string; fifa: string | null; list: PublicMatch[] }>()
+  for (const { match } of entries) {
+    const id = match.opponentSuccessorId
+    if (!id) continue
+    const bucket = byId.get(id)
+    if (bucket) bucket.list.push(match)
+    else byId.set(id, { name: match.opponentSuccessorName ?? match.opponentCountryName ?? '—', fifa: match.opponentSuccessorFifa, list: [match] })
+  }
+  return [...byId.entries()].map(([id, { name, fifa, list }]) => {
+    const stats = polandResultStats(list)
+    const decided = stats.wins + stats.draws + stats.losses
+    const ppm = decided ? (3 * stats.wins + stats.draws) / decided : null
+    const byDate = [...list].sort((a, b) => dateValue(b) - dateValue(a))
+    const played = byDate.filter((match) => match.resultType !== 'WALKOVER')
+    const first = played.at(-1) ?? null
+    const last = played[0] ?? null
+    const years = first && last ? (first.year === last.year ? String(first.year) : `${first.year}–${last.year}`) : null
+    const historical = [...new Set(list.map((match) => match.opponentCountryName).filter((other): other is string => Boolean(other) && other !== name))]
+    const balance = `${stats.wins}-${stats.draws}-${stats.losses}`
+    return {
+      key: `rival-${id}`,
+      name,
+      fifa,
+      value: stats.totalMatches || null,
+      basis: decided ? `bilans ${balance}${ppm === null ? '' : ` · ${ppm.toFixed(2).replace('.', ',')} pkt/mecz`}` : null,
+      summary: [matchesLabel(stats.totalMatches), years].filter(Boolean).join(' · '),
+      names: [],
+      note: historical.length ? `W tym mecze z: ${historical.join(', ')}` : undefined,
+      tiles: [
+        ['Mecze', formatNumber(stats.totalMatches), first ? `Pierwszy: ${matchTooltip(first)}` : null],
+        ['Bilans', decided ? balance : '–', decided ? `Zwycięstwa ${stats.wins}, remisy ${stats.draws}, porażki ${stats.losses}; bramki ${stats.goalsScored}:${stats.goalsConceded}` : null],
+        ['Pkt/mecz', ppm === null ? '–' : ppm.toFixed(2).replace('.', ','), null],
+      ],
+      rows: byDate.map(rowOf),
+    }
+  })
 }
 
 const POLAND_MAP_LOADING = () => (
@@ -2381,7 +2435,7 @@ export default function PublicMatchesV2({
     })
   }, [presentation, attendanceTab, mapVenue, polandMapOn, filtered, basePath, listHref])
 
-  // Mapa Meczów: kraje z meczów listy (te same filtry i szukaj) — grupy „Wg krajów”, miara z paska „Na mapie”.
+  // Mapa Meczów: kraje z meczów listy (te same filtry i szukaj) — rywale albo grupy „Wg krajów” (pasek „Na mapie”).
   const matchMapShow = ui.mshow
   const matchMapOn = presentation === 'map' && !attendanceTab
   const matchMapRegions = useMemo<MapRegion[]>(() => {
@@ -2393,7 +2447,9 @@ export default function PublicMatchesV2({
       sub: [formatDate(match.date), match.venueCityName, match.resultType === 'WALKOVER' ? 'walkower' : null].filter(Boolean).join(' · '),
       values: [match.finalScore ?? '–', competitionShortOf(match)],
     })
-    return buildGroups(entries, 'country', false, 'joint').map((group) => matchMapRegion(group, matchMapShow, rowOf))
+    return matchMapShow === 'rivals'
+      ? rivalMapRegions(entries, rowOf)
+      : buildGroups(entries, 'country', false, 'joint').map((group) => venueMapRegion(group, rowOf))
   }, [matchMapOn, entries, matchMapShow, basePath, listHref])
 
   const worldMapTitle = mapVenue === 'home' ? MAP_TITLES.all : MAP_TITLES[mapVenue]
@@ -2417,19 +2473,21 @@ export default function PublicMatchesV2({
       return (
         <KvWorldMap
           regions={matchMapRegions}
-          metric={MATCH_MAP_METRICS[matchMapShow]}
+          metric={MATCH_MAP_METRIC}
           frame={ui.mregion}
           onFrameChange={(mregion) => update({ mregion })}
-          title="Gdzie grała Polska"
-          listTitle="Kraje"
+          title={MATCH_MAP_TEXTS[matchMapShow].title}
+          listTitle={MATCH_MAP_TEXTS[matchMapShow].listTitle}
           regionWords={['kraj', 'kraje', 'krajów']}
           rowHeader={['Mecz', 'Wynik', 'Rozgrywki']}
           lastWidth="7rem"
           listName="lista meczów"
-          offMapTitle="Kraje, których nie ma na mapie"
-          offMapNote="Kraj meczu bez kształtu na dzisiejszej mapie — liczony osobno"
-          emptyNote={activeFilterCount ? 'Polska nie grała tu meczu w zakresie filtrów' : 'Polska nie grała w tym kraju'}
-          ariaLabel="Mapa krajów, w których grała Polska"
+          offMapTitle={MATCH_MAP_TEXTS[matchMapShow].offMapTitle}
+          offMapNote={MATCH_MAP_TEXTS[matchMapShow].offMapNote}
+          emptyNote={(fifa) => (matchMapShow === 'rivals' && fifa === 'POL'
+            ? 'Polska — na mapie jej rywale'
+            : `${MATCH_MAP_TEXTS[matchMapShow].empty}${activeFilterCount ? ' w zakresie filtrów' : ''}`)}
+          ariaLabel={MATCH_MAP_TEXTS[matchMapShow].ariaLabel}
         />
       )
     }
@@ -2718,11 +2776,11 @@ export default function PublicMatchesV2({
             onChange={(next) => update(next === 'chart' ? enterChartPatch() : leaveFormPatch())}
           />
         ) : mapView ? (
-          // Mapa we Frekwencji → Dom / wyjazd: na start Dom (mapa województw); w Meczach → Wszystkie: na start Mecze.
+          // Mapa we Frekwencji → Dom / wyjazd: na start Dom (mapa województw); w Meczach → Wszystkie: na start Rywale.
           <KvPresentationSwitch
             active={presentation}
             options={[{ key: 'map', title: attendanceTab ? ATTENDANCE_MAP_TITLE : MATCH_MAP_TITLE }]}
-            onChange={(next) => update(next === 'map' ? (attendanceTab ? { as: 'map', mvenue: 'home' } : { as: 'map', mshow: 'matches' }) : leaveFormPatch())}
+            onChange={(next) => update(next === 'map' ? (attendanceTab ? { as: 'map', mvenue: 'home' } : { as: 'map', mshow: 'rivals' }) : leaveFormPatch())}
           />
         ) : undefined}
       />
@@ -2757,7 +2815,7 @@ export default function PublicMatchesV2({
       ) : matchMapOn ? (
         <KvViewBar<MatchMapShow>
           label="Na mapie"
-          ariaLabel="Na mapie — miara"
+          ariaLabel="Na mapie — które kraje"
           active={matchMapShow}
           onChange={(next) => update({ mshow: next })}
           options={MATCH_MAP_SHOW_OPTIONS}
