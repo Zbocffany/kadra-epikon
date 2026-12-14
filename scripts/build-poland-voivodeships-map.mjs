@@ -13,7 +13,7 @@ const MIN_STEP = 2
 
 const geo = JSON.parse(fs.readFileSync('public/maps/poland-voivodeships.geojson', 'utf8'))
 const projection = geoTransverseMercator().rotate([-19, 0]).fitWidth(WIDTH - PAD * 2, geo)
-const [[x0, y0], [x1, y1]] = geoPath(projection).bounds(geo)
+const [[x0, y0], [, y1]] = geoPath(projection).bounds(geo)
 const height = Math.ceil(y1 - y0 + PAD * 2)
 const dx = PAD - x0
 const dy = PAD - y0
