@@ -1,13 +1,14 @@
 'use client'
 
 // Karta Mecze (Kadra V2): ten sam szkielet co Piłkarze (KvCardLayout) — tryb Rozegrane / Najbliższe pod tytułem,
-// filtry meczów w lewym panelu, pasek „Pokaż” (Wszystkie / Wg lat / Wg dekad / Wg rozgrywek / Dogrywki / Po karnych /
-// Walkowery)
+// filtry meczów w lewym panelu, pasek „Pokaż” (Wszystkie / Wg lat / Wg dekad / Wg miesięcy / Wg dni tygodnia /
+// Wg rozgrywek / Dogrywki / Po karnych / Walkowery)
 // i tabela z sortowaniem w nagłówkach. Tabela jak na kartach wzorcowych (sekcja 18 dokumentacji, uspójnienie
 // 2026-12-09): belka nagłówkowa `KvHeadGroup` o stałej wysokości, liczba meczów nad kolumną meczu, wiersze lat / dekad
 // jak zwykłe wiersze (otwarte — tło belki), telefon bez przewijania w bok (data · mecz skrótami FIFA · wynik · kolumna
 // zmienna z „Według”). Wiersz meczu prowadzi do strony meczu — bez rozwinięcia (mecz niczego nie sumuje; decyzja
-// użytkownika 2026-12-09). Zakładka Mecze bez Widzów — są we Frekwencji (decyzja użytkownika 2026-12-09). Dane: wspólny katalog meczów (lib/public/matches/catalog.ts), liczone w przeglądarce.
+// użytkownika 2026-12-09). Wg rozgrywek (2026-12-14): druga belka „W tabeli” z podziałem wierszy i koło (forma
+// „Wykres”, `CompetitionChart`: koło meczów · słupki Pkt/mecz · bilans) z belką „Na wykresie”. Zakładka Mecze bez Widzów — są we Frekwencji (decyzja użytkownika 2026-12-09). Dane: wspólny katalog meczów (lib/public/matches/catalog.ts), liczone w przeglądarce.
 //
 // Zakładka Frekwencja (2026-12-09): mecze z liczbą widzów — Wszystkie (na start rekordy na górze) / Wg lat / Wg dekad /
 // Dom / wyjazd (grupy: Mecze · Średnio · Najwięcej · Najmniej · Razem, po rozwinięciu mecze) i pole „Z meczami bez
@@ -27,6 +28,9 @@ import { kvPresentationLabel, KvPresentationSwitch, useKvDesktop, type KvPresent
 import type { MapMetric, MapRegion, MapRow } from '@/components/kadra-v2/KvMapRegions'
 import type { WorldMapFrame } from '@/components/kadra-v2/KvWorldMap'
 import type { AttendanceChartGroup, AttendanceChartTone } from '@/components/matches/AttendanceChart'
+import type { MatchesChartGroup, MatchesChartGrouping, MatchesChartShow } from '@/components/matches/MatchesChart'
+import type { CompetitionChartShow, CompetitionChartSlice } from '@/components/matches/CompetitionChart'
+import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, competitionKindOf, type CompetitionKind } from '@/components/matches/competitionKinds'
 import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
@@ -48,7 +52,7 @@ import {
   type KvTone,
 } from '@/components/kadra-v2/KadraV2Table'
 import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
-import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, scheduledCountdownLabel, shouldShowMatchLevel } from '@/lib/matches/display'
+import { formatDate, formatInitialsAndSurname, getCompetitionDisplay, getCompetitionLevelTooltip, scheduledCountdownLabel, shouldShowMatchLevel } from '@/lib/matches/display'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import {
@@ -64,8 +68,9 @@ import {
 } from '@/lib/public/filters/matchFilters'
 import { decodeMatchCatalog, goalsOfSide, otherSide, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
 import type { StageKey } from '@/lib/public/matches/competition'
-import { decadeStartForYear } from '@/lib/public/matches/periods'
+import { decadeStartForYear, monthOfDate, MONTH_NAMES, weekdayOfDate, WEEKDAY_NAMES } from '@/lib/public/matches/periods'
 import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/public/matches/stats'
+import { indexPlayerFacts, periodPeople, sharedRanks, topTies, type PeriodCoach, type PeriodPeople, type PeriodPlayer } from '@/lib/public/matches/periodPeople'
 
 // ---------------------------------------------------------------------------
 // Stan w URL
@@ -73,26 +78,37 @@ import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/publi
 
 type Mode = 'played' | 'upcoming'
 type Tab = 'matches' | 'attendance'
-// Grupowanie: lata, dekady, rozgrywki (Mecze) albo miejsce meczu (Frekwencja) — Dom / Wyjazd / Neutralny, kraj, stadion.
-type Grouping = 'none' | 'year' | 'decade' | 'competition' | 'venue' | 'country' | 'stadium'
-// Widok: grupowanie (Wszystkie / Wg lat / Wg dekad / Wg rozgrywek / Dom / wyjazd / Wg krajów / Wg stadionów) albo
+// Grupowanie: lata, dekady, miesiące, dni tygodnia, rozgrywki (Mecze) albo miejsce meczu (Frekwencja) — Dom / Wyjazd /
+// Neutralny, kraj, stadion.
+type Grouping = 'none' | 'year' | 'decade' | 'month' | 'weekday' | 'competition' | 'venue' | 'country' | 'stadium'
+// Widok: grupowanie (Wszystkie / Wg lat / Wg dekad / Wg miesięcy / Wg dni tygodnia / Wg rozgrywek / Dom / wyjazd /
+// Wg krajów / Wg stadionów) albo
 // podzbiór meczów (Dogrywki / Po karnych / Walkowery).
 type View = Grouping | 'extra' | 'penalties' | 'walkovers'
 type ListView = 'none' | 'extra' | 'penalties' | 'walkovers' | 'attendance'
-const VIEWS: readonly View[] = ['none', 'year', 'decade', 'competition', 'venue', 'country', 'stadium', 'extra', 'penalties', 'walkovers']
+const VIEWS: readonly View[] = ['none', 'year', 'decade', 'month', 'weekday', 'competition', 'venue', 'country', 'stadium', 'extra', 'penalties', 'walkovers']
 // Widoki zakładki — inny widok z adresu = Wszystkie.
 const TAB_VIEWS: Record<Tab, readonly View[]> = {
-  matches: ['none', 'year', 'decade', 'competition', 'extra', 'penalties', 'walkovers'],
+  matches: ['none', 'year', 'decade', 'month', 'weekday', 'competition', 'extra', 'penalties', 'walkovers'],
   attendance: ['none', 'year', 'decade', 'venue', 'country', 'stadium'],
 }
 // Grupy z nazwą (kraj, stadion): pole „>1” w pasku „Pokaż”, sortowanie po nazwie A–Z.
 const NAMED_GROUPINGS: readonly Grouping[] = ['country', 'stadium']
+// Wg miesięcy / Wg dni tygodnia (decyzje użytkownika 2026-12-13): mecze ze wszystkich lat razem — 12 miesięcy / 7 dni
+// w stałej kolejności (od stycznia / od poniedziałku). Kolumny, rozwinięcie i wykres jak Wg lat (bez belki „W tabeli”).
+// Dzień tygodnia z daty meczu (data z bazy, bez przeliczania stref). Godziny — świadomie pominięte.
+type CycleGrouping = 'month' | 'weekday'
+function isCycleGrouping(value: string): value is CycleGrouping {
+  return value === 'month' || value === 'weekday'
+}
 // Wiersze meczów: data, bramki, widzowie. Wiersze grup: dodatkowo liczba meczów i Z / R / P, a we Frekwencji —
 // średnia, najwięcej, najmniej i suma widzów.
 type RowSortKey = 'date' | 'scored' | 'conceded' | 'diff' | 'attendance'
 type AttendanceSortKey = 'attAvg' | 'attMax' | 'attMin' | 'attSum'
 type GroupOnlySortKey = 'matches' | 'wins' | 'draws' | 'losses' | 'ppm' | AttendanceSortKey
-type SortKey = RowSortKey | GroupOnlySortKey
+// Wg lat / Wg dekad → belka „W tabeli” (Strzelcy, Występy, Bramkarze, Trenerzy): liczby ludzi roku / dekady.
+type PeopleSortKey = 'pGoals' | 'pGoalsPct' | 'pScorers' | 'pApps' | 'pAppsPct' | 'pPlayers' | 'pKeeper' | 'pKeeperPct' | 'pCoaches'
+type SortKey = RowSortKey | GroupOnlySortKey | PeopleSortKey
 type SortDir = 'asc' | 'desc'
 // Trzy liczby ramki karty.
 type CardStats = Parameters<typeof KvCardLayout>[0]['stats']
@@ -110,8 +126,18 @@ type UiState = MatchFilterState & {
   empty: boolean
   // Frekwencja → Wg krajów / Wg stadionów: pole „>1” — tylko kraje / stadiony z więcej niż jednym meczem.
   gt1: boolean
-  // Forma prezentacji — Wykres (Frekwencja → Wg lat / Wg dekad), Mapa (Mecze → Wszystkie, Frekwencja → Dom / wyjazd).
+  // Forma prezentacji — Wykres (Mecze i Frekwencja → Wg lat / Wg dekad), Mapa (Mecze → Wszystkie, Frekwencja → Dom / wyjazd).
   as: 'table' | 'chart' | 'map'
+  // Wykres Meczów: co pokazać (pasek „Na wykresie”) — Bilans (na start), Pkt/mecz, Rozgrywki.
+  cshow: MatchesChartShow
+  // Tabela Meczów → Wg lat / Wg dekad: co w wierszach (pasek „W tabeli”) — Bilans (na start), Strzelcy, Występy,
+  // Bramkarze, Trenerzy.
+  gshow: GroupShow
+  // Tabela Meczów → Wg rozgrywek: podział wierszy (pasek „W tabeli”) — MŚ i ME razem (na start), MŚ i ME osobno,
+  // O stawkę / towarzyskie, Fazy turniejów.
+  csplit: CompetitionSplit
+  // Wykres Meczów → Wg rozgrywek: co pokazać (pasek „Na wykresie”) — Mecze (koło, na start), Pkt/mecz, Bilans (słupki).
+  pshow: CompetitionChartShow
   // Mapa świata: ujęcie — Europa (na start) albo Świat.
   mregion: WorldMapFrame
   // Mapa Frekwencji: które mecze (pasek „Na mapie”) — Dom (województwa, na start), Wyjazd, Neutralny, Wszystkie (kraje).
@@ -137,13 +163,44 @@ const MAP_VENUE_KEYS: readonly MapVenue[] = ['home', 'away', 'neutral', 'all']
 type MatchMapShow = 'matches' | 'first'
 const MATCH_MAP_SHOW_KEYS: readonly MatchMapShow[] = ['matches', 'first']
 
+// Wykres w Meczach → Wg lat / Wg dekad (decyzje użytkownika 2026-12-10): pasek „Na wykresie” — Bilans (słupki Z / R / P,
+// na start), Pkt/mecz (linia), Rozgrywki (słupki: turnieje, eliminacje, Liga Narodów, inne, towarzyskie). Bez bramek —
+// to temat zakładki Gole. Wykres nie zmienia filtrów (inaczej niż Frekwencja, gdzie pasek jest skrótem filtra miejsca).
+const MATCHES_CHART_SHOW_KEYS: readonly MatchesChartShow[] = ['balance', 'ppm', 'competitions']
+
+// Tabela w Meczach → Wg lat / Wg dekad (decyzje użytkownika 2026-12-10): pasek „W tabeli” — Bilans (dotychczasowe
+// kolumny, na start), Strzelcy (najlepszy strzelec okresu: gole i % goli Polski; liczba strzelców bez samobójczych),
+// Występy (najwięcej występów i % meczów — remis: więcej minut, potem alfabetycznie; liczba zawodników), Bramkarze
+// (najwięcej meczów w bramce i % meczów — dopisane 2026-12-13), Trenerzy (wszyscy trenerzy okresu z liczbą meczów, chronologicznie). Z prawej zawsze
+// Mecze okresu. Sortowanie — rok / dekada i nowe liczby (bez Meczów). Rozwinięcie wiersza — wiersze tego widoku
+// (wszyscy strzelcy z % goli, zawodnicy, bramkarze, trenerzy z bilansem) zamiast meczów. Zawodnicy — zbiór
+// `players-poland`, wczytywany dopiero przy tych widokach; trenerzy — z katalogu meczów.
+type GroupShow = 'balance' | 'scorers' | 'apps' | 'keepers' | 'coaches'
+type PeopleShow = Exclude<GroupShow, 'balance'>
+const GROUP_SHOW_KEYS: readonly GroupShow[] = ['balance', 'scorers', 'apps', 'keepers', 'coaches']
+const PLAYER_DATASETS = ['match-catalog', 'players-poland'] as const
+
+// Mecze → Wg rozgrywek (decyzje użytkownika 2026-12-14): pasek „W tabeli” dzieli wiersze — „MŚ i ME razem” (na start:
+// turnieje finałowe, eliminacje, baraże MŚ / ME / Ligi Narodów, Liga Narodów, inne, towarzyskie — np. porównanie
+// turniejów z eliminacjami; kategorie wspólne z kołem i wykresem lat), „MŚ i ME osobno” (MŚ i ME w fazach turniej /
+// eliminacje / baraże, Liga Narodów osobno z barażami, inne rozgrywki z nazwą), „O stawkę / towarzyskie” (dwa wiersze),
+// „Fazy turniejów” (tylko turnieje finałowe MŚ i ME — faza grupowa, 1/8 finału, ćwierćfinał…). Nazwy przycisków mówią,
+// co pokażą (uwaga użytkownika — „Rodzaje” nic nie mówiło). Kolumny, rozwinięcie i ramka — jak wcześniej. Wykres —
+// zawsze podział „MŚ i ME razem”, własny pasek „Na wykresie” w miejscu paska tabeli (jak Wg lat / dekad): Mecze (koło
+// z pierścieniem Z / R / P) · Pkt/mecz (słupki 0–3, przerywana średnia) · Bilans (słupki Z / R / P w %); `CompetitionChart`.
+// Przełączniki Zwycięstwa / Gole (koło) usunięte tego samego dnia (uwaga użytkownika).
+type CompetitionSplit = 'joint' | 'separate' | 'stake' | 'phases'
+const COMPETITION_SPLIT_KEYS: readonly CompetitionSplit[] = ['joint', 'separate', 'stake', 'phases']
+const COMPETITION_CHART_SHOW_KEYS: readonly CompetitionChartShow[] = ['matches', 'ppm', 'balance']
+
 const ROW_SORT_KEYS: readonly RowSortKey[] = ['date', 'scored', 'conceded', 'diff', 'attendance']
 const ATTENDANCE_SORT_KEYS: readonly AttendanceSortKey[] = ['attAvg', 'attMax', 'attMin', 'attSum']
 // Zakładka Mecze: bez Widzów — są na zakładce Frekwencja (decyzja użytkownika 2026-12-09: jedna zakładka, jeden temat).
 const MATCH_ROW_SORT_KEYS: readonly SortKey[] = ['date', 'scored', 'conceded', 'diff']
 // Grupy (lata, dekady, rozgrywki): w kolejności kolumn — tak też w „Według” na telefonie.
 const MATCH_GROUP_SORT_KEYS: readonly SortKey[] = ['date', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm']
-const SORT_KEYS: readonly SortKey[] = [...MATCH_GROUP_SORT_KEYS, ...ATTENDANCE_SORT_KEYS]
+const PEOPLE_SORT_KEY_LIST: readonly PeopleSortKey[] = ['pGoals', 'pGoalsPct', 'pScorers', 'pApps', 'pAppsPct', 'pPlayers', 'pKeeper', 'pKeeperPct', 'pCoaches']
+const SORT_KEYS: readonly SortKey[] = [...MATCH_GROUP_SORT_KEYS, ...ATTENDANCE_SORT_KEYS, ...PEOPLE_SORT_KEY_LIST]
 const CATALOG = ['match-catalog'] as const
 
 function isAttendanceSortKey(key: SortKey): key is AttendanceSortKey {
@@ -184,6 +241,10 @@ function parseUiState(search: string): UiState {
     mregion: params.get('mregion') === 'world' ? 'world' : 'europe',
     mvenue: MAP_VENUE_KEYS.find((key) => key === params.get('mvenue')) ?? 'home',
     mshow: MATCH_MAP_SHOW_KEYS.find((key) => key === params.get('mshow')) ?? 'matches',
+    cshow: MATCHES_CHART_SHOW_KEYS.find((key) => key === params.get('cshow')) ?? 'balance',
+    gshow: GROUP_SHOW_KEYS.find((key) => key === params.get('gshow')) ?? 'balance',
+    csplit: COMPETITION_SPLIT_KEYS.find((key) => key === params.get('csplit')) ?? 'joint',
+    pshow: COMPETITION_CHART_SHOW_KEYS.find((key) => key === params.get('pshow')) ?? 'matches',
   }
 }
 
@@ -203,6 +264,11 @@ function buildSearch(state: UiState): string {
   if (state.as === 'map' && state.tab === 'attendance' && state.mvenue !== 'home') params.set('mvenue', state.mvenue)
   if (state.as === 'map' && state.tab !== 'attendance' && state.mshow !== 'matches') params.set('mshow', state.mshow)
   if (state.as === 'map' && state.mregion !== 'europe') params.set('mregion', state.mregion)
+  const competitionView = state.tab !== 'attendance' && state.view === 'competition'
+  if (state.as === 'chart' && state.tab !== 'attendance' && !competitionView && state.cshow !== 'balance') params.set('cshow', state.cshow)
+  if (state.tab !== 'attendance' && (state.view === 'year' || state.view === 'decade') && state.gshow !== 'balance') params.set('gshow', state.gshow)
+  if (competitionView && state.csplit !== 'joint') params.set('csplit', state.csplit)
+  if (state.as === 'chart' && competitionView && state.pshow !== 'matches') params.set('pshow', state.pshow)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -279,6 +345,8 @@ const VENUE_LABELS: Record<number, string> = { 1: 'Dom', 2: 'Wyjazd', 3: 'Neutra
 
 type MatchGroup = {
   key: string
+  // Identyfikator wiersza w grupowaniu (rok, numer miesiąca, rodzaj rozgrywek…) — `key` to `${grouping}-${id}`.
+  id: string
   label: string
   // Dymek nazwy (Wg rozgrywek: pełna nazwa i lata meczów grupy; kraj, stadion — miejsce i lata).
   title?: string
@@ -306,9 +374,10 @@ type MatchGroup = {
   attMin: MatchEntry | null
 }
 
-// Wg rozgrywek (decyzja użytkownika 2026-12-09): MŚ i ME w fazach nazwanych jak w filtrze „Etap” (turniej /
-// eliminacje / baraże), Liga Narodów i Towarzyskie — po jednym wierszu, inne rozgrywki (dojdą ze starszymi meczami) —
-// wiersz z nazwą, wszystkie fazy razem, za stałymi, alfabetycznie. Bez podziału na edycje (turnieje — osobno).
+// Wg rozgrywek → „MŚ i ME osobno” (dawny jedyny układ, decyzja użytkownika 2026-12-09): MŚ i ME w fazach nazwanych jak
+// w filtrze „Etap” (turniej / eliminacje / baraże), Liga Narodów (od 2026-12-14 baraże Ligi osobnym wierszem, gdy są)
+// i Towarzyskie, inne rozgrywki (dojdą ze starszymi meczami) — wiersz z nazwą, wszystkie fazy razem, przed towarzyskimi
+// (jak w „MŚ i ME razem”), alfabetycznie. Bez podziału na edycje (turnieje — osobno).
 const STAGE_NAMES: Record<StageKey, { short: string; full: string; order: number }> = {
   TOURNAMENT: { short: 'turniej', full: 'turniej finałowy', order: 0 },
   QUALIFIERS: { short: 'eliminacje', full: 'eliminacje', order: 1 },
@@ -344,7 +413,7 @@ function namedSlot(match: PublicMatch, grouping: 'country' | 'stadium'): GroupSl
   }
 }
 
-function competitionSlot(match: PublicMatch): GroupSlot {
+function separateSlot(match: PublicMatch): GroupSlot {
   const key = match.competitionKey
   if (key === 'WORLD_CUP' || key === 'EURO') {
     const stage = STAGE_NAMES[match.stageKey]
@@ -355,14 +424,51 @@ function competitionSlot(match: PublicMatch): GroupSlot {
       order: (key === 'WORLD_CUP' ? 0 : 3) + stage.order,
     }
   }
-  if (key === 'NATIONS_LEAGUE') return { id: key, label: 'Liga Narodów', fullName: 'Liga Narodów UEFA — wszystkie fazy', order: 6 }
-  if (key === 'FRIENDLY') return { id: key, label: 'Towarzyskie', fullName: 'Mecze towarzyskie', order: 7 }
+  if (key === 'NATIONS_LEAGUE') {
+    return match.stageKey === 'PLAYOFFS'
+      ? { id: `${key}-PLAYOFFS`, label: 'Liga Narodów — baraże', fullName: 'Liga Narodów UEFA — baraże', order: 7 }
+      : { id: key, label: 'Liga Narodów', fullName: 'Liga Narodów UEFA (bez baraży)', order: 6 }
+  }
+  if (key === 'FRIENDLY') return { id: key, label: 'Towarzyskie', fullName: 'Mecze towarzyskie', order: 9 }
   const name = match.competitionName || 'Inne rozgrywki'
   return { id: `other-${name}`, label: name, fullName: `${name} — wszystkie fazy`, order: 8 }
 }
 
-function groupSlot(entry: MatchEntry, grouping: Exclude<Grouping, 'none'>): GroupSlot {
-  if (grouping === 'competition') return competitionSlot(entry.match)
+// Fazy turniejów finałowych MŚ i ME (nazwy z bazy) — od fazy grupowej do finału; nieznana nazwa — za nimi, alfabetycznie.
+const TOURNAMENT_PHASE_ORDER: readonly string[] = ['Faza grupowa', '2. faza grupowa', '1/16 finału', '1/8 finału', 'Ćwierćfinał', 'Półfinał', 'Mecz o 3. miejsce', 'Finał']
+
+function isFinalTournament(match: PublicMatch): boolean {
+  return (match.competitionKey === 'WORLD_CUP' || match.competitionKey === 'EURO') && match.stageKey === 'TOURNAMENT'
+}
+
+// Wiersz Wg rozgrywek w wybranym podziale; null — mecz poza podziałem („Fazy turniejów”: mecze spoza turniejów finałowych).
+function competitionSlot(match: PublicMatch, split: CompetitionSplit): GroupSlot | null {
+  if (split === 'separate') return separateSlot(match)
+  if (split === 'stake') {
+    return match.competitionKey === 'FRIENDLY'
+      ? { id: 'friendly', label: 'Towarzyskie', fullName: 'Mecze towarzyskie', order: 1 }
+      : { id: 'stake', label: 'O stawkę', fullName: 'Mecze o stawkę — wszystkie poza towarzyskimi (MŚ, ME, Liga Narodów, inne rozgrywki)', order: 0 }
+  }
+  if (split === 'phases') {
+    if (!isFinalTournament(match)) return null
+    const name = match.levelName ?? 'Bez fazy'
+    const index = TOURNAMENT_PHASE_ORDER.indexOf(name)
+    return { id: `phase-${name}`, label: name, fullName: `Turnieje finałowe MŚ i ME — ${name.toLowerCase()}`, order: index >= 0 ? index : TOURNAMENT_PHASE_ORDER.length }
+  }
+  const kind = competitionKindOf(match)
+  return { id: kind, label: COMPETITION_KINDS[kind].label, fullName: COMPETITION_KINDS[kind].full, order: COMPETITION_KIND_ORDER.indexOf(kind) }
+}
+
+// Miesiąc / dzień tygodnia: numer w roku / tygodniu (1 = styczeń / poniedziałek) — kolejność i klucz wiersza.
+function cycleSlot(match: PublicMatch, grouping: CycleGrouping): GroupSlot {
+  const number = grouping === 'month' ? monthOfDate(match.date) : weekdayOfDate(match.date)
+  const names = (grouping === 'month' ? MONTH_NAMES : WEEKDAY_NAMES)[number]
+  return { id: String(number), label: names.name, fullName: `Mecze ${names.inPhrase}`, order: number }
+}
+
+function groupSlot(entry: MatchEntry, grouping: Exclude<Grouping, 'none'>, split: CompetitionSplit = 'joint'): GroupSlot | null {
+  if (grouping === 'competition') return competitionSlot(entry.match, split)
+  if (isCycleGrouping(grouping)) return cycleSlot(entry.match, grouping)
   if (grouping === 'country' || grouping === 'stadium') return namedSlot(entry.match, grouping)
   const start = grouping === 'decade'
     ? decadeStartForYear(entry.match.year)
@@ -382,10 +488,11 @@ function yearsLabel(list: readonly MatchEntry[]): string {
   return min === max ? String(min) : `${min}–${max}`
 }
 
-function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>, withEmpty: boolean): MatchGroup[] {
+function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>, withEmpty: boolean, split: CompetitionSplit): MatchGroup[] {
   const byId = new Map<string, { slot: GroupSlot; list: MatchEntry[] }>()
   for (const entry of entries) {
-    const slot = groupSlot(entry, grouping)
+    const slot = groupSlot(entry, grouping, split)
+    if (!slot) continue
     const bucket = byId.get(slot.id)
     if (bucket) bucket.list.push(entry)
     else byId.set(slot.id, { slot, list: [entry] })
@@ -419,6 +526,7 @@ function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>,
     const fullName = grouping === 'country' ? slot.label : slot.fullName
     return {
       key: `${grouping}-${slot.id}`,
+      id: slot.id,
       label: slot.label,
       title: fullName ? `${fullName}, ${yearsLabel(list)}${historical.length ? ` — w tym mecze w: ${historical.join(', ')}` : ''}` : undefined,
       flag: slot.flag,
@@ -456,7 +564,34 @@ function groupValue(group: MatchGroup, key: SortKey): number | null {
     case 'attSum': return group.attSum
     case 'attMax': return group.attMax?.attendance ?? null
     case 'attMin': return group.attMin?.attendance ?? null
+    // Ludzie okresu — `peopleValue` (liczone osobno, ze zbioru zawodników).
+    default: return null
   }
+}
+
+function isPeopleSortKey(key: SortKey): key is PeopleSortKey {
+  return (PEOPLE_SORT_KEY_LIST as readonly string[]).includes(key)
+}
+
+// Liczba ludzi okresu do sortowania i kolumn: najlepszy strzelec / zawodnik / bramkarz, udział, liczba osób.
+function peopleValue(people: PeriodPeople | undefined, group: MatchGroup, key: PeopleSortKey): number | null {
+  if (!people) return null
+  switch (key) {
+    case 'pGoals': return people.scorers[0]?.goals ?? 0
+    case 'pGoalsPct': return group.scored > 0 ? (people.scorers[0]?.goals ?? 0) / group.scored : null
+    case 'pScorers': return people.scorers.length
+    case 'pApps': return people.players[0]?.apps ?? 0
+    case 'pAppsPct': return group.matches > 0 ? (people.players[0]?.apps ?? 0) / group.matches : null
+    case 'pPlayers': return people.players.length
+    case 'pKeeper': return people.keepers[0]?.keeper ?? 0
+    case 'pKeeperPct': return group.matches > 0 ? (people.keepers[0]?.keeper ?? 0) / group.matches : null
+    case 'pCoaches': return people.coaches.length
+  }
+}
+
+// Udział w procentach, bez miejsc po przecinku („38%”).
+function formatShare(value: number | null): string {
+  return value === null ? '–' : `${Math.round(value * 100)}%`
 }
 
 // Dymek liczby widzów w grupie (Najwięcej / Najmniej): który to mecz.
@@ -499,6 +634,70 @@ const ATT_STAT_COLUMNS: StatColumn[] = [
   { key: 'attSum', label: 'Razem', title: 'Widzowie wszystkich meczów razem', width: '6.75rem' },
 ]
 const ATT_COLUMNS: readonly StatColumn[] = [...ATT_COUNT_COLUMNS, ...ATT_STAT_COLUMNS]
+// Ludzie okresu (Wg lat / Wg dekad → „W tabeli”): kolumna nazwy, liczby widoku i — z prawej — Mecze okresu (w wierszu
+// strzelca — jego mecze, trenera — mecze, które prowadził).
+const PEOPLE_MATCHES_COLUMNS: StatColumn[] = [
+  { key: 'matches', label: 'Mecze', title: 'Mecze Polski w roku / dekadzie (bez walkowerów); w wierszu strzelca — jego mecze, w wierszu trenera — mecze, które prowadził', width: '4rem' },
+]
+type PeopleView = { label: string; nameLabel: string; nameTitle: string; title: string; columns: StatColumn[] }
+const PEOPLE_VIEWS: Record<PeopleShow, PeopleView> = {
+  scorers: {
+    label: 'Strzelcy',
+    nameLabel: 'Najlepszy strzelec',
+    nameTitle: 'Zawodnik z największą liczbą goli w roku / dekadzie (gole bez samobójczych); „+2” — tyle samo goli mieli jeszcze dwaj (nazwiska w dymku)',
+    title: 'Najlepszy strzelec roku / dekady: gole i udział w golach Polski; liczba strzelców. Rozwinięcie — wszyscy strzelcy',
+    columns: [
+      { key: 'pGoals', label: 'Gole', title: 'Gole najlepszego strzelca (bez samobójczych); w wierszu zawodnika — jego gole', width: '3.5rem' },
+      { key: 'pGoalsPct', label: '%', title: 'Udział w golach Polski w roku / dekadzie (wszystkie gole Polski — także samobójcze rywali)', width: '3.5rem' },
+      { key: 'pScorers', label: 'Strzelcy', title: 'Różni zawodnicy Polski z golem w roku / dekadzie (bez samobójczych)', width: '5rem' },
+    ],
+  },
+  apps: {
+    label: 'Występy',
+    nameLabel: 'Najwięcej występów',
+    nameTitle: 'Zawodnik z największą liczbą meczów w roku / dekadzie (remis — więcej minut, potem alfabetycznie)',
+    title: 'Zawodnik z największą liczbą występów w roku / dekadzie i % meczów; liczba zawodników. Rozwinięcie — wszyscy zawodnicy',
+    columns: [
+      { key: 'pApps', label: 'Występy', title: 'Mecze zawodnika z największą liczbą występów; w wierszu zawodnika — jego występy (minuty — pod nazwiskiem)', width: '4.5rem' },
+      { key: 'pAppsPct', label: '%', title: 'Występy jako część meczów Polski w roku / dekadzie', width: '3.5rem' },
+      { key: 'pPlayers', label: 'Zawodnicy', title: 'Różni zawodnicy, którzy zagrali w roku / dekadzie', width: '5.5rem' },
+    ],
+  },
+  keepers: {
+    label: 'Bramkarze',
+    nameLabel: 'Bramkarz',
+    nameTitle: 'Bramkarz z największą liczbą meczów w bramce w roku / dekadzie (remis — więcej minut, potem alfabetycznie)',
+    title: 'Bramkarz z największą liczbą meczów w roku / dekadzie i % meczów. Rozwinięcie — wszyscy bramkarze',
+    columns: [
+      { key: 'pKeeper', label: 'W bramce', title: 'Mecze w bramce (zagrał jako bramkarz, także z ławki); w wierszu bramkarza — jego mecze', width: '5rem' },
+      { key: 'pKeeperPct', label: '%', title: 'Mecze w bramce jako część meczów Polski w roku / dekadzie (bramkarz wpuszczony z ławki liczy się tak jak ten, którego zmienił — suma może przekroczyć 100%)', width: '3.5rem' },
+    ],
+  },
+  coaches: {
+    label: 'Trenerzy',
+    nameLabel: 'Trenerzy (mecze)',
+    nameTitle: 'Trenerzy Polski w roku / dekadzie z liczbą meczów — chronologicznie (wspólnie prowadzący — każdy osobno)',
+    title: 'Trenerzy Polski w roku / dekadzie z liczbą meczów, chronologicznie. Rozwinięcie — bilans każdego trenera',
+    columns: [
+      { key: 'pCoaches', label: 'Liczba', title: 'Liczba trenerów w roku / dekadzie', width: '4.5rem' },
+    ],
+  },
+}
+const PEOPLE_ALL_COLUMNS: readonly StatColumn[] = [...PEOPLE_MATCHES_COLUMNS, ...Object.values(PEOPLE_VIEWS).flatMap((config) => config.columns)]
+const GROUP_SHOW_OPTIONS: ReadonlyArray<{ key: GroupShow; label: string; title: string }> = [
+  { key: 'balance', label: 'Bilans', title: 'Bilans, bramki i Pkt/mecz w każdym roku / dekadzie; rozwinięcie — mecze' },
+  ...(Object.keys(PEOPLE_VIEWS) as PeopleShow[]).map((key) => ({ key, label: PEOPLE_VIEWS[key].label, title: PEOPLE_VIEWS[key].title })),
+]
+// Rozwinięty wiersz okresu: pierwsze osoby, reszta po „Pokaż wszystkich”.
+const PEOPLE_ROWS_PAGE = 20
+// Sortowanie w widokach ludzi: rok / dekada i liczby widoku (bez Meczów — decyzja użytkownika 2026-12-10).
+const peopleSortKeys = (show: PeopleShow): readonly SortKey[] => ['date', ...PEOPLE_VIEWS[show].columns.map((column) => column.key)]
+const PEOPLE_VIEW_SORT_KEYS: Record<PeopleShow, readonly SortKey[]> = {
+  scorers: peopleSortKeys('scorers'),
+  apps: peopleSortKeys('apps'),
+  keepers: peopleSortKeys('keepers'),
+  coaches: peopleSortKeys('coaches'),
+}
 const SHOOTOUT_WIDTH = '6rem'
 const SCORE_HEAD: KvHeadColumn = { key: 'score', label: 'Wynik', title: 'Wynik meczu (ramka: zielona — zwycięstwo Polski, czerwona — porażka)', sortable: false }
 
@@ -542,6 +741,9 @@ const VIEW_SORT_KEYS: Record<Tab, Partial<Record<View, readonly SortKey[]>>> = {
     none: MATCH_ROW_SORT_KEYS,
     year: MATCH_GROUP_SORT_KEYS,
     decade: MATCH_GROUP_SORT_KEYS,
+    // „Miesiąc” / „Dzień tygodnia” (klucz `date`, jak „Rok”): na start ▲ od stycznia / od poniedziałku, ▼ odwrotnie.
+    month: MATCH_GROUP_SORT_KEYS,
+    weekday: MATCH_GROUP_SORT_KEYS,
     // „Rozgrywki” (klucz `date`, jak „Rok”): stała kolejność ▼ od MŚ, ▲ odwrócona.
     competition: MATCH_GROUP_SORT_KEYS,
     extra: ['date', 'scored', 'conceded', 'diff'],
@@ -590,10 +792,41 @@ const SORT_LABELS: Record<SortKey, string> = {
   attMax: 'Najwięcej (widzów na meczu)',
   attMin: 'Najmniej (widzów na meczu)',
   attSum: 'Razem (widzów)',
+  pGoals: 'Gole (najlepszy strzelec)',
+  pGoalsPct: '% (udział w golach Polski)',
+  pScorers: 'Strzelcy (liczba)',
+  pApps: 'Występy (najwięcej)',
+  pAppsPct: '% (występy w meczach)',
+  pPlayers: 'Zawodnicy (liczba)',
+  pKeeper: 'W bramce (najwięcej meczów)',
+  pKeeperPct: '% (mecze w bramce)',
+  pCoaches: 'Liczba trenerów',
 }
 const UPCOMING_ORDER: KvOrderLabels = { asc: 'najbliższe', desc: 'najdalsze' }
-const COMPETITION_ORDER: KvOrderLabels = { desc: 'od MŚ', asc: 'odwrotnie' }
+// Wg rozgrywek: stała kolejność wierszy (▼ — jak w opisie podziału, ▲ — odwrotnie) i nazwa pierwszej kolumny.
+const COMPETITION_ORDER: Record<CompetitionSplit, KvOrderLabels> = {
+  joint: { desc: 'od turniejów', asc: 'odwrotnie' },
+  separate: { desc: 'od MŚ', asc: 'odwrotnie' },
+  stake: { desc: 'od meczów o stawkę', asc: 'odwrotnie' },
+  phases: { desc: 'od fazy grupowej', asc: 'od finału' },
+}
+const COMPETITION_HEAD: Record<CompetitionSplit, { label: string; title: string }> = {
+  joint: { label: 'Rozgrywki', title: 'Rozgrywki — turnieje finałowe, eliminacje i baraże MŚ i ME razem (baraże także Ligi Narodów), Liga Narodów, towarzyskie. Kolejność stała: ▼ od turniejów, ▲ odwrotnie' },
+  separate: { label: 'Rozgrywki', title: 'Rozgrywki — MŚ i ME osobno, w fazach (turniej, eliminacje, baraże), Liga Narodów, towarzyskie. Kolejność stała: ▼ od MŚ, ▲ odwrotnie' },
+  stake: { label: 'Rozgrywki', title: 'Mecze o stawkę (wszystkie poza towarzyskimi) i towarzyskie. Kolejność stała: ▼ od meczów o stawkę, ▲ odwrotnie' },
+  phases: { label: 'Faza turnieju', title: 'Faza turnieju finałowego MŚ i ME (mecze spoza turniejów finałowych — poza tym podziałem). Kolejność stała: ▼ od fazy grupowej, ▲ od finału' },
+}
+const COMPETITION_SPLIT_OPTIONS: ReadonlyArray<{ key: CompetitionSplit; label: string; title: string }> = [
+  { key: 'joint', label: 'MŚ i ME razem', title: 'Turnieje finałowe, eliminacje i baraże MŚ i ME razem (baraże — także Ligi Narodów), Liga Narodów, towarzyskie — np. porównanie turniejów z eliminacjami' },
+  { key: 'separate', label: 'MŚ i ME osobno', title: 'MŚ i ME osobno, każde w fazach: turniej finałowy, eliminacje, baraże; Liga Narodów, towarzyskie' },
+  { key: 'stake', label: 'O stawkę / towarzyskie', title: 'Dwa wiersze: mecze o stawkę (MŚ, ME, Liga Narodów, inne rozgrywki) i towarzyskie' },
+  { key: 'phases', label: 'Fazy turniejów', title: 'Tylko turnieje finałowe MŚ i ME — według fazy: faza grupowa, 1/8 finału, ćwierćfinał…' },
+]
 const NAME_ORDER: KvOrderLabels = { desc: 'A–Z', asc: 'Z–A' }
+const CYCLE_ORDER: Record<CycleGrouping, KvOrderLabels> = {
+  month: { asc: 'od stycznia', desc: 'od grudnia' },
+  weekday: { asc: 'od poniedziałku', desc: 'od niedzieli' },
+}
 const MATCH_WORDS = ['mecz', 'mecze', 'meczów'] as const
 const WALKOVER_WORDS = ['walkower', 'walkowery', 'walkowerów'] as const
 
@@ -686,6 +919,19 @@ const ATT_NAMED_GRID_STYLE = kvGridStyle(
   `${NAMED_POSITION_COL_M} minmax(0,1fr) calc(${MOBILE_COL} + ${MOBILE_BALANCE_COL} + 1px)`
 )
 const ATT_NAMED_MIN_REM = ATT_GROUP_MIN_REM + Math.ceil(rem(NAMED_POSITION_COL) + 0.75)
+// Ludzie okresu: rok / dekada | nazwa (najlepszy, trenerzy) | liczby widoku | Mecze. Telefon jak grupy: rok (pod nim
+// nazwa) | Mecze + kolumna zmienna. Rozwinięte osoby w tej samej siatce (miejsce w kolumnie roku).
+const PEOPLE_PERIOD_COL = '7.25rem'
+const PEOPLE_NAME_MIN = 12
+function peopleGridStyle(show: PeopleShow): CSSProperties {
+  return kvGridStyle(
+    `${PEOPLE_PERIOD_COL} minmax(${PEOPLE_NAME_MIN}rem,1fr) ${groupWidth(PEOPLE_VIEWS[show].columns)} ${groupWidth(PEOPLE_MATCHES_COLUMNS)}`,
+    `minmax(0,1fr) calc(${MOBILE_COL} + ${MOBILE_BALANCE_COL} + 1px)`
+  )
+}
+function peopleMinRem(show: PeopleShow): number {
+  return Math.ceil(rem(PEOPLE_PERIOD_COL) + PEOPLE_NAME_MIN + groupRem(PEOPLE_VIEWS[show].columns) + groupRem(PEOPLE_MATCHES_COLUMNS) + 0.75 * 3 + 1.75 + 2)
+}
 
 const HEAD_CLASS = `kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`
 const ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] items-center gap-x-1.5 py-1.5 pl-2 pr-2 md:min-h-[48px] md:gap-x-3 md:pr-4`
@@ -835,6 +1081,8 @@ const MATCH_VIEW_LABELS: Record<View, string> = {
   none: 'Wszystkie',
   year: 'Wg lat',
   decade: 'Wg dekad',
+  month: 'Wg miesięcy',
+  weekday: 'Wg dni tygodnia',
   competition: 'Wg rozgrywek',
   venue: 'Dom / wyjazd',
   country: 'Wg krajów',
@@ -846,6 +1094,31 @@ const MATCH_VIEW_LABELS: Record<View, string> = {
 const EMPTY_TOGGLE_LABEL = 'Z meczami bez kibiców'
 const GT1_WORDS: Record<'country' | 'stadium', string> = { country: 'kraje', stadium: 'stadiony' }
 const ATTENDANCE_CHART_TITLE = 'średnia liczba widzów na meczu w każdym roku / dekadzie (miejsce meczów — w pasku „Na wykresie”)'
+// Okres słupka w opisach wykresu Meczów: rok / dekada albo miesiąc / dzień tygodnia (wszystkie lata razem).
+const CHART_PERIOD_PHRASE: Record<MatchesChartGrouping, { each: string; bar: string }> = {
+  year: { each: 'w każdym roku / dekadzie', bar: 'w roku / dekadzie' },
+  decade: { each: 'w każdym roku / dekadzie', bar: 'w roku / dekadzie' },
+  month: { each: 'w każdym miesiącu (wszystkie lata razem)', bar: 'w miesiącu (wszystkie lata razem)' },
+  weekday: { each: 'w każdym dniu tygodnia (wszystkie lata razem)', bar: 'w dniu tygodnia (wszystkie lata razem)' },
+}
+const COMPETITION_CHART_TITLE = 'turnieje finałowe, eliminacje, baraże, Liga Narodów, towarzyskie — mecze (koło), Pkt/mecz albo bilans (wybór w pasku „Na wykresie”)'
+const COMPETITION_CHART_SHOW_OPTIONS: ReadonlyArray<{ key: CompetitionChartShow; label: string; title: string }> = [
+  { key: 'matches', label: 'Mecze', title: 'Koło: udział rozgrywek w meczach (bez walkowerów); zewnętrzny pierścień — zwycięstwa, remisy i porażki' },
+  { key: 'ppm', label: 'Pkt/mecz', title: 'Słupki: punkty Polski na mecz w każdych rozgrywkach (3 za zwycięstwo, 1 za remis; karne = remis); przerywana linia — średnia wszystkich meczów' },
+  { key: 'balance', label: 'Bilans', title: 'Słupki: zwycięstwa, remisy i porażki w procentach meczów każdych rozgrywek (karne = remis)' },
+]
+const matchesChartTitle = (grouping: MatchesChartGrouping) =>
+  `mecze ${CHART_PERIOD_PHRASE[grouping].each} — bilans, Pkt/mecz albo rozgrywki (wybór w pasku „Na wykresie”)`
+function matchesChartShowOptions(grouping: MatchesChartGrouping): ReadonlyArray<{ key: MatchesChartShow; label: string; title: string }> {
+  const bar = CHART_PERIOD_PHRASE[grouping].bar
+  // Lata / dekady — linia (zmiana w czasie); miesiące / dni tygodnia — słupki (kolejność stała, bez trendu).
+  const ppmForm = grouping === 'year' || grouping === 'decade' ? 'przerywana linia' : 'słupki, przerywana linia'
+  return [
+    { key: 'balance', label: 'Bilans', title: `Słupek = mecze ${bar}, podzielony na zwycięstwa, remisy i porażki (karne = remis; bez walkowerów)` },
+    { key: 'ppm', label: 'Pkt/mecz', title: `Punkty Polski na mecz ${bar} (3 za zwycięstwo, 1 za remis; karne = remis); ${ppmForm} — średnia całej listy` },
+    { key: 'competitions', label: 'Rozgrywki', title: `Słupek = mecze ${bar}, podzielony na turnieje finałowe MŚ / ME, eliminacje, baraże (MŚ, ME, Liga Narodów), Ligę Narodów, inne rozgrywki i towarzyskie — jak Wg rozgrywek → „MŚ i ME razem”` },
+  ]
+}
 
 // Pasek „Na wykresie” (Frekwencja → Wg lat / Wg dekad · Wykres): skrót filtra „Miejsce rozegrania meczu” — jeden stan,
 // więc wykres, tabela i ramka pokazują to samo (decyzja użytkownika 2026-12-09). Inny wybór w filtrze (np. sam
@@ -953,7 +1226,7 @@ function competitionShortOf(match: PublicMatch): string {
     const name = key === 'WORLD_CUP' ? 'MŚ' : 'ME'
     return match.stageKey === 'QUALIFIERS' ? `eliminacje ${name}` : match.stageKey === 'PLAYOFFS' ? `baraże ${name}` : name
   }
-  if (key === 'NATIONS_LEAGUE') return 'Liga Narodów'
+  if (key === 'NATIONS_LEAGUE') return match.stageKey === 'PLAYOFFS' ? 'baraże LN' : 'Liga Narodów'
   if (key === 'FRIENDLY') return 'towarzyski'
   return match.competitionName || 'inne'
 }
@@ -1022,6 +1295,26 @@ const AttendanceChart = dynamic(() => import('@/components/matches/AttendanceCha
   ),
 })
 
+// Wykres Wg rozgrywek (koło meczów, słupki Pkt/mecz i bilansu) — ładowany dopiero po wybraniu formy „Wykres”.
+const CompetitionChart = dynamic(() => import('@/components/matches/CompetitionChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[18rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie wykresu…
+    </div>
+  ),
+})
+
+// Wykres Meczów (Bilans / Pkt/mecz / Rozgrywki) — ładowany dopiero po wybraniu formy „Wykres”.
+const MatchesChart = dynamic(() => import('@/components/matches/MatchesChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie wykresu…
+    </div>
+  ),
+})
+
 export default function PublicMatchesV2({
   version,
   initialSearch,
@@ -1039,6 +1332,17 @@ export default function PublicMatchesV2({
   const { data, error } = usePublicDatasets(CATALOG, version)
   const matches = useMemo(() => (data ? decodeMatchCatalog(data['match-catalog']) : []), [data])
   const matchNumbers = useMemo(() => buildMatchNumbers(matches), [matches])
+  // Ludzie okresu (Wg lat / Wg dekad → Strzelcy, Występy, Bramkarze): zbiór zawodników dopiero przy tych widokach
+  // (ten sam co karta Piłkarze), razem z katalogiem tej samej wersji.
+  const wantsPlayers = ui.mode !== 'upcoming' && ui.tab !== 'attendance' && ui.as !== 'chart' && (ui.view === 'year' || ui.view === 'decade')
+    && (ui.gshow === 'scorers' || ui.gshow === 'apps' || ui.gshow === 'keepers')
+  const playersState = usePublicDatasets(PLAYER_DATASETS, version, wantsPlayers)
+  const playerIndex = useMemo(
+    () => (playersState.data ? indexPlayerFacts(playersState.data['players-poland'], decodeMatchCatalog(playersState.data['match-catalog'])) : null),
+    [playersState.data]
+  )
+  // Rozwinięte okresy z pełną listą osób („Pokaż wszystkich”).
+  const [fullGroups, setFullGroups] = useState<Set<string>>(() => new Set())
 
   // Filtr miejsca sprzed wejścia na wykres Frekwencji: „na start Dom” i pasek „Na wykresie” zmieniają filtr tylko na czas
   // wykresu — po wyjściu (ikonka tabeli, inny widok, zakładka, tryb) wraca poprzedni filtr (decyzja użytkownika
@@ -1229,21 +1533,31 @@ export default function PublicMatchesV2({
   }, [upcoming, attendanceTab, view, filtered, attendanceStats])
 
   const grouping: Grouping = view === 'extra' || view === 'penalties' || view === 'walkovers' ? 'none' : view
+  const cycleGrouping: CycleGrouping | null = isCycleGrouping(grouping) ? grouping : null
+  // Wg lat / Wg dekad → „W tabeli”: ludzie okresu zamiast bilansu (tylko zakładka Mecze).
+  const peopleShow: PeopleShow | null = !attendanceTab && (grouping === 'year' || grouping === 'decade') && ui.gshow !== 'balance' ? ui.gshow : null
   const listView: ListView = attendanceTab ? 'attendance' : view === 'extra' || view === 'penalties' || view === 'walkovers' ? view : 'none'
   const listColumns = LIST_COLUMNS[listView]
-  // Wykres: Frekwencja → Wg lat (tylko komputer — na telefonie za wąsko na ~100 lat) i Wg dekad.
-  const chartView = attendanceTab && (view === 'year' || view === 'decade')
+  // Wykres: Mecze i Frekwencja → Wg lat (tylko komputer — na telefonie za wąsko na ~100 lat) i Wg dekad; Mecze → Wg
+  // miesięcy / Wg dni tygodnia (12 / 7 słupków — także telefon).
+  // Mecze → Wg rozgrywek — koło (komputer i telefon).
+  const competitionChartView = !upcoming && !attendanceTab && view === 'competition'
+  const chartView = !upcoming && (view === 'year' || view === 'decade' || cycleGrouping !== null || competitionChartView)
   // Mapa (komputer i telefon): Mecze → Wszystkie (kraje rozegrania) i Frekwencja → Dom / wyjazd.
   const matchesMapView = !upcoming && !attendanceTab && view === 'none'
   const mapView = (attendanceTab && view === 'venue') || matchesMapView
-  const presentation: KvPresentation = chartView && ui.as === 'chart' && (view === 'decade' || desktop)
+  const chartGrouping: MatchesChartGrouping = cycleGrouping ?? (grouping === 'decade' ? 'decade' : 'year')
+  const presentation: KvPresentation = chartView && ui.as === 'chart' && (view !== 'year' || desktop)
     ? 'chart'
     : mapView && ui.as === 'map' ? 'map' : 'table'
+  // Wg rozgrywek: podział wierszy z paska „W tabeli”; koło — zawsze „MŚ i ME razem” (wycinek = wiersz tego podziału).
+  const competitionSplit: CompetitionSplit = presentation === 'chart' ? 'joint' : ui.csplit
   // Każdy widok ma własny zestaw sortowania (np. Mecze / Z / R / P tylko w grupach) — inne klucze = domyślne.
   // Najbliższe: tylko data, na start od najbliższego meczu.
-  const sortKeys: readonly SortKey[] = upcoming ? DATE_SORT_KEYS : VIEW_SORT_KEYS[tab][view] ?? DATE_SORT_KEYS
+  const sortKeys: readonly SortKey[] = upcoming ? DATE_SORT_KEYS : peopleShow ? PEOPLE_VIEW_SORT_KEYS[peopleShow] : VIEW_SORT_KEYS[tab][view] ?? DATE_SORT_KEYS
   const defaultSort: SortKey = upcoming ? 'date' : defaultSortFor(tab, view)
-  const defaultDir: SortDir = upcoming ? 'asc' : 'desc'
+  // Najbliższe — od najbliższego; miesiące i dni tygodnia — w kolejności kalendarza (▲ od stycznia / od poniedziałku).
+  const defaultDir: SortDir = upcoming || cycleGrouping ? 'asc' : 'desc'
   const requestedSort = ui.sort && sortKeys.includes(ui.sort) ? ui.sort : null
   const sortKey: SortKey = requestedSort ?? defaultSort
   const sortDir: SortDir = requestedSort ? ui.dir : defaultDir
@@ -1255,7 +1569,7 @@ export default function PublicMatchesV2({
   const rowSortDir: SortDir =
     sortKey === 'attMin' ? 'asc'
       : sortKey === 'attMax' ? 'desc'
-        : (isRowSortKey(sortKey) || isAttendanceSortKey(sortKey)) && !(grouping === 'competition' && sortKey === 'date') ? sortDir : 'desc'
+        : (isRowSortKey(sortKey) || isAttendanceSortKey(sortKey)) && !((grouping === 'competition' || cycleGrouping) && sortKey === 'date') ? sortDir : 'desc'
 
   // Telefon: kolumny stałe — data (lista) albo rok i Mecze (grupy); zmienna — statystyka z „Według”, a przy
   // sortowaniu po kolumnie stałej ostatnio wybrana (`show`), na start Widzowie / bilans / wynik karnych / Średnio.
@@ -1264,7 +1578,7 @@ export default function PublicMatchesV2({
   const defaultVariable: PhoneVariable = upcoming
     ? null
     : grouping !== 'none'
-      ? attendanceTab ? 'attAvg' : 'balance'
+      ? attendanceTab ? 'attAvg' : peopleShow ? PEOPLE_VIEWS[peopleShow].columns[0].key : 'balance'
       : listView === 'penalties'
         ? 'shootout'
         : statKeys.includes('attendance') ? 'attendance' : statKeys.includes('diff') ? 'diff' : null
@@ -1280,24 +1594,46 @@ export default function PublicMatchesV2({
     [filtered, matchNumbers, rowSortKey, rowSortDir]
   )
 
+  // Ludzie okresu (Wg lat / Wg dekad → Strzelcy, Występy, Bramkarze, Trenerzy): mecze wiersza bez walkowerów (te same
+  // filtry i szukaj co wiersz). Klucz — jak klucz grupy.
+  const peopleByGroup = useMemo(() => {
+    if (!peopleShow || (grouping !== 'year' && grouping !== 'decade')) return null
+    const byKey = new Map<string, PublicMatch[]>()
+    for (const entry of entries) {
+      if (entry.match.resultType === 'WALKOVER') continue
+      const slot = groupSlot(entry, grouping)
+      if (!slot) continue
+      const key = `${grouping}-${slot.id}`
+      const list = byKey.get(key)
+      if (list) list.push(entry.match)
+      else byKey.set(key, [entry.match])
+    }
+    return new Map([...byKey].map(([key, list]) => [key, periodPeople(list, playerIndex)]))
+  }, [peopleShow, grouping, entries, playerIndex])
+
   const groups = useMemo(() => {
     if (grouping === 'none') return []
     const factor = sortDir === 'asc' ? 1 : -1
-    return buildGroups(entries, grouping, withEmpty).sort((a, b) => {
-      const va = groupValue(a, sortKey)
-      const vb = groupValue(b, sortKey)
-      if (va === null && vb === null) return b.start - a.start
+    const valueOf = (group: MatchGroup) => (isPeopleSortKey(sortKey) ? peopleValue(peopleByGroup?.get(group.key), group, sortKey) : groupValue(group, sortKey))
+    // Remis: lata — nowsze wyżej; miesiące i dni tygodnia — w kolejności kalendarza.
+    const tie = (a: MatchGroup, b: MatchGroup) => (cycleGrouping ? a.start - b.start : b.start - a.start)
+    return buildGroups(entries, grouping, withEmpty, competitionSplit).sort((a, b) => {
+      const va = valueOf(a)
+      const vb = valueOf(b)
+      if (va === null && vb === null) return tie(a, b)
       if (va === null) return 1
       if (vb === null) return -1
-      return factor * (va - vb) || b.start - a.start
+      return factor * (va - vb) || tie(a, b)
     })
-  }, [entries, grouping, sortKey, sortDir, withEmpty])
+  }, [entries, grouping, sortKey, sortDir, withEmpty, peopleByGroup, cycleGrouping, competitionSplit])
 
   // Dwa stany: nowa kolumna = malejąco („Najmniej” — rosnąco, `firstDirOf`), kolejne kliknięcia = odwrócenie. Kolejność na start (data ▼, Najbliższe ▲,
   // Frekwencja: Widzowie ▼ / Średnio ▼) — poza URL. Sortowanie po kolumnie stałej (data / rok, Mecze) zostawia
   // w kolumnie zmiennej telefonu to, co pokazywała.
   function changeSort(key: SortKey) {
-    const nextDir: SortDir = sortKey !== key ? firstDirOf(key) : sortDir === 'desc' ? 'asc' : 'desc'
+    // Miesiąc / dzień tygodnia: pierwsze kliknięcie — kolejność kalendarza (▲), jak na start.
+    const firstDir: SortDir = cycleGrouping && key === 'date' ? 'asc' : firstDirOf(key)
+    const nextDir: SortDir = sortKey !== key ? firstDir : sortDir === 'desc' ? 'asc' : 'desc'
     const show = fixedKeys.includes(key) && phoneVariable !== defaultVariable && isSortKey(phoneVariable) ? phoneVariable : null
     if (key === defaultSort && nextDir === defaultDir) update({ sort: null, dir: 'desc', show })
     else update({ sort: key, dir: nextDir, show })
@@ -1383,8 +1719,12 @@ export default function PublicMatchesV2({
   function renderGroupHeader() {
     const variable = phoneVariable ?? 'balance'
     const first: KvHeadColumn = grouping === 'competition'
-      ? { key: 'date', label: 'Rozgrywki', title: 'Rozgrywki — MŚ i ME w fazach (turniej, eliminacje, baraże), Liga Narodów, towarzyskie. Kolejność stała: ▼ od MŚ, ▲ odwrotnie' }
-      : { key: 'date', label: grouping === 'decade' ? 'Dekada' : 'Rok', title: grouping === 'decade' ? 'Dekada rozegrania meczów' : 'Rok rozegrania meczów' }
+      ? { key: 'date', ...COMPETITION_HEAD[competitionSplit] }
+      : grouping === 'month'
+        ? { key: 'date', label: 'Miesiąc', title: 'Miesiąc rozegrania meczu — mecze ze wszystkich lat razem. Kolejność: ▲ od stycznia, ▼ od grudnia' }
+        : grouping === 'weekday'
+          ? { key: 'date', label: 'Dzień tygodnia', title: 'Dzień tygodnia rozegrania meczu (według daty meczu) — mecze ze wszystkich lat razem. Kolejność: ▲ od poniedziałku, ▼ od niedzieli' }
+          : { key: 'date', label: grouping === 'decade' ? 'Dekada' : 'Rok', title: grouping === 'decade' ? 'Dekada rozegrania meczów' : 'Rok rozegrania meczów' }
     return (
       <>
         <KvHeadGroup
@@ -1525,6 +1865,243 @@ export default function PublicMatchesV2({
     )
   }
 
+  // Ludzie okresu: belka — rok / dekada (sortowanie), nazwa kolumny osoby, liczby widoku, Mecze (bez sortowania).
+  function renderPeopleHeader(show: PeopleShow) {
+    const config = PEOPLE_VIEWS[show]
+    const variable = phoneVariable ?? config.columns[0].key
+    return (
+      <>
+        <KvHeadGroup
+          columns={[{ key: 'date', label: grouping === 'decade' ? 'Dekada' : 'Rok', title: grouping === 'decade' ? 'Dekada rozegrania meczów' : 'Rok rozegrania meczów' }]}
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={headSort}
+          className="justify-self-start"
+        />
+        <KvHeadGroup
+          columns={[{ key: 'person', label: config.nameLabel, title: config.nameTitle, sortable: false }]}
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={headSort}
+          className="justify-self-start max-md:hidden"
+        />
+        <KvHeadGroup columns={headColumns(config.columns, 'applied')} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup columns={headColumns(PEOPLE_MATCHES_COLUMNS, 'applied')} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup
+          columns={[phoneHead('matches', MOBILE_COL, sortKeys, 'applied', PEOPLE_ALL_COLUMNS), phoneHead(variable, MOBILE_BALANCE_COL, sortKeys, 'applied', PEOPLE_ALL_COLUMNS)]}
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={headSort}
+          className="md:hidden"
+          sortHint
+        />
+      </>
+    )
+  }
+
+  // Wiersz okresu w widoku ludzi: nazwa (komputer — pełna, telefon — skrót pod rokiem), dymek, liczby kolumn widoku.
+  function peopleSummary(show: PeopleShow, people: PeriodPeople | undefined, group: MatchGroup): { name: ReactNode; short: string; title?: string; values: ReactNode[] } {
+    if (!people) return { name: '–', short: '', values: PEOPLE_VIEWS[show].columns.map(() => '–') }
+    if (show === 'coaches') {
+      const list = people.coaches.map((coach) => `${coach.surname} ${coach.matches}`).join(' · ')
+      return {
+        name: list || '–',
+        short: list,
+        title: people.coaches.map((coach) => `${coach.name} — ${formatNumber(coach.matches)} ${pluralPl(coach.matches, ...MATCH_WORDS)}`).join('; ') || undefined,
+        values: [people.coaches.length],
+      }
+    }
+    if (show === 'scorers') {
+      const top = people.scorers[0]
+      if (!top) return { name: '–', short: 'bez goli', values: ['–', '–', 0] }
+      const ties = topTies(people.scorers)
+      return {
+        name: (
+          <>
+            {top.name}
+            {ties > 0 ? <span className="font-semibold text-[var(--kv-text-muted)]"> +{ties}</span> : null}
+          </>
+        ),
+        short: `${top.short}${ties > 0 ? ` +${ties}` : ''}`,
+        title: ties > 0
+          ? `Po ${formatNumber(top.goals)} ${pluralPl(top.goals, 'gol', 'gole', 'goli')}: ${people.scorers.slice(0, ties + 1).map((player) => player.name).join(', ')}`
+          : undefined,
+        values: [top.goals, formatShare(peopleValue(people, group, 'pGoalsPct')), people.scorers.length],
+      }
+    }
+    if (show === 'apps') {
+      const top = people.players[0]
+      if (!top) return { name: '–', short: '', values: ['–', '–', 0] }
+      return {
+        name: top.name,
+        short: top.short,
+        title: `${formatNumber(top.apps)} ${pluralPl(top.apps, ...MATCH_WORDS)}, ${formatNumber(top.minutes)} minut`,
+        values: [top.apps, formatShare(peopleValue(people, group, 'pAppsPct')), people.players.length],
+      }
+    }
+    const top = people.keepers[0]
+    if (!top) return { name: '–', short: '', values: ['–', '–'] }
+    return {
+      name: top.name,
+      short: top.short,
+      title: `${formatNumber(top.keeper)} ${pluralPl(top.keeper, ...MATCH_WORDS)} w bramce, ${formatNumber(top.keeperMinutes)} minut`,
+      values: [top.keeper, formatShare(peopleValue(people, group, 'pKeeperPct'))],
+    }
+  }
+
+  // Telefon: Mecze (stała) i liczba z „Według” (zmienna).
+  function peoplePhoneCells(matchesValue: ReactNode, variableValue: ReactNode, variable: PhoneVariable) {
+    return (
+      <div className="flex md:hidden">
+        <span className={`shrink-0 text-center text-[16px] font-semibold tabular-nums ${toneClass(undefined, false)}`} style={{ width: MOBILE_COL }}>
+          {matchesValue}
+        </span>
+        <KvDivider className="h-5 self-center" />
+        <span
+          className={`shrink-0 text-center text-[16px] tabular-nums ${sortKey === variable ? 'font-bold' : 'font-semibold'} ${toneClass(undefined, sortKey === variable)}`}
+          style={{ width: MOBILE_BALANCE_COL }}
+        >
+          {variableValue}
+        </span>
+      </div>
+    )
+  }
+
+  function renderPeopleGroup(group: MatchGroup, show: PeopleShow) {
+    const config = PEOPLE_VIEWS[show]
+    const isOpen = openGroups.has(group.key)
+    const people = peopleByGroup?.get(group.key)
+    const summary = peopleSummary(show, people, group)
+    const variable = phoneVariable ?? config.columns[0].key
+    const variableIndex = config.columns.findIndex((column) => column.key === variable)
+    return (
+      <Fragment key={group.key}>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isOpen}
+          onClick={() => toggleGroup(group.key)}
+          onKeyDown={keyboardToggle(() => toggleGroup(group.key))}
+          className={`${GROUP_ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
+          style={peopleGridStyle(show)}
+          data-group={group.key}
+        >
+          <span className="min-w-0 pl-1 leading-tight">
+            <span className="flex items-center gap-1.5 whitespace-nowrap text-[17px] font-bold tabular-nums">
+              {group.label}
+              <KvExpandChevron open={isOpen} />
+            </span>
+            <span className="block truncate text-[12px] font-semibold text-[var(--kv-text-muted)] md:hidden" data-tooltip={summary.title}>{summary.short}</span>
+          </span>
+          <span className="min-w-0 truncate text-[15px] font-bold max-md:hidden" data-tooltip={summary.title}>{summary.name}</span>
+          <ValueCells columns={config.columns} activeKey={sortKey} values={summary.values} className="max-md:hidden" />
+          <ValueCells columns={PEOPLE_MATCHES_COLUMNS} activeKey={sortKey} values={[group.matches]} className="max-md:hidden" />
+          {peoplePhoneCells(group.matches, variableIndex >= 0 ? summary.values[variableIndex] : null, variable)}
+        </div>
+        {isOpen ? renderPeopleRows(group, show, people) : null}
+      </Fragment>
+    )
+  }
+
+  // Rozwinięty okres: osoby widoku, wcięte — strzelcy (gole, % goli Polski, mecze), zawodnicy (występy, % meczów,
+  // minuty), bramkarze (mecze w bramce, % meczów, minuty w bramce), trenerzy (mecze i bilans). Miejsca ex aequo jak w rankingu.
+  function renderPeopleRows(group: MatchGroup, show: PeopleShow, people: PeriodPeople | undefined) {
+    if (!people) return null
+    const gridStyle = peopleGridStyle(show)
+    const variable = phoneVariable ?? PEOPLE_VIEWS[show].columns[0].key
+    const variableIndex = PEOPLE_VIEWS[show].columns.findIndex((column) => column.key === variable)
+    if (show === 'coaches') return people.coaches.map((coach) => renderCoachRow(group, coach, gridStyle, variable))
+    const list = show === 'scorers' ? people.scorers : show === 'apps' ? people.players : people.keepers
+    if (list.length === 0) {
+      return (
+        <div key={`${group.key}-empty`} className="kv-row px-4 py-2.5 text-[13px] text-[var(--kv-text-muted)] md:pl-10">
+          {show === 'scorers' ? 'Bez goli zawodników Polski w tym okresie (samobójcze rywali nie mają strzelca).' : 'Brak danych o składach.'}
+        </div>
+      )
+    }
+    const ranks = sharedRanks<PeriodPlayer>(
+      list,
+      show === 'scorers'
+        ? (a, b) => a.goals === b.goals
+        : show === 'apps'
+          ? (a, b) => a.apps === b.apps && a.minutes === b.minutes
+          : (a, b) => a.keeper === b.keeper && a.keeperMinutes === b.keeperMinutes
+    )
+    const full = fullGroups.has(group.key)
+    const shown = full ? list : list.slice(0, PEOPLE_ROWS_PAGE)
+    return (
+      <>
+        {shown.map((player, index) => renderPlayerRow(group, player, ranks[index], show, gridStyle, variableIndex, variable))}
+        {!full && list.length > PEOPLE_ROWS_PAGE ? (
+          <div key={`${group.key}-more`} className="kv-row flex justify-center py-2">
+            <button
+              type="button"
+              className="kv-side-item rounded-md px-3 py-1 text-[13px] font-semibold"
+              onClick={() => setFullGroups((prev) => new Set(prev).add(group.key))}
+            >
+              Pokaż wszystkich ({formatNumber(list.length)})
+            </button>
+          </div>
+        ) : null}
+      </>
+    )
+  }
+
+  function renderPlayerRow(group: MatchGroup, player: PeriodPlayer, rank: number, show: PeopleShow, gridStyle: CSSProperties, variableIndex: number, variable: PhoneVariable) {
+    const values: ReactNode[] = show === 'scorers'
+      ? [player.goals, formatShare(group.scored > 0 ? player.goals / group.scored : null), '']
+      : show === 'apps'
+        ? [player.apps, formatShare(group.matches > 0 ? player.apps / group.matches : null), '']
+        : [player.keeper, formatShare(group.matches > 0 ? player.keeper / group.matches : null)]
+    // Mecze z prawej: u strzelca — jego mecze; u zawodnika i bramkarza to samo co Występy / W bramce — puste.
+    const matchesValue: ReactNode = show === 'scorers' ? player.apps : ''
+    const sub = show === 'apps' ? `${formatNumber(player.minutes)} min` : show === 'keepers' ? `${formatNumber(player.keeperMinutes)} min w bramce` : null
+    return (
+      <SmartPrefetchLink
+        key={`${group.key}-${player.id}`}
+        href={`/people/${player.id}`}
+        aria-label={`Otwórz zawodnika ${player.name}`}
+        className={`${ROW_CLASS} md:pl-8`}
+        style={gridStyle}
+      >
+        <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip-info="Miejsce w okresie (ex aequo — to samo miejsce)">{rank}</span>
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-[15px] font-bold max-md:hidden">{player.name}</span>
+          <span className="block truncate text-[15px] font-bold md:hidden">
+            <span className="text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{rank}. </span>
+            {player.short}
+          </span>
+          {sub ? <span className="block truncate text-[12px] text-[var(--kv-text-muted)]">{sub}</span> : null}
+        </span>
+        <ValueCells columns={PEOPLE_VIEWS[show].columns} activeKey={sortKey} values={values} className="max-md:hidden" />
+        <ValueCells columns={PEOPLE_MATCHES_COLUMNS} activeKey={sortKey} values={[matchesValue]} className="max-md:hidden" />
+        {peoplePhoneCells(matchesValue, variableIndex >= 0 ? values[variableIndex] : null, variable)}
+      </SmartPrefetchLink>
+    )
+  }
+
+  function renderCoachRow(group: MatchGroup, coach: PeriodCoach, gridStyle: CSSProperties, variable: PhoneVariable) {
+    return (
+      <div key={`${group.key}-${coach.name}`} className={`${ROW_CLASS} md:pl-8`} style={gridStyle}>
+        <span className="max-md:hidden" aria-hidden />
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-[15px] font-bold max-md:hidden">{coach.name}</span>
+          <span className="block truncate text-[15px] font-bold md:hidden">{formatInitialsAndSurname(coach.name)}</span>
+          <span className="block truncate text-[12px] text-[var(--kv-text-muted)]">
+            bilans{' '}
+            <span className="font-semibold tabular-nums">
+              <span className={KV_TONE_CLASS.win}>{coach.wins}</span>-<span className={KV_TONE_CLASS.draw}>{coach.draws}</span>-<span className={KV_TONE_CLASS.loss}>{coach.losses}</span>
+            </span>{' '}
+            (Z-R-P)
+          </span>
+        </span>
+        <ValueCells columns={PEOPLE_VIEWS.coaches.columns} activeKey={sortKey} values={['']} className="max-md:hidden" />
+        <ValueCells columns={PEOPLE_MATCHES_COLUMNS} activeKey={sortKey} values={[coach.matches]} className="max-md:hidden" />
+        {peoplePhoneCells(coach.matches, '', variable)}
+      </div>
+    )
+  }
+
   // Frekwencja — grupy (lata / dekady / Dom / wyjazd / kraje / stadiony): Mecze | Widzowie: Średnio · Najwięcej ·
   // Najmniej · Razem. Nad nazwą grupy: sortowanie (rok / dekada, kraj / stadion A–Z) albo sam napis „Miejsce” (trzy
   // stałe grupy).
@@ -1652,7 +2229,7 @@ export default function PublicMatchesV2({
 
   function sortLabel(key: SortKey): string {
     if (key === 'date') {
-      return grouping === 'decade' ? 'Dekada' : grouping === 'year' ? 'Rok' : grouping === 'competition' ? 'Rozgrywki' : grouping === 'country' ? 'Kraj' : grouping === 'stadium' ? 'Stadion' : 'Data'
+      return grouping === 'decade' ? 'Dekada' : grouping === 'year' ? 'Rok' : grouping === 'month' ? 'Miesiąc' : grouping === 'weekday' ? 'Dzień tygodnia' : grouping === 'competition' ? COMPETITION_HEAD[competitionSplit].label : grouping === 'country' ? 'Kraj' : grouping === 'stadium' ? 'Stadion' : 'Data'
     }
     if (key === 'matches' && attendanceTab) return 'Mecze (z liczbą widzów)'
     return SORT_LABELS[key]
@@ -1671,15 +2248,49 @@ export default function PublicMatchesV2({
     }])
   }, [groups, presentation])
 
-  // Wejście na wykres: bez filtra miejsca — na start Dom.
+  // Słupki / punkty wykresu Meczów: grupy tabeli (te same filtry i szukaj), rozgrywki bez walkowerów (jak liczby grup).
+  const matchesChartGroups = useMemo<MatchesChartGroup[]>(() => {
+    if (presentation !== 'chart' || attendanceTab || competitionChartView) return []
+    return groups.map((group) => {
+      const kinds = Object.fromEntries(COMPETITION_KIND_ORDER.map((kind) => [kind, 0])) as Record<CompetitionKind, number>
+      for (const entry of group.entries) {
+        if (entry.match.resultType !== 'WALKOVER') kinds[competitionKindOf(entry.match)] += 1
+      }
+      return {
+        start: group.start,
+        matches: group.matches,
+        wins: group.wins,
+        draws: group.draws,
+        losses: group.losses,
+        scored: group.scored,
+        conceded: group.conceded,
+        ppm: group.ppm,
+        kinds,
+      }
+    })
+  }, [groups, presentation, attendanceTab, competitionChartView])
+
+  // Wycinki koła Wg rozgrywek: wiersze tabeli „MŚ i ME razem” (te same filtry i szukaj; id wiersza = rodzaj rozgrywek).
+  const pieSlices = useMemo<CompetitionChartSlice[]>(() => {
+    if (presentation !== 'chart' || !competitionChartView) return []
+    return groups.flatMap((group) => {
+      const kind = COMPETITION_KIND_ORDER.find((item) => item === group.id)
+      return kind ? [{ kind, matches: group.matches, wins: group.wins, draws: group.draws, losses: group.losses, scored: group.scored, conceded: group.conceded, ppm: group.ppm }] : []
+    })
+  }, [groups, presentation, competitionChartView])
+
+  // Wejście na wykres: Frekwencja — bez filtra miejsca na start Dom; Mecze — Bilans (Wg rozgrywek — Mecze; filtry bez zmian).
   function enterChartPatch(): Partial<UiState> {
+    if (competitionChartView) return { as: 'chart', pshow: 'matches' }
+    if (!attendanceTab) return { as: 'chart', cshow: 'balance' }
     if (venueBeforeForm.current === null) venueBeforeForm.current = filters.venue
     return { as: 'chart', ...(filters.venue.length ? {} : { venue: CHART_VENUES.home }) }
   }
 
-  // Wyjście z wykresu — filtr miejsca sprzed wykresu; z mapy — tylko tabela (mapa filtra nie zmienia).
+  // Wyjście z wykresu Frekwencji — filtr miejsca sprzed wykresu; z mapy i z wykresu Meczów — tylko tabela (filtrów nie
+  // zmieniają).
   function leaveFormPatch(): Partial<UiState> {
-    if (presentation !== 'chart') return { as: 'table' }
+    if (presentation !== 'chart' || !attendanceTab) return { as: 'table' }
     const venue = venueBeforeForm.current ?? []
     venueBeforeForm.current = null
     return { as: 'table', venue }
@@ -1692,6 +2303,16 @@ export default function PublicMatchesV2({
     setOpenGroups((prev) => new Set(prev).add(key))
     update({ as: 'table' }, true)
     // Po narysowaniu tabeli (dwie klatki — React zdąży podmienić wykres na tabelę).
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelector(`[data-group="${key}"]`)?.scrollIntoView({ block: 'center' })
+    }))
+  }
+
+  // Wycinek koła → tabela „MŚ i ME razem” z rozwiniętym wierszem tego rodzaju rozgrywek (jak słupek wykresu lat).
+  function selectPieSlice(kind: CompetitionKind) {
+    const key = `competition-${kind}`
+    setOpenGroups((prev) => new Set(prev).add(key))
+    update({ as: 'table', csplit: 'joint' }, true)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       document.querySelector(`[data-group="${key}"]`)?.scrollIntoView({ block: 'center' })
     }))
@@ -1772,7 +2393,7 @@ export default function PublicMatchesV2({
       sub: [formatDate(match.date), match.venueCityName, match.resultType === 'WALKOVER' ? 'walkower' : null].filter(Boolean).join(' · '),
       values: [match.finalScore ?? '–', competitionShortOf(match)],
     })
-    return buildGroups(entries, 'country', false).map((group) => matchMapRegion(group, matchMapShow, rowOf))
+    return buildGroups(entries, 'country', false, 'joint').map((group) => matchMapRegion(group, matchMapShow, rowOf))
   }, [matchMapOn, entries, matchMapShow, basePath, listHref])
 
   const worldMapTitle = mapVenue === 'home' ? MAP_TITLES.all : MAP_TITLES[mapVenue]
@@ -1845,6 +2466,19 @@ export default function PublicMatchesV2({
         />
       )
     }
+    if (presentation === 'chart' && competitionChartView) {
+      return <CompetitionChart slices={pieSlices} show={ui.pshow} onSelect={selectPieSlice} />
+    }
+    if (presentation === 'chart' && !attendanceTab) {
+      return (
+        <MatchesChart
+          grouping={chartGrouping}
+          groups={matchesChartGroups}
+          show={ui.cshow}
+          onSelect={selectChartPeriod}
+        />
+      )
+    }
     if (presentation === 'chart') {
       return (
         <AttendanceChart
@@ -1860,7 +2494,7 @@ export default function PublicMatchesV2({
     const sortOptions: KvMobileSortOption<SortKey>[] = sortKeys.map((key) => ({
       key,
       label: sortLabel(key),
-      order: key === 'date' ? (upcoming ? UPCOMING_ORDER : grouping === 'competition' ? COMPETITION_ORDER : namedGrouping ? NAME_ORDER : KV_ORDER_DATE) : undefined,
+      order: key === 'date' ? (upcoming ? UPCOMING_ORDER : grouping === 'competition' ? COMPETITION_ORDER[competitionSplit] : namedGrouping ? NAME_ORDER : cycleGrouping ? CYCLE_ORDER[cycleGrouping] : KV_ORDER_DATE) : undefined,
     }))
     const mobileSort = (
       <KvMobileSort
@@ -1884,6 +2518,21 @@ export default function PublicMatchesV2({
             groups.map((group, index) => renderAttendanceGroup(group, index)),
             0
           )}
+        </>
+      )
+    }
+    if (peopleShow) {
+      if (peopleShow !== 'coaches' && !playerIndex) {
+        return (
+          <KvPanelMessage>
+            {playersState.error ? `Nie udało się wczytać zawodników (${playersState.error}). Odśwież stronę.` : 'Wczytywanie zawodników…'}
+          </KvPanelMessage>
+        )
+      }
+      return (
+        <>
+          {mobileSort}
+          {renderTable(peopleGridStyle(peopleShow), peopleMinRem(peopleShow), renderPeopleHeader(peopleShow), groups.map((group) => renderPeopleGroup(group, peopleShow)), 0)}
         </>
       )
     }
@@ -1918,8 +2567,14 @@ export default function PublicMatchesV2({
 
   // Pasek karty: widok, pole „Z meczami bez kibiców”, forma (np. „Wg lat · Z meczami bez kibiców”); przy zaznaczonym
   // polu bez „Wszystkie”.
+  // Druga belka tabeli w Meczach → Wg lat / Wg dekad: „W tabeli” (Bilans / ludzie okresu).
+  const groupShowBar = !attendanceTab && !upcoming && (view === 'year' || view === 'decade') && presentation === 'table'
+  // Druga belka tabeli w Meczach → Wg rozgrywek: „W tabeli” (podział wierszy).
+  const competitionSplitBar = competitionChartView && presentation === 'table'
   const viewLabel = [
     view !== 'none' || !withEmpty ? MATCH_VIEW_LABELS[view] : null,
+    peopleShow && presentation === 'table' ? PEOPLE_VIEWS[peopleShow].label : null,
+    competitionSplitBar && ui.csplit !== 'joint' ? COMPETITION_SPLIT_OPTIONS.find((option) => option.key === ui.csplit)?.label : null,
     singlesOff ? '>1' : null,
     withEmpty ? EMPTY_TOGGLE_LABEL : null,
     kvPresentationLabel(presentation),
@@ -2007,10 +2662,10 @@ export default function PublicMatchesV2({
         ariaLabel={attendanceTab ? 'Pokaż — frekwencja' : 'Pokaż — lista meczów'}
         active={view}
         onChange={(next) => {
-          // Wykres zostaje przy przejściu Wg lat ↔ Wg dekad (Wg lat na telefonie — bez wykresu, czyli wyjście z niego);
+          // Wykres zostaje przy przejściu między widokami z wykresem (Wg lat na telefonie — bez wykresu, czyli wyjście z niego);
           // inny widok — wyjście z wykresu albo mapy (z przywróceniem filtra miejsca).
           if (upcoming) return
-          const keepsChart = presentation === 'chart' && (next === 'decade' || (next === 'year' && desktop))
+          const keepsChart = presentation === 'chart' && (next === 'decade' || next === 'month' || next === 'weekday' || next === 'competition' || (next === 'year' && desktop))
           update(keepsChart ? { view: next } : { view: next, ...leaveFormPatch() })
         }}
         options={
@@ -2029,7 +2684,9 @@ export default function PublicMatchesV2({
                   { key: 'none', label: 'Wszystkie' },
                   { key: 'year', label: 'Wg lat' },
                   { key: 'decade', label: 'Wg dekad' },
-                  { key: 'competition', label: 'Wg rozgrywek', title: 'MŚ i ME w fazach (turniej, eliminacje, baraże), Liga Narodów, towarzyskie' },
+                  { key: 'month', label: 'Wg miesięcy', title: 'Mecze ze wszystkich lat razem — według miesiąca rozegrania' },
+                  { key: 'weekday', label: 'Wg dni tygodnia', title: 'Mecze ze wszystkich lat razem — według dnia tygodnia (data meczu)' },
+                  { key: 'competition', label: 'Wg rozgrywek', title: 'Bilans według rozgrywek — turnieje finałowe, eliminacje, baraże, Liga Narodów, towarzyskie; inne podziały w pasku „W tabeli”' },
                   { key: 'extra', label: 'Dogrywki' },
                   { key: 'penalties', label: 'Po karnych' },
                   { key: 'walkovers', label: 'Walkowery' },
@@ -2052,12 +2709,12 @@ export default function PublicMatchesV2({
               }]
             : undefined
         }
-        // Ikonka wykresu tylko we Frekwencji → Wg lat (komputer) / Wg dekad. Wejście na wykres bez filtra miejsca —
-        // na start Dom (filtr „Miejsce rozegrania meczu” = Dom; decyzja użytkownika 2026-12-09).
+        // Ikonka wykresu w Meczach i Frekwencji → Wg lat (komputer) / Wg dekad. Frekwencja: wejście na wykres bez filtra
+        // miejsca — na start Dom (filtr „Miejsce rozegrania meczu” = Dom; decyzja użytkownika 2026-12-09).
         presentation={chartView ? (
           <KvPresentationSwitch
             active={presentation}
-            options={[{ key: 'chart', title: ATTENDANCE_CHART_TITLE, desktopOnly: view === 'year' }]}
+            options={[{ key: 'chart', title: attendanceTab ? ATTENDANCE_CHART_TITLE : competitionChartView ? COMPETITION_CHART_TITLE : matchesChartTitle(chartGrouping), desktopOnly: view === 'year' }]}
             onChange={(next) => update(next === 'chart' ? enterChartPatch() : leaveFormPatch())}
           />
         ) : mapView ? (
@@ -2069,7 +2726,23 @@ export default function PublicMatchesV2({
           />
         ) : undefined}
       />
-      {presentation === 'chart' ? (
+      {presentation === 'chart' && competitionChartView ? (
+        <KvViewBar<CompetitionChartShow>
+          label="Na wykresie"
+          ariaLabel="Na wykresie — co pokazać"
+          active={ui.pshow}
+          onChange={(next) => update({ pshow: next })}
+          options={COMPETITION_CHART_SHOW_OPTIONS}
+        />
+      ) : presentation === 'chart' && !attendanceTab ? (
+        <KvViewBar<MatchesChartShow>
+          label="Na wykresie"
+          ariaLabel="Na wykresie — co pokazać"
+          active={ui.cshow}
+          onChange={(next) => update({ cshow: next })}
+          options={matchesChartShowOptions(chartGrouping)}
+        />
+      ) : presentation === 'chart' ? (
         <KvViewBar<ChartVenue>
           label="Na wykresie"
           ariaLabel="Na wykresie — miejsce meczów"
@@ -2101,6 +2774,22 @@ export default function PublicMatchesV2({
             { key: 'neutral', label: 'Neutralny', title: 'Mecze na terenie neutralnym — mapa krajów (Europa albo świat)' },
             { key: 'all', label: 'Wszystkie', title: 'Mecze ze wszystkich miejsc — mapa krajów; Polska jako jeden z nich (średnia z meczów u siebie)' },
           ]}
+        />
+      ) : competitionSplitBar ? (
+        <KvViewBar<CompetitionSplit>
+          label="W tabeli"
+          ariaLabel="W tabeli — podział rozgrywek"
+          active={ui.csplit}
+          onChange={(next) => update({ csplit: next })}
+          options={COMPETITION_SPLIT_OPTIONS}
+        />
+      ) : groupShowBar ? (
+        <KvViewBar<GroupShow>
+          label="W tabeli"
+          ariaLabel="W tabeli — co pokazać w wierszach lat / dekad"
+          active={ui.gshow}
+          onChange={(next) => update({ gshow: next, sort: null, dir: 'desc', show: null })}
+          options={GROUP_SHOW_OPTIONS}
         />
       ) : null}
       {renderList()}

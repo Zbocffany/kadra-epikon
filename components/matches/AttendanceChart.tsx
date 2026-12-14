@@ -176,7 +176,8 @@ export default function AttendanceChart({
   const tooltipLeft = active !== null
     ? (xCenter(active) + slotW / 2 + 10 + tooltipWidth <= width ? xCenter(active) + slotW / 2 + 10 : Math.max(0, xCenter(active) - slotW / 2 - 10 - tooltipWidth))
     : 0
-  const periodWord = grouping === 'decade' ? 'dekady' : 'roku'
+  // „z tej dekady” / „z tego roku”.
+  const periodWord = grouping === 'decade' ? 'tej dekady' : 'tego roku'
   const first = slots[0]
   const last = slots[slots.length - 1]
 
@@ -258,7 +259,7 @@ export default function AttendanceChart({
             <SlotDetails
               slot={activeSlot}
               grouping={grouping}
-              hint={activeSlot.group ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć mecze z tego ${periodWord}` : null}
+              hint={activeSlot.group ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć mecze z ${periodWord}` : null}
             />
           </div>
         ) : null}
@@ -267,7 +268,7 @@ export default function AttendanceChart({
       {narrow ? (
         <div className="min-h-[6.75rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
           {activeSlot ? (
-            <SlotDetails slot={activeSlot} grouping={grouping} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć mecze z tego ${periodWord}` : null} />
+            <SlotDetails slot={activeSlot} grouping={grouping} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć mecze z ${periodWord}` : null} />
           ) : (
             <div className="pt-1 text-[var(--kv-text-subtle)]">
               Dotknij {grouping === 'decade' ? 'dekady' : 'roku'} na wykresie — tu pojawią się liczby; drugie dotknięcie otwiera mecze w tabeli.
