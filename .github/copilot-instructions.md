@@ -334,7 +334,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Chronologia · Bramki ·
   Zawodnicy · Kartki · Karne i ET · Wiek; Rywale — Ogólne · Bramki · Wiek (bez kartek, karnych
   i zawodników rywali; Karne i ET usunięte 2026-12-08, decyzja użytkownika — po kilka serii i dogrywek; serie, dogrywki
-  i karne rywali Polski mają trafić do karty Kraje → Rywale, TODO.md; stary `coachMode=rivals&tab=decide` → Ogólne). Pasek „Pokaż”: widok zmienia zestaw kolumn (Rywale → Ogólne: Wszyscy · „Wg reprezentacji”;
+  i karne rywali Polski mają trafić do karty Kraje → Rywale, TODO.md; stary `coachMode=rivals&tab=decide` → Ogólne). Pasek „Pokaż”: widok zmienia zestaw kolumn (Ogólne: Wszyscy · „Też piłkarz” — Rywale: Wszyscy · „Wg reprezentacji” · „Też piłkarz”, sekcja 18 „Dwie role”;
   Bramki: Bilans · Atak · Obrona · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Ulubieni · Kapitanowie · Debiuty; Kartki: Polska · Polska a rywal; Karne i ET (tylko Polska): Karne Polski · Karne rywala · Dogrywki i serie (2026-12-08: Seria karnych i Dogrywki
   połączone — 4 serie i 3 dogrywki od 1987 r.; stary `view=shootout` → Dogrywki i serie); Chronologia: tylko
   „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni (tylko Ogólne), progi „>1” / „>5” (Rywale bez „>5”;
@@ -581,9 +581,31 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   zawodnika w meczach, w których zagrał; seria karnych = remis; średnie z meczów z wynikiem) · bramki na boisku + · − ·
   +/− (migracja 079); lista — zawodnicy z występem, na start kolejność wg Z, telefon: Mecze + Z; ramka Zawodnicy · Mecze ·
   Pkt/mecz drużyny (Rywale — rywali przeciw Polsce); rozwinięcie — mecze zagrane: minuty i „+2 −1”.
+  Rywale — okres przy nazwisku (2026-12-13, decyzja użytkownika; jak Trenerzy i Sędziowie): zakładki z liczbami (Ogólne,
+  Gole, Kartki, Bramkarze, Karne i ET; bez Wieku — własne kolumny, Okres w Rozpiętości) — lata pierwszego i ostatniego
+  zagranego meczu przeciw Polsce (wg filtrów, `playerPeriod`), w nawiasie za flagami, mniejszą szarą czcionką, dymek
+  z datami; telefon — „Okres” na początku linijki w rozwinięciu. Sama ławka — bez okresu. Polska — bez zmian.
+- Dwie role — piłkarz i trener (2026-12-14, decyzje użytkownika; `lib/public/dualRoles`): zawsze po tej samej stronie
+  (Polska — grał dla Polski i prowadził Polskę: Urban, Brzęczek, Janas, Boniek, Majewski, Pawlak; Rywale — grał przeciw
+  Polsce i prowadził rywala Polski, ok. 46 osób; przypadków „grał dla Polski, prowadził rywala” w danych nie ma).
+  Statystyka na obu kartach, lustrzanie — najpierw rola karty: Piłkarze → Ogólne → „Też trener” (`view=alsoCoach`):
+  Jako piłkarz — Mecze · Gole · Pkt/mecz | Jako trener — Mecze · Pkt/mecz | Łącznie — Mecze · Pkt/mecz (bez goli; mecz,
+  w którym i grał, i prowadził drużynę — raz); Trenerzy → Ogólne → „Też piłkarz” (`view=alsoPlayer`, u Rywali obok „Wg
+  reprezentacji”): Jako trener | Jako piłkarz | Łącznie. Mecze jako piłkarz = zagrane (sama ławka się nie liczy);
+  Pkt/mecz — 3/1/0, seria karnych = remis, w dymku bilans roli. Lista: osoby z drugą rolą (bez filtrów), które w zakresie
+  filtrów mają mecz w roli karty — druga rola wg filtrów (może być 0). Na start kolejność wg Łącznie → Mecze; telefon:
+  stała — mecze roli karty („Piłkarz” / „Trener”), zmienna — na start „Łącznie”. Bez progów (>0 / >1 / >5) i bez Polaków /
+  Zagranicznych. Ramka: Zawodnicy · Mecze jako piłkarz · Mecze jako trener (Trenerzy — Trenerzy · Mecze jako trener ·
+  Mecze jako piłkarz). Rozwinięcie — mecze obu ról od najnowszego, znaczek P (minuty, gole) / T (wspólnie, w zastępstwie);
+  sortowanie po kolumnie roli — najpierw mecze tej roli. Dane drugiej roli dopiero w tym widoku: Piłkarze — zbiór
+  `coaches`, Trenerzy — `players-poland` / `players-rivals` (adres z widokiem — pobieranie od razu).
+  Znaczek w wierszu (wszystkie zakładki, także Debiuty i Chronologia): T przy piłkarzu, P przy trenerze — zawsze ostatni
+  (za flagami, okresem, flagą Polski i innymi znaczkami), przed strzałką; dymek — rola i kraj. Z ról osoby (rola
+  z publicznych meczów + kraje reprezentowane / prowadzone), bez pobierania drugiego zbioru — sprawdzone: zgodne
+  z wyliczeniem z meczów co do osoby. W samym widoku „Też trener” / „Też piłkarz” — bez znaczka (miałby go każdy).
   Wiek (2026-12-03; rekordy — statystyka punktowa, nie trend): widoki = rodzaj rekordu — Wszyscy (występ) · Strzelcy
   (gol) · Bramkarze (występ w bramce) · 90 minut (co najmniej 90 minut na boisku; w dogrywce wystarczy 90) · Kapitanowie ·
-  Czerwone kartki (te trzy tylko Polska) · Rozpiętość (tylko Rywale — u Polski w Występach). Jeden wiersz na zawodnika: kolumny Wiek (lata i dni; jedyna
+  Czerwone kartki · Najmłodszy / najstarszy (te cztery tylko Polska) · Rozpiętość (tylko Rywale — u Polski w Występach). Jeden wiersz na zawodnika: kolumny Wiek (lata i dni; jedyna
   sortowalna — ▲ najmłodsi, na start: wiek przy pierwszym takim meczu; ▼ najstarsi: przy ostatnim) · Mecz (data, wynik
   z flagami; telefon — rok); bez daty urodzenia — „–”, na końcu; rekord z `ageInfo` (`AGE_EVENTS` — które mecze się
   liczą). Bez progów „>1” / „>5” i bez mapy; filtry meczów działają (np. najmłodszy strzelec w meczach o stawkę).
@@ -595,6 +617,19 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   poniżej roku dni; jeden mecz — „–”, na końcu); ramka Zawodnicy · Najdłuższa · Średnia. Przełącznik Polska / Rywale
   zostaje w Rozpiętości (zmienia zakładkę: Występy ↔ Wiek). Dawne adresy: Rywale → Ogólne → Wiek / Rozpiętość — zakładka
   Wiek; Polska `tab=age&view=span` — Występy.
+  Najmłodszy / najstarszy (`ageExtremes`, tylko Polska, 2026-12-14; nie rekord wieku, tylko ranking — bez `ageInfo`):
+  w każdym meczu spośród zawodników Polski, którzy zagrali (także z ławki), najmłodszy = najpóźniejsza data urodzenia,
+  najstarszy = najwcześniejsza; ten sam dzień — liczy się każdemu; mecz, w którym ktoś z grających nie ma daty
+  urodzenia (albo jeden zawodnik w danych) — pominięty, bez dopisku (`lib/public/players/ageExtremes.ts` + testy).
+  Rekord meczu liczony ze wszystkich zawodników trybu (wyszukiwarka i status go nie zmieniają), filtry wybierają mecze.
+  Kolumny: Mecze · Najmłodszy (Mecze · %) · Najstarszy (Mecze · %) — % = część meczów zawodnika (dymek „w 20 z 32
+  meczów”); lista — zawodnicy z co najmniej jednym takim meczem; na start Najmłodszy ▼, przy równych wyżej wyższy
+  procent (po % — więcej meczów; `EXTREME_TIE`). Progi „>1” / „>5” działają (tylko w tym widoku Wieku — procenty
+  przy małych próbkach). Telefon: Najmł. (stała) + Najst. (zmienna), napisy z `short`. Rozwinięcie — mecze, w których
+  był najmłodszy albo najstarszy (przy sortowaniu po kolumnie grupy — najpierw te), znaczek „najmł.” / „najst.”
+  (dymek: ex aequo, drugi w kolejności i różnica wieku) i wiek w dniu meczu. Ramka: Zawodnicy · Najczęściej
+  najmłodszy · Najczęściej najstarszy (liczba; nazwiska w dymku). Na później: znaczek w składzie na stronie meczu
+  i linijka na stronie zawodnika.
   Występy — widoki z własnymi kolumnami: „Wszyscy” (z występem; Mecze · Minuty · Min/mecz), „1. skład” (Mecze ·
   1. skład · % 1. skład · Zmieniony · Pełne), „Ławka” (Mecze · Z ławki · % z ławki · Ławka), „Kapitan” (Mecze ·
   Kapitan · Gole kap. · % kapitan), „Bez występu” (tylko ławka, w kodzie `zero`). Udziały liczone od wszystkich występów; na start kolejność wg
@@ -694,13 +729,33 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     bez rozwinięcia (mecz niczego nie sumuje). Najbliższe: pasek „Pokaż” z samym „Wszystkie” (wcześniej bez paska —
     tabela podskakiwała przy przełączeniu trybu), sortowanie tylko po dacie (na start ▲ „najbliższe”). Kolumna zmienna
     przy sortowaniu po kolumnie stałej (data / rok, Mecze) — parametr `show`, jak u Sędziów.
-  * Mecze → Wg rozgrywek (2026-12-09, `view=competition`, decyzje użytkownika — tabela 9 punktów): wiersze MŚ — turniej /
-    eliminacje / baraże, ME — turniej / eliminacje / baraże (fazy jak w filtrze „Etap”), Liga Narodów, Towarzyskie;
-    inne rozgrywki — wiersz z nazwą (wszystkie fazy razem), za stałymi, alfabetycznie — bez zmian w kodzie, gdy dojdą.
-    Kolumny jak Wg lat (Bilans · Bramki), w dymku nazwy pełna nazwa i lata meczów grupy. Nagłówek „Rozgrywki” sortuje
-    jak „Rok”: ▼ stała kolejność od MŚ (na start), ▲ odwrotnie; mecze w otwartej grupie wtedy zawsze od najnowszego.
-    Bez edycji turniejów (turnieje — osobno) i bez drugiej belki z podziałem (decyzja użytkownika: sumy „MŚ razem”,
-    „wielkie turnieje razem” — filtrem i ramką; „Podział” do rozważenia po obejrzeniu). Grupy zakładki Mecze (lata,
+  * Mecze → Wg rozgrywek (2026-12-09, `view=competition`, decyzje użytkownika — tabela 9 punktów; druga belka
+    i koło 2026-12-14). Belka „W tabeli” (`csplit`, w adresie tylko poza „MŚ i ME razem”) dzieli wiersze — nazwy
+    przycisków mówią, co pokażą (użytkownik odrzucił „Rodzaje”): **MŚ i ME razem** (na start; turnieje finałowe ·
+    eliminacje · baraże · Liga Narodów · inne rozgrywki · towarzyskie — np. porównanie turniejów z eliminacjami
+    niezależnie od MŚ / ME; baraże osobno, także baraże Ligi Narodów; kategorie `components/matches/competitionKinds.ts`,
+    wspólne z kołem i słupkami „Rozgrywki” wykresu lat) · **MŚ i ME osobno** (dawny jedyny układ: MŚ i ME w fazach
+    turniej / eliminacje / baraże jak filtr „Etap”, Liga Narodów, jej baraże osobnym wierszem, inne rozgrywki z nazwą
+    — wszystkie fazy razem, alfabetycznie — przed towarzyskimi) · **O stawkę / towarzyskie** (dwa wiersze; o stawkę =
+    wszystko poza towarzyskimi, jak ramka) · **Fazy turniejów** (tylko turnieje finałowe MŚ i ME według fazy z bazy:
+    faza grupowa, 2. faza grupowa, 1/16, 1/8, ćwierćfinał, półfinał, mecz o 3. miejsce, finał; pozostałe mecze poza
+    podziałem). Kolumny jak Wg lat (Bilans · Bramki · Pkt/mecz), w dymku nazwy pełna nazwa i lata meczów grupy.
+    Pierwsza kolumna („Rozgrywki”, w Fazach — „Faza turnieju”) sortuje jak „Rok”: ▼ stała kolejność podziału (od
+    turniejów / od MŚ / od meczów o stawkę / od fazy grupowej), ▲ odwrotnie; mecze w otwartej grupie wtedy zawsze od
+    najnowszego. Bez edycji turniejów (turnieje — osobno). Wykres (ikonka, komputer i telefon;
+    `components/matches/CompetitionChart.tsx`) — zawsze podział „MŚ i ME razem” („osobno” dałoby wycinki po pół
+    procenta; inne podziały — w tabeli, bez trzeciej belki). Własna belka „Na wykresie” (`pshow`, w adresie tylko poza
+    Mecze) w miejscu belki tabeli, jak Wg lat / dekad (uwaga użytkownika — nie trzy belki naraz): **Mecze** (na start;
+    koło — wycinek = mecze, cienki zewnętrzny pierścień dzieli wycinek na Z / R / P; obok, w telefonie pod spodem,
+    zestawienie kolor · nazwa · mecze · % · Pkt/mecz, nazwa może zawinąć się do dwóch linijek; w środku suma, przy
+    wskazaniu udział) · **Pkt/mecz** (pomysł użytkownika; poziome słupki na wspólnej skali 0–3 w kolorach rozgrywek,
+    podziałki co 1, przerywana linia — średnia wszystkich meczów listy, punkty ÷ mecze) · **Bilans** (słupki tej samej
+    długości: zwycięstwa / remisy / porażki w % meczów, przerwa 2 px, liczby z prawej). Słupki jako lista z miarą
+    (nazwa i liczba meczów pod nią · słupek · liczba; telefon — słupek pod nazwą), małe próby bez ukrywania (baraże —
+    5 meczów). Przełączniki koła Zwycięstwa / Gole — usunięte tego samego dnia (uwaga użytkownika). Wskazanie — reszta
+    przygaszona, pod wykresem bilans, bramki i Pkt/mecz; kliknięcie (telefon: drugie dotknięcie) — tabela „MŚ i ME
+    razem” z rozwiniętym wierszem.
+    Kolor baraży `--kv-chart-comp-playoffs` (malina, walidator palety w obu motywach). Grupy zakładki Mecze (lata,
     dekady, rozgrywki): Bilans · Bramki · Pkt/mecz (5 rem, jak u Sędziów; decyzja użytkownika 2026-12-09), pod Pkt/mecz
     w meczach otwartej grupy puste miejsce (Bramki meczów pod Bramkami grupy); „Według” w kolejności kolumn: nazwa,
     Mecze, Z, R, P, +, −, +/−, Pkt/mecz. Ramka zależy od widoku (uwaga użytkownika 2026-12-09, wzór: Piłkarze → Karne):
@@ -723,6 +778,40 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     meczów. Szczegóły kraju: Mecze · Miasta (w dymku do 10 miast z liczbą meczów) · Pierwszy mecz, lista meczów od najnowszego (Mecz · Wynik · Rozgrywki —
     krótko: MŚ / ME, eliminacje …, baraże …, Liga Narodów, towarzyski; kolumna 7 rem, `lastWidth`). Filtry działają
     jak w tabeli (Wyjazd w panelu zdejmuje Polskę z mapy). Komputer i telefon.
+  * Mecze → Wg lat / Wg dekad → Wykres (2026-12-10, `components/matches/MatchesChart.tsx`, decyzje użytkownika): Wg lat
+    tylko na komputerze (jak Frekwencja), Wg dekad także na telefonie. Druga belka „Na wykresie” (`cshow`, w adresie tylko
+    poza Bilansem): Bilans (na start; słupek = mecze, odcinki Z / R / P od dołu jak u Trenerów) · Pkt/mecz (linia
+    z kropkami na skali 0–3 — zmiana w czasie; przerywana średnia całej listy = punkty ÷ mecze; lata bez meczów — przerwa
+    w linii; małe próby bez ukrywania) · Rozgrywki (słupek = mecze, odcinki: turnieje finałowe MŚ / ME, eliminacje,
+    baraże — od 2026-12-14 osobno, jak tabela Wg rozgrywek → „MŚ i ME razem” — Liga Narodów, inne, towarzyskie; kolory
+    `--kv-chart-comp-*` sprawdzone walidatorem palety w obu motywach). Bilans
+    i Rozgrywki w tej samej skali (przełączanie nie zmienia wysokości). Bez bramek — temat zakładki Gole. Wykres nie
+    zmienia filtrów (inaczej niż Frekwencja); te same filtry i szukaj co tabela, bez walkowerów. Dymek: liczby okresu
+    (bilans, bramki, Pkt/mecz, podział na rozgrywki); kliknięcie — tabela z rozwiniętym rokiem / dekadą.
+  * Mecze → Wg lat / Wg dekad → Tabela, belka „W tabeli” (2026-12-10, `gshow`, w adresie tylko poza Bilansem; decyzje
+    użytkownika): Bilans (na start, dotychczasowe kolumny) · Strzelcy · Występy · Bramkarze · Trenerzy — ludzie okresu
+    (`lib/public/matches/periodPeople.ts`; te same mecze co wiersz — filtry i szukaj, bez walkowerów). Wiersz okresu:
+    rok / dekada · osoba · liczby widoku · **Mecze z prawej** (liczba meczów okresu, we wszystkich widokach). Strzelcy:
+    najlepszy strzelec (remis — „+N”, nazwiska w dymku), Gole, % (z goli Polski w okresie, z samobójczymi rywali),
+    Strzelcy (liczba, bez samobójczych). Występy: najwięcej występów (remis — więcej minut, potem alfabetycznie po
+    nazwisku), Występy, % (z meczów okresu), Zawodnicy (ilu zagrało). Bramkarze: najwięcej meczów w bramce (pozycja
+    w meczu; remis — minuty w bramce). Trenerzy: wszyscy chronologicznie „Nazwisko N” (wspólnie prowadzący — każdy
+    z pełnym meczem), Liczba. Sortowanie — rok / dekada i liczby widoku (bez Meczów); telefon: rok (pod nim skrót
+    osoby) · Mecze · zmienna z „Według”. Rozwinięcie — osoby widoku z miejscami ex aequo (1, 2, 2, 4): strzelcy (gole,
+    %, Mecze = jego mecze), zawodnicy (występy, %, minuty w drugiej linijce), bramkarze (mecze i minuty w bramce),
+    trenerzy (bilans Z-R-P, Mecze); do 20 osób, dalej „Pokaż wszystkich (N)”; zawodnik — link do strony osoby.
+    Zbiory `match-catalog` + `players-poland` wczytywane dopiero w widokach zawodników (Trenerzy — z katalogu meczów).
+    Na wykresie belka znika (wybór zostaje w adresie).
+  * Mecze → Wg miesięcy / Wg dni tygodnia (2026-12-13, `view=month` / `view=weekday`, decyzje użytkownika): osobne
+    widoki w „Pokaż” (zamiast jednego widoku z belką „Podział” — przy wykresie byłyby trzy belki), mecze ze wszystkich
+    lat razem; 12 miesięcy / 7 dni (od poniedziałku), nazwy i dzień tygodnia — `lib/public/matches/periods.ts` (dzień
+    z daty meczu w UTC, bez przeliczania stref). Kolumny, Pkt/mecz, ramka i rozwinięcie jak Wg lat; bez belki
+    „W tabeli”. Nagłówek „Miesiąc” / „Dzień tygodnia” (klucz `date`): na start ▲ od stycznia / od poniedziałku
+    (`defaultDir` = asc, pierwsze kliknięcie też ▲), remisy w innych kolumnach — w kolejności kalendarza; mecze
+    w otwartej grupie przy sortowaniu po nazwie — od najnowszego. Wykres (`MatchesChart`, `grouping` month / weekday)
+    także na telefonie, ta sama belka „Na wykresie” (Bilans · Pkt/mecz · Rozgrywki), oś zawsze pełny cykl (pełne nazwy,
+    gdy kolumna ≥ 84 px, inaczej skróty Sty / Pon); Pkt/mecz jako słupki z przerywaną średnią (linia sugerowałaby
+    trend). Wykres zostaje przy przejściu między widokami z wykresem. Godziny i kwartały — świadomie pominięte.
   * Mecze → Frekwencja (2026-12-09, tylko Rozegrane; `tab=attendance`): mecze z liczbą widzów (bez walkowerów). Pokaż:
     Wszystkie (na start Widzowie ▼ — rekordy na górze; kolumny: data · mecz · wynik · Widzowie, telefon bez kolumny
     zmiennej) · Wg lat · Wg dekad · Dom / wyjazd (grupy Dom / Wyjazd / Neutralny — nazwy jak w filtrze miejsca, bez

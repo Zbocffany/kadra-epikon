@@ -3,7 +3,8 @@
 Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopisać wpis do kroniki
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-Stan na 2026-12-09. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
+Stan na 2026-12-14 (od 2026-12-13: miesiące i dni tygodnia, Bramkarze %, okres u Rywali, najmłodszy / najstarszy,
+dwie role piłkarz / trener, Mecze → Wg rozgrywek z kołem). Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
 Ostatnio (2026-12-08–09): pasek „Pokaż” — przełączniki jako pola wyboru, „Wszyscy” to widok; Piłkarze → Kartki „Ukarani”;
 Piłkarze → Gole „Z ławki” (widok, wykres dekad, pole „Z ławki” w widokach „2+”). Teraz: **Mecze** — uspójnienie
 z kartami wzorcowymi, zakładka **Frekwencja** (z mapą) i **Wg rozgrywek** zrobione 2026-12-09;
@@ -93,17 +94,26 @@ Najpierw (kolejność użytkownika 2026-12-09):
    w panelu nieaktywne. Wykres Wg lat / dekad zostaje ze skrótem filtra (decyzja użytkownika 2026-12-09).
    Widoki „Wg krajów” i „Wg stadionów” zrobione 2026-12-09 (bez map i wykresów, pole „>1”). Przy stadionach wraca
    punkt o porządku w nazwach stadionów (najdłuższa: 65 znaków).
-2. ~~**Wg rozgrywek**~~ — zrobione 2026-12-09 (8 wierszy, baraże osobno, bez drugiej belki); do obejrzenia przez
-   użytkownika po wdrożeniu — ewentualnie belka „Podział” (Rozgrywki i fazy / Rozgrywki / Fazy) dla sum „MŚ razem”,
-   „wielkie turnieje razem” (druga belka nie byłaby wyjątkiem — już jest w niektórych widokach; uwaga użytkownika,
-   na razie bez niej). Wykres na później: słupki 100% Z / R / P dla każdej grupy. Dodane tego samego dnia: Pkt/mecz
-   w grupach i ramka zależna od widoku (Dogrywki / Po karnych / Walkowery).
+2. ~~**Wg rozgrywek**~~ — zrobione 2026-12-09 (8 wierszy, baraże osobno); druga belka („W tabeli” — podział wierszy)
+   i koło — 2026-12-14 (punkt 3). Dodane 2026-12-09: Pkt/mecz w grupach i ramka zależna od widoku
+   (Dogrywki / Po karnych / Walkowery).
 3. **Wykresy i mapy zakładki Mecze** (kolejność użytkownika 2026-12-10): ~~mapa świata w Wszystkie~~ (zrobiona
-   2026-12-10: kraj rozegrania, „Na mapie” Mecze · Pierwszy mecz; Pkt/mecz usunięte — bilans z krajem to karta Kraje) → **Wg rozgrywek** (pomysł: słupki 100%
-   Z / R / P dla każdej grupy) → **Wg lat / Wg dekad** (bilans Z / R / P w czasie). Dogrywki, Po karnych, Walkowery —
-   bez wykresów i map (przejdą do Wyników).
+   2026-12-10: kraj rozegrania, „Na mapie” Mecze · Pierwszy mecz; Pkt/mecz usunięte — bilans z krajem to karta Kraje) →
+   ~~**Wg lat / Wg dekad**~~ (zrobione 2026-12-10, przed Wg rozgrywek — decyzja użytkownika: wykres, „Na wykresie”
+   Bilans · Pkt/mecz (linia) · Rozgrywki; tego samego dnia tabela — belka „W tabeli” Bilans · Strzelcy · Występy ·
+   Bramkarze · Trenerzy) → ~~**Wg rozgrywek**~~ (zrobione 2026-12-14: belka „W tabeli” MŚ i ME razem · MŚ i ME osobno ·
+   O stawkę / towarzyskie · Fazy turniejów; koło meczów z pierścieniem Z / R / P; kategorie wspólne z wykresem lat —
+   baraże osobno; wykres — belka „Na wykresie” Mecze (koło) · Pkt/mecz · Bilans (słupki); do obejrzenia).
+   Do rozważenia przy wykresie lat: znaczniki turniejów pod osią („MŚ” przy 2018).
+   Dogrywki, Po karnych, Walkowery — bez wykresów i map (przejdą do Wyników).
+4. **Animacja mapy „Pierwszy mecz”** (Mecze → Wszystkie → Mapa; zapisane 2026-12-10 — zrobić przed przejściem
+   do kolejnych kart): obok mapy statycznej (nie zamiast) — przycisk odtwarzania i suwak roku; kraje zapełniają się
+   rok po roku w kolorach epok z mapy statycznej, nowo dodane w danym roku — z obwódką; podpis roku i licznik krajów;
+   przy „ograniczonym ruchu” (prefers-reduced-motion) — sam suwak bez odtwarzania. Najlepiej wygląda przy pełnych
+   danych 1922–1986 (bez dopisków o brakach — zasada pełnych danych).
 
-- **Mecze** (nazwa zostaje — to też lista wszystkich meczów): Wszystkie · Wg lat · Wg dekad · **Wg rozgrywek** (MŚ, ME,
+- **Mecze** (nazwa zostaje — to też lista wszystkich meczów): Wszystkie · Wg lat · Wg dekad · Wg miesięcy · Wg dni
+  tygodnia (zrobione 2026-12-13, z wykresem; godziny i kwartały — świadomie bez) · **Wg rozgrywek** (MŚ, ME,
   LN, towarzyskie — bilans grupy; zostaje tutaj, mimo turniejów gdzie indziej); „Wg wyniku” (1:0, 2:1… — siatka
   wyników) — tu albo w Wynikach; wykres bilansu Z / R / P w czasie; mapa świata — kraje rozegrania meczów (zrobiona
   2026-12-10).
@@ -165,6 +175,10 @@ potem przy przebudowie kolejnych kart.
   przez filtr „Okres” (działa też na mapę) — przyciski dekad byłyby skrótem, animacja — nowością.
 - **Strony pojedyncze** (osoba, klub, miasto, kraj, mecz…) — duża przebudowa koncepcyjna na wzór kart V2.
   Strona osoby: pierwsze wejście bez cache ok. 7 s (kilkanaście zapytań zamiast zbioru danych).
+  Najmłodszy / najstarszy w meczu (Piłkarze → Wiek, 2026-12-14) — na później znaczek w składzie na stronie meczu
+  i linijka na stronie zawodnika (`lib/public/players/ageExtremes.ts`).
+  Dwie role (Piłkarze → „Też trener”, Trenerzy → „Też piłkarz”, 2026-12-14) — na później znaczek T / P i blok
+  „jako piłkarz / jako trener / łącznie” na stronie osoby (`lib/public/dualRoles.ts`).
 - **Kolejne zakładki** na kartach, które mają jedną (Kraje, Kluby).
 - **Mniejsze zbiory danych i osobne wersje dla grup** (mecze / osoby / geografia / kluby; dokumentacja: Roadmapa).
   Użytkownik 2026-12-09: wczytywanie już trochę trwa — nowe statystyki mogą mieć własne zbiory („jeśli coś potrzebne,
@@ -196,7 +210,7 @@ potem przy przebudowie kolejnych kart.
 
 ## Stałe czynności
 
-- **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-07, następny ok. 2026-12-14.
+- **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-14, następny ok. 2026-12-21.
   Kopie poza repozytorium: `C:\Vasco\Life\Kadra\backups`.
 - **Rozmiar zbiorów** przy dopisywaniu meczów: ostrzeżenia `[public-data]` w logu serwera (1,5 MB / 3,5 MB).
 

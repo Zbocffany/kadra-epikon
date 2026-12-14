@@ -981,3 +981,142 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
     z krajem, a to mecze rozegrane w kraju, także z innymi rywalami. Podział: Mecze — „gdzie”, Kraje — „z kim” (mapa
     Kraje według rywala — uwaga w TODO). W szczegółach kraju kafelek Pkt/mecz zastąpiony kafelkiem Miasta (w dymku do
     10 miast z liczbą meczów); stare adresy z `mshow=ppm` otwierają mapę Mecze.
+
+## [2026-12-10] Mecze → Wg lat / Wg dekad: belka „W tabeli” (ludzie okresu)
+
+- Decyzje użytkownika: druga belka tabeli Wg lat / Wg dekad — Bilans · Strzelcy · Występy · Bramkarze · Trenerzy;
+  z prawej zawsze liczba meczów okresu; sortowanie po nowych liczbach; rozwinięcie roku / dekady — wiersze osób
+  dopasowane do widoku. Strzelcy bez samobójczych, % z wszystkich goli Polski; Występy — remis rozstrzygają minuty,
+  potem alfabet; Bramkarze — liczba meczów; Trenerzy — chronologicznie z liczbą meczów.
+- Ustalone przy wdrożeniu: nazwa belki „W tabeli” (jak „Na wykresie” / „Na mapie”); remis najlepszych strzelców —
+  „+N” z nazwiskami w dymku; bramkarze przy remisie — minuty w bramce; Mecze bez sortowania; w wierszach osób kolumna
+  Mecze = mecze strzelca / trenera (u zawodników i bramkarzy pusta — to samo co Występy / W bramce); do 20 osób,
+  „Pokaż wszystkich (N)”; ramka statystyk bez zmian.
+- Nowy moduł `lib/public/matches/periodPeople.ts` (+ 6 testów): indeks występów po id meczu (odporny na numerację),
+  zawodnik = zagrał w barwach Polski, bramkarz = pozycja w meczu. Zbiór `players-poland` (~375 KB) wczytywany tylko
+  w widokach zawodników; Trenerzy z katalogu (`polandCoach`, wspólnie prowadzący rozdzieleni).
+- Dane lokalne: 480 meczów ze składami — w każdym bramkarz i zawodnicy; 7200 występów Polski.
+- Sprawdzone w Edge: cztery widoki (komputer), sortowanie Gole / %, rozwinięcie dekady z „Pokaż wszystkich (46)”,
+  dymek remisu („Po 5 goli: Robert Lewandowski, Arkadiusz Milik”), powrót do Bilansu (adres bez `gshow`), przełączenie
+  na wykres i z powrotem, telefon (Strzelcy / Występy / Trenerzy, bez poziomego przewijania), jasny motyw; błędów brak.
+
+## [2026-12-10] Mecze → Wg lat / Wg dekad: wykres
+
+- Decyzje użytkownika: forma „Wykres” (Wg lat — komputer, Wg dekad — też telefon), belka „Na wykresie”: Bilans
+  (słupki Z / R / P, na start) · Pkt/mecz (linia z kropkami, przerywana średnia) · Rozgrywki (słupki: turnieje MŚ / ME,
+  eliminacje z barażami, Liga Narodów, inne, towarzyskie). Wg lat / dekad zrobione przed Wg rozgrywek.
+- Nowy komponent `components/matches/MatchesChart.tsx` (wzór: wykres Frekwencji — oś lat z pustymi miejscami, dymek,
+  pole pod wykresem na telefonie, kliknięcie → tabela z rozwiniętym rokiem). Adres: `as=chart`, `cshow=ppm|competitions`.
+  Wykres nie zmienia filtrów.
+- Kolory rozgrywek (`--kv-chart-comp-*`): walidator palety na tle `--kv-row-bg` w obu motywach — sąsiednie odcinki
+  ΔE ≥ 12 (ciemny) / ≥ 10,5 (jasny) przy daltonizmie, ≥ 15,9 bez, kontrast ≥ 3 : 1; towarzyskie celowo szare (bez stawki).
+- Dane lokalne: 41 lat z meczami (1921, 1987–2026), najwięcej 17 meczów w roku; średnia Pkt/mecz listy 1,60.
+- Poprawka przy okazji: dymek wykresu Frekwencji „z tego dekady” → „z tej dekady”.
+- Sprawdzone w Edge: komputer (trzy tryby, dymki, kliknięcie → wiersz 2012 w tabeli, Wg dekad), jasny motyw, telefon
+  (Wg dekad, bez poziomego przewijania; Wg lat bez ikonki wykresu), błędów brak.
+
+## [2026-12-13] Mecze → Wg lat / Wg dekad → Bramkarze: kolumna %
+
+- Prośba użytkownika: kolumna procentów w widoku Bramkarze. Jak w Występach: mecze w bramce jako część meczów Polski
+  w roku / dekadzie (bez walkowerów), także w rozwiniętych wierszach bramkarzy; sortowanie i „Według” na telefonie.
+  Bramkarz wpuszczony z ławki liczy się jak ten, którego zmienił — suma w roku może przekroczyć 100% (napisane w dymku).
+- Sprawdzone w Edge: Wg lat / Wg dekad, sortowanie po % w obie strony, rozwinięty 2002 (Dudek 46%, Majdan 38%…),
+  telefon (Według %, bez poziomego przewijania); błędów brak.
+
+## [2026-12-13] Mecze → Wg miesięcy / Wg dni tygodnia
+
+- Pomysł użytkownika: widoki wg miesięcy, kwartałów, dni tygodnia i godzin, każdy z wykresem. Ustalone w rozmowie:
+  widoki w „Pokaż”, nie nowa zakładka (te same wiersze co Wg lat — grupa meczów z bilansem); dwa osobne przyciski
+  zamiast jednego widoku z belką „Podział” — przy wykresie z liczbą meczów (Z / R / P) i Pkt/mecz byłyby trzy belki;
+  godziny i kwartały odpadły (kwartały sklejają terminy meczów kadry, godziny — decyzja użytkownika).
+- Wdrożone: `view=month` / `view=weekday`, kolumny i rozwinięcie jak Wg lat, kolejność kalendarza na start (▲),
+  wykres z belką „Na wykresie” jak w latach (Rozgrywki zostawione dla spójności belki), Pkt/mecz jako słupki.
+  Nowe pomocnicze `monthOfDate`, `weekdayOfDate`, nazwy miesięcy i dni (`lib/public/matches/periods.ts` + 4 testy).
+- Dane lokalne (522 mecze): najwięcej w czerwcu (83), najmniej w lipcu (5); środa — 206 meczów, najlepsza sobota
+  (Pkt/mecz 1,97). Mecze ze stanem PARTIAL (np. 1981–1984 bez godzin) nie są publiczne — nie liczą się tu.
+- Sprawdzone w Edge: oba widoki (komputer), sortowanie Miesiąc ▲/▼ i Pkt/mecz, rozwinięty czerwiec (od najnowszego),
+  trzy tryby wykresu, dymek i kliknięcie słupka (środa → tabela z rozwiniętą środą), przejście z wykresu Wg lat,
+  pasek „Pokaż” 39,5 px przy 1440 i 1280 px (mieszczą się wszystkie przyciski), telefon (tabela i wykresy, bez
+  poziomego przewijania, „+7” w pasku); błędów brak.
+
+## [2026-12-13] Piłkarze → Rywale: okres przy nazwisku
+
+- Prośba użytkownika: okres za nazwiskiem, jak u Trenerów (Rywale). Lata pierwszego i ostatniego zagranego meczu
+  przeciw Polsce, według filtrów (te same `firstDay` / `lastDay` co kolumna Okres w Rozpiętości), w nawiasie za
+  flagami, dymek z datami („Mecze przeciw Polsce: 04.09.2020 – 14.11.2025”); telefon — „Okres” jako pierwsza pozycja
+  w rozwinięciu. Zakładki z liczbami (Ogólne, Gole, Kartki, Bramkarze, Karne i ET), bez Wieku; Polska bez zmian.
+- Sprawdzone w Edge: pięć zakładek z okresem, Wiek bez, Polska bez, dymek (Depay, Klose), telefon (rozwinięcie
+  „Okres 2020–2025”, bez poziomego przewijania); błędów brak. Przy 1100 px strona Piłkarzy jest szersza od okna
+  (1157 px) także w trybie Polska — tak było już wcześniej (Trenerzy: 1173 px).
+
+## [2026-12-14] Piłkarze → Wiek → Najmłodszy / najstarszy
+
+- Pytanie użytkownika: gdzie i jak liczyć występy jako najmłodszy / najstarszy w drużynie (tylko Polska). Ustalone:
+  widok w Wieku (nie nowa zakładka), liczy się „zagrał” (także z ławki — z kadrą meczową rezerwowi bramkarze
+  zawyżali „najstarszego”), ten sam dzień urodzenia — obaj, mecz bez daty urodzenia kogoś z grających — pominięty.
+- Wdrożone: `view=ageExtremes` — Mecze · Najmłodszy (Mecze · %) · Najstarszy (Mecze · %), sortowanie po każdej
+  kolumnie, progi „>1” / „>5”, rozwinięcie z meczami (znaczek, w dymku drugi w kolejności i różnica wieku, wiek),
+  ramka Zawodnicy · Najczęściej najmłodszy · Najczęściej najstarszy. Liczenie: `lib/public/players/ageExtremes.ts`
+  (+ 4 testy). Rywale — widok niedostępny (wraca „Wszyscy”).
+- Dane lokalne (522 mecze, wszystkie z porównaniem): na liście 203 zawodników; najmłodszy — J. Kamiński 20/32 (63%),
+  Soczyński 19/30, Olisadebe 17/25; najstarszy — J. Zieliński 34/60 (57%), Glik 29/103, Bąk 26/96; przy „>5”
+  procentowo: Pietuszewski 6/6 (najmł.), Nawrocki 21/23 = 91% (najst.). Ex aequo — w jednym meczu (523 na 522).
+- Sprawdzone w Edge: komputer (1440 / 1280 / 1100 px — pasek „Pokaż” 39,5 px, przy 1100 progi w „+2”), sortowanie
+  po każdej kolumnie, dymki, rozwinięcie, filtr okresu i wyszukiwarka, ramka tej samej wysokości co w innych
+  widokach Wieku, adres widoku u Rywali → „Wszyscy”; telefon 390 / 360 px (Najmł. + Najst., „Według”, bez poziomego
+  przewijania; przy 360 px skróty drużyn w rozwinięciu bywają ucięte — jak w pozostałych widokach Wieku); błędów brak.
+
+## [2026-12-14] Piłkarze / Trenerzy → Ogólne → „Też trener” / „Też piłkarz”, znaczki T / P
+
+- Prośba użytkownika: ludzie, którzy byli dla Polski (albo przeciw niej) i piłkarzami, i trenerami — statystyki
+  osobno według roli i łącznie, na obu kartach (nie wybierać jednej), u Piłkarzy najpierw rola piłkarza. Ustalone:
+  widoki „Też trener” (Piłkarze) i „Też piłkarz” (Trenerzy) w Ogólnych; kolumny — mecze, pkt/mecz i gole jako
+  piłkarz, mecze i pkt/mecz jako trener, łącznie mecze i pkt/mecz (bez goli); mały znaczek T / P w wierszu jako
+  ostatni (za flagą, okresem i innymi znaczkami).
+- Ta sama strona: Polska — grał w reprezentacji Polski i był jej trenerem; Rywale — grał przeciw Polsce i był
+  trenerem rywala Polski. Liczenie: `lib/public/dualRoles.ts` (+ 5 testów) — występy tylko „zagrał”, łącznie każdy
+  mecz raz, punkty 3/1/0 (karne = remis). Znaczek według ról osoby (bez dodatkowego zbioru), dymek z krajem i drogą
+  do widoku; w samym widoku dwóch ról znaczek ukryty.
+- Wdrożone: grupy kolumn Jako piłkarz / Jako trener / Łącznie (u Trenerów kolejność Jako trener / Jako piłkarz /
+  Łącznie), domyślne sortowanie — Łącznie (mecze), dymki pkt/mecz z bilansem roli, rozwinięcie — mecze obu ról od
+  najnowszego (znaczki P z minutami i golami, T ze zmiennikiem i współtrenerami), ramka: Zawodnicy / Trenerzy ·
+  Mecze jako piłkarz · Mecze jako trener (najpierw rola karty). W widoku bez progów „>1” / „>5” i bez Polaków /
+  Zagranicznych. Zbiór drugiej roli wczytywany dopiero po wejściu w widok (Trenerzy Rywale — `players-rivals`).
+  Na liście tylko osoby z co najmniej jednym meczem w roli karty w ramach filtrów (np. Piłkarze od 2000 — pusto).
+- Dane (bez filtrów): Polska — 6 osób (Urban 57+16, Brzęczek 42+24, Janas 1+51, Pawlak 27+1, Boniek 19+5,
+  Majewski 7+2), razem 153 mecze jako piłkarz i 99 jako trener; Rywale — 46 osób (88 + 72), najwięcej Koeman 5+3,
+  M. Olsen 1+6. Żadna osoba nie grała i nie prowadziła drużyny w tym samym meczu; mecze trenerów wszystkie
+  z wynikiem (pkt/mecz = na rozstrzygnięty).
+- Sprawdzone w Edge: komputer 1440 / 1280 / 1100 px (pasek „Pokaż” 39,5 px, ramka 69,8 px, liczby zgodne
+  z przeliczeniem, sortowanie po kolumnach, dymki, rozwinięcie), znaczki T / P w Ogólnych, Debiutach, Golach,
+  Chronologii i Wieku; telefon 390 px („Piłkarz | Łącznie” / „Trener | Łącznie”, bez poziomego przewijania);
+  błędów brak.
+
+## [2026-12-14] Mecze → Wg rozgrywek: belka „W tabeli” i koło
+
+- Uwaga użytkownika: tabela nie pozwalała porównać meczów turniejowych z eliminacyjnymi niezależnie od MŚ / ME;
+  druga belka ma podpowiadać, co da się zobaczyć (samymi filtrami też, ale trudniej). Ustalone: belka „W tabeli” —
+  MŚ i ME razem (na start) · MŚ i ME osobno · O stawkę / towarzyskie · Fazy turniejów; nazwy przycisków mówią, co
+  pokażą (użytkownik odrzucił „Rodzaje”); baraże osobnym wierszem, także baraże Ligi Narodów. Wykres — koło z własną
+  belką „Na wykresie” (Mecze · Zwycięstwa · Gole), w miejscu belki tabeli, jak Wg lat / dekad (nie trzy belki naraz).
+- Wdrożone: `csplit` / `pshow` w adresie; kategorie wspólne dla tabeli, koła i słupków „Rozgrywki” wykresu lat
+  (`components/matches/competitionKinds.ts`, + 3 testy) — na wykresie lat baraże też osobnym odcinkiem (dotąd
+  w eliminacjach). Koło (dziś `components/matches/CompetitionChart.tsx`): zawsze „MŚ i ME razem”, przy Meczach pierścień
+  Z / R / P, obok zestawienie (liczba · % · Pkt/mecz, przy Golach — gole na mecz), kliknięcie — tabela z rozwiniętym
+  wierszem. Nowy kolor baraży `--kv-chart-comp-playoffs` (malina; walidator palety: sąsiednie wycinki ΔE ≥ 10,4 przy
+  daltonizmie w obu motywach). Ramka bez zmian (O stawkę · Towarzyskie · Wielkie turnieje).
+- Dane (523 mecze): turnieje finałowe 34 (7-10-17, 0,91 pkt/mecz), eliminacje 180 (91-41-48, 1,74), baraże 5 (3-1-1,
+  2,00), Liga Narodów 28 (0,89), towarzyskie 276 (1,62); o stawkę 247 (1,54); fazy — grupowa 30 (0,97), 1/8 finału 3,
+  ćwierćfinał 1. Turnieje to 7% meczów i 3% zwycięstw.
+- Sprawdzone w Edge: cztery podziały (adres, nagłówki, kolejność, sortowanie po Pkt/mecz, filtr „tylko MŚ”), koło
+  w obu motywach (Mecze / Zwycięstwa / Gole, wskazanie, kliknięcie → tabela z rozwiniętym wierszem), przejścia tabela ↔
+  wykres (podział tabeli zostaje) i między widokami z wykresem; telefon 390 / 360 px bez poziomego przewijania; błędów
+  brak. Serwer deweloperski podawał stary globals.css (kolor baraży wstrzyknięty na czas sprawdzenia).
+- Tego samego dnia, po obejrzeniu: przełączniki Zwycięstwa / Gole usunięte (uwaga użytkownika — niepotrzebne; koło
+  pokazuje tylko mecze z pierścieniem Z / R / P, bez paska „Na wykresie”). Niewidoczny kolor baraży w ciemnym motywie —
+  stary globals.css z serwera deweloperskiego (brak zmiennej → czarny wycinek), nie błąd kodu.
+- Potem (decyzje użytkownika: „wszystko tak”): belka „Na wykresie” Mecze · Pkt/mecz · Bilans, zawsze „MŚ i ME razem”.
+  Pkt/mecz — poziome słupki 0–3 w kolorach rozgrywek z przerywaną średnią wszystkich meczów (1,58); Bilans — słupki
+  Z / R / P w % (turnieje 21 · 29 · 50, eliminacje 51 · 23 · 27). Koło i słupki w jednym komponencie
+  (`components/matches/CompetitionChart.tsx`, wcześniej `CompetitionPie.tsx`). Sprawdzone w Edge: oba motywy,
+  wskazanie i kliknięcie → tabela z rozwiniętym wierszem, telefon 390 / 360 px; błędów brak.
