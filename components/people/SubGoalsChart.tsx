@@ -9,6 +9,9 @@
 // Gole wszystkich zawodników w zakresie filtrów (nie tylko lista widoku). Dekady jak w Debiutach (1981–1990), oś ciągła.
 // Najechanie (telefon: dotknięcie) — liczby dekady. Bez przejścia do tabeli: widok nie ma grup dekad do rozwinięcia,
 // a przejście z nałożonym filtrem okazało się nieczytelne (zasada wykresów, sekcja 18). Klawiatura: strzałki.
+// Belka „Na wykresie” (2026-12-14, po uwagach testerów — druga belka przy każdym wykresie, `show`): „Gole” (słupki
+// z dwiema częściami, jak wyżej) albo „% z ławki” — sama część goli z ławki (słupek w kolorze części „z ławki”, skala
+// w procentach), żeby trend był czytelny bez porównywania wysokości dwóch części.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 
@@ -58,7 +61,9 @@ function roundedTop(x: number, y: number, w: number, h: number, r: number): stri
   return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`
 }
 
-export default function SubGoalsChart({ decades }: { decades: readonly SubGoalsDecade[] }) {
+export type SubGoalsChartShow = 'goals' | 'share'
+
+export default function SubGoalsChart({ decades, show }: { decades: readonly SubGoalsDecade[]; show: SubGoalsChartShow }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
   const [active, setActive] = useState<number | null>(null)
@@ -96,7 +101,10 @@ export default function SubGoalsChart({ decades }: { decades: readonly SubGoalsD
   const plotBottom = plotTop + plotH
   const height = plotBottom + AXIS_BAND
 
-  const maxTotal = Math.max(1, ...slots.map((slot) => slot.total))
+  const share = show === 'share'
+  // Część z ławki w procentach (dekada bez goli — brak słupka).
+  const shareOf = (slot: Slot) => (slot.total > 0 ? (100 * slot.subs) / slot.total : 0)
+  const maxTotal = Math.max(1, ...slots.map((slot) => (share ? shareOf(slot) : slot.total)))
   const step = niceStep(maxTotal, 4)
   const yMax = Math.ceil(maxTotal / step) * step
   const ticks: number[] = []
@@ -146,10 +154,11 @@ export default function SubGoalsChart({ decades }: { decades: readonly SubGoalsD
 
   return (
     <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-1 pt-2 sm:px-3">
-      {/* Tytuł i legenda (dwie serie — legenda zawsze; kolory tylko oznaczają, liczby w tekście). */}
+      {/* Tytuł i legenda (dwie serie — legenda zawsze; kolory tylko oznaczają, liczby w tekście). „% z ławki” — jedna
+          seria, bez legendy. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-1">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Gole według dekad</span>
-        <span className="flex items-center gap-3 text-[12px] text-[var(--kv-text-muted)]">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{share ? 'Część goli z ławki według dekad' : 'Gole według dekad'}</span>
+        <span className={`flex items-center gap-3 text-[12px] text-[var(--kv-text-muted)] ${share ? 'hidden' : ''}`}>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="h-2.5 w-2.5 rounded-[2px]" style={{ background: BASE_FILL }} />
             1. skład
@@ -185,12 +194,25 @@ export default function SubGoalsChart({ decades }: { decades: readonly SubGoalsD
             {ticks.map((value) => (
               <g key={value}>
                 <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(y(value)) + 0.5} y2={Math.round(y(value)) + 0.5} stroke="var(--kv-chart-grid)" />
-                <text x={PAD_LEFT - 6} y={y(value) + 4} textAnchor="end" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{value}</text>
+                <text x={PAD_LEFT - 6} y={y(value) + 4} textAnchor="end" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{share ? `${value}%` : value}</text>
               </g>
             ))}
 
             {/* Słupki: dół — 1. skład, góra — z ławki (zaokrąglony koniec u góry całego słupka); przerwa 2 px. */}
-            {slots.map((slot, index) => {
+            {share && slots.map((slot, index) => {
+              if (slot.total === 0) return null
+              const x = xCenter(index) - barW / 2
+              const yShare = y(shareOf(slot))
+              return (
+                <g key={slot.start}>
+                  {slot.subs > 0 ? <path d={roundedTop(x, yShare, barW, plotBottom - yShare, 4)} fill={TOP_FILL} /> : null}
+                  <text x={xCenter(index)} y={yShare - 6} textAnchor="middle" className="fill-[var(--kv-text-muted)] text-[11px] font-semibold tabular-nums">
+                    {percent(slot.subs, slot.total)}
+                  </text>
+                </g>
+              )
+            })}
+            {!share && slots.map((slot, index) => {
               if (slot.total === 0) return null
               const x = xCenter(index) - barW / 2
               const yTotal = y(slot.total)

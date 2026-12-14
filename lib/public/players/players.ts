@@ -32,6 +32,10 @@ export type PlayersDataset = {
   extras?: PlayerExtraTuple[]
   // Występy z klasycznym hat-trickiem (migracja 085): [personIdx, matchIdx]. Brak (dane sprzed migracji) = żadnego.
   hatTricks?: Array<[number, number]>
+  // Minuty goli w czasie gry strzelca (migracja 088, tylko Polska): [personIdx, matchIdx, minuta1, minuta2, ...] —
+  // minuta liczona od wejścia na boisko, w kolejności goli. Brak albo pusta lista (dane sprzed migracji, Rywale) —
+  // wiersze bez minut goli (goalMinutes: null).
+  goalMinutes?: number[][]
 }
 
 // Karne / samobóje zawodnika i liczby bramkarza w jednym meczu (pen = karny w meczu, so = seria rzutów karnych;
@@ -88,6 +92,8 @@ export type PlayerRow = PlayerRowExtras & {
   pitchGoalsAgainst: number
   // Klasyczny hat-trick (085): trzy gole z rzędu w jednej połowie, bez innego gola pomiędzy — liczy baza.
   classicHatTrick: boolean
+  // Minuty goli w czasie gry zawodnika (088; od wejścia na boisko, kolejno). null — brak tych danych w zbiorze.
+  goalMinutes: number[] | null
 }
 
 export type PublicPlayer = PublicPersonBase & {
@@ -109,6 +115,8 @@ const POLAND_REPRESENTED = 1
 const POLAND_PLAYED_AGAINST = 2
 const PERSON_IS_ACTIVE = 4
 
+const NO_GOAL_MINUTES: number[] = []
+
 const decoded = new WeakMap<PlayersDataset, PublicPlayer[]>()
 
 // `matches` = zdekodowany katalog z tej samej wersji danych (numery meczów muszą się zgadzać).
@@ -126,6 +134,8 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
     extrasByFact.set(extra[0] * 100000 + extra[1], values)
   }
   const hatTricks = new Set((dataset.hatTricks ?? []).map(([personIdx, matchIdx]) => personIdx * 100000 + matchIdx))
+  const goalMinutes = new Map((dataset.goalMinutes ?? []).map(([personIdx, matchIdx, ...minutes]) => [personIdx * 100000 + matchIdx, minutes]))
+  const hasGoalMinutes = goalMinutes.size > 0
   for (const fact of dataset.facts) {
     const [personIdx, matchIdx, rawSide, flags, goals, assists, yellow, red, minutes, secondYellow, pitchFor, pitchAgainst] = fact
     const match = matches[matchIdx]
@@ -153,6 +163,7 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
       pitchGoalsFor: pitchFor ?? 0,
       pitchGoalsAgainst: pitchAgainst ?? 0,
       classicHatTrick: hatTricks.has(personIdx * 100000 + matchIdx),
+      goalMinutes: hasGoalMinutes ? goalMinutes.get(personIdx * 100000 + matchIdx) ?? NO_GOAL_MINUTES : null,
     })
   }
 

@@ -230,6 +230,14 @@ describe('decodePlayers', () => {
     expect(decodePlayers(dataset, matches).flatMap((p) => p.rows).some((row) => row.classicHatTrick)).toBe(false)
   })
 
+  it('minuty goli (088) — lista przy właściwym występie, inne występy pusta; bez klucza albo pusty — null', () => {
+    const players = decodePlayers({ ...dataset, goalMinutes: [[0, 1, 12, 80]] }, matches)
+    const bartosz = players.find((p) => p.id === 'p-b')
+    expect(bartosz?.rows.map((row) => row.goalMinutes)).toEqual([[], [12, 80]])
+    expect(decodePlayers(dataset, matches).flatMap((p) => p.rows).every((row) => row.goalMinutes === null)).toBe(true)
+    expect(decodePlayers({ ...dataset, goalMinutes: [] }, matches).flatMap((p) => p.rows).every((row) => row.goalMinutes === null)).toBe(true)
+  })
+
   it('dane bez bitów pozycji (sprzed migracji 075) — pozycja null', () => {
     const players = decodePlayers({ ...dataset, facts: [[0, 0, 1, 1 | 4 | 8, 0, 0, 0, 0, 90, 0]] }, matches)
     expect(players.find((p) => p.id === 'p-b')?.rows[0].position).toBeNull()

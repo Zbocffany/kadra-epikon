@@ -83,7 +83,7 @@ function KvCheckBox({ checked }: { checked: boolean }) {
   )
 }
 
-// Przełącznik paska „Pokaż” (filtr łączący się z każdym widokiem: „>1”, „Polacy”, „Bez bramkarzy”…) jako pole wyboru,
+// Przełącznik paska „Pokaż” (filtr łączący się z każdym widokiem: „>1”, „Polacy”, „W polu”…) jako pole wyboru,
 // nie przycisk (decyzja użytkownika 2026-12-08): widok wybiera się jeden (świecący przycisk), przełączniki zaznacza się
 // niezależnie. Wcześniej wyglądały jak widoki i nie było wiadomo, czy „Wszyscy” to filtr jak „>1” (na telefonie nie
 // ma nawet kreski między nimi). Bez tła — kosztuje ok. 12 px na przełącznik.

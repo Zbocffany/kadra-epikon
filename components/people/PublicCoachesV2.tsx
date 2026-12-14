@@ -1629,6 +1629,17 @@ export default function PublicCoachesV2({
   const ageShow: ChartShow = ui.cshow === 'tenure' ? 'tenure' : 'coachAge'
   // Wiek → Wykres: kadencje w całości — bez filtrów meczów i progów (jak Chronologia), działa wyszukiwarka.
   const ageChart = activeTab === 'age' && presentation === 'chart'
+  // Druga belka „Na wykresie” przy każdym wykresie (2026-12-14, decyzja użytkownika po uwagach testerów): wykresy z jedną
+  // miarą — jeden zapalony przycisk z jej nazwą (Chronologia, Bramki → Bilans, Kartki → Rywal).
+  const singleChartBar: { label: string; title: string } | null = presentation !== 'chart'
+    ? null
+    : activeTab === 'chronology'
+      ? { label: 'Długość kadencji', title: 'Długość kadencji w latach i dniach — kadencje od najstarszej' }
+      : activeTab === 'goals'
+        ? { label: 'Bramki na mecz', title: 'Bramki na mecz: strzelone w górę, stracone w dół' }
+        : activeTab === 'cards'
+          ? { label: 'Kartki na mecz', title: 'Kartki na mecz: Polska i rywal obok siebie' }
+          : null
   const versusView = presentation === 'chart' && activeTab === 'general' && generalShow === 'versus'
   // Też piłkarz (Ogólne): mecze jako piłkarz — ze zbioru piłkarzy trybu (Polska — piłkarze Polski, Rywale — rywali).
   const alsoPlayerView = activeTab === 'general' && view === 'alsoPlayer'
@@ -3892,17 +3903,38 @@ export default function PublicCoachesV2({
         ) : undefined}
       />
       {/* Wykres Ogólnych: druga belka „Na wykresie” — co pokazuje wykres (jak miara przy mapach); na telefonie tylko
-          „Polacy a zagraniczni” — bez belki. „Polacy a zagraniczni” tylko bez przełącznika Polacy / Zagraniczni. */}
+          „Polacy a zagraniczni” — belka z jednym przyciskiem (2026-12-14; wcześniej bez belki). „Polacy a zagraniczni”
+          tylko bez przełącznika Polacy / Zagraniczni. */}
       {activeTab === 'general' && presentation === 'chart' ? (
-        <div className="max-md:hidden">
-          <KvViewBar<ChartShow>
-            label="Na wykresie"
-            ariaLabel="Pokaż na wykresie"
-            active={generalShow}
-            onChange={(cshow) => update({ cshow })}
-            options={nationality === 'all' ? GENERAL_SHOW_OPTIONS : GENERAL_SHOW_OPTIONS.filter((option) => option.key !== 'versus')}
-          />
-        </div>
+        <>
+          <div className="max-md:hidden">
+            <KvViewBar<ChartShow>
+              label="Na wykresie"
+              ariaLabel="Pokaż na wykresie"
+              active={generalShow}
+              onChange={(cshow) => update({ cshow })}
+              options={nationality === 'all' ? GENERAL_SHOW_OPTIONS : GENERAL_SHOW_OPTIONS.filter((option) => option.key !== 'versus')}
+            />
+          </div>
+          <div className="md:hidden">
+            <KvViewBar<ChartShow>
+              label="Na wykresie"
+              ariaLabel="Pokaż na wykresie"
+              active="versus"
+              onChange={() => {}}
+              options={GENERAL_SHOW_OPTIONS.filter((option) => option.key === 'versus')}
+            />
+          </div>
+        </>
+      ) : null}
+      {singleChartBar ? (
+        <KvViewBar<'single'>
+          label="Na wykresie"
+          ariaLabel="Na wykresie — co pokazuje"
+          active="single"
+          onChange={() => {}}
+          options={[{ key: 'single', ...singleChartBar }]}
+        />
       ) : null}
       {/* Wykres Zawodników → Wszyscy (tylko komputer): „Na wykresie” — rotacja składu albo wiek składu. */}
       {activeTab === 'squad' && presentation === 'chart' ? (

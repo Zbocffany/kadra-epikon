@@ -2,8 +2,9 @@
 
 // Wykres Debiutów (forma „Wykres” w widokach Wg lat / Wg dekad) — ładowany dopiero po wybraniu formy.
 //
-// Dwie miary o różnych skalach = dwa panele ze wspólną osią czasu (nigdy dwie osie Y na jednym wykresie):
-// u góry słupki „Debiutanci” (liczba), pod nimi linia „Średni wiek debiutanta” (lata).
+// Dwie miary o różnych skalach — nigdy dwie osie Y na jednym wykresie. Do 2026-12-14 dwa panele jeden pod drugim; po
+// uwagach testerów (druga belka przy każdym wykresie) jedna miara naraz, wybór w belce „Na wykresie” (`show`):
+// „Debiutanci” — słupki (liczba), „Średni wiek” — linia (lata). Dymek zawsze z obiema liczbami.
 // Ta sama lista co tabela (filtry i wyszukiwarka). Lata / dekady bez debiutów — puste miejsce na osi.
 // Najechanie (telefon: dotknięcie) — dymek z liczbami; kliknięcie słupka (telefon: drugie dotknięcie) — tabela w tym
 // samym widoku z rozwiniętą belką tego roku / dekady (`onSelect`). Klawiatura: strzałki i Enter.
@@ -24,7 +25,6 @@ const DAYS_PER_YEAR = 365.2425
 const PAD_LEFT = 34
 const PAD_RIGHT = 10
 const TITLE_BAND = 24
-const PANEL_GAP = 18
 const AXIS_BAND = 24
 const MAX_BAR = 24
 
@@ -51,13 +51,17 @@ function formatAge(age: number): string {
   return `${age.toFixed(1).replace('.', ',')} l.`
 }
 
+export type DebutChartShow = 'count' | 'age'
+
 export default function DebutsChart({
   grouping,
   groups,
+  show,
   onSelect,
 }: {
   grouping: 'year' | 'decade'
   groups: readonly DebutChartGroup[]
+  show: DebutChartShow
   onSelect: (start: number) => void
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
@@ -94,16 +98,18 @@ export default function DebutsChart({
   }
 
   const narrow = width < 640
-  const countH = narrow ? 150 : 200
-  const ageH = narrow ? 100 : 130
+  // Jeden panel — miara z belki „Na wykresie”.
+  const panelH = narrow ? 220 : 280
   const plotW = Math.max(width - PAD_LEFT - PAD_RIGHT, 40)
   const n = Math.max(slots.length, 1)
   const slotW = plotW / n
   const countTop = TITLE_BAND
-  const countBottom = countTop + countH
-  const ageTop = countBottom + PANEL_GAP + TITLE_BAND
-  const ageBottom = ageTop + ageH
-  const height = ageBottom + AXIS_BAND
+  const countBottom = countTop + panelH
+  const ageTop = TITLE_BAND
+  const ageBottom = ageTop + panelH
+  const panelTop = TITLE_BAND
+  const panelBottom = panelTop + panelH
+  const height = panelBottom + AXIS_BAND
 
   // Skala liczby debiutantów (od zera).
   const maxCount = Math.max(1, ...slots.map((slot) => slot.count))
@@ -111,7 +117,7 @@ export default function DebutsChart({
   const countMax = Math.ceil(maxCount / countStep) * countStep
   const countTicks: number[] = []
   for (let value = 0; value <= countMax + 1e-9; value += countStep) countTicks.push(value)
-  const yCount = (value: number) => countBottom - (value / countMax) * countH
+  const yCount = (value: number) => countBottom - (value / countMax) * panelH
 
   // Skala wieku (bez zera — linia; co najmniej 4 lata zakresu).
   const ages = slots.map((slot) => slot.age).filter((age): age is number => age !== null)
@@ -127,7 +133,7 @@ export default function DebutsChart({
   ageHi = Math.ceil(ageHi / ageStep) * ageStep
   const ageTicks: number[] = []
   for (let value = ageLo; value <= ageHi + 1e-9; value += ageStep) ageTicks.push(value)
-  const yAge = (value: number) => ageBottom - ((value - ageLo) / (ageHi - ageLo)) * ageH
+  const yAge = (value: number) => ageBottom - ((value - ageLo) / (ageHi - ageLo)) * panelH
 
   const xCenter = (index: number) => PAD_LEFT + (index + 0.5) * slotW
   const gap = Math.min(2, slotW * 0.25)
@@ -215,7 +221,7 @@ export default function DebutsChart({
             className="block touch-manipulation select-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--kv-green-bright)]"
             role="group"
             tabIndex={0}
-            aria-label={`Wykres debiutów ${grouping === 'decade' ? 'wg dekad' : 'wg lat'}, ${first.label} – ${last.label}: liczba debiutantów i średni wiek. Strzałki — kolejne ${grouping === 'decade' ? 'dekady' : 'lata'}, Enter — lista debiutantów.`}
+            aria-label={`Wykres debiutów ${grouping === 'decade' ? 'wg dekad' : 'wg lat'}, ${first.label} – ${last.label}: ${show === 'count' ? 'liczba debiutantów' : 'średni wiek debiutanta'}. Strzałki — kolejne ${grouping === 'decade' ? 'dekady' : 'lata'}, Enter — lista debiutantów.`}
             onPointerDown={(event) => setTouch(event.pointerType !== 'mouse')}
             onPointerMove={onPointerMove}
             onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}
@@ -223,31 +229,32 @@ export default function DebutsChart({
             onKeyDown={onKeyDown}
             onBlur={() => setActive(null)}
           >
-            {/* Tytuły paneli (jedna seria w panelu — bez legendy). */}
-            <text x={PAD_LEFT} y={countTop - 9} className="fill-[var(--kv-text-subtle)] text-[11px] font-bold uppercase tracking-wider">Debiutanci</text>
-            <text x={PAD_LEFT} y={ageTop - 9} className="fill-[var(--kv-text-subtle)] text-[11px] font-bold uppercase tracking-wider">Średni wiek debiutanta (lata)</text>
+            {/* Tytuł panelu (jedna seria — bez legendy). */}
+            <text x={PAD_LEFT} y={panelTop - 9} className="fill-[var(--kv-text-subtle)] text-[11px] font-bold uppercase tracking-wider">
+              {show === 'count' ? 'Debiutanci' : 'Średni wiek debiutanta (lata)'}
+            </text>
 
             {/* Siatka i podziałki (włoskowate, jednolite). */}
-            {countTicks.map((value) => (
+            {show === 'count' && countTicks.map((value) => (
               <g key={`c${value}`}>
                 <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(yCount(value)) + 0.5} y2={Math.round(yCount(value)) + 0.5} stroke="var(--kv-chart-grid)" />
                 <text x={PAD_LEFT - 6} y={yCount(value) + 4} textAnchor="end" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{value}</text>
               </g>
             ))}
-            {ageTicks.map((value) => (
+            {show === 'age' && ageTicks.map((value) => (
               <g key={`a${value}`}>
                 <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(yAge(value)) + 0.5} y2={Math.round(yAge(value)) + 0.5} stroke="var(--kv-chart-grid)" />
                 <text x={PAD_LEFT - 6} y={yAge(value) + 4} textAnchor="end" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{value}</text>
               </g>
             ))}
 
-            {/* Kreska celownika przez oba panele. */}
+            {/* Kreska celownika przez panel. */}
             {active !== null ? (
-              <line x1={xCenter(active)} x2={xCenter(active)} y1={countTop} y2={ageBottom} stroke="var(--kv-text-subtle)" strokeOpacity={0.55} />
+              <line x1={xCenter(active)} x2={xCenter(active)} y1={panelTop} y2={panelBottom} stroke="var(--kv-text-subtle)" strokeOpacity={0.55} />
             ) : null}
 
             {/* Słupki: zaokrąglony koniec, prosto przy osi. */}
-            {slots.map((slot, index) => {
+            {show === 'count' && slots.map((slot, index) => {
               if (slot.count === 0) return null
               const x = xCenter(index) - barW / 2
               const y = yCount(slot.count)
@@ -266,8 +273,10 @@ export default function DebutsChart({
             })}
 
             {/* Linia średniego wieku. */}
-            <path d={agePath} fill="none" stroke="var(--kv-chart-mark)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            {slots.map((slot, index) => {
+            {show === 'age' ? (
+              <path d={agePath} fill="none" stroke="var(--kv-chart-mark)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            ) : null}
+            {show === 'age' && slots.map((slot, index) => {
               if (slot.age === null) return null
               const isActive = index === active
               if (!markers && !isActive && !lonely.includes(index)) return null
@@ -285,9 +294,9 @@ export default function DebutsChart({
             })}
 
             {/* Oś czasu. */}
-            <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(ageBottom) + 0.5} y2={Math.round(ageBottom) + 0.5} stroke="var(--kv-chart-grid)" />
+            <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(panelBottom) + 0.5} y2={Math.round(panelBottom) + 0.5} stroke="var(--kv-chart-grid)" />
             {xLabels.map(({ slot, index }) => (
-              <text key={`x${slot.start}`} x={xCenter(index)} y={ageBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
+              <text key={`x${slot.start}`} x={xCenter(index)} y={panelBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
                 {grouping === 'decade' && !decadeFull ? slot.start : slot.label}
               </text>
             ))}
