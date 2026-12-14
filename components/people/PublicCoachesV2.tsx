@@ -79,7 +79,8 @@ import { buildPolandTenures, numberPolandCoaches, numberRivalCoaches, substitute
 import { ageOn, displayName, formatAge, POLISH_COLLATOR, shortDisplayName, type PersonAge } from '@/lib/public/people'
 import { anyCardMatch, cardsCount, CARDS_SINCE_NOTE, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
-import type { PublicPlayer } from '@/lib/public/players/players'
+import type { PlayerRow, PublicPlayer } from '@/lib/public/players/players'
+import { alsoPlayerCountries, alsoPlayerTooltip, dualTally, type DualTally, type RoleTally } from '@/lib/public/dualRoles'
 
 // ---------------------------------------------------------------------------
 // Typy i stan w URL
@@ -94,7 +95,8 @@ type SortDir = 'asc' | 'desc'
 // Widok = zestaw kolumn albo grupowanie (jak Występy w Piłkarzach): Rywale → Ogólne „Wg reprezentacji”;
 // Bramki — „Bilans” / „Atak” / „Obrona” / „Strzelcy” (Polska); Zawodnicy — „Wszyscy” / „Ulubieni” / „Kapitanowie” /
 // „Debiuty”; Kartki — „Polska” / „Polska a rywal”; Karne i ET — „Karne Polski” / „Karne rywala” / „Dogrywki i serie”.
-type View = 'all' | 'byteam' | 'balance' | 'attack' | 'defense' | 'scorers' | 'favorites' | 'captains' | 'debuts' | 'own' | 'rival' | 'penalties' | 'against' | 'extratime'
+// Ogólne → „Też piłkarz” (Polska i Rywale, 2026-12-14): trenerzy, którzy byli też piłkarzami po tej samej stronie.
+type View = 'all' | 'byteam' | 'alsoPlayer' | 'balance' | 'attack' | 'defense' | 'scorers' | 'favorites' | 'captains' | 'debuts' | 'own' | 'rival' | 'penalties' | 'against' | 'extratime'
 // Przełączniki (łączą się z każdym widokiem): Polacy / Zagraniczni (kraj reprezentowany trenera; tylko Polska → Ogólne),
 // próg meczów „>1” / „>5” (tylko Polska).
 type Nationality = 'all' | 'polish' | 'foreign'
@@ -114,12 +116,14 @@ type SortKey =
   | 'rpenTaken' | 'rpenGoals' | 'rpenSaved' | 'rpenMissed' | 'rpenRate'
   | 'shootouts' | 'soWon' | 'soLost'
   | 'extraTime' | 'etWins' | 'etDraws' | 'etLosses'
+  // Też piłkarz: jako piłkarz — mecze (zagrane), gole, Pkt/mecz; łącznie — mecze (każdy raz), Pkt/mecz.
+  | 'pMatches' | 'pGoals' | 'pPpm' | 'dMatches' | 'dPpm'
 
 const SORT_KEYS: readonly SortKey[] = [
   'number', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm', 'winPct', 'start', 'days', 'birth', 'age', 'span',
   'debutants', 'debutGoals', 'debutsPerMatch', 'scoredPm', 'concededPm', 'totalPm', 'cleanSheets', 'noGoal', 'scorerCount', 'topGoals', 'topShare', 'players', 'changesPm', 'lineupAge', 'captains', 'captainShare',
   'favApps', 'favShare', 'yellow', 'red', 'cardsPm', 'noCard', 'cards', 'rivalCards', 'cardsDiff', 'rivalRed', 'penTaken', 'penGoals', 'penSaved', 'penMissed', 'penRate', 'rpenTaken', 'rpenGoals', 'rpenSaved', 'rpenMissed', 'rpenRate', 'shootouts', 'soWon', 'soLost',
-  'extraTime', 'etWins', 'etDraws', 'etLosses',
+  'extraTime', 'etWins', 'etDraws', 'etLosses', 'pMatches', 'pGoals', 'pPpm', 'dMatches', 'dPpm',
 ]
 
 // Sortowanie dostępne na zakładce (stan domyślny nie trafia do URL).
@@ -140,12 +144,22 @@ function firstDirOf(key: SortKey): SortDir {
 // Widoki zakładki (pierwszy = na start).
 function viewOptionsOf(mode: Mode, tab: Tab): Array<{ key: View; label: string; title?: string }> {
   if (tab === 'chronology') return [{ key: 'all', label: 'Wszystkie' }]
+  // Też piłkarz (2026-12-14) — po prawej, jak „Też trener” w Piłkarzach.
+  const alsoPlayer = {
+    key: 'alsoPlayer' as const,
+    label: 'Też piłkarz',
+    title: mode === 'rivals'
+      ? 'Trenerzy rywali, którzy grali też przeciw Polsce jako piłkarze: mecze i punkty na mecz jako trener, mecze, gole i punkty jako piłkarz i łącznie'
+      : 'Trenerzy Polski, którzy grali też w reprezentacji Polski: mecze i punkty na mecz jako trener, mecze, gole i punkty jako piłkarz i łącznie',
+  }
   if (tab === 'general' && mode === 'rivals') {
     return [
       { key: 'all', label: 'Wszyscy' },
       { key: 'byteam', label: 'Wg reprezentacji', title: 'Reprezentacje, które grały z Polską — po rozwinięciu ich trenerzy (bilans reprezentacji: każdy mecz raz, także przy dwóch trenerach)' },
+      alsoPlayer,
     ]
   }
+  if (tab === 'general') return [{ key: 'all', label: 'Wszyscy' }, alsoPlayer]
   if (tab === 'squad') {
     return [
       { key: 'all', label: 'Wszyscy', title: 'Zawodnicy w meczach trenera i rotacja składu (zmiany w 1. składzie z meczu na mecz)' },
@@ -229,7 +243,7 @@ type ChartShow = 'matches' | 'ppm' | 'versus' | 'changes' | 'age' | 'coachAge' |
 const CHART_SHOWS: readonly ChartShow[] = ['matches', 'ppm', 'versus', 'changes', 'age', 'coachAge', 'tenure']
 
 const TABS: readonly Tab[] = ['general', 'chronology', 'goals', 'squad', 'cards', 'decide', 'age']
-const VIEWS: readonly View[] = ['all', 'byteam', 'balance', 'attack', 'defense', 'scorers', 'favorites', 'captains', 'debuts', 'own', 'rival', 'penalties', 'against', 'extratime']
+const VIEWS: readonly View[] = ['all', 'byteam', 'alsoPlayer', 'balance', 'attack', 'defense', 'scorers', 'favorites', 'captains', 'debuts', 'own', 'rival', 'penalties', 'against', 'extratime']
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
@@ -350,7 +364,8 @@ function birthTooltip(coach: PublicCoach, showDate = true): string | undefined {
 
 // short — napis na telefonie (nagłówek kolumny zmiennej, liczby nad rozwinięciem), gdy `label` jest jednoznaczny
 // tylko pod podpisem grupy (Kartki → Polska a rywal: „Polska” / „Rywal” w grupach Kartki i Czerwone).
-type CoachColumn = KvHeadColumn & { key: SortKey; width: string; short?: string }
+// pokaz — nazwa w „Według”, gdy inna niż POKAZ_LABELS (Też piłkarz: „Jako trener (mecze)”).
+type CoachColumn = KvHeadColumn & { key: SortKey; width: string; short?: string; pokaz?: string }
 
 const COL: Record<'matches' | 'wins' | 'draws' | 'losses' | 'scored' | 'conceded' | 'diff' | 'ppm' | 'winPct', CoachColumn> = {
   matches: { key: 'matches', label: 'Mecze', title: 'Liczba meczów', width: '4rem', filters: 'applied' },
@@ -504,8 +519,42 @@ const DECIDER_GROUPS: StatGroup[] = [
   { label: 'Seria karnych', columns: [DECIDE_COL.shootouts, DECIDE_COL.soWon, DECIDE_COL.soLost] },
 ]
 
+// Też piłkarz (Ogólne, 2026-12-14; decyzja użytkownika): jako trener — Mecze, Pkt/mecz (u trenerów najpierw rola
+// trenera); jako piłkarz — Mecze, Gole, Pkt/mecz; łącznie — Mecze, Pkt/mecz (bez goli). Telefon: stała Mecze jako trener
+// („Trener”), zmienna — na start Łącznie.
+function alsoPlayerGroups(mode: Mode): StatGroup[] {
+  const poland = mode === 'poland'
+  const points = '3 za zwycięstwo, 1 za remis; karne = remis'
+  return [
+    {
+      label: 'Jako trener',
+      columns: [
+        { ...COL.matches, title: poland ? 'Mecze, w których prowadził reprezentację Polski' : 'Mecze, w których prowadził rywala Polski', short: 'Trener', pokaz: 'Jako trener (mecze)' },
+        { ...COL.ppm, title: `Punkty ${poland ? 'Polski' : 'prowadzonej drużyny'} na mecz w meczach, w których ją prowadził (${points})`, short: 'Pkt tren.', pokaz: 'Jako trener (pkt/mecz)' },
+      ],
+    },
+    {
+      label: 'Jako piłkarz',
+      columns: [
+        { key: 'pMatches', label: 'Mecze', title: poland ? 'Mecze, w których zagrał w reprezentacji Polski (sama ławka się nie liczy)' : 'Mecze, w których zagrał przeciw Polsce', width: '4rem', short: 'Piłkarz', filters: 'applied' },
+        { key: 'pGoals', label: 'Gole', title: poland ? 'Gole dla Polski (także z karnych; bez samobójczych)' : 'Gole przeciw Polsce (także z karnych; bez samobójczych)', width: '3.5rem', filters: 'applied' },
+        { key: 'pPpm', label: 'Pkt/mecz', title: `Punkty ${poland ? 'Polski' : 'jego drużyny'} na mecz w meczach, w których zagrał (${points})`, width: '5rem', short: 'Pkt piłk.', filters: 'applied' },
+      ],
+    },
+    {
+      label: 'Łącznie',
+      columns: [
+        { key: 'dMatches', label: 'Mecze', title: 'Mecze jako trener i jako piłkarz razem (mecz, w którym i prowadził drużynę, i grał — raz)', width: '4rem', short: 'Łącznie', filters: 'applied' },
+        { key: 'dPpm', label: 'Pkt/mecz', title: `Punkty na mecz ze wszystkich jego meczów — jako trener i jako piłkarz (${points})`, width: '5rem', short: 'Pkt łącz.', filters: 'applied' },
+      ],
+    },
+  ]
+}
+const ALSO_PLAYER_GROUPS: Record<Mode, StatGroup[]> = { poland: alsoPlayerGroups('poland'), rivals: alsoPlayerGroups('rivals') }
+
 // Kolumny zakładki i widoku (Chronologia i Wiek mają własny układ).
-function groupsOf(tab: Tab, view: View): StatGroup[] {
+function groupsOf(tab: Tab, view: View, mode: Mode): StatGroup[] {
+  if (tab === 'general' && view === 'alsoPlayer') return ALSO_PLAYER_GROUPS[mode]
   if (tab === 'goals') return view === 'scorers' ? SCORER_GROUPS : view === 'attack' ? ATTACK_GROUPS : view === 'defense' ? DEFENSE_GROUPS : BALANCE_GOALS_GROUPS
   if (tab === 'squad') return view === 'debuts' ? DEBUT_GROUPS : view === 'captains' ? CAPTAIN_GROUPS : view === 'favorites' ? FAVORITE_GROUPS : SQUAD_GROUPS
   if (tab === 'cards') return view === 'rival' ? CARD_RIVAL_GROUPS : CARD_GROUPS
@@ -517,10 +566,10 @@ function groupsOf(tab: Tab, view: View): StatGroup[] {
 function sortSpecOf(mode: Mode, tab: Tab, view: View): SortSpec {
   if (tab === 'chronology') return CHRONOLOGY_SORT
   if (tab === 'age') return mode === 'poland' ? { keys: ['number', 'birth', 'age'], key: 'age', dir: 'asc' } : { keys: ['number', 'age', 'matches', 'span'], key: 'age', dir: 'asc' }
-  const columns = groupsOf(tab, view).flatMap((group) => group.columns.filter((column) => column.sortable !== false).map((column) => column.key))
+  const columns = groupsOf(tab, view, mode).flatMap((group) => group.columns.filter((column) => column.sortable !== false).map((column) => column.key))
   const keys: SortKey[] = ['number', ...columns]
   const key: SortKey = tab === 'general'
-    ? (mode === 'poland' ? 'number' : 'matches')
+    ? (view === 'alsoPlayer' ? 'dMatches' : mode === 'poland' ? 'number' : 'matches')
     : tab === 'goals'
       ? (view === 'scorers' ? 'topGoals' : view === 'attack' ? 'scored' : view === 'defense' ? 'conceded' : 'diff')
       : tab === 'squad'
@@ -537,7 +586,7 @@ function companionOf(tab: Tab, view: View): SortKey {
   if (tab === 'squad') return view === 'debuts' ? 'debutants' : view === 'captains' ? 'captains' : view === 'favorites' ? 'favShare' : 'players'
   if (tab === 'cards') return view === 'rival' ? 'cardsDiff' : 'yellow'
   if (tab === 'decide') return view === 'extratime' ? 'extraTime' : view === 'against' ? 'rpenTaken' : 'penTaken'
-  return 'ppm'
+  return view === 'alsoPlayer' ? 'dMatches' : 'ppm'
 }
 
 
@@ -612,6 +661,11 @@ const POKAZ_LABELS: Record<SortKey, string> = {
   rpenSaved: 'Obronione (przez bramkarza Polski)',
   rpenMissed: 'Spudłowane (karne rywala)',
   rpenRate: 'Skuteczność (rywala)',
+  pMatches: 'Jako piłkarz (mecze)',
+  pGoals: 'Jako piłkarz (gole)',
+  pPpm: 'Jako piłkarz (pkt/mecz)',
+  dMatches: 'Łącznie (mecze)',
+  dPpm: 'Łącznie (pkt/mecz)',
 }
 // Rywale: najwyższy numer = ostatni nowy trener przeciw Polsce (u Polski — aktualny).
 const RIVAL_NUMBER_ORDER: KvOrderLabels = { desc: 'od najnowszego', asc: 'od pierwszego' }
@@ -719,6 +773,7 @@ function CoachName({
   period = null,
   polandCoach = null,
   note = null,
+  badge = null,
 }: {
   coach: PublicCoach
   short: string
@@ -737,6 +792,8 @@ function CoachName({
   polandCoach?: CoachPeriod | null
   // Dopisek w dymku nazwiska (Polska: reprezentacje, które trener prowadził przeciw Polsce).
   note?: string | null
+  // Znaczek na samym końcu, przed strzałką (P: trener był też piłkarzem po tej samej stronie).
+  badge?: ReactNode
 }) {
   const nameTooltip = [birthTooltip(coach, !birthDateShown), note].filter(Boolean).join('\n') || undefined
   return (
@@ -775,13 +832,22 @@ function CoachName({
           className="h-[8px] w-[12px] shrink-0 md:h-[10px] md:w-[15px]"
         />
       ) : null}
+      {badge}
       <KvExpandChevron open={open} />
     </span>
   )
 }
 
+// Znaczek P przy nazwisku: trener był też piłkarzem po tej samej stronie (z ról osoby — bez zbioru piłkarzy); zawsze
+// ostatni (za flagami, okresem i innymi znaczkami). W widoku „Też piłkarz” — bez znaczka (każdy go ma).
+function AlsoPlayerBadge({ coach, mode }: { coach: PublicCoach; mode: Mode }) {
+  const countries = alsoPlayerCountries(coach, mode)
+  return countries.length > 0 ? <KvBadge tooltip={alsoPlayerTooltip(countries, mode)}>P</KvBadge> : null
+}
+
 // Wynik z flagami w rozwinięciu; ramka: zwycięstwo / porażka z perspektywy trenera. Telefon: sam wynik.
-function MatchScore({ row }: { row: CoachRow }) {
+// `row` — wiersz trenera albo zawodnika (Też piłkarz): wystarczą mecz i wynik z perspektywy jego drużyny.
+function MatchScore({ row }: { row: { match: PublicMatch; outcome: 'W' | 'D' | 'L' | null } }) {
   const { match } = row
   const borderColor = row.outcome === 'W' ? 'var(--kv-win)' : row.outcome === 'L' ? 'var(--kv-loss)' : 'var(--kv-chip-border)'
   const flagClass = 'h-[18px] w-[27px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)] max-md:hidden'
@@ -822,6 +888,9 @@ type CoachEntry = {
   // Debiuty: zawodnicy, którzy zadebiutowali w meczach trenera (wg filtrów); puste na innych zakładkach.
   debuts: CoachDebut[]
   extra: CoachExtra
+  // Też piłkarz: mecze jako piłkarz (zagrane, wg filtrów) i liczby obu ról; poza tym widokiem i u trenerów, którzy nie
+  // byli piłkarzami — null.
+  dual: { playerRows: readonly PlayerRow[]; tally: DualTally } | null
 }
 
 type CoachDebut = { player: PublicPlayer; goals: number; row: CoachRow }
@@ -1223,12 +1292,31 @@ function extraValue(entry: CoachEntry, key: SortKey): number | null | undefined 
     case 'etWins': return extra.etWins
     case 'etDraws': return extra.etDraws
     case 'etLosses': return extra.etLosses
+    // Też piłkarz (poza tym widokiem `dual` = null — zera).
+    case 'pMatches': return entry.dual?.tally.player.matches ?? 0
+    case 'pGoals': return entry.dual?.tally.player.goals ?? 0
+    case 'pPpm': return entry.dual?.tally.player.pointsPerMatch ?? null
+    case 'dMatches': return entry.dual?.tally.total.matches ?? 0
+    case 'dPpm': return entry.dual?.tally.total.pointsPerMatch ?? null
     default: return undefined
   }
 }
 
+// Też piłkarz — dymek Pkt/mecz: bilans roli i punkty.
+function roleBalanceTooltip(label: string, tally: RoleTally): string {
+  if (tally.matches === 0) return `${label}: brak meczów w zakresie filtrów`
+  return `${label}: ${matchesPhrase(tally.matches)} — zwycięstwa ${tally.wins}, remisy ${tally.draws}, porażki ${tally.losses} (${formatNumber(tally.wins * 3 + tally.draws)} pkt)`
+}
+
 // Komórka liczby trenera: średnie z dwoma miejscami po przecinku, skuteczność w procentach.
 function cellOf(entry: CoachEntry, key: SortKey): ReactNode {
+  // Też piłkarz — Pkt/mecz każdej roli: w dymku bilans tej roli.
+  if (entry.dual && (key === 'ppm' || key === 'pPpm' || key === 'dPpm')) {
+    const { tally } = entry.dual
+    const role = key === 'ppm' ? tally.coach : key === 'pPpm' ? tally.player : tally.total
+    const value = key === 'ppm' ? entry.stats.pointsPerMatch : role.pointsPerMatch
+    return <span data-tooltip={roleBalanceTooltip(key === 'ppm' ? 'Jako trener' : key === 'pPpm' ? 'Jako piłkarz' : 'Łącznie', role)}>{formatPointsPerMatch(value)}</span>
+  }
   if (key === 'debutants') return formatNumber(entry.debuts.length)
   if (key === 'debutGoals') return formatNumber(debutGoals(entry))
   if (key === 'topScorer') {
@@ -1542,14 +1630,16 @@ export default function PublicCoachesV2({
   // Wiek → Wykres: kadencje w całości — bez filtrów meczów i progów (jak Chronologia), działa wyszukiwarka.
   const ageChart = activeTab === 'age' && presentation === 'chart'
   const versusView = presentation === 'chart' && activeTab === 'general' && generalShow === 'versus'
+  // Też piłkarz (Ogólne): mecze jako piłkarz — ze zbioru piłkarzy trybu (Polska — piłkarze Polski, Rywale — rywali).
+  const alsoPlayerView = activeTab === 'general' && view === 'alsoPlayer'
   // Zbiory piłkarzy dopiero tam, gdzie są potrzebne: Zawodnicy, Kartki, karne w meczu (Polska), wykres (debiutanci,
-  // zmiany w składzie); Kartki — też rywale.
-  const needsPlayers = activeTab === 'squad' || activeTab === 'cards' || (activeTab === 'decide' && (view === 'penalties' || view === 'against')) || (activeTab === 'goals' && view === 'scorers') || versusView
+  // zmiany w składzie), Też piłkarz (Polska); Kartki i Też piłkarz (Rywale) — też rywale.
+  const needsPlayers = activeTab === 'squad' || activeTab === 'cards' || (activeTab === 'decide' && (view === 'penalties' || view === 'against')) || (activeTab === 'goals' && view === 'scorers') || versusView || (alsoPlayerView && isPoland)
   useEffect(() => {
     if (needsPlayers) onPlayersNeeded?.()
   }, [needsPlayers, onPlayersNeeded])
   // Piłkarze rywali: Kartki i Karne rywala.
-  const needsRivals = activeTab === 'cards' || (activeTab === 'decide' && view === 'against')
+  const needsRivals = activeTab === 'cards' || (activeTab === 'decide' && view === 'against') || (alsoPlayerView && !isPoland)
   useEffect(() => {
     if (needsRivals) onRivalPlayersNeeded?.()
   }, [needsRivals, onRivalPlayersNeeded])
@@ -1634,12 +1724,13 @@ export default function PublicCoachesV2({
   }, [players])
   // Bez progów: Chronologia, wykres Wieku i Wiek u Rywali (2026-12-08 — wiek to fakt, nie wskaźnik z małej próby;
   // jednorazowi trenerzy i tak lądują na końcu Rozpiętości). Próg zostaje w adresie i wraca w innych zakładkach.
-  const noThresholds = activeTab === 'chronology' || ageChart || (activeTab === 'age' && !isPoland)
+  // Też piłkarz — bez progów i bez Polaków / Zagranicznych (kilka osób na liście).
+  const noThresholds = activeTab === 'chronology' || ageChart || (activeTab === 'age' && !isPoland) || alsoPlayerView
   const minApps: MinApps = noThresholds || (ui.minApps === 'gt5' && !isPoland) ? 'all' : ui.minApps
   // Polacy / Zagraniczni — tylko Polska → Ogólne (u Rywali bez przełączników, 2026-12-02; w pozostałych zakładkach od
   // 2026-12-08: zagranicznych trenerów jest kilku, obie grupy porównuje wykres „Polacy a zagraniczni” w Ogólnych) —
   // gdzie indziej wybór z adresu pomijany (wraca po powrocie do Ogólnych).
-  const nationality: Nationality = isPoland && activeTab === 'general' ? ui.nat : 'all'
+  const nationality: Nationality = isPoland && activeTab === 'general' && !alsoPlayerView ? ui.nat : 'all'
   const toggleOn = minApps !== 'all' || nationality !== 'all'
 
   // Telefon: inicjał imienia i nazwisko; gdy ten sam skrót ma kilku trenerów — pełne imię i nazwisko.
@@ -1754,6 +1845,10 @@ export default function PublicCoachesV2({
 
   // --- Ogólne i Wiek: trenerzy z co najmniej jednym meczem w zakresie filtrów ---
 
+  // Też piłkarz: piłkarze trybu po id (Polska — zbiór piłkarzy Polski, Rywale — rywali).
+  const dualPlayers = alsoPlayerView ? (isPoland ? players : rivalPlayers) : null
+  const dualPlayerById = useMemo(() => new Map((dualPlayers ?? []).map((player) => [player.id, player])), [dualPlayers])
+
   const entries = useMemo<CoachEntry[]>(() => {
     if (activeTab === 'chronology') return []
     const list: CoachEntry[] = []
@@ -1765,6 +1860,15 @@ export default function PublicCoachesV2({
       if (filteredRows.length === 0) continue
       if (minApps === 'gt1' && filteredRows.length <= 1) continue
       if (minApps === 'gt5' && filteredRows.length <= 5) continue
+      // Też piłkarz: tylko trenerzy, którzy byli piłkarzami po tej samej stronie; mecze jako piłkarz (zagrane) w zakresie
+      // filtrów — może być 0 (na liście są ci, którzy prowadzili drużynę w zakresie filtrów); łącznie — każdy mecz raz.
+      let dual: CoachEntry['dual'] = null
+      if (alsoPlayerView) {
+        if (alsoPlayerCountries(coach, ui.mode).length === 0) continue
+        const player = dualPlayerById.get(coach.id)
+        const playerRows = player ? player.rows.filter((row) => row.isPolandPlayer === isPoland && row.played && allowed[row.match.idx] === 1) : []
+        dual = { playerRows, tally: dualTally(playerRows, filteredRows) }
+      }
       const first = filteredRows[0]
       const last = filteredRows[filteredRows.length - 1]
       list.push({
@@ -1783,6 +1887,7 @@ export default function PublicCoachesV2({
           ? filteredRows.flatMap((row) => (debutsByMatch.get(row.match.idx) ?? []).map((debut) => ({ ...debut, row })))
           : [],
         extra: computeExtra(filteredRows, matchAgg, rivalByMatch, tenureIndex.get(coach.id)),
+        dual,
       })
     }
     // Karne i ET: tylko trenerzy z co najmniej jednym zdarzeniem widoku (jak Karne w Piłkarzach).
@@ -1798,7 +1903,7 @@ export default function PublicCoachesV2({
       || b.stats.matches - a.stats.matches
       || POLISH_COLLATOR.compare(displayName(a.coach), displayName(b.coach))
     )
-  }, [activeTab, modeCoaches, allowed, numbers, rivalNumbers, ui.mode, query, sortKey, sortDir, view, minApps, nationality, debutsByMatch, matchAgg, rivalByMatch, tenureIndex])
+  }, [activeTab, modeCoaches, allowed, numbers, rivalNumbers, ui.mode, isPoland, query, sortKey, sortDir, view, minApps, nationality, debutsByMatch, matchAgg, rivalByMatch, tenureIndex, alsoPlayerView, dualPlayerById])
 
   // Wpis trenera po id (rozwinięcie: zmiany w składzie, główny kapitan) i zawodnicy po id (nazwiska nowych w składzie).
   const entryByCoach = useMemo(() => new Map(entries.map((entry) => [entry.coach.id, entry])), [entries])
@@ -1873,6 +1978,7 @@ export default function PublicCoachesV2({
           flags: [],
           debuts: [],
           extra: EMPTY_EXTRA,
+          dual: null,
         }
       }).sort((a, b) => compareNullable(entryValue(a, sortKey, sortDir), entryValue(b, sortKey, sortDir), sortDir) || b.stats.matches - a.stats.matches)
       groups.push({
@@ -2020,6 +2126,7 @@ export default function PublicCoachesV2({
         period={withPeriod ? periodOf(entry) : null}
         polandCoach={isPoland ? null : bothSides.get(entry.coach.id)?.poland ?? null}
         note={isPoland ? bothSides.get(entry.coach.id)?.against ?? null : null}
+        badge={alsoPlayerView ? null : <AlsoPlayerBadge coach={entry.coach} mode={ui.mode} />}
       >
         <CoachBadges rows={entry.filteredRows} substitutedFor={substitutedFor(entry.filteredRows)} />
         {extra}
@@ -2168,6 +2275,73 @@ export default function PublicCoachesV2({
         renderItem={(row) => <KvMatchLine match={row.match} score={<MatchScore row={row} />} cell={matchCell(row, coach)} />}
         summary={summaryLine(summary)}
         footer={<KvExpansionLink href={`${basePath}/${coach.id}`}>Strona trenera</KvExpansionLink>}
+      />
+    )
+  }
+
+  // Też piłkarz: mecze obu ról, od najnowszego — znaczek T (jako trener: wspólnie, w zastępstwie) albo P (jako piłkarz:
+  // minuty, gole); mecz, w którym i prowadził drużynę, i grał — jeden wiersz z oboma znaczkami. Sortowanie po kolumnie
+  // roli — najpierw mecze tej roli (Gole — z golami; Pkt/mecz — od zwycięstw); po Łącznie → Mecze — od najnowszego.
+  function renderAlsoPlayerExpansion(entry: CoachEntry, summary: ReadonlyArray<[string, ReactNode]>) {
+    type Item = { match: PublicMatch; outcome: CoachRow['outcome']; coach: CoachRow | null; player: PlayerRow | null }
+    const byMatch = new Map<number, Item>()
+    for (const row of entry.filteredRows) byMatch.set(row.match.idx, { match: row.match, outcome: row.outcome, coach: row, player: null })
+    for (const row of entry.dual?.playerRows ?? []) {
+      const item = byMatch.get(row.match.idx)
+      if (item) item.player = row
+      else byMatch.set(row.match.idx, { match: row.match, outcome: row.outcome, coach: null, player: row })
+    }
+    const items = [...byMatch.values()].sort((a, b) => b.match.date.localeCompare(a.match.date) || b.match.idx - a.match.idx)
+    const points = (item: Item) => (item.outcome === 'W' ? 3 : item.outcome === 'D' ? 1 : 0)
+    const value: ((item: Item) => number) | null = sortKey === 'matches'
+      ? (item) => (item.coach ? 1 : 0)
+      : sortKey === 'ppm'
+        ? (item) => (item.coach ? 1 + points(item) : 0)
+        : sortKey === 'pMatches'
+          ? (item) => (item.player ? 1 : 0)
+          : sortKey === 'pGoals'
+            ? (item) => item.player?.goals ?? 0
+            : sortKey === 'pPpm'
+              ? (item) => (item.player ? 1 + points(item) : 0)
+              : sortKey === 'dPpm' ? points : null
+    return (
+      <KvExpansion
+        key={sortKey}
+        items={kvOrderExpansion(items, value)}
+        itemKey={(item) => item.match.id}
+        renderItem={(item) => {
+          const player = item.player
+          return (
+            <KvMatchLine
+              match={item.match}
+              score={<MatchScore row={item} />}
+              cell={
+                <>
+                  {item.coach ? (
+                    <>
+                      <KvBadge tooltip="Jako trener">T</KvBadge>
+                      {matchCell(item.coach, entry.coach)}
+                    </>
+                  ) : null}
+                  {player ? (
+                    <>
+                      <KvBadge tooltip="Jako piłkarz">P</KvBadge>
+                      <span className="whitespace-nowrap text-[var(--kv-text-muted)]" data-tooltip={`Na boisku: ${player.minutes} min`}>{player.minutes}&apos;</span>
+                      {player.goals > 0 ? (
+                        <span className="inline-flex items-center gap-0.5" data-tooltip={`Gole: ${player.goals}`}>
+                          <GoalIcon className="h-4 w-4" />
+                          {player.goals}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : null}
+                </>
+              }
+            />
+          )
+        }}
+        summary={summaryLine(summary)}
+        footer={<KvExpansionLink href={`${basePath}/${entry.coach.id}`}>Strona trenera</KvExpansionLink>}
       />
     )
   }
@@ -2362,7 +2536,7 @@ export default function PublicCoachesV2({
         : view === 'extratime' ? 'Brak dogrywek i serii rzutów karnych w zakresie filtrów.' : view === 'against' ? 'Brak karnych rywala w zakresie filtrów.' : 'Brak karnych Polski w zakresie filtrów.'
       return <KvPanelMessage>{empty}</KvPanelMessage>
     }
-    const groups = groupsOf(activeTab, view)
+    const groups = groupsOf(activeTab, view, ui.mode)
     const columns = groups.flatMap((group) => group.columns)
     // Lp | Nr | Trener (okres) | grupy kolumn. Telefon: Nr | Trener | Mecze | kolumna zmienna („Według”).
     const desktop = `2.25rem 2.75rem minmax(13rem,1fr) ${groups.map((group) => groupWidth(group.columns)).join(' ')}`
@@ -2599,6 +2773,8 @@ export default function PublicCoachesV2({
         summary={summaryLine(hiddenSummary(entry))}
         footer={<KvExpansionLink href={`${basePath}/${entry.coach.id}`}>Strona trenera</KvExpansionLink>}
       />
+    ) : alsoPlayerView ? (
+      renderAlsoPlayerExpansion(entry, hiddenSummary(entry))
     ) : (
       renderExpansion(entry.coach, expansionRows(entry), hiddenSummary(entry))
     )
@@ -2616,7 +2792,7 @@ export default function PublicCoachesV2({
         </Fragment>
       )
     }
-    const options = sortSpecOf(ui.mode, activeTab, view).keys.map((key) => ({ key, label: POKAZ_LABELS[key], order: orderLabelsOf(key) }))
+    const options = sortSpecOf(ui.mode, activeTab, view).keys.map((key) => ({ key, label: columns.find((column) => column.key === key)?.pokaz ?? POKAZ_LABELS[key], order: orderLabelsOf(key) }))
 
     if (view === 'byteam') {
       const rows = teamGroups.map((group, index) => {
@@ -2886,7 +3062,7 @@ export default function PublicCoachesV2({
             {renderTenureNumber(entry)}
             <span className={`flex min-w-0 items-center gap-1.5 ${isNested ? 'pl-1' : ''}`}>
               {isNested ? <span aria-hidden className="text-[var(--kv-text-subtle)]">↳</span> : null}
-              <CoachName coach={entry.coach} short={shortName(entry.coach)} basePath={basePath} flags={representedFlags(entry.coach)} open={open} period={period} note={bothSides.get(entry.coach.id)?.against ?? null}>
+              <CoachName coach={entry.coach} short={shortName(entry.coach)} basePath={basePath} flags={representedFlags(entry.coach)} open={open} period={period} note={bothSides.get(entry.coach.id)?.against ?? null} badge={<AlsoPlayerBadge coach={entry.coach} mode="poland" />}>
                 <CoachBadges rows={entry.rows} substitutedFor={entry.substituteFor ? [entry.substituteFor.name] : []} substituteTenure={entry.substitute} numberShowsSubstitute />
               </CoachName>
             </span>
@@ -3544,6 +3720,22 @@ export default function PublicCoachesV2({
               filters: 'applied',
             },
           ]
+        : alsoPlayerView
+          ? [
+              {
+                value: formatNumber(listStats.total),
+                label: 'Trenerzy',
+                title: `Trenerzy, którzy grali też ${isPoland ? 'w reprezentacji Polski' : 'przeciw Polsce'} — z co najmniej jednym meczem jako trener w zakresie filtrów`,
+                filters: 'applied',
+              },
+              { value: formatNumber(entries.reduce((sum, entry) => sum + entry.stats.matches, 0)), label: 'Mecze jako trener', title: 'Mecze trenerów z listy jako trenerów (razem, w zakresie filtrów)', filters: 'applied' },
+              {
+                value: dualPlayers ? formatNumber(entries.reduce((sum, entry) => sum + (entry.dual?.tally.player.matches ?? 0), 0)) : '…',
+                label: 'Mecze jako piłkarz',
+                title: 'Mecze trenerów z listy jako piłkarzy (razem, w zakresie filtrów)',
+                filters: 'applied',
+              },
+            ]
         : isPoland
           ? [
               { value: formatNumber(listStats.total), label: 'Trenerzy', title: 'Trenerzy z co najmniej jednym meczem na liście', filters: 'applied' },

@@ -19,13 +19,17 @@ const PLAYER_TABS = ['squad', 'cards', 'decide', 'debuts']
 export default function PublicCoachesTable({ version, initialSearch }: { version: number; initialSearch?: string }) {
   const { data, error } = usePublicDatasets(DATASETS, version)
   // Adres z zakładką, która potrzebuje piłkarzy — pobieranie od razu (bez czekania na efekt po pierwszym renderze).
+  // Ogólne → „Też piłkarz”: Polska — piłkarze Polski, Rywale — piłkarze rywali.
+  const alsoPlayer = (params: URLSearchParams) => (params.get('tab') ?? 'general') === 'general' && params.get('view') === 'alsoPlayer'
   const [playersRequested, setPlayersRequested] = useState(() => {
     const params = new URLSearchParams(initialSearch ?? '')
     return PLAYER_TABS.includes(params.get('tab') ?? '') || (params.get('tab') === 'goals' && params.get('view') === 'scorers')
+      || (alsoPlayer(params) && params.get('coachMode') !== 'rivals')
   })
   const [rivalsRequested, setRivalsRequested] = useState(() => {
     const params = new URLSearchParams(initialSearch ?? '')
     return params.get('tab') === 'cards' || (params.get('tab') === 'decide' && params.get('view') === 'against')
+      || (alsoPlayer(params) && params.get('coachMode') === 'rivals')
   })
   const playersData = usePublicDatasets(PLAYER_DATASETS, version, playersRequested)
   const rivalsData = usePublicDatasets(RIVAL_DATASETS, version, rivalsRequested)
