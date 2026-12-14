@@ -4,7 +4,8 @@ Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopi
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
 Stan na 2026-12-14 (od 2026-12-13: miesiące i dni tygodnia, Bramkarze %, okres u Rywali, najmłodszy / najstarszy,
-dwie role piłkarz / trener, Mecze → Wg rozgrywek z kołem). Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
+dwie role piłkarz / trener, Mecze → Wg rozgrywek z kołem, „% zagranych” w Rozpiętości; po uwagach testerów: mapa
+rywali w Meczach, nowe wykresy Występów, druga belka przy każdym wykresie, Gole → „Najszybsi”). Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
 Ostatnio (2026-12-08–09): pasek „Pokaż” — przełączniki jako pola wyboru, „Wszyscy” to widok; Piłkarze → Kartki „Ukarani”;
 Piłkarze → Gole „Z ławki” (widok, wykres dekad, pole „Z ławki” w widokach „2+”). Teraz: **Mecze** — uspójnienie
 z kartami wzorcowymi, zakładka **Frekwencja** (z mapą) i **Wg rozgrywek** zrobione 2026-12-09;
@@ -18,6 +19,8 @@ dalej według planu zakładek (punkt 1b).
   Wg stadionów. Karty wzorcowe przejrzane przez użytkownika 2026-12-10: zmieniona tylko ramka Piłkarze → Powroty
   (Zawodnicy · Powroty · Najdłuższa), reszta dobra.
 - „Najmniej” — pierwsze kliknięcie rosnąco: użytkownik pokaże testerom UX, czy usuwa problem.
+- Uwaga testera nr 5 (2026-12-14): sortowanie / wyszukiwanie „jubileuszy” — strzelec 100. gola, sędzia 100. meczu,
+  trener 100. meczu, 100. mecz. **Nie robić** — użytkownik wróci do tego po pozostałych uwagach testerów.
 
 ### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
@@ -43,7 +46,15 @@ na trenera) — przy przebudowie Kraje → Rywale dodać tam serie rzutów karny
 według reprezentacji.
 Druga uwaga (2026-12-10, przy mapie Meczów): podział Mecze — „gdzie” (kraj rozegrania), Kraje — „z kim”. Mapa karty
 Kraje według rywala (bilans z krajem niezależnie od miejsca meczu), a w szczegółach kraju podział u siebie / na
-wyjeździe / na neutralnym (np. „z Niemcami: u siebie 6-3-2, na wyjeździe 2-4-7”).
+wyjeździe / na neutralnym (np. „z Niemcami: u siebie 6-3-2, na wyjeździe 2-4-7”). 2026-12-14 (uwaga testerów): mapa
+„z kim” jest już też w Meczach → Wszystkie → Mapa („Na mapie” Rywale · Miejsca meczów) — w Krajach może być pełniejsza
+(bilans na mapie, podział u siebie / na wyjeździe).
+Trzecia uwaga (2026-12-14, decyzja użytkownika po uwagach testerów): przy Krajach (Rywalach) zrobić **animację
+„kolejni rywale Polski”** — w miejsce usuniętej z Meczów statycznej mapy „Pierwszy mecz” (rok pierwszego meczu w kolorach
+epok — testerzy uznali ją za nieintuicyjną). Mapa rywali zapełnia się rok po roku (rok pierwszego meczu z danym krajem;
+dawne państwa u następców jak w karcie Kraje), nowi rywale danego roku — z obwódką; przycisk odtwarzania i suwak roku,
+podpis roku i licznik rywali; przy „ograniczonym ruchu” (prefers-reduced-motion) — sam suwak. Robić po uzupełnieniu
+meczów 1922–1986 (dziś przed 1980 jest jeden mecz — animacja do 1980 byłaby pusta).
 
 Przed każdą kartą — tabela ustaleń z użytkownikiem (lista 9 punktów z sekcji 18: kolumna rozpoznawcza, kolumna stała,
 statystyki w „Według”, kolumna zmienna i kolejność na start, opis kolejności słowami, trzy liczby, Pokaż (widoki) / progi /
@@ -98,7 +109,8 @@ Najpierw (kolejność użytkownika 2026-12-09):
    i koło — 2026-12-14 (punkt 3). Dodane 2026-12-09: Pkt/mecz w grupach i ramka zależna od widoku
    (Dogrywki / Po karnych / Walkowery).
 3. **Wykresy i mapy zakładki Mecze** (kolejność użytkownika 2026-12-10): ~~mapa świata w Wszystkie~~ (zrobiona
-   2026-12-10: kraj rozegrania, „Na mapie” Mecze · Pierwszy mecz; Pkt/mecz usunięte — bilans z krajem to karta Kraje) →
+   2026-12-10: kraj rozegrania; Pkt/mecz usunięte — bilans z krajem to karta Kraje; 2026-12-14 po uwagach testerów
+   „Na mapie” Rywale (na start, z bilansem) · Miejsca meczów, bez „Pierwszego meczu”) →
    ~~**Wg lat / Wg dekad**~~ (zrobione 2026-12-10, przed Wg rozgrywek — decyzja użytkownika: wykres, „Na wykresie”
    Bilans · Pkt/mecz (linia) · Rozgrywki; tego samego dnia tabela — belka „W tabeli” Bilans · Strzelcy · Występy ·
    Bramkarze · Trenerzy) → ~~**Wg rozgrywek**~~ (zrobione 2026-12-14: belka „W tabeli” MŚ i ME razem · MŚ i ME osobno ·
@@ -106,11 +118,9 @@ Najpierw (kolejność użytkownika 2026-12-09):
    baraże osobno; wykres — belka „Na wykresie” Mecze (koło) · Pkt/mecz · Bilans (słupki); do obejrzenia).
    Do rozważenia przy wykresie lat: znaczniki turniejów pod osią („MŚ” przy 2018).
    Dogrywki, Po karnych, Walkowery — bez wykresów i map (przejdą do Wyników).
-4. **Animacja mapy „Pierwszy mecz”** (Mecze → Wszystkie → Mapa; zapisane 2026-12-10 — zrobić przed przejściem
-   do kolejnych kart): obok mapy statycznej (nie zamiast) — przycisk odtwarzania i suwak roku; kraje zapełniają się
-   rok po roku w kolorach epok z mapy statycznej, nowo dodane w danym roku — z obwódką; podpis roku i licznik krajów;
-   przy „ograniczonym ruchu” (prefers-reduced-motion) — sam suwak bez odtwarzania. Najlepiej wygląda przy pełnych
-   danych 1922–1986 (bez dopisków o brakach — zasada pełnych danych).
+4. ~~**Animacja mapy „Pierwszy mecz”**~~ — 2026-12-14 (decyzja użytkownika po uwagach testerów): mapa „Pierwszy mecz”
+   usunięta z Meczów, animacja przeniesiona do Krajów (Rywali) jako „kolejni rywale Polski” — patrz uwaga o karcie
+   Kraje na górze.
 
 - **Mecze** (nazwa zostaje — to też lista wszystkich meczów): Wszystkie · Wg lat · Wg dekad · Wg miesięcy · Wg dni
   tygodnia (zrobione 2026-12-13, z wykresem; godziny i kwartały — świadomie bez) · **Wg rozgrywek** (MŚ, ME,

@@ -1120,3 +1120,85 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   Z / R / P w % (turnieje 21 · 29 · 50, eliminacje 51 · 23 · 27). Koło i słupki w jednym komponencie
   (`components/matches/CompetitionChart.tsx`, wcześniej `CompetitionPie.tsx`). Sprawdzone w Edge: oba motywy,
   wskazanie i kliknięcie → tabela z rozwiniętym wierszem, telefon 390 / 360 px; błędów brak.
+
+## [2026-12-14] Piłkarze → Występy → Rozpiętość: „% zagranych”
+
+- Prośba użytkownika: procent meczów od debiutu do końca kariery reprezentacyjnej, tylko dla zawodników z co najmniej
+  3 meczami. Ustalone (propozycja przyjęta): kolumny w Rozpiętości, nie osobny widok — Rozpiętość mówi, jak długo grał,
+  procent, jak często; osobny widok wg procentu miałby na górze krótkie kariery (12 zawodników ze 100%, wszyscy po
+  3–6 meczów), a i tak potrzebowałby kolumny Okres. Liczą się występy na boisku (ławka nie); nazwa widoku bez zmian.
+- Wdrożone: grupa „Okres gry” — Okres · Rozpiętość · Mecze kadry · % zagranych (telefon: „M. kadry”, „% zagr.”;
+  w „Według” i w rozwinięciu). Mecze kadry — od debiutu do ostatniego meczu, oba włącznie, rozegrane, bez walkowerów,
+  w zakresie filtrów (te same daty co „Opuszczone” w Powrotach); w dymku procentu „Zagrał w 172 z 216 meczów kadry
+  od debiutu do ostatniego meczu”. Poniżej 3 występów — „–”, na końcu. Kolejność na start wg rozpiętości; przy równym
+  procencie wyżej więcej meczów. Liczenie: `lib/public/players/teamShare.ts` (+ 5 testów). Rywale (Wiek → Rozpiętość)
+  — bez zmian.
+- Dane (523 mecze): na liście 352 z 562 zawodników, mediana 36%; Lewandowski 172/216 (80%), Kiwior 50/51 (98%),
+  Zieliński 113/152 (74%), Błaszczykowski 109/217 (50%), najniżej Madej 5/158 (3%).
+- Sprawdzone w Edge: komputer (oba motywy, sortowanie w obie strony, „–” na końcu, wyszukiwarka, dymki, wykres karier),
+  Rywale bez nowych kolumn, telefon 390 px („Według”, rozwinięcie, bez poziomego przewijania); błędów brak.
+
+## [2026-12-14] Uwagi testerów: Mecze → mapa „Z kim grała Polska”, bez „Pierwszego meczu”
+
+- Uwagi testerów (1, 2) i decyzje użytkownika: w Meczach była mapa „gdzie grała Polska”, a nie było „z kim”; mapa
+  „Pierwszy mecz” (rok pierwszego meczu w kraju, kolory epok) nieintuicyjna — lepsza byłaby animacja (zapisana
+  w TODO przy karcie Kraje: „kolejni rywale Polski”, po uzupełnieniu meczów 1922–1986).
+- Wdrożone: Mecze → Wszystkie → Mapa, belka „Na mapie”: Rywale (na start) · Miejsca meczów; `mshow` w adresie tylko
+  przy Miejscach, dawne wartości (`first`…) → Rywale. Rywale według dzisiejszego następcy (ZSRR → Rosja): pole pod
+  mapą Mecze (pierwszy mecz w dopisku) · Bilans · Pkt/mecz, „W tym mecze z: ZSRR”; Polska bez danych — „Polska — na
+  mapie jej rywale”. `KvWorldMap.emptyNote` może być funkcją kraju. Mechanizm stałych klas (`fixed` / `lowerFirst`)
+  zostaje dla przyszłej animacji.
+- Sprawdzone w Edge: 87 krajów, poza mapą Gibraltar 2 i NRD 2; Rosja 7 meczów 1-4-2, 1,00 pkt/mecz, z ZSRR (walkower
+  2022 na liście, bez liczenia); stary adres `mshow=first` → Rywale; telefon 390 px; błędów brak.
+
+## [2026-12-14] Uwagi testerów: nowe wykresy Występów, druga belka przy każdym wykresie
+
+- Uwagi testerów (3, 4) i decyzje użytkownika: wykresy Piłkarze → Występy (Wszyscy, Rozpiętość) nieczytelne —
+  zastąpić; przy każdej mapie i wykresie druga belka.
+- Wdrożone (także telefon): Wszyscy — „Zawodnicy wg liczby meczów” (`AppsBracketsChart`, przedziały 1 · 2–5 · 6–10 ·
+  11–25 · 26–50 · 51–99 · 100+; dziś 98 · 146 · 65 · 104 · 60 · 30 · 7); Rozpiętość — „Okres gry” (`CareersChart`
+  przepisany: pasek od debiutu do ostatniego meczu, kropka przy jednym meczu, długość „18,2 l.”, po 20 wierszy).
+  Druga belka: Debiuty — Debiutanci · Średni wiek (jeden panel zamiast dwóch, `cshow=age`); Gole → Z ławki — Gole ·
+  % z ławki (`cshow=share`); wykresy z jedną miarą — jeden zapalony przycisk z nazwą (Występy, Trenerzy: Długość
+  kadencji · Bramki na mecz · Kartki na mecz; Trenerzy → Ogólne na telefonie — „Polacy a zagraniczni”). Zasada
+  w dokumentacji (sekcja 18).
+- Sprawdzone w Edge: komputer i telefon 390 px (bez poziomego przewijania), belki 39,5 px, `cshow` w adresie; błędów
+  brak.
+
+## [2026-12-14] Piłkarze → Gole → „Najszybsi” (10 / 20 / 30 / 50 goli), migracja 088
+
+- Uwaga testera (6) i decyzja użytkownika: kto najszybciej strzelił 10, 20 itd. goli — według meczów i minut, z migracją.
+- Migracja 088 (`get_public_players_data()`, klucz `goalMinutes` w części Polska): minuta każdego gola w czasie gry
+  strzelca — od wejścia na boisko, jak `minute_count` (wejście w minucie m liczy się od m − 1; bez doliczonego czasu).
+  Sprawdzenie tylko do odczytu: 779 goli w 684 występach, każde wejście z ławki ze zmianą w danych, liczby goli zgodne
+  z `facts`; czas treści funkcji (EXPLAIN ANALYZE) 3,84 s → 4,23 s (limit roli ~8 s).
+- Wdrożone: widok „Najszybsi” (tylko Polska), drugi pasek 10 · 20 · 30 · 50 goli (`ng`), kolumny „Do N. gola”: Mecze ·
+  Minuty · Mecz · Wiek; na start Mecze rosnąco („najszybciej”), przy równych mniej minut; ramka Zawodnicy · Najmniej
+  meczów · Najmniej minut; rozwinięcie — mecze z golami do N-tego („16.–19. gol”). Filtry działają (N-ty gol w zakresie);
+  bez progów i przełączników bramkarzy. Liczenie `lib/public/players/fastestGoals.ts` (+ 5 testów), dekoder (+ 1 test).
+  Bez migracji minuty „–”, reszta działa.
+- Dane (z podstawionymi minutami): 10 goli — 20 zawodników; Olisadebe 12 meczów / 875 min, Frankowski 16 / 683 (najmniej
+  minut), Leśniak 18; 20 goli — Smolarek 46 / 3041, Lewandowski 62 / 4336, Błaszczykowski 99 / 7289; 50 goli —
+  Lewandowski 90 / 6771. O stawkę, 10 goli: Juskowiak 14 meczów.
+- Sprawdzone w Edge: komputer i telefon 390 px (paski 39,5 px, bez poziomego przewijania), sortowanie po minutach,
+  progi, rozwinięcie, powrót do „Wszyscy” (próg znika z adresu), dane bez klucza (minuty „–”); błędów brak.
+- Migracja 088 nałożona przez użytkownika tego samego dnia (wersja danych 46593): `goalMinutes` z bazy identyczne
+  z danymi użytymi do sprawdzenia (684 występy, 779 goli, zgodne z `facts`; u Rywali pusta lista); widok w Edge na
+  żywych danych — te same liczby, błędów brak.
+- Po wdrożeniu pasek „Pokaż” Goli nie mieścił się na komputerze („+1”; przy szerokości od 1440 px brakowało 37 px).
+  Decyzja użytkownika: krótsze nazwy — „Najszybciej” → „Najszybsi”, przełączniki „Bez bramkarzy” / „Bramkarze” →
+  „W polu” / „W bramce” (dokładniejsze: liczą mecze zagrane w polu / w bramce, nie wykluczają osób). Razem 50 px — zapas
+  13 px. Przy ok. 1280 px „+1” był już wcześniej i zostaje.
+
+## [2026-12-14] Piłkarze → Gole: trzy widoki „2+” w jednym — „2+ w meczu”
+
+- Decyzja użytkownika (po „+1” na pasku „Pokaż” Goli): zamiast trzech przycisków „Gole 2+” / „Asysty 2+” / „Punkty 2+”
+  jeden — „2+ w meczu”; pod nim dwa paski: „2+ w meczu” (Gole · Asysty · Punkty + 3+ · 4+ · Klasyczne · Z ławki)
+  i „W tabeli” (Mecze · Piłkarze — dawne „Wg meczów” / „Wg piłkarzy”).
+- Zmiana miary zachowuje tabelę, próg (poza „Klasyczne”, które jest tylko przy Golach) i „Z ławki”; ponowne kliknięcie
+  „2+ w meczu” na „Pokaż” nie zmienia miary. Adres bez zmian (`view=goals2|assists2|points2`, `mg`, `mc`, `sub`) —
+  stare linki działają.
+- Pasek „Pokaż” Goli mieści się na komputerze: zapas 133 px przy 1440 px i 54 px przy 1280 px (wcześniej −66 px,
+  „+1”). Na telefonie jak na innych paskach — „+N”.
+- Sprawdzone w Edge: trzy paski po 39,5 px, podpisy w jednej linii; przełączanie miar, progów, tabeli i „Z ławki”;
+  stary adres `view=assists2&mg=player`; telefon 390 px bez poziomego przewijania; błędów brak.
