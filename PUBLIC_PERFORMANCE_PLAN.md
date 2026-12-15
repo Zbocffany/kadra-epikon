@@ -1311,3 +1311,15 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   614 goli (15 samobójczych Polaków), 0 bez strzelca, w każdym meczu liczba zgodna z wynikiem, 505 strzelców (100. Papin,
   500. Nygren); część poland po przebudowie bez zmian (792 gole, 12 samobójczych, 187 strzelców, 700. Buksa). Karta
   w Edge bez podstawionych danych — strzelcy przy golach rywali, błędów brak.
+
+## [2026-12-15] Okrągłe liczby: prognoza w ramce zamiast „Na liście”
+
+- Uwaga użytkownika: pierwsza liczba ramki („Na liście” — liczba wierszy przy wybranym kroku) nie jest statystyką.
+  Propozycje z danymi: „W 2026”, tempo, prognoza, „Najwięcej w roku”; użytkownik wybrał prognozę.
+- Wdrożone: ramka Suma · Do N. · Prognoza; `forecastMilestone` / `forecastWindowStart` (`lib/public/milestones`,
+  testy 16/16) — tempo z 5 lat przed ostatnim meczem w danych, w zakresie filtrów numeracji; przy kolejnych nowych
+  liczba sprzed okna tym samym liczeniem (`countNewGroups` na meczach do początku okna).
+- Prognozy (zbiór 46662, krok na start): 600. mecz — 2033, 250. zwycięstwo — 2031, 800. gol — 2027, 600. reprezentant —
+  2038, 200. strzelec — 2031, 30. trener Polski — 2033, 400. sędzia — 2027, 90. reprezentacja — „–” (bez nowych od
+  5 lat), 700. gol rywali — 2032, 550. strzelec rywali — 2030, 350. trener rywali — 2033, 250. stadion — 2042,
+  200. miasto — 2039, 80. kraj — 2034. Sprawdzone w Edge (komputer i telefon 390 px), błędów brak.

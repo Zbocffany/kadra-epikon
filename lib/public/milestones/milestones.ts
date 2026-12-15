@@ -36,6 +36,42 @@ export function compareMatchesChronologically(a: PublicMatch, b: PublicMatch): n
   return a.date.localeCompare(b.date) || a.idx - b.idx
 }
 
+// ---------------------------------------------------------------------------
+// Prognoza (ramka karty: kiedy padnie kolejna okrągła liczba; decyzja użytkownika 2026-12-15)
+// ---------------------------------------------------------------------------
+
+// Tempo z ostatnich lat przed ostatnim meczem w danych — nie od dzisiejszej daty: w grudniu, po ostatnim meczu roku,
+// prognoza „na zaraz” wskazuje rok, w którym są jeszcze mecze.
+export const FORECAST_YEARS = 5
+
+// Początek okna tempa: ta sama data `years` lat wcześniej; okno = mecze po tej dacie, do `anchor` włącznie.
+export function forecastWindowStart(anchor: string, years = FORECAST_YEARS): string {
+  return `${Number(anchor.slice(0, 4)) - years}${anchor.slice(4)}`
+}
+
+export type MilestoneForecast = {
+  // Rok, w którym w tym tempie padnie liczba; null — w oknie nic nie przybyło (brak tempa).
+  year: number | null
+  // Ile przybyło w oknie i średnio na rok.
+  recent: number
+  perYear: number
+}
+
+function fractionalYear(date: string): number {
+  const year = Number(date.slice(0, 4))
+  const start = Date.UTC(year, 0, 1)
+  const day = Date.UTC(year, Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))
+  return year + (day - start) / (365.2425 * 86_400_000)
+}
+
+// Kiedy padnie liczba `next` (przy stanie `total`): od daty ostatniego meczu w danych (`anchor`), w tempie z okna
+// `forecastWindowStart(anchor)` — `recent` jednostek / nowych w meczach z okna.
+export function forecastMilestone(total: number, recent: number, next: number, anchor: string, years = FORECAST_YEARS): MilestoneForecast {
+  const perYear = recent / years
+  if (perYear <= 0) return { year: null, recent, perYear }
+  return { year: Math.floor(fractionalYear(anchor) + Math.max(0, next - total) / perYear), recent, perYear }
+}
+
 // Numery na liście w przedziale (before, after]: pierwszy (1.) i podzielne przez krok.
 export function listedNumbers(before: number, after: number, step: number): number[] {
   const numbers: number[] = []

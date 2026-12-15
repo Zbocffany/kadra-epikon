@@ -5,6 +5,8 @@ import {
   countMilestones,
   countNewGroups,
   decodeTeamGoals,
+  forecastMilestone,
+  forecastWindowStart,
   isMilestoneMatch,
   listedNumbers,
   teamGoalScorer,
@@ -140,5 +142,25 @@ describe('decodeTeamGoals / teamGoalScorer', () => {
   it('zbiór bez danych (przed migracją 089) — null', () => {
     expect(decodeTeamGoals({ ...dataset, teamGoals: [] }, players)).toBeNull()
     expect(teamGoalScorer(null, match(0, 3), 1, 3)).toBeNull()
+  })
+})
+
+describe('forecastMilestone', () => {
+  it('okno: ta sama data pięć lat wcześniej', () => {
+    expect(forecastWindowStart('2026-11-17')).toBe('2021-11-17')
+  })
+
+  it('rok kolejnej okrągłej liczby w tempie z okna (od daty ostatniego meczu)', () => {
+    // 524 mecze, 56 w pięciu latach (11,2 rocznie): 76 do 600. — 6,8 roku od 17.11.2026.
+    expect(forecastMilestone(524, 56, 600, '2026-11-17')).toEqual({ year: 2033, recent: 56, perYear: 11.2 })
+  })
+
+  it('brak do okrągłej liczby po ostatnim meczu roku — rok następny, nie bieżący', () => {
+    // 399 sędziów, 32 nowych w pięciu latach: 400. za ok. 2 miesiące od 17.11.2026.
+    expect(forecastMilestone(399, 32, 400, '2026-11-17').year).toBe(2027)
+  })
+
+  it('bez nowych w oknie — bez prognozy', () => {
+    expect(forecastMilestone(87, 0, 90, '2026-11-17')).toEqual({ year: null, recent: 0, perYear: 0 })
   })
 })

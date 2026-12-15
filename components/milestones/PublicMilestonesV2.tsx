@@ -57,6 +57,9 @@ import {
   compareMatchesChronologically,
   countMilestones,
   countNewGroups,
+  FORECAST_YEARS,
+  forecastMilestone,
+  forecastWindowStart,
   isMilestoneMatch,
   isMilestoneStep,
   MILESTONE_STEPS,
@@ -421,6 +424,9 @@ export default function PublicMilestonesV2({
   const catalog = data?.matches ?? NO_MATCHES
   const referees = data?.referees ?? NO_REFEREES
   const milestoneMatches = useMemo(() => catalog.filter(isMilestoneMatch).sort(compareMatchesChronologically), [catalog])
+  // Prognoza: tempo z FORECAST_YEARS lat przed ostatnim meczem w danych (bez filtrów — data stanu danych).
+  const anchor = milestoneMatches.length > 0 ? milestoneMatches[milestoneMatches.length - 1].date : null
+  const windowStart = anchor ? forecastWindowStart(anchor) : null
 
   // --- Filtry: numeracja w zakresie wszystkich poza Okresem, lista — także w Okresie ---
 
@@ -501,7 +507,8 @@ export default function PublicMilestonesV2({
 
   // --- Okrągłe liczby ---
 
-  type Computed = { entries: Entry[]; total: number } | null
+  // `recent` — ile przybyło w oknie prognozy (mecze po `windowStart`), w zakresie filtrów numeracji.
+  type Computed = { entries: Entry[]; total: number; recent: number } | null
 
   const computed = useMemo<Computed>(() => {
     if (!data) return null
@@ -537,7 +544,8 @@ export default function PublicMilestonesV2({
           search: normalizeText(`${subjects.map(subjectText).join(' ')} ${matchText(match)} ${referee ? displayName(referee) : ''}`),
         })
       }
-      return { entries: entries.filter((entry) => shown[entry.match.idx] === 1), total: counted.total }
+      const recent = windowStart ? sequence.reduce((sum, match) => sum + (match.date > windowStart ? unitsOf(match) : 0), 0) : 0
+      return { entries: entries.filter((entry) => shown[entry.match.idx] === 1), total: counted.total, recent }
     }
 
     // Kolejni nowi: osoby albo reprezentacje i miejsca.
@@ -613,7 +621,9 @@ export default function PublicMilestonesV2({
         search: normalizeText(`${subjects.map(subjectText).join(' ')} ${matchText(match)}`),
       })
     }
-    return { entries: entries.filter((entry) => shown[entry.match.idx] === 1), total: counted.total }
+    // Nowi w oknie prognozy = wszyscy minus ci sprzed okna (to samo liczenie na meczach do `windowStart`).
+    const before = windowStart ? countNewGroups(sequence.filter((match) => match.date <= windowStart), roundsOf, step).total : counted.total
+    return { entries: entries.filter((entry) => shown[entry.match.idx] === 1), total: counted.total, recent: counted.total - before }
 
     function placeSubject(match: PublicMatch, key: string): Subject {
       if (measure === 'rivals') {
@@ -632,7 +642,7 @@ export default function PublicMilestonesV2({
       if (measure === 'cities') return { kind: 'place', name: match.venueCityName ?? '?', note: null, flag, href: `/cities/${key}`, title: null }
       return { kind: 'place', name: match.venueCountryName ?? '?', note: null, flag, href: null, title: null }
     }
-  }, [data, measure, step, showLast, sequence, shown, players, teamGoals, rivalPlayers, rivalTeamGoals, refereeByMatch, playersByMatch, rivalScorersByMatch, coachesByMatch, refereesByMatch, isPersonal])
+  }, [data, measure, step, showLast, sequence, windowStart, shown, players, teamGoals, rivalPlayers, rivalTeamGoals, refereeByMatch, playersByMatch, rivalScorersByMatch, coachesByMatch, refereesByMatch, isPersonal])
 
   // --- Wyszukiwanie i sortowanie ---
 
@@ -1001,16 +1011,21 @@ export default function PublicMilestonesV2({
   // Ramka statystyk
   // -------------------------------------------------------------------------
 
+  // Ramka: ile jest · ile brakuje do kolejnej okrągłej liczby · kiedy padnie (prognoza; decyzja użytkownika 2026-12-15 —
+  // wcześniej „Na liście”, liczba wierszy, która nie jest statystyką; jest w nagłówku tabeli).
   const total = computed?.total ?? null
   const next = total === null ? null : (Math.floor(total / step) + 1) * step
   const missing = total === null || next === null ? null : next - total
+  const forecast = computed && anchor && next !== null ? forecastMilestone(computed.total, computed.recent, next, anchor) : null
+  const nextName = next === null ? '' : `${formatNumber(next)}. ${spec.unit} ${spec.of}`
+  const forecastTitle = !forecast || !anchor || !windowStart
+    ? `Kiedy padnie kolejna okrągła liczba — w tempie z ostatnich ${FORECAST_YEARS} lat`
+    : [
+        forecast.year === null ? `${nextName} — bez prognozy: w ostatnich ${FORECAST_YEARS} latach nic nie przybyło` : `${nextName} — prognoza: ok. ${forecast.year}`,
+        `Tempo z ${FORECAST_YEARS} lat przed ostatnim meczem w danych (${formatDate(windowStart)} – ${formatDate(anchor)}): ${formatNumber(forecast.recent)}, średnio ${forecast.perYear.toFixed(1).replace('.', ',')} rocznie`,
+        'Szacunek, nie fakt — zmienia się z każdym meczem',
+      ].join('\n')
   const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = [
-    {
-      value: computed ? formatNumber(entries.length) : '…',
-      label: 'Na liście',
-      title: `Pozycje na liście: pierwsza i co ${step}.${showLast ? `, do tego ${lastWord(spec)}` : ''}`,
-      filters: 'applied',
-    },
     {
       value: total === null ? '…' : formatNumber(total),
       label: spec.label,
@@ -1021,6 +1036,12 @@ export default function PublicMilestonesV2({
       value: missing === null ? '…' : formatNumber(missing),
       label: next === null ? 'Do kolejnej' : `Do ${formatNumber(next)}.`,
       title: missing === null || next === null ? 'Ile brakuje do kolejnej okrągłej liczby' : `Do ${formatNumber(next)}. (${spec.unit}) brakuje: ${formatNumber(missing)}`,
+      filters: 'applied',
+    },
+    {
+      value: !forecast ? '…' : forecast.year === null ? '–' : String(forecast.year),
+      label: 'Prognoza',
+      title: forecastTitle,
       filters: 'applied',
     },
   ]

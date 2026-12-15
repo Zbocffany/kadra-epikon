@@ -21,9 +21,9 @@ dalej według planu zakładek (punkt 1b).
   (Zawodnicy · Powroty · Najdłuższa), reszta dobra.
 - „Najmniej” — pierwsze kliknięcie rosnąco: użytkownik pokaże testerom UX, czy usuwa problem.
 - **Okrągłe liczby** (`/milestones`, uwaga testera nr 5; przebudowa 2026-12-15 — jubileusze reprezentacji, nie
-  osób) — do przejrzenia przez użytkownika i testerów: zakładki Mecze i gole · Ludzie · Rywale i miejsca, kroki na
-  start, grupy „+X” (kilku nowych w jednym meczu), „Pokaż ostatni”, nazwa grupy w menu „Ciekawostki”. Od 2026-12-15
-  cztery zakładki: Mecze · Ludzie · Rywale · Miejsca (na telefonie 390 px — trzy i „+1”, 360 px — dwie i „+2”).
+  osób) — do przejrzenia przez użytkownika i testerów: zakładki Mecze · Ludzie · Rywale · Miejsca (na telefonie
+  390 px — trzy i „+1”, 360 px — dwie i „+2”), kroki na start, grupy „+X” (kilku nowych naraz), „Pokaż ostatni”,
+  ramka z prognozą (rok kolejnej okrągłej liczby w tempie z 5 lat), nazwa grupy w menu „Ciekawostki”.
 - **Numeracja ex aequo i numer trenera w zastępstwie** (2026-12-15) — do przejrzenia przez użytkownika i testerów:
   Debiuty (wspólny numer 1. składu i tej samej minuty zmiany), Trenerzy (Blaut 4., Ćmikiewicz 7., Urban 25.),
   Okrągłe liczby („499. ex aequo · Wójcik +1”).
@@ -31,7 +31,9 @@ dalej według planu zakładek (punkt 1b).
 ### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
 Każdą kartę przebudować raz, w całości, według zasad z sekcji 7 i 18 dokumentacji. Kolejność (ustalona 2026-12-02):
-**Trenerzy** → **Sędziowie** → **Mecze** → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**.
+**Trenerzy** → **Sędziowie** → **Mecze** → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**,
+a po nich karta **Serie** (decyzja użytkownika 2026-12-15 — dopiero po przebudowie Meczów, Krajów, Klubów oraz
+Miast i stadionów; zakres — punkt „Karta Serie” w „Później”).
 
 Trenerzy: szkielet przebudowany 2026-12-02; od 2026-12-07 przegląd zawartości zakładek po kolei (zmiany + pomysł na
 wykres / mapę). Gotowe: Ogólne (okres przy nazwisku; wykres — Mecze Z / R / P · Pkt/mecz · Polacy a zagraniczni),
@@ -202,7 +204,8 @@ potem przy przebudowie kolejnych kart.
   porównanie z `public-data-size-baseline`), potem podział; pierwszy nowy — „podsumowanie meczu” dla zakładek Meczów.
 - **Karta „Serie”** (decyzja użytkownika 2026-12-09: osobna karta w menu — miejsce po zdjęciu „Polska” i „Statystyki”
   z górnej belki; na razie bez serii w Meczach, Piłkarzach i Trenerach). Od 2026-12-14 w menu (grupa Ciekawostki) —
-  `/streaks`, na razie pusta strona z tytułem. Zakładki Polska · Piłkarze · Trenerzy, jeden
+  `/streaks`, na razie pusta strona z tytułem. **Kolejność: po kartach Mecze, Kraje, Kluby, Miasta i stadiony**
+  (decyzja użytkownika 2026-12-15). Zakładki Polska · Piłkarze · Trenerzy, jeden
   mechanizm liczenia; wiersz = seria (od–do, długość, „trwa nadal”), rozwinięcie — mecze serii; filtry meczów działają
   (np. bez porażki u siebie w meczach o stawkę). Rodzaje: Polska — zwycięstwa, bez porażki, porażki, bez zwycięstwa,
   bez straconego gola, z golem, bez gola; Piłkarze — mecze z golem, występy, w 1. składzie, z opaską, bez porażki

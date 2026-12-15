@@ -1285,8 +1285,12 @@ Osoba ma kilka „krajów”; każde miejsce odpowiada na jedno z trzech pytań 
 - Filtry (decyzja z 2026-12-14): Rozgrywki, Rywal, Miejsce mówią „czego” — numeracja w ich zakresie („5. mecz
   z Niemcami”, „1. sędzia meczu z Niemcami”); Okres mówi „kiedy” — tylko zawęża listę, numer zawsze od pierwszego meczu
   w danych (`allowedMatches` bez `from` / `to` do numeracji, z nimi do listy).
-- Ramka (każda miara): Na liście · suma (Mecze / Reprezentanci / Stadiony… w zakresie filtrów) · „Do 600.” (ile brakuje
-  do kolejnej okrągłej liczby przy wybranym kroku).
+- Ramka (każda miara; 2026-12-15): suma (Mecze / Reprezentanci / Stadiony… w zakresie filtrów) · „Do 600.” (ile
+  brakuje do kolejnej okrągłej liczby przy wybranym kroku) · „Prognoza” — rok, w którym padnie (decyzja użytkownika;
+  wcześniej „Na liście” — liczba wierszy, nie statystyka; jest w nagłówku tabeli). Prognoza (`forecastMilestone`):
+  tempo z 5 lat przed ostatnim meczem w danych (nie od dzisiejszej daty — po ostatnim meczu roku „na zaraz” = rok
+  następny), w zakresie filtrów numeracji; bez nowych w oknie — „–”. Dymek: liczba, rok, okno i tempo, „Szacunek, nie
+  fakt”. Rozważone i odrzucone: „W 2026” (ile przybyło w roku), „Najwięcej w roku”.
 - Komórka meczu (data · drużyny · wynik z flagami) wypełnia kolumnę, drużyny zajmują resztę — flagi i okienko wyniku
   w każdym wierszu w jednej linii (uwaga użytkownika 2026-12-15: w Meczach / Zwycięstwach stały tuż za nazwami).
 - Sortowanie: Nr ▼; w miarach z osobami także Wiek ▲ (grupy kilku osób na końcu). Mecz / Trener / Sędzia / Rok — nagłówki bez
