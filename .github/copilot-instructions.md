@@ -76,6 +76,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Na bieżąco (przy dopisywaniu meczów): pilnować rozmiaru zbiorów. Limit 2 MB na wpis `unstable_cache`
   już nie grozi (zbiory są w cache w kawałkach), ale serwer ostrzega w logu (`[public-data]`), gdy zbiór
   przekroczy 1,5 MB (ciężki dla przeglądarki) lub 3,5 MB (blisko limitu odpowiedzi Vercela 4,5 MB).
+  Pilnować też czasu funkcji zbioru (limit 8 s, checklista niżej) — pomiar 2026-12-15: piłkarze 5,3 s, po 092 3,75 s
+  przy 524 meczach (na żywo na zimno ok. 4 s); pozostałe zbiory na zimno ≤3,2 s (kronika: „Pomiar wczytywania zbiorów”).
 - Gdy kart przybędzie: wersje cache osobno dla grup danych (mecze / osoby / geografia / kluby);
   rejestr zna zależności zbiorów, więc wystarczy dodać wersję per grupa i używać jej w adresie zbioru.
 - Etap „wydajność przed publicznym startem / aplikacją mobilną”: ciężkie filtry liczone po stronie
@@ -230,6 +232,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   osoby z części `rivals`, -1 = samobójczy Polaka, -2 = bez strzelca); `decodeTeamGoals` dekoduje obie części.
   Numer strzelca liczony przed sortowaniem goli (CTE `*_goal_events`): w jednym kroku sortowanie niosło w każdym
   wierszu cały słownik osób (rywale ok. 5 tys. — 165 MB na dysku, +6 s; pomiar 2026-12-15).
+  Od migracji 092 (nałożona 2026-12-15) `facts` niesie `match_id`: hat-tricki, minuty goli i wejścia z ławki łączą występ ze zdarzeniami po
+  `match_id`, nie przez `match_poland` po `idx` (pętla występy × mecze — 17 898 × 524, 2 s z 5,3 s, rośnie z kwadratem
+  liczby meczów). Po 092: 3,75 s przy 524 meczach (EXPLAIN ANALYZE), na żywo na zimno ok. 4 s (było 6–8 s),
+  zbiór bez zmian.
   Od migracji 076 w każdej części rzadka tablica `extras` (tylko występy z czymś niezerowym):
   `[personIdx, matchIdx, ownGoals, penGoals, penSaved, penMissed, soScored, soSaved, soMissed, gkConceded,
   gkPenConceded, gkPenSaved, gkPenMissed, gkSoConceded, gkSoSaved, gkSoMissed, etGoals, etMinutes]` → pola `PlayerRow`
@@ -258,7 +264,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - [ ] Funkcja SQL zbioru: bez złączeń między dużymi wynikami pośrednimi (CTE) — planer szacuje je na 1 wiersz i wybiera
       pętle zagnieżdżone (072: ~15 tys. × 5 tys. wierszy = przekroczony limit czasu). Numery osób / klubów / meczów
       liczyć `dense_rank()` w jednym CTE; złączenia tylko z tabelami po indeksach. Przed migracją: EXPLAIN oraz jeden
-      pomiar `EXPLAIN (ANALYZE, TIMING OFF, SUMMARY ON)` treści funkcji jako zwykłego zapytania (limit roli serwera ~8 s).
+      pomiar `EXPLAIN (ANALYZE, TIMING OFF, SUMMARY ON)` treści funkcji jako zwykłego zapytania (limit roli serwera 8 s —
+      `statement_timeout` roli `authenticator`, dziedziczy go `service_role`; sprawdzone 2026-12-15). Pętla także przy
+      małym CTE: `part_facts` × `match_poland` po `idx` (085) — 17 898 × 524, 2 s, kwadratowo z liczbą meczów
+      (naprawione w 092: złączenie po `match_id`). Patrzeć na pętle w planie, nie tylko na czas całości.
 - [ ] Wpis w `PUBLIC_DATASETS` (+ `PAGE_DATASETS` dla strony) i źródło w `lib/public/data/server.ts` (`SOURCES` + tagi w `DATASET_SOURCES`).
 - [ ] Dekoder w `lib/public/<karta>/` (WeakMap — dekodowanie raz na obiekt zbioru) + test w `lib/public/*.test.ts`.
 - [ ] Strona: wersja z `getPublicCacheVersion()` → komponent kliencki z `usePublicDatasets`; filtry z `MatchFiltersPanel`.

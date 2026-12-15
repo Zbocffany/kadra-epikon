@@ -1323,3 +1323,37 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   2038, 200. strzelec — 2031, 30. trener Polski — 2033, 400. sędzia — 2027, 90. reprezentacja — „–” (bez nowych od
   5 lat), 700. gol rywali — 2032, 550. strzelec rywali — 2030, 350. trener rywali — 2033, 250. stadion — 2042,
   200. miasto — 2039, 80. kraj — 2034. Sprawdzone w Edge (komputer i telefon 390 px), błędów brak.
+
+## [2026-12-15] Pomiar wczytywania zbiorów na każdej karcie; migracja 092 (hat-tricki w zbiorze piłkarzy)
+
+- Pomiar na produkcji (zbiór 46662, 524 mecze; porównanie z 2026-11-26 — 430 meczów). Rozmiary br / surowe:
+  `match-catalog` 40 / 122 KB; `players-poland` 95 / 438 KB (fakty 317 KB, 10 156); `players-rivals` 279 / 805 KB
+  (osoby 526 KB, 5 287; fakty 251 KB); `coaches` 20 / 50; `referees` 21 / 49; `player-clubs-poland` 48 / 176;
+  `player-clubs-rivals` 187 / 409; `search-index` 405 / 865 KB (osoby 531 KB, miasta 195 KB); `player-birthplaces`
+  20 / 43; `countries` 2 / 5. HTML karty 7–9 KB br (26.11: 37–90 KB), JS na telefonie ok. 170–210 KB br.
+- Czasy pobrania zbioru: z CDN 0,1–0,3 s; z pamięci serwera (ta sama wersja, nowy adres) 0,2–0,9 s; na zimno (pierwsze
+  pobranie po zmianie danych): piłkarze 6,4–8,0 s, sędziowie 3,2 s, kluby piłkarzy 2,0 s, trenerzy i wyszukiwarka
+  1,7 s, katalog meczów 0,35 s. Wersja danych 39 801 → 46 662 od 26.11 (podbicie przy każdym poleceniu SQL); po zapisie
+  w panelu admina zbiorów nikt nie przelicza — robi to pierwszy odwiedzający.
+- Karty w Edge (do pojawienia się wierszy tabeli, CDN rozgrzany): komputer 0,4–0,8 s; telefon 4G (procesor ×4)
+  0,9–1,4 s; słaby 4G (1,6 Mb/s, 150 ms) 3,0–4,9 s — Mecze, Kraje, Miasta 3,0–3,2 s (40 KB), Trenerzy, Sędziowie,
+  Okrągłe liczby 3,2–3,3 s (60 KB), Piłkarze 3,9–4,0 s (136 KB), Kluby 3,8 s (184 KB), Okrągłe liczby → Rywale
+  4,9 s (340 KB); ok. +0,6 s na 100 KB. Dekodowanie i rysowanie po nadejściu danych ≤0,1 s na komputerze, ≤0,5 s na
+  spowolnionym telefonie — kosztem są bajty i liczenie na zimno, nie przeglądarka.
+- Szacunek zbioru „podsumowanie meczu”: w 524 meczach ok. 7 tys. zdarzeń (1 406 goli obu drużyn, ok. 1 550 kartek,
+  ok. 4 tys. zmian, ok. 60 karnych), ok. 400 Polaków i 2–2,5 tys. zawodników rywali — ok. 45 KB br (bez zmian
+  ok. 20 KB), na zimno poniżej 0,5 s (podobne fragmenty funkcji piłkarzy — ok. 20 ms); oba zbiory piłkarzy to 374 KB
+  i 6–8 s.
+- Funkcja piłkarzy (EXPLAIN ANALYZE treści): 5,3 s, z tego hat-tricki (085) 2 s — planer szacuje `part_facts` na
+  1 wiersz i łączył je z `match_poland` pętlą (17 898 występów × 524 mecze). Koszt rośnie z kwadratem liczby meczów:
+  przy ok. 880 meczach ok. 11 s całość, a `service_role` ma limit 8 s (`statement_timeout` roli `authenticator`).
+- Migracja 092: `facts` niesie `match_id`, hat-tricki, minuty goli i wejścia
+  z ławki łączą się ze zdarzeniami po `match_id`. Hat-tricki 2 038 → 41 ms, całość 5,27 → 3,75 s. Wynik sprawdzony:
+  treści 091 i 092 w jednym zapytaniu tylko do odczytu — identyczny jsonb (1 584 934 znaki, 5 + 2 hat-tricki,
+  685 wpisów minut goli, 2 038 wejść z ławki).
+- Migracja 092 nałożona przez użytkownika (zbiór 46663), sprawdzone na żywo: pierwsze pobranie po zmianie (MISS,
+  liczenie w bazie) — `players-poland` 4,39 s (było 6,38 s), `players-rivals` 3,84 s (było 8,05 s); drugie z CDN
+  0,14–0,18 s. Oba zbiory identyczne z wersją 46662 poza numerem wersji (5 + 2 hat-tricki, 685 minut goli,
+  2 038 wejść z ławki, 387 + 341 meczów z golami po kolei).
+- Kolejność (decyzja użytkownika): 092 → rozgrzewanie zbiorów po zmianach w adminie → „podsumowanie meczu” → zakładki
+  Meczów; później podział osób rywali i wyszukiwarki, osobne wersje dla grup (TODO, punkt 0a).

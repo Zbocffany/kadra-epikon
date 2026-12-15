@@ -28,6 +28,17 @@ dalej według planu zakładek (punkt 1b).
   Debiuty (wspólny numer 1. składu i tej samej minuty zmiany), Trenerzy (Blaut 4., Ćmikiewicz 7., Urban 25.),
   Okrągłe liczby („499. ex aequo · Wójcik +1”).
 
+### 0a. Dane — kolejność po pomiarze wczytywania (2026-12-15, kronika; decyzja użytkownika)
+
+Migracja 092 (hat-tricki w zbiorze piłkarzy) nałożona 2026-12-15 — piłkarze na zimno ok. 4 s zamiast 6–8 s (kronika).
+
+1. **Rozgrzewanie zbiorów po zmianach w adminie** — dziś zbiory przelicza pierwszy odwiedzający po zmianie (piłkarze
+   6–8 s, sędziowie 3 s, kluby 2 s). Pomysł: panel admina po ok. minucie bez zmian sam pobiera główne zbiory w nowej
+   wersji — odwiedzający dostają gotowe (0,1–0,3 s), baza liczy raz na przerwę w pracy, nie przy każdym zapisie.
+   Do ustalenia: które zbiory, ile czekać.
+2. **Zbiór „podsumowanie meczu”**, potem zakładki Meczów (punkt 1b).
+3. Później: podział osób rywali i wyszukiwarki, osobne wersje dla grup (punkt „Mniejsze zbiory danych” w „Później”).
+
 ### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
 Każdą kartę przebudować raz, w całości, według zasad z sekcji 7 i 18 dokumentacji. Kolejność (ustalona 2026-12-02):
@@ -151,10 +162,11 @@ Najpierw (kolejność użytkownika 2026-12-09):
   dlatego nie ma ich w drugiej linijce).
 - **Wiek** — do decyzji: osobna zakładka (jak Wiek u Piłkarzy, Trenerów, Sędziów) czy kolumny w Składzie.
 - Dane: zamiast pełnych zbiorów piłkarzy — mały zbiór „podsumowanie meczu” (strzelcy, kartki Polski i rywala, zmiany,
-  debiutanci, wiek składu, minuty zdarzeń); przed nim pomiar wczytywania zbiorów na każdej karcie (punkt „Mniejsze
-  zbiory danych” niżej).
-- Kolejność (Frekwencja zrobiona): pomiar i zbiór „podsumowanie meczu” → Gole / Kartki / Skład (/ Wiek) → Wyniki
-  (minuty zdarzeń; razem z przeniesieniem Dogrywek, Po karnych i Walkowerów).
+  debiutanci, wiek składu, minuty zdarzeń). Pomiar 2026-12-15 (kronika): ok. 7 tys. zdarzeń w 524 meczach, szacunek
+  ok. 45 KB br (bez zmian ok. 20 KB), na zimno poniżej 0,5 s — wobec 374 KB i 6–8 s obu zbiorów piłkarzy. W nim
+  zdarzenia i liczby na mecz; pełne składy z nazwiskami tylko tam, gdzie widok ich potrzebuje (wtedy zbiór piłkarzy).
+- Kolejność (Frekwencja, pomiar i 092 zrobione): rozgrzewanie zbiorów (punkt 0a) → zbiór „podsumowanie meczu” → Gole /
+  Kartki / Skład (/ Wiek) → Wyniki (minuty zdarzeń; razem z przeniesieniem Dogrywek, Po karnych i Walkowerów).
 
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 
@@ -200,8 +212,10 @@ potem przy przebudowie kolejnych kart.
 - **Kolejne zakładki** na kartach, które mają jedną (Kraje, Kluby).
 - **Mniejsze zbiory danych i osobne wersje dla grup** (mecze / osoby / geografia / kluby; dokumentacja: Roadmapa).
   Użytkownik 2026-12-09: wczytywanie już trochę trwa — nowe statystyki mogą mieć własne zbiory („jeśli coś potrzebne,
-  dorobić zbiór”), a przy okazji dzielić duże na mniejsze. Najpierw pomiar (rozmiar i czas wczytania na każdej karcie,
-  porównanie z `public-data-size-baseline`), potem podział; pierwszy nowy — „podsumowanie meczu” dla zakładek Meczów.
+  dorobić zbiór”), a przy okazji dzielić duże na mniejsze. Pomiar zrobiony 2026-12-15 (kronika); pierwszy nowy —
+  „podsumowanie meczu” dla zakładek Meczów (punkt 0a). Kandydaci do podziału: osoby w `players-rivals` (526 KB
+  surowe; cały zbiór 279 KB br) i `search-index` (405 KB br, wczytywany przy otwarciu wyszukiwarki — na słabym 4G
+  ok. 2,5 s). Przy ok. 880 meczach Okrągłe liczby → Rywale na słabym 4G ok. 6 s (dziś 4,9 s).
 - **Karta „Serie”** (decyzja użytkownika 2026-12-09: osobna karta w menu — miejsce po zdjęciu „Polska” i „Statystyki”
   z górnej belki; na razie bez serii w Meczach, Piłkarzach i Trenerach). Od 2026-12-14 w menu (grupa Ciekawostki) —
   `/streaks`, na razie pusta strona z tytułem. **Kolejność: po kartach Mecze, Kraje, Kluby, Miasta i stadiony**
