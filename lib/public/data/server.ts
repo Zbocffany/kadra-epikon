@@ -25,7 +25,7 @@ import type { CountriesDataset } from '@/lib/public/countries/countryNames'
 // Źródła: jedna funkcja SQL może zasilać kilka zbiorów (piłkarze Polski i rywali).
 // ---------------------------------------------------------------------------
 
-type PlayersPartKey = 'people' | 'facts' | 'extras' | 'hatTricks' | 'goalMinutes'
+type PlayersPartKey = 'people' | 'facts' | 'extras' | 'hatTricks' | 'goalMinutes' | 'teamGoals' | 'subOn'
 type PlayersSourceData = Omit<PlayersDataset, PlayersPartKey> & {
   poland: Pick<PlayersDataset, PlayersPartKey>
   rivals: Pick<PlayersDataset, PlayersPartKey>
@@ -68,6 +68,10 @@ const SOURCES = {
         hatTricks: data[key].hatTricks ?? [],
         // Od migracji 088 (minuty goli, tylko Polska); wcześniej brak — widok „Najszybciej” bez minut.
         goalMinutes: data[key].goalMinutes ?? [],
+        // Od migracji 089 (gole Polski po kolei, tylko Polska); wcześniej brak — Okrągłe liczby bez strzelca N-tego gola.
+        teamGoals: data[key].teamGoals ?? [],
+        // Od migracji 090 (minuty wejść z ławki, tylko Polska); wcześniej brak — numer debiutanta z ławki wspólny w meczu.
+        subOn: data[key].subOn ?? [],
       })
       return { 'players-poland': part('poland'), 'players-rivals': part('rivals') }
     },

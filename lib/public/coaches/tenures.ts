@@ -8,10 +8,11 @@
 //     trenera, który je poprowadził.
 //   * Mecz bez wpisanego trenera Polski (luka w danych) nie przerywa niczyjej kadencji.
 //
-// Numer trenera: kolejność pierwszej własnej kadencji (zastępstwa się nie liczą). Osoby, które zaczęły
-// w tym samym meczu (wspólne prowadzenie), mają ten sam numer, a następny trener pomija zajęte miejsca
-// (jak miejsca ex aequo: 1, 1, 3) — najwyższy numer = liczba trenerów z własną kadencją.
-// Kto prowadził Polskę tylko w zastępstwie, nie ma numeru.
+// Numer trenera (2026-12-15, uwaga testerów — Blaut): kolejność pierwszego meczu na ławce Polski, także
+// w zastępstwie. Numer opisuje osobę, kadencja — okres: zastępstwo dostaje numer, ale nie jest kadencją i nie
+// przerywa kadencji zastępowanego (Blaut — tylko zastępstwo 1985; Ćmikiewicz — zastępstwo 1991, numer od niego,
+// i własna kadencja 1993). Osoby, które zaczęły w tym samym meczu (wspólne prowadzenie), mają ten sam numer,
+// a następny trener pomija zajęte miejsca (jak ex aequo: 1, 1, 3 — zasada serwisu, lib/public/numbering.ts).
 //
 // Numer trenera rywala (2026-12-08): kolejność pierwszego meczu przeciw Polsce — osoba raz, niezależnie od
 // reprezentacji (Stange: NRD, potem Białoruś); wspólny debiut — wspólny numer, jak wyżej. Zastępstw u rywali
@@ -21,6 +22,7 @@
 // Zastępstwo poza czyjąkolwiek kadencją (np. przed pierwszym meczem nowego trenera) zostaje bez wskazania.
 
 import { compareRowsChronologically, partnersOf, rowsOfMode, type CoachPartner, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
+import { numberInOrder } from '@/lib/public/numbering'
 import { displayName } from '@/lib/public/people'
 
 export type CoachTenure = {
@@ -145,15 +147,20 @@ export function buildPolandTenures(coaches: readonly PublicCoach[]): CoachTenure
   return tenures.sort((a, b) => compareRowsChronologically(a.first, b.first) || Number(a.substitute) - Number(b.substitute))
 }
 
-// Numer trenera Polski (patrz opis na górze pliku). Osoby bez własnej kadencji nie mają wpisu.
+// Numer trenera Polski (patrz opis na górze pliku): pierwszy mecz — z kadencji albo zastępstwa.
 export function numberPolandCoaches(tenures: readonly CoachTenure[]): Map<string, number> {
-  const firstOwn = new Map<string, CoachRow>()
+  const first = new Map<string, CoachRow>()
   for (const tenure of tenures) {
-    if (tenure.substitute) continue
-    const current = firstOwn.get(tenure.coach.id)
-    if (!current || compareRowsChronologically(tenure.first, current) < 0) firstOwn.set(tenure.coach.id, tenure.first)
+    const current = first.get(tenure.coach.id)
+    if (!current || compareRowsChronologically(tenure.first, current) < 0) first.set(tenure.coach.id, tenure.first)
   }
-  return numberInOrder(firstOwn)
+  return numberInOrder(first, compareRowsChronologically)
+}
+
+// Trenerzy Polski tylko w zastępstwie (bez własnej kadencji) — przy numerze „Z”.
+export function substituteOnlyCoaches(tenures: readonly CoachTenure[]): Set<string> {
+  const withOwn = new Set(tenures.filter((tenure) => !tenure.substitute).map((tenure) => tenure.coach.id))
+  return new Set(tenures.filter((tenure) => !withOwn.has(tenure.coach.id)).map((tenure) => tenure.coach.id))
 }
 
 export function numberRivalCoaches(coaches: readonly PublicCoach[]): Map<string, number> {
@@ -162,22 +169,7 @@ export function numberRivalCoaches(coaches: readonly PublicCoach[]): Map<string,
     const [first] = rowsOfMode(coach, 'rivals')
     if (first) firstMatch.set(coach.id, first)
   }
-  return numberInOrder(firstMatch)
-}
-
-// Numery w kolejności pierwszych meczów: ten sam mecz = ten sam numer, następny pomija zajęte miejsca (1, 1, 3).
-function numberInOrder(firstRows: ReadonlyMap<string, CoachRow>): Map<string, number> {
-  const ordered = [...firstRows.entries()].sort((a, b) => compareRowsChronologically(a[1], b[1]))
-  const numbers = new Map<string, number>()
-  let number = 0
-  let previousMatchIdx: number | null = null
-  for (const [index, [coachId, row]] of ordered.entries()) {
-    // Wspólny debiut = ten sam numer; kolejny trener dostaje numer równy swojej pozycji.
-    if (row.match.idx !== previousMatchIdx) number = index + 1
-    previousMatchIdx = row.match.idx
-    numbers.set(coachId, number)
-  }
-  return numbers
+  return numberInOrder(firstMatch, compareRowsChronologically)
 }
 
 // Zastępowany trener dla każdego meczu prowadzonego w zastępstwie (numer meczu z katalogu → trener).

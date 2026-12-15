@@ -1,0 +1,169 @@
+// Okrągłe liczby (karta /milestones): jubileusze reprezentacji — 500. mecz, 1000. gol, 50. zwycięstwo, 1000.
+// reprezentant, 10. trener Polski, 50. trener rywali, 50. sędzia, 50. rywal, 100. stadion… — co wybrany krok (co 10,
+// co 50, co 100), zawsze z pierwszą pozycją (1.), na życzenie z ostatnią (stan na dziś).
+//
+// Dwa rodzaje liczb:
+//   * kolejne jednostki (`countMilestones`): mecze idą chronologicznie (data, potem numer w katalogu), licznik rośnie
+//     o liczbę jednostek w meczu (mecz = 1, zwycięstwo = 1 albo 0, gole = liczba goli); jeden mecz może dać kilka liczb;
+//   * kolejni nowi (`countNewGroups`): pierwsze pojawienie się rywala, stadionu, reprezentanta, trenera, sędziego…
+//     Kilku nowych w tym samym momencie (debiutanci w 1. składzie albo w tej samej minucie, wspólne prowadzenie) —
+//     zasada serwisu (lib/public/numbering.ts): ten sam numer ex aequo, jak w Debiutach i Nr trenera / sędziego;
+//     okrągła liczba w środku takiej grupy wskazuje całą grupę (na karcie: numer grupy, „ex aequo”, pierwszy
+//     alfabetycznie i „+X”) — np. 500. miejsce wypada w grupie z numerem 499.
+// Liczy się mecz rozegrany i liczony do statystyk, bez walkowerów (`isMilestoneMatch` — jak „Mecze” na kartach Kraje
+// i Miasta i stadiony).
+//
+// Zakres meczów podaje karta: numeracja w zakresie filtrów Rozgrywki / Rywal / Miejsce („10. mecz z Niemcami”),
+// a Okres tylko zawęża, które liczby widać (numer zawsze od pierwszego meczu w danych).
+
+import type { PublicMatch } from '@/lib/public/matches/catalog'
+import type { PlayersDataset, PublicPlayer } from '@/lib/public/players/players'
+
+// Kroki „Co ile” — to, co się sprawdza (10., 50., 100.), nie równe odstępy (2026-12-15: bez co 5 i co 25).
+export const MILESTONE_STEPS = [10, 50, 100] as const
+export type MilestoneStep = (typeof MILESTONE_STEPS)[number]
+
+export function isMilestoneStep(value: number): value is MilestoneStep {
+  return (MILESTONE_STEPS as readonly number[]).includes(value)
+}
+
+// Mecz, który liczy się do okrągłych liczb.
+export function isMilestoneMatch(match: PublicMatch): boolean {
+  return match.status === 'FINISHED' && match.isStatsMatch && match.resultType !== 'WALKOVER' && match.polandSide !== 0
+}
+
+export function compareMatchesChronologically(a: PublicMatch, b: PublicMatch): number {
+  return a.date.localeCompare(b.date) || a.idx - b.idx
+}
+
+// Numery na liście w przedziale (before, after]: pierwszy (1.) i podzielne przez krok.
+export function listedNumbers(before: number, after: number, step: number): number[] {
+  const numbers: number[] = []
+  if (before < 1 && after >= 1) numbers.push(1)
+  for (let n = (Math.floor(before / step) + 1) * step; n <= after; n += step) if (n !== 1) numbers.push(n)
+  return numbers
+}
+
+// ---------------------------------------------------------------------------
+// Kolejne jednostki (mecze, zwycięstwa, gole)
+// ---------------------------------------------------------------------------
+
+// Liczba: numer (n), mecz, w którym padła, i która to jednostka w tym meczu (np. 2. gol Polski w meczu — do wskazania
+// strzelca; przy meczach zawsze 1).
+export type Milestone<T> = { n: number; match: PublicMatch; inMatch: number; item: T }
+
+// `last` — ostatnia jednostka (n = total), do „Pokaż ostatni”; null — brak jednostek.
+export type MilestoneCount<T> = { milestones: Milestone<T>[]; total: number; last: Milestone<T> | null }
+
+// Jedna seria: pozycje chronologicznie, każda wnosi `unitsOf` jednostek.
+export function countMilestones<T>(
+  items: readonly T[],
+  matchOf: (item: T) => PublicMatch,
+  unitsOf: (item: T) => number,
+  step: number,
+): MilestoneCount<T> {
+  const milestones: Milestone<T>[] = []
+  let total = 0
+  let last: Milestone<T> | null = null
+  for (const item of items) {
+    const units = unitsOf(item)
+    if (units <= 0) continue
+    const match = matchOf(item)
+    for (const n of listedNumbers(total, total + units, step)) milestones.push({ n, match, inMatch: n - total, item })
+    total += units
+    last = { n: total, match, inMatch: units, item }
+  }
+  return { milestones, total, last }
+}
+
+// ---------------------------------------------------------------------------
+// Kolejni nowi (rywale, miejsca, osoby)
+// ---------------------------------------------------------------------------
+
+// Nowi w tym samym momencie: wspólny numer `from` (ex aequo), miejsca from..to, pozycje w kolejności podanej przez
+// wywołującego.
+export type NewGroup<T> = { from: number; to: number; match: PublicMatch; items: T[] }
+// Grupa na liście i miejsca z listy, które w niej wypadają (1. i 10. reprezentant — ta sama jedenastka z 1921).
+export type GroupMilestone<T> = { places: number[]; group: NewGroup<T> }
+export type NewGroupCount<T> = { milestones: GroupMilestone<T>[]; total: number; last: GroupMilestone<T> | null }
+
+// Kandydat: klucz (np. id osoby) i pozycja do pokazania.
+export type NewCandidate<T> = { key: string; item: T }
+
+// `roundsOf` — kandydaci meczu w turach (momentach): kolejność tur jest znana, w jednej turze — nie (debiutanci: 1. skład,
+// potem wejścia według minuty — lib/public/players/debuts.ts; trenerzy i sędziowie — cały mecz; strzelcy przy znanej
+// kolejności goli — tura na gol). `isNew` — czy klucz jeszcze się nie pojawił (do tur zależnych od tego, kto jest
+// nowy — wyjątek debiutantów bez minuty wejścia). Klucz liczy się przy pierwszym pojawieniu; nowi jednej tury = grupa.
+export function countNewGroups<T>(
+  matches: readonly PublicMatch[],
+  roundsOf: (match: PublicMatch, isNew: (key: string) => boolean) => ReadonlyArray<ReadonlyArray<NewCandidate<T>>>,
+  step: number,
+): NewGroupCount<T> {
+  const seen = new Set<string>()
+  const milestones: GroupMilestone<T>[] = []
+  let total = 0
+  let lastGroup: NewGroup<T> | null = null
+  const isNew = (key: string) => !seen.has(key)
+  for (const match of matches) {
+    for (const round of roundsOf(match, isNew)) {
+      const items: T[] = []
+      for (const { key, item } of round) {
+        if (seen.has(key)) continue
+        seen.add(key)
+        items.push(item)
+      }
+      if (items.length === 0) continue
+      const group: NewGroup<T> = { from: total + 1, to: total + items.length, match, items }
+      const places = listedNumbers(total, group.to, step)
+      if (places.length > 0) milestones.push({ places, group })
+      total = group.to
+      lastGroup = group
+    }
+  }
+  return { milestones, total, last: lastGroup ? { places: [total], group: lastGroup } : null }
+}
+
+// ---------------------------------------------------------------------------
+// Strzelcy goli reprezentacji (migracja 089) i jej rywali (091)
+// ---------------------------------------------------------------------------
+
+// Strzelec gola drużyny: zawodnik, 'own' — samobójczy (zawodnika drużyny przeciwnej), null — brak w danych.
+export type TeamGoalScorer = PublicPlayer | 'own' | null
+
+const OWN_GOAL = -1
+
+const decodedTeamGoals = new WeakMap<PlayersDataset, Map<number, TeamGoalScorer[]>>()
+
+// Gole drużyny po kolei w każdym meczu: numer meczu → strzelcy w kolejności goli. Część `players-poland` — gole Polski
+// (089), `players-rivals` — gole rywali Polski (091). null — zbiór bez tych danych. `players` = zdekodowani piłkarze
+// z tego samego zbioru (numer osoby → zawodnik przez id).
+export function decodeTeamGoals(dataset: PlayersDataset, players: readonly PublicPlayer[]): Map<number, TeamGoalScorer[]> | null {
+  if (!dataset.teamGoals || dataset.teamGoals.length === 0) return null
+  const cached = decodedTeamGoals.get(dataset)
+  if (cached) return cached
+  const byId = new Map(players.map((player) => [player.id, player]))
+  const goals = new Map<number, TeamGoalScorer[]>()
+  for (const [matchIdx, ...codes] of dataset.teamGoals) {
+    goals.set(matchIdx, codes.map((code): TeamGoalScorer => {
+      if (code === OWN_GOAL) return 'own'
+      const person = code >= 0 ? dataset.people[code] : undefined
+      return person ? byId.get(person[0]) ?? null : null
+    }))
+  }
+  decodedTeamGoals.set(dataset, goals)
+  return goals
+}
+
+// Strzelec k-tego gola Polski w meczu (k od 1). null — brak danych albo w danych inna liczba goli niż w wyniku meczu
+// (kolejność niepewna).
+export function teamGoalScorer(goals: ReadonlyMap<number, readonly TeamGoalScorer[]> | null, match: PublicMatch, k: number, goalsInMatch: number): TeamGoalScorer {
+  const scorers = goals?.get(match.idx)
+  if (!scorers || scorers.length !== goalsInMatch) return null
+  return scorers[k - 1] ?? null
+}
+
+// Strzelcy wszystkich goli Polski w meczu po kolei; null — brak danych albo inna liczba goli niż w wyniku.
+export function teamGoalScorers(goals: ReadonlyMap<number, readonly TeamGoalScorer[]> | null, match: PublicMatch, goalsInMatch: number): readonly TeamGoalScorer[] | null {
+  const scorers = goals?.get(match.idx)
+  return scorers && scorers.length === goalsInMatch ? scorers : null
+}

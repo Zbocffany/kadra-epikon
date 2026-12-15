@@ -75,7 +75,7 @@ import {
   type CoachesMode,
   type PublicCoach,
 } from '@/lib/public/coaches/coaches'
-import { buildPolandTenures, numberPolandCoaches, numberRivalCoaches, substitutedCoachByMatch, type CoachTenure } from '@/lib/public/coaches/tenures'
+import { buildPolandTenures, numberPolandCoaches, numberRivalCoaches, substituteOnlyCoaches, substitutedCoachByMatch, type CoachTenure } from '@/lib/public/coaches/tenures'
 import { ageOn, displayName, formatAge, POLISH_COLLATOR, shortDisplayName, type PersonAge } from '@/lib/public/people'
 import { anyCardMatch, cardsCount, CARDS_SINCE_NOTE, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
@@ -673,7 +673,7 @@ const RIVAL_NUMBER_ORDER: KvOrderLabels = { desc: 'od najnowszego', asc: 'od pie
 const COACH_WORDS = ['trener', 'trenerów', 'trenerów'] as const
 
 const NUMBER_TITLE: Record<Mode, string> = {
-  poland: 'Numer trenera w historii reprezentacji (kolejność pierwszej kadencji)',
+  poland: 'Numer trenera w historii reprezentacji — kolejność pierwszego meczu z Polską, także w zastępstwie (wspólny debiut — wspólny numer)',
   rivals: 'Numer trenera przeciw Polsce — kolejność pierwszego meczu z Polską (osoba raz, także gdy prowadziła kilka reprezentacji; wspólny debiut — wspólny numer)',
 }
 const ORDER_LABELS: Partial<Record<SortKey, KvOrderLabels>> = {
@@ -727,7 +727,7 @@ function CoachBadges({
         </KvBadge>
       ) : null}
       {substitute > 0 ? (
-        <KvBadge className="text-sky-400" tooltip={`W tym ${matchesPhrase(substitute)} w zastępstwie${substitutePhrase(substitutedFor)} (nie przerywają kadencji zastępowanego trenera)`}>Z</KvBadge>
+        <KvBadge className="text-sky-400" tooltip={`${substitute === rows.length ? (substitute === 1 ? 'Mecz' : 'Wszystkie mecze') : `W tym ${matchesPhrase(substitute)}`} w zastępstwie${substitutePhrase(substitutedFor)} (nie ${substitute === 1 ? 'przerywa' : 'przerywają'} kadencji zastępowanego trenera)`}>Z</KvBadge>
       ) : null}
     </>
   )
@@ -736,6 +736,13 @@ function CoachBadges({
 // Lata kadencji trenera Polski (bez filtrów — jak numer): własne kadencje, a gdy ich nie ma — zastępstwa; dymek — daty
 // każdej kadencji i zastępstwa.
 type CoachPeriod = { text: string; title: string }
+
+// Nagłówek dymka okresu: zastępstwo to nie kadencja (Blaut — „Zastępstwo”, Ćmikiewicz — „Kadencja i zastępstwo”).
+function periodHeading(own: number, substitutes: number): string {
+  const parts = [own > 1 ? 'Kadencje' : own === 1 ? 'Kadencja' : null, substitutes > 1 ? 'zastępstwa' : substitutes === 1 ? 'zastępstwo' : null].filter(Boolean) as string[]
+  const text = parts.join(' i ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
 
 function periodsOfTenures(tenures: readonly CoachTenure[]): Map<string, CoachPeriod> {
   const byCoach = new Map<string, CoachTenure[]>()
@@ -754,7 +761,7 @@ function periodsOfTenures(tenures: readonly CoachTenure[]): Map<string, CoachPer
     const lines = list.map((tenure) => `${datesLabel(tenure.first, tenure.last)}${tenure.substitute ? ' (w zastępstwie)' : ''}`)
     result.set(id, {
       text: ranges.map(([from, to]) => formatYearRange(from, to)).join(', '),
-      title: `${list.length > 1 ? 'Kadencje' : 'Kadencja'} (bez filtrów):\n${lines.join('\n')}`,
+      title: `${periodHeading(own.length, list.length - own.length)} (bez filtrów):\n${lines.join('\n')}`,
     })
   }
   return result
@@ -878,8 +885,10 @@ type CoachEntry = {
   first: CoachRow
   last: CoachRow
   stats: CoachStats
-  // Numer trenera Polski (bez filtrów); null = prowadził Polskę tylko w zastępstwie (albo Rywale).
+  // Numer trenera Polski / rywala (bez filtrów); null = brak (rywal bez meczu w danych).
   number: number | null
+  // Prowadził Polskę tylko w zastępstwie (numer ma, kadencji nie) — wykresy: „(Z)”, węższy słupek.
+  substituteOnly: boolean
   ageFirst: PersonAge | null
   ageLast: PersonAge | null
   // Od pierwszego do ostatniego meczu (wg filtrów); null = jeden mecz.
@@ -1793,6 +1802,7 @@ export default function PublicCoachesV2({
   // Kadencje, numery i zastępstwa trenerów Polski — z wszystkich meczów, bez filtrów.
   const tenures = useMemo(() => buildPolandTenures(coaches), [coaches])
   const numbers = useMemo(() => numberPolandCoaches(tenures), [tenures])
+  const substituteOnly = useMemo(() => substituteOnlyCoaches(tenures), [tenures])
   // Rywale: numer z pierwszego meczu przeciw Polsce (też bez filtrów).
   const rivalNumbers = useMemo(() => numberRivalCoaches(coaches), [coaches])
   const periods = useMemo(() => periodsOfTenures(tenures), [tenures])
@@ -1890,6 +1900,7 @@ export default function PublicCoachesV2({
         last,
         stats: coachStats(filteredRows),
         number: (ui.mode === 'poland' ? numbers : rivalNumbers).get(coach.id) ?? null,
+        substituteOnly: ui.mode === 'poland' && substituteOnly.has(coach.id),
         ageFirst: ageOn(coach.birth_date, first.match.date),
         ageLast: ageOn(coach.birth_date, last.match.date),
         span: first.match.idx === last.match.idx ? null : ageOn(first.match.date, last.match.date),
@@ -1914,7 +1925,7 @@ export default function PublicCoachesV2({
       || b.stats.matches - a.stats.matches
       || POLISH_COLLATOR.compare(displayName(a.coach), displayName(b.coach))
     )
-  }, [activeTab, modeCoaches, allowed, numbers, rivalNumbers, ui.mode, isPoland, query, sortKey, sortDir, view, minApps, nationality, debutsByMatch, matchAgg, rivalByMatch, tenureIndex, alsoPlayerView, dualPlayerById])
+  }, [activeTab, modeCoaches, allowed, numbers, substituteOnly, rivalNumbers, ui.mode, isPoland, query, sortKey, sortDir, view, minApps, nationality, debutsByMatch, matchAgg, rivalByMatch, tenureIndex, alsoPlayerView, dualPlayerById])
 
   // Wpis trenera po id (rozwinięcie: zmiany w składzie, główny kapitan) i zawodnicy po id (nazwiska nowych w składzie).
   const entryByCoach = useMemo(() => new Map(entries.map((entry) => [entry.coach.id, entry])), [entries])
@@ -1983,6 +1994,7 @@ export default function PublicCoachesV2({
           last,
           stats: coachStats(rows),
           number: rivalNumbers.get(coach.id) ?? null,
+          substituteOnly: false,
           ageFirst: ageOn(coach.birth_date, first.match.date),
           ageLast: ageOn(coach.birth_date, last.match.date),
           span: first.match.idx === last.match.idx ? null : ageOn(first.match.date, last.match.date),
@@ -2102,17 +2114,13 @@ export default function PublicCoachesV2({
     return key === 'number' && !isPoland ? RIVAL_NUMBER_ORDER : ORDER_LABELS[key]
   }
 
+  // Trener tylko w zastępstwie (Blaut) — numer jak każdy; „Z” stoi przy nazwisku (znaczek), w dymku numeru — dopisek.
   function renderNumber(entry: CoachEntry) {
-    if (entry.number !== null) {
-      return <span className="text-center text-[15px] font-bold tabular-nums text-[var(--kv-text)]" data-tooltip-info={NUMBER_TITLE[ui.mode]}>{entry.number}</span>
-    }
-    if (!isPoland) return <span className="text-center text-[var(--kv-text-subtle)]">–</span>
-    const names = substitutedFor(rowsOfMode(entry.coach, 'poland'))
-    return (
-      <span className="text-center text-[14px] font-black text-sky-400" data-tooltip={`Prowadził Polskę tylko w zastępstwie${substitutePhrase(names)} — bez numeru trenera`}>
-        Z
-      </span>
-    )
+    if (entry.number === null) return <span className="text-center text-[var(--kv-text-subtle)]">–</span>
+    const title = entry.substituteOnly
+      ? `${NUMBER_TITLE[ui.mode]}. Prowadził Polskę tylko w zastępstwie${substitutePhrase(substitutedFor(rowsOfMode(entry.coach, 'poland')))} — numer ma, kadencji nie`
+      : NUMBER_TITLE[ui.mode]
+    return <span className="text-center text-[15px] font-bold tabular-nums text-[var(--kv-text)]" data-tooltip-info={title}>{entry.number}</span>
   }
 
   // Okres przy nazwisku: Polska — lata kadencji (bez filtrów, jak numer); Rywale — lata meczów przeciw Polsce (wg filtrów).
@@ -2999,15 +3007,20 @@ export default function PublicCoachesV2({
   // Render: Chronologia (tylko Polska)
   // -------------------------------------------------------------------------
 
-  // Nr w Chronologii: numer trenera (jak Ogólne); zastępstwo — „Z” (za kogo — w dymku).
+  // Nr w Chronologii: numer trenera (jak Ogólne — także przy zastępstwie); wiersz zastępstwa — numer i „Z” (za kogo —
+  // w dymku).
   function renderTenureNumber(entry: TenureEntry) {
     const number = numbers.get(entry.coach.id)
-    if (!entry.substitute && number !== undefined) {
-      return <span className="text-center text-[15px] font-bold tabular-nums text-[var(--kv-text)]" data-tooltip-info="Numer trenera w historii reprezentacji (kolejność pierwszej kadencji)">{number}</span>
-    }
+    const numberNode = number !== undefined
+      ? <span className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]" data-tooltip-info={NUMBER_TITLE.poland}>{number}</span>
+      : null
+    if (!entry.substitute) return <span className="text-center">{numberNode}</span>
     return (
-      <span className="text-center text-[14px] font-black text-sky-400" data-tooltip={`W zastępstwie${entry.substituteFor ? ` za: ${entry.substituteFor.name}` : ''} — mecze liczą się temu trenerowi, ale nie przerywają kadencji zastępowanego`}>
-        Z
+      <span className="flex items-baseline justify-center gap-1">
+        {numberNode}
+        <span className="text-[13px] font-black text-sky-400" data-tooltip={`W zastępstwie${entry.substituteFor ? ` za: ${entry.substituteFor.name}` : ''} — mecze liczą się temu trenerowi, ale nie są kadencją i nie przerywają kadencji zastępowanego`}>
+          Z
+        </span>
       </span>
     )
   }
@@ -3140,7 +3153,7 @@ export default function PublicCoachesV2({
         upLabel: span && span.years > 0 ? [`${span.years} l.`, `${span.days} d.`] : [`${span?.days ?? 0} d.`],
         lines: [
           entry.substitute
-            ? `W zastępstwie${entry.substituteFor ? ` za: ${entry.substituteFor.name}` : ''} · ${formatYearRange(entry.fromYear, entry.toYear)}`
+            ? `Nr ${number ?? '–'} · w zastępstwie${entry.substituteFor ? ` za: ${entry.substituteFor.name}` : ''} · ${formatYearRange(entry.fromYear, entry.toYear)}`
             : `Nr ${number ?? '–'} · kadencja ${formatYearRange(entry.fromYear, entry.toYear)}`,
           `${datesLabel(entry.first, entry.last)} · ${tenureLength(entry.first, entry.last)}`,
           `${matchesPhrase(stats.matches)}: ${stats.wins}-${stats.draws}-${stats.losses}`,
@@ -3191,7 +3204,7 @@ export default function PublicCoachesV2({
         range: start && end ? { low: start.totalDays / DAYS_PER_YEAR, high: end.totalDays / DAYS_PER_YEAR } : null,
         lines: [
           entry.substitute
-            ? `W zastępstwie${entry.substituteFor ? ` za: ${entry.substituteFor.name}` : ''} · ${formatYearRange(entry.fromYear, entry.toYear)}`
+            ? `Nr ${number ?? '–'} · w zastępstwie${entry.substituteFor ? ` za: ${entry.substituteFor.name}` : ''} · ${formatYearRange(entry.fromYear, entry.toYear)}`
             : `Nr ${number ?? '–'} · kadencja ${formatYearRange(entry.fromYear, entry.toYear)}`,
           start && end ? (single ? `Wiek: ${formatAge(start)}` : `Wiek: ${formatAge(start)} → ${formatAge(end)}`) : 'Brak daty urodzenia',
           `${datesLabel(entry.first, entry.last)} · ${tenureLength(entry.first, entry.last)} · ${matchesPhrase(entry.stats.matches)}`,
@@ -3253,9 +3266,9 @@ export default function PublicCoachesV2({
       const period = periodOf(entry)
       return {
         id: entry.coach.id,
-        label: entry.number === null ? `${shortName(entry.coach)} (Z)` : shortName(entry.coach),
+        label: entry.substituteOnly ? `${shortName(entry.coach)} (Z)` : shortName(entry.coach),
         name: displayName(entry.coach),
-        narrow: entry.number === null,
+        narrow: entry.substituteOnly,
         up: ppm
           ? [{ key: 'ppm', value: stats.pointsPerMatch ?? 0, color: 'var(--kv-chart-mark)' }]
           : [
@@ -3265,7 +3278,7 @@ export default function PublicCoachesV2({
             ],
         upLabel: [String(stats.matches)],
         lines: [
-          [entry.number !== null ? `Nr ${entry.number}` : 'W zastępstwie', period?.text].filter(Boolean).join(' · '),
+          [entry.number !== null ? `Nr ${entry.number}` : null, entry.substituteOnly ? 'w zastępstwie' : null, period?.text].filter(Boolean).join(' · '),
           `${matchesPhrase(stats.matches)}: ${stats.wins}-${stats.draws}-${stats.losses} · bramki ${stats.scored}:${stats.conceded}`,
           `Pkt/mecz ${stats.pointsPerMatch === null ? '–' : formatPointsPerMatch(stats.pointsPerMatch)} · % zw. ${stats.matches > 0 ? Math.round((stats.wins / stats.matches) * 100) : 0}%`,
         ],
@@ -3313,7 +3326,7 @@ export default function PublicCoachesV2({
         up: [{ key: 'scored', value: scored, color: 'var(--kv-chart-win)' }],
         down: conceded,
         lines: [
-          [entry.number !== null ? `Nr ${entry.number}` : 'W zastępstwie', period?.text].filter(Boolean).join(' · '),
+          [entry.number !== null ? `Nr ${entry.number}` : null, entry.substituteOnly ? 'w zastępstwie' : null, period?.text].filter(Boolean).join(' · '),
           `${matchesPhrase(stats.matches)} · bramki ${stats.scored}:${stats.conceded}`,
           `Strzelone ${decimalComma(scored, 2)} na mecz · stracone ${decimalComma(conceded, 2)}`,
         ],
@@ -3372,16 +3385,16 @@ export default function PublicCoachesV2({
       const period = periodOf(entry)
       return {
         id: entry.coach.id,
-        label: entry.number === null ? `${shortName(entry.coach)} (Z)` : shortName(entry.coach),
+        label: entry.substituteOnly ? `${shortName(entry.coach)} (Z)` : shortName(entry.coach),
         name: displayName(entry.coach),
-        narrow: entry.number === null,
+        narrow: entry.substituteOnly,
         up: age ? [] : [{ key: 'changes', value: changes ?? 0, color: 'var(--kv-chart-mark)' }],
         upLabel: age ? undefined : [changes === null ? '–' : decimalComma(changes, 2)],
         dot: age && lineupAge !== null
           ? { value: lineupAge, low: Math.min(lineupAge, range?.low.age ?? lineupAge), high: Math.max(lineupAge, range?.high.age ?? lineupAge) }
           : undefined,
         lines: [
-          [entry.number !== null ? `Nr ${entry.number}` : 'W zastępstwie', period?.text].filter(Boolean).join(' · '),
+          [entry.number !== null ? `Nr ${entry.number}` : null, entry.substituteOnly ? 'w zastępstwie' : null, period?.text].filter(Boolean).join(' · '),
           `${matchesPhrase(entry.stats.matches)} · ${formatNumber(entry.extra.players)} ${pluralPl(entry.extra.players, 'zawodnik', 'zawodników', 'zawodników')}`,
           `Rotacja składu ${changes === null ? '–' : decimalComma(changes, 2)} · wiek składu ${lineupAge === null ? '–' : `${decimalComma(lineupAge, 1)} l.`}`,
           ...(range
@@ -3444,16 +3457,16 @@ export default function PublicCoachesV2({
       const period = periodOf(entry)
       return {
         id: entry.coach.id,
-        label: entry.number === null ? `${shortName(entry.coach)} (Z)` : shortName(entry.coach),
+        label: entry.substituteOnly ? `${shortName(entry.coach)} (Z)` : shortName(entry.coach),
         name: displayName(entry.coach),
-        narrow: entry.number === null,
+        narrow: entry.substituteOnly,
         up: [],
         pair: [
           { key: 'own', value: own, color: CARDS_LEGEND[0].color },
           { key: 'rival', value: rival, color: CARDS_LEGEND[1].color },
         ],
         lines: [
-          [entry.number !== null ? `Nr ${entry.number}` : 'W zastępstwie', period?.text].filter(Boolean).join(' · '),
+          [entry.number !== null ? `Nr ${entry.number}` : null, entry.substituteOnly ? 'w zastępstwie' : null, period?.text].filter(Boolean).join(' · '),
           `${matchesPhrase(stats.matches)} · kartki ${extra.cards}:${extra.rivalCards} (${signed(extra.cards - extra.rivalCards)})`,
           `Na mecz: Polska ${decimalComma(own, 2)} · rywal ${decimalComma(rival, 2)}`,
           `Czerwone: Polska ${extra.red} · rywal ${extra.rivalRed}`,

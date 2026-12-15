@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
 import { coachStats, decodeCoaches, partnersOf, rowsOfMode, type CoachesDataset, type CoachFactTuple } from '@/lib/public/coaches/coaches'
-import { buildPolandTenures, numberPolandCoaches, numberRivalCoaches, substitutedCoachByMatch } from '@/lib/public/coaches/tenures'
+import { buildPolandTenures, numberPolandCoaches, numberRivalCoaches, substituteOnlyCoaches, substitutedCoachByMatch } from '@/lib/public/coaches/tenures'
 import { ageOn, type PublicPersonTuple } from '@/lib/public/people'
 
 // Drużyny: 0 = Polska, 1 = Węgry, 2 = Szwecja, 3 = Anglia.
@@ -151,8 +151,18 @@ describe('kadencje i numer trenera', () => {
     expect(substitute.substituteFor).toBeNull()
   })
 
-  it('numer: wspólny debiut = wspólny numer (następny pomija miejsce, jak ex aequo), zastępstwa się nie liczą', () => {
-    const numbers = numberPolandCoaches(buildPolandTenures(decodeCoaches(dataset(true), matches)))
+  it('numer: wspólny debiut = wspólny numer (następny pomija miejsce, jak ex aequo); numer od pierwszego meczu, także zastępstwa', () => {
+    const tenures = buildPolandTenures(decodeCoaches(dataset(true), matches))
+    expect(Object.fromEntries(numberPolandCoaches(tenures))).toEqual({ 'p-poz': 1, 'p-szk': 1, 'p-str': 3, 'p-cmi': 4, 'p-apo': 5 })
+    // Ćmikiewicz: zastępstwo i własna kadencja — nie jest „tylko w zastępstwie”.
+    expect(substituteOnlyCoaches(tenures).size).toBe(0)
+  })
+
+  it('numer od zastępstwa: pierwszy mecz w zastępstwie wyprzedza późniejszy debiut innego trenera', () => {
+    // Apostel debiutuje między zastępstwem Ćmikiewicza (1991) a jego własną kadencją (1993).
+    const data = dataset(true)
+    const facts = data.facts.concat([[4, 5, 1, POL]]).filter(([personIdx, matchIdx]) => !(personIdx === 2 && matchIdx === 5))
+    const numbers = numberPolandCoaches(buildPolandTenures(decodeCoaches({ ...data, facts }, matches)))
     expect(Object.fromEntries(numbers)).toEqual({ 'p-poz': 1, 'p-szk': 1, 'p-str': 3, 'p-cmi': 4, 'p-apo': 5 })
   })
 
@@ -174,12 +184,15 @@ describe('kadencje i numer trenera', () => {
     expect(Object.fromEntries(numbers)).toEqual({ 'p-hun': 1, 'p-sw1': 2, 'p-sw2': 2, 'p-tay': 4 })
   })
 
-  it('trener tylko w zastępstwie nie dostaje numeru', () => {
+  it('trener tylko w zastępstwie dostaje numer (jak Blaut), ale nie kadencję', () => {
     const data = dataset(true)
     const onlySubstitute: CoachesDataset = { ...data, facts: data.facts.filter(([personIdx, matchIdx]) => !(personIdx === 3 && matchIdx === 7)) }
-    const numbers = numberPolandCoaches(buildPolandTenures(decodeCoaches(onlySubstitute, matches)))
-    expect(numbers.has('p-cmi')).toBe(false)
-    expect(numbers.get('p-apo')).toBe(4)
+    const tenures = buildPolandTenures(decodeCoaches(onlySubstitute, matches))
+    const numbers = numberPolandCoaches(tenures)
+    expect(numbers.get('p-cmi')).toBe(4)
+    expect(numbers.get('p-apo')).toBe(5)
+    expect([...substituteOnlyCoaches(tenures)]).toEqual(['p-cmi'])
+    expect(tenures.filter((t) => t.coach.id === 'p-cmi').map((t) => t.substitute)).toEqual([true])
   })
 })
 

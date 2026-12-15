@@ -51,6 +51,9 @@ export const PAGE_DATASETS: Record<string, readonly PublicDatasetName[]> = {
   '/countries': ['match-catalog'],
   // Kluby: fakty piłkarzy Polski + kluby z dnia meczu; Rywale dociągają piłkarzy rywali dopiero po przełączeniu.
   '/clubs': ['match-catalog', 'players-poland', 'player-clubs-poland'],
+  // Okrągłe liczby: Reprezentacja z katalogu + sędziowie (sędzia N-tego meczu); piłkarze i trenerzy — dopiero
+  // na zakładkach, które ich potrzebują.
+  '/milestones': ['match-catalog', 'referees'],
 }
 
 export function datasetsForPath(href: string): readonly PublicDatasetName[] {

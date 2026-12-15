@@ -57,8 +57,9 @@ import {
 import { teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
 import { anyCardMatch, cardsCount, CARDS_SINCE_NOTE, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
-import { displayName as getPersonDisplayName, POLISH_COLLATOR, shortDisplayName } from '@/lib/public/people'
+import { comparePeopleByName, displayName as getPersonDisplayName, POLISH_COLLATOR, shortDisplayName } from '@/lib/public/people'
 import type { PlayerRow, PlayersMode, PublicPlayer } from '@/lib/public/players/players'
+import { numberDebuts } from '@/lib/public/players/debuts'
 
 // ---------------------------------------------------------------------------
 // Typy i stan w URL
@@ -2502,7 +2503,7 @@ export default function PublicPlayersV2({
     })
   }, [searchedPlayers, allowed, ui.mode, cardsTab, goalKeepers, keepersTab, multiView, multiSub, comebacksView, spanShareView, scopeDates, extremesView, matchExtremes, alsoCoachView, coachById, fastestView, fastestTarget])
 
-  // Debiut = pierwszy występ w ogóle (bez filtrów); numer nadawany chronologicznie wszystkim reprezentantom.
+  // Debiut = pierwszy występ w ogóle (bez filtrów); numer nadawany chronologicznie wszystkim reprezentantom (ex aequo).
   const allDebuts = useMemo<DebutEntry[]>(() => {
     if (ui.mode !== 'poland') return []
     const result: Omit<DebutEntry, 'number'>[] = []
@@ -2524,12 +2525,10 @@ export default function PublicPlayersV2({
         career: computeStats(modeRows),
       })
     }
-    result.sort((a, b) =>
-      a.debut.match.date.localeCompare(b.debut.match.date)
-      || Number(b.debut.isStarting === true) - Number(a.debut.isStarting === true)
-      || POLISH_COLLATOR.compare(getPersonDisplayName(a.player), getPersonDisplayName(b.player))
-    )
-    return result.map((entry, index) => ({ ...entry, number: index + 1 }))
+    // Numer (zasada serwisu, lib/public/players/debuts.ts): ten sam moment wejścia — ten sam numer (1. skład razem,
+    // z ławki według minuty zmiany); przy wspólnym numerze alfabetycznie po nazwisku.
+    return numberDebuts(result, (entry) => entry.debut, (a, b) => comparePeopleByName(a.player, b.player))
+      .map(({ item, number }) => ({ ...item, number }))
   }, [modePlayers, ui.mode])
 
   // Filtry i wyszukiwarka decydują, które debiuty się wyświetlają; kolejność od najnowszych.
@@ -3484,7 +3483,7 @@ export default function PublicPlayersV2({
         className={`kv-row ${DEBUT_GRID} cursor-pointer py-2 pl-2 pr-3 text-[15px] ${debutRowGrid} max-md:pr-2 ${ui.mark && entry.player.is_active ? 'kv-marked' : ''}`}
       >
         {/* Telefon: data | nazwisko | kolumna zmienna („Według”). */}
-        <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Numer debiutanta w historii reprezentacji">{entry.number}.</span>
+        <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Numer debiutanta w historii reprezentacji — kolejność wejścia na boisko: cały 1. skład ma ten sam numer, z ławki — według minuty zmiany (ta sama minuta — ten sam numer)">{entry.number}.</span>
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match.date)}</span>
         <span className="flex min-w-0 items-center gap-1.5 leading-tight">
           <SmartPrefetchLink

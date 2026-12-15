@@ -58,7 +58,7 @@ export async function POST(request: Request, context: Context) {
     const { data: inserted, error } = await createServiceRoleClient().from('tbl_Match_Events').insert(inserts).select('id')
     if (error) return json({ error: error.code === '23505' ? 'Import conflicts with existing events.' : 'Could not save events' }, error.code === '23505' ? 409 : 500)
     try {
-      for (const path of ['/', '/admin/matches', `/admin/matches/${id}`, '/matches', `/matches/${id}`, '/countries', '/statistics', '/stadiums', '/players', '/coaches', '/referees']) revalidatePath(path)
+      for (const path of ['/', '/admin/matches', `/admin/matches/${id}`, '/matches', `/matches/${id}`, '/countries', '/stadiums', '/milestones', '/players', '/coaches', '/referees']) revalidatePath(path)
       for (const tag of ['public-matches', `public-match:${id}`, 'public-countries', 'public-statistics', 'public-stadiums', 'public-people']) revalidateTag(tag, 'max')
       for (const p of data.players) revalidateTag(`public-person:${p.person_id}`, 'max')
       publicDataChanged()

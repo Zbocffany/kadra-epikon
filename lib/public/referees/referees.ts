@@ -13,6 +13,7 @@ import {
   type PublicPersonBase,
   type PublicPersonTuple,
 } from '@/lib/public/people'
+import { numberInOrder } from '@/lib/public/numbering'
 
 // [personIdx, matchIdx (katalog), countryIdx — kraj sędziego w dniu meczu (migracja 082; null / brak = nieznany),
 //  groupIdx — następca, do którego ten kraj jest doliczany (084: RFN → Niemcy, ZSRR → Rosja; NRD — sama sobie)]
@@ -106,20 +107,11 @@ export function refereeStats(rows: readonly RefereeRow[]): RefereeStats {
 }
 
 // Numer sędziego (Nr na karcie): kolejność pierwszego meczu Polski, który sędziował — ze wszystkich meczów, bez filtrów
-// (jak numer trenera rywala). Ten sam pierwszy mecz = ten sam numer, następny pomija zajęte miejsca (1, 1, 3) — w danych
-// się nie zdarza (jeden sędzia główny w meczu), ale reguła jak u trenerów.
+// (jak numer trenera rywala). Ten sam pierwszy mecz = ten sam numer, następny pomija zajęte miejsca (1, 1, 3 — zasada
+// serwisu, lib/public/numbering.ts) — w danych się nie zdarza (jeden sędzia główny w meczu).
 export function numberReferees(referees: readonly PublicReferee[]): Map<string, number> {
-  const ordered = referees
-    .filter((referee) => referee.rows.length > 0)
-    .map((referee) => ({ id: referee.id, first: referee.rows[0].match }))
-    .sort((a, b) => a.first.date.localeCompare(b.first.date) || a.first.idx - b.first.idx)
-  const numbers = new Map<string, number>()
-  let number = 0
-  let previousMatchIdx: number | null = null
-  for (const [index, { id, first }] of ordered.entries()) {
-    if (first.idx !== previousMatchIdx) number = index + 1
-    previousMatchIdx = first.idx
-    numbers.set(id, number)
-  }
-  return numbers
+  return numberInOrder(
+    referees.filter((referee) => referee.rows.length > 0).map((referee) => [referee.id, referee.rows[0].match] as const),
+    (a, b) => a.date.localeCompare(b.date) || a.idx - b.idx
+  )
 }

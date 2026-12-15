@@ -69,6 +69,16 @@ function uniqueSortedByName<T extends { name: string }>(items: T[]): T[] {
 // Jeden obiekt porównujący zamiast localeCompare(…, 'pl') przy każdym porównaniu (szybciej przy tysiącach osób).
 export const POLISH_COLLATOR = new Intl.Collator('pl')
 
+// Alfabetycznie po nazwisku (osoby bez nazwiska — po tym, jak się wyświetlają), potem po całym zapisie — kolejność osób
+// ze wspólnym numerem (debiutanci w tej samej minucie, Okrągłe liczby „+X”).
+export function comparePeopleByName(
+  a: { first_name: string | null; last_name: string | null; nickname: string | null },
+  b: { first_name: string | null; last_name: string | null; nickname: string | null },
+): number {
+  return POLISH_COLLATOR.compare(a.last_name?.trim() || displayName(a), b.last_name?.trim() || displayName(b))
+    || POLISH_COLLATOR.compare(displayName(a), displayName(b))
+}
+
 export type PersonAge = {
   // Pełne lata i dni od ostatnich urodzin (do wyświetlania).
   years: number

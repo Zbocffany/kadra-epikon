@@ -1,7 +1,7 @@
 'use client'
 
 // Górna belka publiczna w wyglądzie kart V2.
-// Komputer: wszystkie karty jako przyciski z ikonami, pogrupowane (mecze i ludzie | miejsca | Polska).
+// Komputer: wszystkie karty jako przyciski z ikonami, pogrupowane (mecze i ludzie | miejsca | ciekawostki).
 // Telefon / wąskie okno: zwarty pasek z nazwą bieżącej karty i przyciskiem „Menu” (lista kart w grupach).
 // Belka zawsze widoczna, przyklejona do góry (od 2026-11-30 — wcześniej chowała się przy przewijaniu, a pasek karty
 // i nagłówki tabel „skakały”). Wysokość samego paska belki (bez otwartego menu / wyszukiwarki) podaje zmienna CSS
@@ -13,18 +13,18 @@ import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import SettingsMenu from '@/components/navigation/SettingsMenu'
 import SiteSearchPanel, { SITE_SEARCH_TRIGGER } from '@/components/navigation/SiteSearch'
 import {
-  ChartIcon,
   ClipboardIcon,
   CloseIcon,
-  FlagIcon,
   GlobeIcon,
   HomeIcon,
   MenuIcon,
+  NumberIcon,
   PitchIcon,
   SearchIcon,
   ShieldIcon,
   ShirtIcon,
   StadiumIcon,
+  StreakIcon,
   WhistleIcon,
 } from '@/components/kadra-v2/KadraV2Icons'
 import { warmPublicDatasets } from '@/lib/public/data/client'
@@ -58,11 +58,13 @@ const GROUPS: Array<{ label: string; items: MenuItem[] }> = [
       { href: '/cities', label: 'Miasta i stadiony', icon: StadiumIcon, also: ['/stadiums'] },
     ],
   },
+  // Liczby z historii reprezentacji (2026-12-14: w miejscu kart Polska i Statystyki — mapy województw i rywali są
+  // na kartach Piłkarze → Urodzeni, Mecze i Kraje).
   {
-    label: 'Polska',
+    label: 'Ciekawostki',
     items: [
-      { href: '/poland', label: 'Polska', icon: FlagIcon },
-      { href: '/statistics', label: 'Statystyki', icon: ChartIcon },
+      { href: '/milestones', label: 'Okrągłe liczby', icon: NumberIcon },
+      { href: '/streaks', label: 'Serie', icon: StreakIcon },
     ],
   },
 ]

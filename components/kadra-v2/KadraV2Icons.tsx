@@ -154,6 +154,27 @@ export function ChartIcon({ className }: IconProps) {
   )
 }
 
+// Okrągłe liczby (karta /milestones) — znak numeru „#” w kółku.
+export function NumberIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...base}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M10.2 7.5l-1.4 9M15.2 7.5l-1.4 9M7.5 10.2h9.5M7 13.8h9.5" />
+    </svg>
+  )
+}
+
+// Serie (karta /streaks) — rząd kolejnych meczów (kwadraty) ze strzałką.
+export function StreakIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...base}>
+      <rect x="2.5" y="9" width="5" height="6" rx="1" />
+      <rect x="9.5" y="9" width="5" height="6" rx="1" />
+      <path d="M16.5 12h5M19 9.5l2.5 2.5-2.5 2.5" />
+    </svg>
+  )
+}
+
 // Tabela — forma prezentacji „Tabela” (przełącznik form w pasku „Pokaż”).
 export function TableIcon({ className }: IconProps) {
   return (

@@ -36,6 +36,14 @@ export type PlayersDataset = {
   // minuta liczona od wejścia na boisko, w kolejności goli. Brak albo pusta lista (dane sprzed migracji, Rywale) —
   // wiersze bez minut goli (goalMinutes: null).
   goalMinutes?: number[][]
+  // Gole Polski po kolei w meczu (migracja 089, tylko Polska): [matchIdx, strzelec1, strzelec2, ...] — strzelec =
+  // personIdx, -1 = samobójczy rywala, -2 = bez strzelca w danych. Dekoduje lib/public/milestones (strzelec N-tego
+  // gola reprezentacji); brak albo pusta lista (dane sprzed migracji, Rywale) — strzelec nieznany.
+  teamGoals?: number[][]
+  // Wejścia z ławki (migracja 090, tylko Polska): [personIdx, matchIdx, minuta, doliczona] — minuta zmiany. Do numeru
+  // debiutanta (ta sama minuta wejścia = ten sam numer, lib/public/players/debuts.ts). Brak albo pusta lista (dane
+  // sprzed migracji, Rywale) — wejście bez minuty (subOn: null).
+  subOn?: number[][]
 }
 
 // Karne / samobóje zawodnika i liczby bramkarza w jednym meczu (pen = karny w meczu, so = seria rzutów karnych;
@@ -94,7 +102,11 @@ export type PlayerRow = PlayerRowExtras & {
   classicHatTrick: boolean
   // Minuty goli w czasie gry zawodnika (088; od wejścia na boisko, kolejno). null — brak tych danych w zbiorze.
   goalMinutes: number[] | null
+  // Wejście z ławki (090): minuta zmiany i doliczona. null — 1. skład, nie zagrał albo brak minuty w danych.
+  subOn: SubOnTime | null
 }
+
+export type SubOnTime = { minute: number; extra: number }
 
 export type PublicPlayer = PublicPersonBase & {
   has_represented_poland: boolean
@@ -136,6 +148,7 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
   const hatTricks = new Set((dataset.hatTricks ?? []).map(([personIdx, matchIdx]) => personIdx * 100000 + matchIdx))
   const goalMinutes = new Map((dataset.goalMinutes ?? []).map(([personIdx, matchIdx, ...minutes]) => [personIdx * 100000 + matchIdx, minutes]))
   const hasGoalMinutes = goalMinutes.size > 0
+  const subOn = new Map((dataset.subOn ?? []).map(([personIdx, matchIdx, minute, extra]): [number, SubOnTime] => [personIdx * 100000 + matchIdx, { minute, extra: extra ?? 0 }]))
   for (const fact of dataset.facts) {
     const [personIdx, matchIdx, rawSide, flags, goals, assists, yellow, red, minutes, secondYellow, pitchFor, pitchAgainst] = fact
     const match = matches[matchIdx]
@@ -164,6 +177,7 @@ export function decodePlayers(dataset: PlayersDataset, matches: readonly PublicM
       pitchGoalsAgainst: pitchAgainst ?? 0,
       classicHatTrick: hatTricks.has(personIdx * 100000 + matchIdx),
       goalMinutes: hasGoalMinutes ? goalMinutes.get(personIdx * 100000 + matchIdx) ?? NO_GOAL_MINUTES : null,
+      subOn: subOn.get(personIdx * 100000 + matchIdx) ?? null,
     })
   }
 
