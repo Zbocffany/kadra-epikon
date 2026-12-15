@@ -1378,3 +1378,41 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   najmniejszej (`FIXED_DIR`) — ponowne kliknięcie nic nie zmienia, stary adres z odwrotnym `dir` daje ten sam kierunek;
   na telefonie przy tych statystykach w „Według” bez przycisku kolejności (`KvMobileSortOption.fixed`). Średnio i Razem
   — jak dotąd, w obie strony.
+
+## [2026-12-15] Mecze → Wyniki (nowa zakładka), zbiór „podsumowanie meczu” (migracja 093), wykres Zwycięstwa / porażki
+
+- Propozycja zakładki Wyniki w tabeli 9 punktów — użytkownik: „przygotuj to, co proponujesz” plus dwa wykresy. Decyzje
+  (pytania): remisy na wykresie w górę i w dół — **na środku osi**; ten wykres — **obok Bilansu w Meczach** (Wg lat /
+  Wg dekad → „Na wykresie”); wykres Pkt/mecz w latach — **wystarczy obecny**.
+- Dane: `get_public_match_summary()` (migracja 093, nałożona przez użytkownika 2026-12-15) — gole po kolei (minuta, doliczona,
+  drużyna, rodzaj, strzelec) i wynik do przerwy z `tbl_Matches`; mecze statystyk bez walkowerów. Sprawdzone tylko do
+  odczytu: wszystkie 524 mecze mają gole zgodne z wynikiem i wynik do przerwy zgodny z golami do 45. minuty, każdy gol
+  ma minutę. EXPLAIN ANALYZE 307 ms; 710 osób, 1406 goli, 72 KB (ok. 27 KB br). Bez podbicia wersji (nowy zbiór).
+  Przebieg z perspektywy Polski — `lib/public/matches/results.ts` (9 testów).
+- Liczby (wszystkie mecze): do przerwy prowadzenie 149-29-5 (81% utrzymane), remis 69-89-49, strata 12-21-101 (25%
+  odrobione); pierwszy gol Polski 210-56-17 (74% zwycięstw), rywala 20-35-138 (10%), bez goli 48; odwrócone 67 (23 Z,
+  44 R), roztrwonione 76 (17 P, 59 R); końcówki 47 (24 zyskane, 23 stracone — gol, który ustalił wynik, nie ostatni
+  gol: stąd 47, a nie 46); 39 różnych wyników, najczęstszy 1:1 (60).
+- Wdrożone: zakładka Wyniki (Wszystkie · Do przerwy · Pierwszy gol · Odwrócone · Roztrwonione · Końcówki · Wg wyniku ·
+  Dogrywki · Po karnych · Walkowery), rozwinięcie meczu gol po golu, wykresy `ResultSplitChart` (słupki 100%)
+  i `ScoreGridChart` (siatka wyników; w jasnym motywie ciemny napis na szarości i czerwieni — `--kv-chart-*-ink`,
+  biały miał kontrast < 3:1), ikonka `ScoreboardIcon`, w Meczach Wg lat / dekad → „Zwycięstwa / porażki”
+  (`MatchesChart`, `cshow=updown`). Dogrywki / Po karnych / Walkowery zniknęły z zakładki Mecze; stare adresy otwierają
+  Wyniki.
+- Sprawdzone w Edge z podstawionym zbiorem (komputer i telefon 390 px, oba motywy): wszystkie widoki, rozwinięcia,
+  wykresy, kliknięcie słupka / komórki → tabela z rozwiniętym wierszem, stary adres `?view=extra`; bez poziomego
+  paska, bez błędów w konsoli. Na telefonie bez strzałki przy meczu — obcinała skrót rywala („POL – …”). tsc, eslint,
+  vitest (248) czyste. Po nałożeniu 093 sprawdzone na żywo (bez podstawionego zbioru, wersja
+  46663): ramki wszystkich widoków takie same jak na podstawionym zbiorze, bez błędów w konsoli.
+- Uwagi użytkownika tego samego dnia (przed wdrożeniem):
+  - Kolejność przy remisie wartości: Odwrócone — przy tej samej stracie wyżej zwycięstwa (im wyższe, tym wyżej), potem
+    remisy; Roztrwonione — przy tym samym prowadzeniu wyżej porażki (im wyższe, tym wyżej), potem remisy; dopiero
+    potem data. Odwrócony kierunek odwraca i tę kolejność (`Tiebreak` w `compareEntries`).
+  - **Zmiany wyniku**: Odwrócone, Roztrwonione i Końcówki pod jednym przyciskiem z belką (jak „2+ w meczu”), plus nowy
+    widok **Huśtawki** — liczba zwrotów (gol, który zmienił stan Z / R / P; 1:0, 2:0, 2:1 — 1, 2:2 — 2, kolejny gol —
+    3), na liście mecze z co najmniej 2 zwrotami, przy tej samej liczbie wyżej mecze z większą liczbą goli. Nazwa
+    „Huśtawki” / kolumna „Zwroty” zamiast „Zmian prowadzenia” — wyrównanie na 1:1 odbiera prowadzenie, a nie je
+    zmienia. Pasek „Pokaż” — 8 przycisków zamiast 10. Adresy bez zmian.
+  - Liczby (podstawiony zbiór): 184 huśtawki (56-91-37), rekord 5 zwrotów (11 meczów, m.in. Węgry – Polska 5:3 z 1987);
+    nieparzysta liczba zwrotów = mecz rozstrzygnięty, parzysta = remis. Sprawdzone w Edge (komputer i telefon); tsc,
+    eslint, vitest czyste.

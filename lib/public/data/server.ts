@@ -20,6 +20,7 @@ import type { BirthplacesDataset } from '@/lib/public/venues/birthplaces'
 import type { PlayerClubsDataset } from '@/lib/public/clubs/clubs'
 import type { SearchIndexDataset } from '@/lib/public/search/search'
 import type { CountriesDataset } from '@/lib/public/countries/countryNames'
+import type { MatchSummaryDataset } from '@/lib/public/matches/summary'
 
 // ---------------------------------------------------------------------------
 // Źródła: jedna funkcja SQL może zasilać kilka zbiorów (piłkarze Polski i rywali).
@@ -104,6 +105,10 @@ const SOURCES = {
     rpc: 'get_public_countries',
     split: (raw) => ({ countries: raw as CountriesDataset }),
   },
+  matchSummary: {
+    rpc: 'get_public_match_summary',
+    split: (raw) => ({ 'match-summary': raw as MatchSummaryDataset }),
+  },
   playerClubs: {
     rpc: 'get_public_player_clubs',
     split: (raw) => {
@@ -130,6 +135,7 @@ const DATASET_SOURCES: Record<PublicDatasetName, { source: SourceName; tags: str
   'player-clubs-rivals': { source: 'playerClubs', tags: ['public-matches', 'public-people', 'public-clubs', 'public-cities', 'public-countries'] },
   'search-index': { source: 'searchIndex', tags: ['public-matches', 'public-people', 'public-clubs', 'public-countries', 'public-cities', 'public-stadiums'] },
   countries: { source: 'countries', tags: ['public-countries'] },
+  'match-summary': { source: 'matchSummary', tags: ['public-matches', 'public-people'] },
 }
 
 type BuiltDataset = { json: string; version: number; hash: string }

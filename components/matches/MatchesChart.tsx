@@ -11,6 +11,9 @@
 //   kategorie wspólne z tabelą i kołem Wg rozgrywek, `competitionKinds.ts`), Ligę Narodów, inne rozgrywki i towarzyskie
 //   (od dołu: o stawkę, na górze towarzyskie — szare, bez stawki). Kolory sprawdzone walidatorem palety w obu motywach
 //   (sąsiednie odcinki; `--kv-chart-comp-*` w globals.css).
+// - Zwycięstwa / porażki (2026-12-15, prośba użytkownika): słupek od osi poziomej na środku — zwycięstwa w górę,
+//   porażki w dół, remisy szare na środku osi (po połowie w obie strony; decyzja użytkownika „na środku osi”). Widać,
+//   czy w okresie przeważały zwycięstwa, czy porażki; podpisy liczb — nad słupkiem (Z) i pod nim (P).
 // Bilans i Rozgrywki mają tę samą skalę (mecze) — przełączanie nie zmienia wysokości słupków.
 // Ta sama lista co tabela (filtry, szukaj); bez walkowerów (jak liczby w tabeli). Lata / dekady bez meczów — puste
 // miejsce na osi. Najechanie (telefon: dotknięcie) — liczby; kliknięcie (telefon: drugie dotknięcie) — tabela w tym samym
@@ -24,7 +27,7 @@ import { formatNumber, pluralPl } from '@/lib/public/format'
 import { MONTH_NAMES, WEEKDAY_NAMES } from '@/lib/public/matches/periods'
 import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, type CompetitionKind } from '@/components/matches/competitionKinds'
 
-export type MatchesChartShow = 'balance' | 'ppm' | 'competitions'
+export type MatchesChartShow = 'balance' | 'updown' | 'ppm' | 'competitions'
 // Oś: lata / dekady (ciągła oś czasu) albo miesiące / dni tygodnia (stały cykl).
 export type MatchesChartGrouping = 'year' | 'decade' | 'month' | 'weekday'
 
@@ -54,6 +57,7 @@ const BALANCE_LEGEND = [
 ] as const
 const TITLES: Record<MatchesChartShow, string> = {
   balance: 'Bilans — mecze w roku',
+  updown: 'Zwycięstwa w górę, porażki w dół',
   ppm: 'Pkt/mecz — punkty Polski na mecz',
   competitions: 'Mecze według rozgrywek',
 }
@@ -62,6 +66,12 @@ const BALANCE_TITLES: Record<MatchesChartGrouping, string> = {
   decade: 'Bilans — mecze w dekadzie',
   month: 'Bilans — mecze w miesiącu (wszystkie lata)',
   weekday: 'Bilans — mecze w dniu tygodnia (wszystkie lata)',
+}
+const UPDOWN_TITLES: Record<MatchesChartGrouping, string> = {
+  year: 'Zwycięstwa w górę, porażki w dół — w roku',
+  decade: 'Zwycięstwa w górę, porażki w dół — w dekadzie',
+  month: 'Zwycięstwa w górę, porażki w dół — w miesiącu (wszystkie lata)',
+  weekday: 'Zwycięstwa w górę, porażki w dół — w dniu tygodnia (wszystkie lata)',
 }
 // Słowa okresu: dymek („Kliknij, aby zobaczyć mecze z tego miesiąca”), telefon („Dotknij miesiąca”), opis dla czytnika.
 const PERIOD_WORDS: Record<MatchesChartGrouping, { from: string; touch: string; axis: string; next: string }> = {
@@ -102,6 +112,12 @@ function niceStep(range: number, maxTicks: number): number {
 function roundedTop(x: number, y: number, w: number, h: number, r: number): string {
   const rr = Math.min(r, h, w / 2)
   return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`
+}
+
+// Słupek z zaokrąglonym końcem u dołu (porażki pod osią).
+function roundedBottom(x: number, y: number, w: number, h: number, r: number): string {
+  const rr = Math.min(r, h, w / 2)
+  return `M${x},${y}V${y + h - rr}Q${x},${y + h} ${x + rr},${y + h}H${x + w - rr}Q${x + w},${y + h} ${x + w},${y + h - rr}V${y}Z`
 }
 
 function segmentsOf(group: MatchesChartGroup, show: MatchesChartShow): Segment[] {
@@ -158,6 +174,7 @@ export default function MatchesChart({
   }
 
   const ppmMode = show === 'ppm'
+  const updown = show === 'updown'
   // Pkt/mecz w cyklu (miesiące, dni) — słupki; w latach / dekadach — linia z kropkami.
   const ppmBars = ppmMode && cycle !== null
   const narrow = width < 640
@@ -169,19 +186,23 @@ export default function MatchesChart({
   const plotBottom = plotTop + plotH
   const height = plotBottom + AXIS_BAND
 
-  // Skala: mecze (Bilans, Rozgrywki — ta sama) albo punkty 0–3.
-  const maxMatches = Math.max(1, ...[...byStart.values()].map((group) => group.matches))
-  const tickStep = ppmMode ? 1 : niceStep(maxMatches, narrow ? 4 : 5)
-  const yMax = ppmMode ? 3 : Math.ceil(maxMatches / tickStep) * tickStep
-  const ticks: number[] = []
-  for (let value = 0; value <= yMax + 1e-9; value += tickStep) ticks.push(value)
-  const y = (value: number) => plotBottom - (value / yMax) * plotH
-
   const xCenter = (index: number) => PAD_LEFT + (index + 0.5) * slotW
   const gap = Math.min(2, slotW * 0.25)
   const barW = Math.min(MAX_BAR, Math.max(1, slotW - gap - (slotW > 24 ? slotW * 0.3 : 0)))
   // Podpis liczby nad słupkiem / kropką — tylko gdy się mieści.
   const valueLabels = slotW >= (ppmMode ? 40 : 22)
+
+  // Skala: mecze (Bilans, Rozgrywki — ta sama) albo punkty 0–3. Zwycięstwa / porażki — od środka w obie strony
+  // (najdłuższa strona słupka: zwycięstwa albo porażki i pół remisów), z miejscem na podpis pod najniższym słupkiem.
+  const maxMatches = Math.max(1, ...[...byStart.values()].map((group) => group.matches))
+  const maxSide = Math.max(1, ...[...byStart.values()].map((group) => Math.max(group.wins, group.losses) + group.draws / 2))
+  const sideRange = maxSide * (valueLabels ? 1.15 : 1)
+  const tickStep = ppmMode ? 1 : updown ? niceStep(sideRange, narrow ? 2 : 3) : niceStep(maxMatches, narrow ? 4 : 5)
+  const yMax = ppmMode ? 3 : updown ? Math.ceil(sideRange / tickStep) * tickStep : Math.ceil(maxMatches / tickStep) * tickStep
+  const ticks: number[] = []
+  for (let value = updown ? -yMax : 0; value <= yMax + 1e-9; value += tickStep) ticks.push(value)
+  const plotMid = plotTop + plotH / 2
+  const y = (value: number) => (updown ? plotMid - (value / yMax) * (plotH / 2) : plotBottom - (value / yMax) * plotH)
 
   // Podpisy osi X: tyle, ile się mieści (lata: co 1 / 2 / 5 / 10 / 20; dekady: pełny zakres albo sam rok początku).
   const decadeFull = grouping === 'decade' && slotW >= 64
@@ -214,8 +235,8 @@ export default function MatchesChart({
     : ''
   const dotR = slotW >= 12 ? 4 : 3
 
-  // Legenda: Bilans — Z / R / P; Rozgrywki — rodzaje obecne na liście; Pkt/mecz — jedna seria, bez legendy.
-  const legend = show === 'balance'
+  // Legenda: Bilans, Zwycięstwa / porażki — Z / R / P; Rozgrywki — rodzaje obecne na liście; Pkt/mecz — jedna seria, bez legendy.
+  const legend = show === 'balance' || updown
     ? BALANCE_LEGEND.map((item) => ({ label: item.label, color: item.color }))
     : show === 'competitions'
       ? COMPETITION_KIND_ORDER.filter((kind) => [...byStart.values()].some((group) => group.kinds[kind] > 0)).map((kind) => COMPETITION_KINDS[kind])
@@ -287,6 +308,42 @@ export default function MatchesChart({
     )
   }
 
+  // Zwycięstwa / porażki: remisy na środku osi (po połowie w obie strony), zwycięstwa nad nimi, porażki pod nimi; przerwa
+  // 2 px między odcinkami; zaokrąglone końce — góra zwycięstw i dół porażek. Podpisy: zwycięstwa nad, porażki pod słupkiem.
+  function updownBar(slot: Slot, index: number) {
+    const group = slot.group
+    if (!group) return null
+    const x = xCenter(index) - barW / 2
+    const half = group.draws / 2
+    const drawTop = y(half)
+    const drawBottom = y(-half)
+    const winTop = y(half + group.wins)
+    const lossBottom = y(-half - group.losses)
+    const winGap = group.draws > 0 ? SEGMENT_GAP : 0
+    const rounded = barW >= 8
+    return (
+      <g key={slot.start}>
+        {group.draws > 0 ? <rect x={x} y={drawTop} width={barW} height={Math.max(1, drawBottom - drawTop)} fill="var(--kv-chart-draw)" /> : null}
+        {group.wins > 0 ? (
+          rounded
+            ? <path d={roundedTop(x, winTop, barW, Math.max(1, drawTop - winGap - winTop), 4)} fill="var(--kv-chart-win)" />
+            : <rect x={x} y={winTop} width={barW} height={Math.max(1, drawTop - winGap - winTop)} fill="var(--kv-chart-win)" />
+        ) : null}
+        {group.losses > 0 ? (
+          rounded
+            ? <path d={roundedBottom(x, drawBottom + winGap, barW, Math.max(1, lossBottom - drawBottom - winGap), 4)} fill="var(--kv-chart-loss)" />
+            : <rect x={x} y={drawBottom + winGap} width={barW} height={Math.max(1, lossBottom - drawBottom - winGap)} fill="var(--kv-chart-loss)" />
+        ) : null}
+        {valueLabels && group.wins > 0 ? (
+          <text x={xCenter(index)} y={winTop - 5} textAnchor="middle" className="fill-[var(--kv-text-muted)] text-[11px] font-semibold tabular-nums">{group.wins}</text>
+        ) : null}
+        {valueLabels && group.losses > 0 ? (
+          <text x={xCenter(index)} y={lossBottom + 13} textAnchor="middle" className="fill-[var(--kv-text-muted)] text-[11px] font-semibold tabular-nums">{group.losses}</text>
+        ) : null}
+      </g>
+    )
+  }
+
   // Pkt/mecz w cyklu: słupek od zera do wartości, podpis nad słupkiem; wskazany — jaśniejszy.
   function ppmBar(slot: Slot, index: number) {
     const value = slot.group?.ppm ?? null
@@ -317,7 +374,7 @@ export default function MatchesChart({
   const words = PERIOD_WORDS[grouping]
   const first = slots[0]
   const last = slots[slots.length - 1]
-  const title = show === 'balance' ? BALANCE_TITLES[grouping] : TITLES[show]
+  const title = show === 'balance' ? BALANCE_TITLES[grouping] : updown ? UPDOWN_TITLES[grouping] : TITLES[show]
 
   return (
     <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-1 pt-2 sm:px-3">
@@ -360,7 +417,7 @@ export default function MatchesChart({
             {ticks.map((value) => (
               <g key={value}>
                 <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(y(value)) + 0.5} y2={Math.round(y(value)) + 0.5} stroke="var(--kv-chart-grid)" />
-                <text x={PAD_LEFT - 6} y={y(value) + 4} textAnchor="end" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{formatNumber(value)}</text>
+                <text x={PAD_LEFT - 6} y={y(value) + 4} textAnchor="end" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{formatNumber(Math.abs(value))}</text>
               </g>
             ))}
 
@@ -400,12 +457,18 @@ export default function MatchesChart({
                   )
                 })}
               </>
+            ) : updown ? (
+              slots.map((slot, index) => updownBar(slot, index))
             ) : (
               slots.map((slot, index) => stackedBar(slot, index))
             )}
 
-            {/* Oś czasu. */}
-            <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(plotBottom) + 0.5} y2={Math.round(plotBottom) + 0.5} stroke="var(--kv-chart-grid)" />
+            {/* Oś czasu (Zwycięstwa / porażki — wyraźna oś zera na środku; podpisy okresów zostają na dole). */}
+            {updown ? (
+              <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(plotMid) + 0.5} y2={Math.round(plotMid) + 0.5} stroke="var(--kv-text-subtle)" strokeOpacity={0.6} />
+            ) : (
+              <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(plotBottom) + 0.5} y2={Math.round(plotBottom) + 0.5} stroke="var(--kv-chart-grid)" />
+            )}
             {xLabels.map(({ slot, index }) => (
               <text key={`x${slot.start}`} x={xCenter(index)} y={plotBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
                 {axisLabel(slot)}
@@ -469,7 +532,7 @@ function SlotDetails({ slot, grouping, show, hint }: { slot: Slot; grouping: Mat
         </span>
         <span className="text-[var(--kv-text-muted)]">{show === 'ppm' ? `pkt/mecz · ${period} · ${matchesText}` : period}</span>
       </div>
-      {show === 'balance' ? (
+      {show === 'balance' || show === 'updown' ? (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[var(--kv-text-muted)]">
           {BALANCE_LEGEND.map((item) => (
             <span key={item.key} className="inline-flex items-center gap-1.5">

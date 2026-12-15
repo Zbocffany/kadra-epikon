@@ -202,6 +202,13 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Kraje (`countries`, `get_public_countries`, migracja 087): `[kod FIFA, nazwa]` wszystkich krajów z bazy — nazwy krajów
   bez danych na mapach Europy i świata (`lib/public/countries/countryNames.ts`); poza `PAGE_DATASETS`, pobierany przez
   `KvWorldMap` dopiero przy mapie.
+- Podsumowanie meczu (`match-summary`, `get_public_match_summary`, migracja 093 — 2026-12-15, nałożona):
+  `people` (strzelcy obu drużyn, także samobójczych) i `matches`: `[idx meczu, do przerwy gosp., do przerwy gość,
+  [[minuta, doliczona, strona drużyny, której gol się liczy, rodzaj 0 gol / 1 karny / 2 samobójczy, strzelec]]]` —
+  mecze statystyk bez walkowerów (`lib/public/matches/summary.ts`). Przebieg z perspektywy Polski (do przerwy,
+  pierwszy gol, najwyższe prowadzenie / strata, odwrócone, roztrwonione, gol w końcówce od 85. minuty) liczy
+  `lib/public/matches/results.ts` (testy obok). Poza `PAGE_DATASETS`; Mecze → Wyniki wczytuje go z katalogiem tej
+  samej wersji. 72 KB, ok. 27 KB br, EXPLAIN ANALYZE 0,3 s. Później dojdą kartki, zmiany, debiutanci (nowy format).
 - Każda funkcja SQL zbioru zwraca `version` (wersja public cache z tej samej migawki). Zbiory łączone w przeglądarce
   muszą mieć tę samą wersję — `loadPublicDatasets` sam dociąga brakujące w nowszej wersji.
 - Zmiana kształtu zbioru = podbicie jego `format` w rejestrze (nowy adres, stare odpowiedzi nie trafią do nowego kodu).
@@ -791,7 +798,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (nazwy stadionów za długie; decyzja użytkownika 2026-12-09, na wszystkich zakładkach). Zakładka Mecze bez kolumny
     Widzowie (lista i Wg lat / dekad) — widzowie są na zakładce Frekwencja (decyzja użytkownika 2026-12-09: jedna
     zakładka, jeden temat; tabela węższa o ok. 100 px). Wiersz meczu = odnośnik do strony meczu,
-    bez rozwinięcia (mecz niczego nie sumuje). Najbliższe: pasek „Pokaż” z samym „Wszystkie” (wcześniej bez paska —
+    bez rozwinięcia (mecz niczego nie sumuje) — poza zakładką Wyniki (tam rozwinięcie gol po golu, odnośnik na dole).
+    Dogrywki / Po karnych / Walkowery — od 2026-12-15 na zakładce Wyniki. Najbliższe: pasek „Pokaż” z samym „Wszystkie” (wcześniej bez paska —
     tabela podskakiwała przy przełączeniu trybu), sortowanie tylko po dacie (na start ▲ „najbliższe”). Kolumna zmienna
     przy sortowaniu po kolumnie stałej (data / rok, Mecze) — parametr `show`, jak u Sędziów.
   * Mecze → Wg rozgrywek (2026-12-09, `view=competition`, decyzje użytkownika — tabela 9 punktów; druga belka
@@ -851,7 +859,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     miejsc). Komputer i telefon.
   * Mecze → Wg lat / Wg dekad → Wykres (2026-12-10, `components/matches/MatchesChart.tsx`, decyzje użytkownika): Wg lat
     tylko na komputerze (jak Frekwencja), Wg dekad także na telefonie. Druga belka „Na wykresie” (`cshow`, w adresie tylko
-    poza Bilansem): Bilans (na start; słupek = mecze, odcinki Z / R / P od dołu jak u Trenerów) · Pkt/mecz (linia
+    poza Bilansem): Bilans (na start; słupek = mecze, odcinki Z / R / P od dołu jak u Trenerów) · Zwycięstwa / porażki
+    (2026-12-15, prośba użytkownika, `cshow=updown`: oś zera na środku, zwycięstwa w górę, porażki w dół, remisy szare
+    na środku osi po połowie w obie strony — decyzja „na środku osi”; podpisy Z nad, P pod słupkiem) · Pkt/mecz (linia
     z kropkami na skali 0–3 — zmiana w czasie; przerywana średnia całej listy = punkty ÷ mecze; lata bez meczów — przerwa
     w linii; małe próby bez ukrywania) · Rozgrywki (słupek = mecze, odcinki: turnieje finałowe MŚ / ME, eliminacje,
     baraże — od 2026-12-14 osobno, jak tabela Wg rozgrywek → „MŚ i ME razem” — Liga Narodów, inne, towarzyskie; kolory
@@ -883,6 +893,36 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     także na telefonie, ta sama belka „Na wykresie” (Bilans · Pkt/mecz · Rozgrywki), oś zawsze pełny cykl (pełne nazwy,
     gdy kolumna ≥ 84 px, inaczej skróty Sty / Pon); Pkt/mecz jako słupki z przerywaną średnią (linia sugerowałaby
     trend). Wykres zostaje przy przejściu między widokami z wykresem. Godziny i kwartały — świadomie pominięte.
+  * Mecze → Wyniki (2026-12-15, tylko Rozegrane; `tab=results`; propozycja w tabeli 9 punktów zaakceptowana przez
+    użytkownika): przebieg wyniku z perspektywy Polski ze zbioru `match-summary` (wczytywany dopiero tu; do tego czasu
+    „Wczytywanie przebiegów meczów…”). Pokaż: **Wszystkie** (Do przerwy — wynik gospodarz:gość w ramce, kolor ramki =
+    stan Polski · 1. gol — flaga drużyny i minuta, sortowanie ▲ od najszybszego · Prowadzenie · Strata — najwyższe
+    w meczu; ramka Mecze · Odwrócone · Roztrwonione; telefon: kolumna zmienna na start Do przerwy) · **Do przerwy**
+    i **Pierwszy gol** (trzy stałe wiersze Prowadzenie / Remis / Strata i Polska / Rywal / Bez goli — klucz `date`,
+    ▼ stała kolejność; Bilans · Pkt/mecz bez Bramek; rozwinięcie — mecze z wynikiem do przerwy / pierwszym golem;
+    ramki: Mecze · Utrzymane prowadzenie (wygrane po prowadzeniu do przerwy) · Odrobiona strata (nieprzegrane po
+    stracie); Polska pierwsza · Wygrane po 1:0 · Wygrane po 0:1; wykres `ResultSplitChart` — słupek 100% Z / R / P na
+    wiersz, kliknięcie — tabela z rozwiniętym wierszem) · **Zmiany wyniku** (decyzja użytkownika 2026-12-15: jeden
+    przycisk w „Pokaż”, pod nim belka podpisana jego nazwą — jak „2+ w meczu” w Piłkarzach; adresy bez zmian,
+    `view=comebacks|blown|swings|late`; przycisk ma klucz `comebacks` i świeci się przy każdym z czterech; widok
+    z belki — kolejność od nowa): **Odwrócone** (przegrywali, a nie przegrali; Do przerwy · Strata · Koniec; na start
+    od największej straty; przy tej samej stracie wyżej zwycięstwa — im wyższe, tym wyżej — potem remisy, dopiero
+    potem data) · **Roztrwonione** (prowadzili, a nie wygrali; na start od najwyższego prowadzenia; przy tym samym
+    prowadzeniu wyżej porażki — im wyższe, tym wyżej — potem remisy) · **Huśtawki** (co najmniej 2 zwroty; zwrot =
+    gol, który zmienił stan Z / R / P: 1:0, 2:0, 2:1 — 1, 2:2 — 2, kolejny gol — 3; `MatchFlow.turns`, `isSwing`;
+    obejmuje wszystkie odwrócone i roztrwonione; Do przerwy · Zwroty · Koniec; na start od największej liczby
+    zwrotów, przy tej samej wyżej mecze z większą liczbą goli, potem data; ramka Huśtawki · Rekord (dymek: mecz,
+    przy kilku — najnowszy i ile jeszcze) · Z-R-P; nieparzyste zwroty = mecz rozstrzygnięty, parzyste = remis) ·
+    **Końcówki** (gol od 85. minuty, który ustalił wynik — ostatnia zmiana Z / R / P, nie ostatni gol; Minuta · Co
+    dał: zwycięstwo / remis / remis zamiast zwycięstwa / porażkę; ramka Końcówki · Zyskane · Stracone). Drugi klucz
+    sortowania (`Tiebreak`) — odwrócony kierunek odwraca i jego kolejność (uwagi użytkownika 2026-12-15) · **Wg wyniku** (wyniki końcowe, gole Polski pierwsze — wynik w ramce w kolorze wyniku; Mecze · Ostatni
+    raz (data i rywal); na start najczęstsze, „Wynik” ▼ od najwyższych zwycięstw; ramka Różne wyniki · Najczęstszy ·
+    Najwyższe zwycięstwo; wykres `ScoreGridChart` — siatka gole Polski × gole rywala, kolor = wynik, nasycenie =
+    liczba meczów, napis `--kv-chart-*-ink`) · Dogrywki · Po karnych · Walkowery (przeniesione z zakładki Mecze bez
+    zmian; stary adres `?view=extra|penalties|walkovers` bez `tab` otwiera Wyniki). Wiersz meczu z przebiegiem
+    rozwija się (jeden naraz): gol po golu — minuta, wynik po golu w ramce stanu, flaga drużyny, której zaliczono gol,
+    strzelec (k. / sam.; telefon — `shortDisplayName`), „Przerwa”, „Po 90 minutach — dogrywka”, karne; na dole „Strona
+    meczu →”. Na telefonie bez strzałki przy meczu (skróty FIFA by się nie zmieściły). Karne = remis wszędzie.
   * Mecze → Frekwencja (2026-12-09, tylko Rozegrane; `tab=attendance`): mecze z liczbą widzów (bez walkowerów). Pokaż:
     Wszystkie (na start Widzowie ▼ — rekordy na górze; kolumny: data · mecz · wynik · Widzowie, telefon bez kolumny
     zmiennej) · Wg lat · Wg dekad · Dom / wyjazd (grupy Dom / Wyjazd / Neutralny — nazwy jak w filtrze miejsca, bez

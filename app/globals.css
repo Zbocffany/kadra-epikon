@@ -367,6 +367,10 @@ html.theme-dark .public-theme .table-data-row:hover {
   --kv-chart-win: #1fa855;
   --kv-chart-draw: #7d8a97;
   --kv-chart-loss: #e5484d;
+  /* napis na mocno nasyconej komórce siatki wyników (Mecze → Wyniki → Wg wyniku → Wykres): ciemny motyw — biały */
+  --kv-chart-win-ink: #ffffff;
+  --kv-chart-draw-ink: #ffffff;
+  --kv-chart-loss-ink: #ffffff;
   /* frekwencja (Mecze → Frekwencja → Wykres): słupki średniej — kolor = wybrane miejsce (jedna seria naraz): Dom,
      Wyjazd / neutralny, mecze z różnych miejsc (ciepła szarość — celowo bez barwy; walidator: odróżnialna od niebieskiego
      i kontrast z tłem --kv-row-bg w obu motywach) */
@@ -461,6 +465,10 @@ html.theme-light .kadra-v2 {
   --kv-chart-win: #166534;
   --kv-chart-draw: #7b8798;
   --kv-chart-loss: #f05252;
+  /* jasny motyw: na ciemnej zieleni biały, na szarości i jasnej czerwieni ciemny (biały miał kontrast < 3:1) */
+  --kv-chart-win-ink: #ffffff;
+  --kv-chart-draw-ink: #111827;
+  --kv-chart-loss-ink: #111827;
   --kv-chart-home: #16a34a;
   --kv-chart-away: #0284c7;
   --kv-chart-all: #78716c;

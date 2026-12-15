@@ -24,7 +24,9 @@ dalej według planu zakładek (punkt 1b).
 
 Migracja 092 (hat-tricki w zbiorze piłkarzy) nałożona 2026-12-15 — piłkarze na zimno ok. 4 s zamiast 6–8 s (kronika).
 
-1. **Zbiór „podsumowanie meczu”**, potem zakładki Meczów (punkt 1b).
+1. **Zbiór „podsumowanie meczu”** — pierwsza część (gole po kolei, wynik do przerwy) gotowa 2026-12-15: migracja 093
+   nałożona 2026-12-15 (sprawdzona na żywo), zakładka Wyniki zrobiona (punkt 1b, do obejrzenia). Kartki, zmiany i debiutanci dojdą do
+   zbioru przy zakładkach Gole / Kartki / Skład.
 2. Później: podział osób rywali i wyszukiwarki, osobne wersje dla grup (punkt „Mniejsze zbiory danych” w „Później”);
    rozgrzewanie zbiorów po zmianach w adminie — odłożone do publicznego startu (punkt w „Później”).
 
@@ -125,23 +127,25 @@ Najpierw (kolejność użytkownika 2026-12-09):
    O stawkę / towarzyskie · Fazy turniejów; koło meczów z pierścieniem Z / R / P; kategorie wspólne z wykresem lat —
    baraże osobno; wykres — belka „Na wykresie” Mecze (koło) · Pkt/mecz · Bilans (słupki); do obejrzenia).
    Do rozważenia przy wykresie lat: znaczniki turniejów pod osią („MŚ” przy 2018).
-   Dogrywki, Po karnych, Walkowery — bez wykresów i map (przejdą do Wyników).
+   Dogrywki, Po karnych, Walkowery — bez wykresów i map (od 2026-12-15 na zakładce Wyniki).
+   ~~Wykres bilansu w górę i w dół~~ — zrobiony 2026-12-15 (prośba użytkownika): Wg lat / Wg dekad → „Na wykresie”
+   Zwycięstwa / porażki (zwycięstwa w górę, porażki w dół, remisy na środku osi; do obejrzenia). Wykres Pkt/mecz
+   w latach — wystarczy obecny (decyzja użytkownika).
 4. ~~**Animacja mapy „Pierwszy mecz”**~~ — 2026-12-14 (decyzja użytkownika po uwagach testerów): mapa „Pierwszy mecz”
    usunięta z Meczów, animacja przeniesiona do Krajów (Rywali) jako „kolejni rywale Polski” — patrz uwaga o karcie
    Kraje na górze.
 
 - **Mecze** (nazwa zostaje — to też lista wszystkich meczów): Wszystkie · Wg lat · Wg dekad · Wg miesięcy · Wg dni
   tygodnia (zrobione 2026-12-13, z wykresem; godziny i kwartały — świadomie bez) · **Wg rozgrywek** (MŚ, ME,
-  LN, towarzyskie — bilans grupy; zostaje tutaj, mimo turniejów gdzie indziej); „Wg wyniku” (1:0, 2:1… — siatka
-  wyników) — tu albo w Wynikach; wykres bilansu Z / R / P w czasie; mapa świata — kraje rozegrania meczów (zrobiona
-  2026-12-10).
-- **Wyniki** (nowa, obok Meczów): przebieg wyniku — do przerwy, wynik końcowy, kto strzelił pierwszy, najwyższe
-  prowadzenie; widoki Odwrócone (przegrywali → wygrali / zremisowali), Roztrwonione (prowadzili → przegrali /
-  zremisowali), Do przerwy (bilans końcowy wg wyniku do przerwy), Pierwszy gol; wykres „co po przerwie” (Z / R / P
-  w % dla prowadzenia / remisu / straty do przerwy). Wymaga minut zdarzeń (`tbl_Match_Events`). **Dogrywki, Po karnych
-  i Walkowery przechodzą tutaj z zakładki Mecze** (decyzja użytkownika 2026-12-09) — razem z powstaniem Wyników, nie
-  wcześniej; stare adresy `?view=extra|penalties|walkovers` przekierować na Wyniki. Te trzy widoki i „Wg wyniku”
-  potrzebują tylko katalogu meczów — Wyniki mogą powstać wcześniej, bez widoków z minutami.
+  LN, towarzyskie — bilans grupy; zostaje tutaj, mimo turniejów gdzie indziej); „Wg wyniku” — w Wynikach (zrobione
+  2026-12-15); wykres bilansu Z / R / P w czasie (Zwycięstwa / porażki, 2026-12-15); mapa świata — kraje rozegrania
+  meczów (zrobiona 2026-12-10).
+- ~~**Wyniki**~~ — zrobione 2026-12-15 (propozycja w tabeli 9 punktów zaakceptowana; **do obejrzenia**; migracja
+  093 nałożona): Wszystkie · Do przerwy · Pierwszy gol (słupki 100% Z / R / P) · Zmiany wyniku (belka: Odwrócone ·
+  Roztrwonione · Huśtawki — mecze z co najmniej 2 zwrotami · Końcówki — gol od 85. minuty, który ustalił wynik) ·
+  Wg wyniku (siatka wyników) · Dogrywki · Po karnych · Walkowery
+  (przeniesione z Meczów, stare adresy otwierają Wyniki); wiersz meczu rozwija się gol po golu. Szczegóły —
+  copilot-instructions („Mecze → Wyniki”) i kronika.
 - **Gole**, **Kartki** (od 1970), **Skład** (zawodnicy, zmiany, debiutanci — „Debiutanci” wcześniej odłożone) —
   zakres potwierdzony, zawartość do ustalenia w tabelach. Pytania: Gole — nazwiska strzelców w wierszu; Kartki — sędzia
   w wierszu. Wiersz meczu wszędzie: druga linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie
@@ -154,8 +158,8 @@ Najpierw (kolejność użytkownika 2026-12-09):
   debiutanci, wiek składu, minuty zdarzeń). Pomiar 2026-12-15 (kronika): ok. 7 tys. zdarzeń w 524 meczach, szacunek
   ok. 45 KB br (bez zmian ok. 20 KB), na zimno poniżej 0,5 s — wobec 374 KB i 6–8 s obu zbiorów piłkarzy. W nim
   zdarzenia i liczby na mecz; pełne składy z nazwiskami tylko tam, gdzie widok ich potrzebuje (wtedy zbiór piłkarzy).
-- Kolejność (Frekwencja, pomiar i 092 zrobione): zbiór „podsumowanie meczu” → Gole /
-  Kartki / Skład (/ Wiek) → Wyniki (minuty zdarzeń; razem z przeniesieniem Dogrywek, Po karnych i Walkowerów).
+- Kolejność (Frekwencja, pomiar, 092 i Wyniki zrobione): Gole / Kartki / Skład (/ Wiek) — z kolejnymi częściami
+  zbioru „podsumowanie meczu”.
 
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 

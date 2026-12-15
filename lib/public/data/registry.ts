@@ -29,6 +29,9 @@ export const PUBLIC_DATASETS = {
   // Wszystkie kraje z bazy — kod FIFA i nazwa (migracja 087): mapy Europy i świata nazywają po wskazaniu także kraj bez
   // danych. Pobierany dopiero po otwarciu mapy (nie ma go w PAGE_DATASETS).
   countries: { format: 1 },
+  // Podsumowanie meczu (migracja 093): gole po kolei (minuta, drużyna, rodzaj, strzelec) i wynik do przerwy — zakładka
+  // Wyniki karty Mecze. Pobierany dopiero na tej zakładce (nie ma go w PAGE_DATASETS); później kartki, zmiany, debiutanci.
+  'match-summary': { format: 1 },
 } as const satisfies Record<string, { format: number }>
 
 export type PublicDatasetName = keyof typeof PUBLIC_DATASETS
