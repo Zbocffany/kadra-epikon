@@ -3,9 +3,10 @@
 Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopisać wpis do kroniki
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-Stan na 2026-12-14 (od 2026-12-13: miesiące i dni tygodnia, Bramkarze %, okres u Rywali, najmłodszy / najstarszy,
+Stan na 2026-12-15 (od 2026-12-13: miesiące i dni tygodnia, Bramkarze %, okres u Rywali, najmłodszy / najstarszy,
 dwie role piłkarz / trener, Mecze → Wg rozgrywek z kołem, „% zagranych” w Rozpiętości; po uwagach testerów: mapa
-rywali w Meczach, nowe wykresy Występów, druga belka przy każdym wykresie, Gole → „Najszybsi”). Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
+rywali w Meczach, nowe wykresy Występów, druga belka przy każdym wykresie, Gole → „Najszybsi”, „2+ w meczu”, nowa
+karta **Okrągłe liczby**; w menu zamiast Polski i Statystyk — Okrągłe liczby i Serie). Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
 Ostatnio (2026-12-08–09): pasek „Pokaż” — przełączniki jako pola wyboru, „Wszyscy” to widok; Piłkarze → Kartki „Ukarani”;
 Piłkarze → Gole „Z ławki” (widok, wykres dekad, pole „Z ławki” w widokach „2+”). Teraz: **Mecze** — uspójnienie
 z kartami wzorcowymi, zakładka **Frekwencja** (z mapą) i **Wg rozgrywek** zrobione 2026-12-09;
@@ -19,8 +20,13 @@ dalej według planu zakładek (punkt 1b).
   Wg stadionów. Karty wzorcowe przejrzane przez użytkownika 2026-12-10: zmieniona tylko ramka Piłkarze → Powroty
   (Zawodnicy · Powroty · Najdłuższa), reszta dobra.
 - „Najmniej” — pierwsze kliknięcie rosnąco: użytkownik pokaże testerom UX, czy usuwa problem.
-- Uwaga testera nr 5 (2026-12-14): sortowanie / wyszukiwanie „jubileuszy” — strzelec 100. gola, sędzia 100. meczu,
-  trener 100. meczu, 100. mecz. **Nie robić** — użytkownik wróci do tego po pozostałych uwagach testerów.
+- **Okrągłe liczby** (`/milestones`, uwaga testera nr 5; przebudowa 2026-12-15 — jubileusze reprezentacji, nie
+  osób) — do przejrzenia przez użytkownika i testerów: zakładki Mecze i gole · Ludzie · Rywale i miejsca, kroki na
+  start, grupy „+X” (kilku nowych w jednym meczu), „Pokaż ostatni”, nazwa grupy w menu „Ciekawostki”. Od 2026-12-15
+  cztery zakładki: Mecze · Ludzie · Rywale · Miejsca (na telefonie 390 px — trzy i „+1”, 360 px — dwie i „+2”).
+- **Numeracja ex aequo i numer trenera w zastępstwie** (2026-12-15) — do przejrzenia przez użytkownika i testerów:
+  Debiuty (wspólny numer 1. składu i tej samej minuty zmiany), Trenerzy (Blaut 4., Ćmikiewicz 7., Urban 25.),
+  Okrągłe liczby („499. ex aequo · Wójcik +1”).
 
 ### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
@@ -169,9 +175,9 @@ potem przy przebudowie kolejnych kart.
 
 ## Później
 
-- **Formy prezentacji** (mechanizm i wzór: Piłkarze, sekcja 18): mapa świata w Krajach (treść strony Statystyki) —
-  razem z przebudową Krajów; potem zdjąć „Polska” i „Statystyki” z górnej belki (treść strony Polska jest już w mapach
-  Piłkarzy); animacja „wyścig” rankingu występów / goli;
+- **Formy prezentacji** (mechanizm i wzór: Piłkarze, sekcja 18): mapa świata w Krajach — razem z przebudową Krajów
+  (strony Polska i Statystyki usunięte 2026-12-14; ich mapy są w Piłkarzach i Meczach); animacja „wyścig” rankingu
+  występów / goli;
   mniejsze: Kartki — żółte na mecz w dekadach (od 1970), średni wiek wyjściowej jedenastki w czasie, wykres punktowy
   debiutantów (Wszyscy: data × wiek), rozkład goli wg minut (wymaga minut w zbiorze); inne karty — np. frekwencja
   według lat (Mecze). Przy dwóch formach w widoku telefon pokazuje dwie ikonki (bez bieżącej) — przy trzech sprawdzić,
@@ -195,7 +201,8 @@ potem przy przebudowie kolejnych kart.
   dorobić zbiór”), a przy okazji dzielić duże na mniejsze. Najpierw pomiar (rozmiar i czas wczytania na każdej karcie,
   porównanie z `public-data-size-baseline`), potem podział; pierwszy nowy — „podsumowanie meczu” dla zakładek Meczów.
 - **Karta „Serie”** (decyzja użytkownika 2026-12-09: osobna karta w menu — miejsce po zdjęciu „Polska” i „Statystyki”
-  z górnej belki; na razie bez serii w Meczach, Piłkarzach i Trenerach). Zakładki Polska · Piłkarze · Trenerzy, jeden
+  z górnej belki; na razie bez serii w Meczach, Piłkarzach i Trenerach). Od 2026-12-14 w menu (grupa Ciekawostki) —
+  `/streaks`, na razie pusta strona z tytułem. Zakładki Polska · Piłkarze · Trenerzy, jeden
   mechanizm liczenia; wiersz = seria (od–do, długość, „trwa nadal”), rozwinięcie — mecze serii; filtry meczów działają
   (np. bez porażki u siebie w meczach o stawkę). Rodzaje: Polska — zwycięstwa, bez porażki, porażki, bez zwycięstwa,
   bez straconego gola, z golem, bez gola; Piłkarze — mecze z golem, występy, w 1. składzie, z opaską, bez porażki
@@ -203,6 +210,10 @@ potem przy przebudowie kolejnych kart.
   kadry (opuszczony przerywa) czy kolejne jego występy. Odsyłacze z innych kart (pomysł użytkownika): np. Trenerzy —
   kolumna „najdłuższa seria bez porażki”, Piłkarze — „gole w kolejnych meczach”, z odnośnikiem do karty Serie.
   Wykres: „pasek formy” (mecz = kwadracik Z / R / P na osi czasu, serie zaznaczone).
+- **Okrągłe liczby — numer przy rzeczy w innych kartach** (2026-12-15): „500. mecz reprezentacji” w rozwinięciu
+  meczu / na stronie meczu, „932. reprezentant Polski” przy piłkarzu, „10. trener Polski”, „50. sędzia” — z odnośnikiem
+  do karty Okrągłe liczby; ten sam mechanizm (`lib/public/milestones`) i numeracja ex aequo (sekcja 22 — numery
+  w Debiutach i Okrągłych liczbach już zgodne od 2026-12-15).
 - **Odporność na niedostępną bazę**: strona ma pokazywać ostatnie dane z cache / CDN zamiast wisieć
   (awaria bazy 2026-11-28 na planie Free).
 - **Logi produkcji** — sprawdzić źródła wpisów w logach (punkt z wcześniejszej rozmowy, do doprecyzowania).

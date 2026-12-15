@@ -218,6 +218,18 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   zawodnik strzelił każdego gola (od wejścia na boisko: pierwszy skład od 0, wejście w minucie m od m − 1, jak
   `minute_count`; bez doliczonego czasu; w kolejności goli) → `PlayerRow.goalMinutes` (null — brak danych: przed
   migracją, Rywale — tam pusta lista, oszczędność danych). Służy widokowi Gole → „Najszybsi”.
+  Od migracji 089 w części `poland` `teamGoals: [[matchIdx, strzelec1, strzelec2, …]]` — gole Polski w meczu po kolei
+  (minuta, doliczona, `event_order`, id; GOAL / PENALTY_GOAL / OWN_GOAL zaliczone Polsce): numer osoby z części
+  `poland`, -1 = samobójczy rywala, -2 = bez strzelca w danych; numer osoby ze słownika jsonb (złączenie z `part_people`
+  planer robił pętlą — ok. +1 s). Dekoder `decodeTeamGoals` (`lib/public/milestones`) — strzelec N-tego gola
+  reprezentacji; mecz, w którym liczba goli w danych różni się od wyniku = strzelec nieznany.
+  Od migracji 090 w części `poland` `subOn: [[personIdx, matchIdx, minuta, doliczona]]` — chwila wejścia z ławki
+  (ostatnie zdarzenie SUBSTITUTION zawodnika w meczu; doliczona 0 = brak) → `PlayerRow.subOn` (null — 1. skład albo
+  brak danych; Rywale — pusta lista). Służy numeracji debiutantów (sekcja 22).
+  Od migracji 091 (nałożona 2026-12-15) `teamGoals` także w części `rivals` — gole rywala Polski w meczu po kolei (ta sama kolejność; numer
+  osoby z części `rivals`, -1 = samobójczy Polaka, -2 = bez strzelca); `decodeTeamGoals` dekoduje obie części.
+  Numer strzelca liczony przed sortowaniem goli (CTE `*_goal_events`): w jednym kroku sortowanie niosło w każdym
+  wierszu cały słownik osób (rywale ok. 5 tys. — 165 MB na dysku, +6 s; pomiar 2026-12-15).
   Od migracji 076 w każdej części rzadka tablica `extras` (tylko występy z czymś niezerowym):
   `[personIdx, matchIdx, ownGoals, penGoals, penSaved, penMissed, soScored, soSaved, soMissed, gkConceded,
   gkPenConceded, gkPenSaved, gkPenMissed, gkSoConceded, gkSoSaved, gkSoMissed, etGoals, etMinutes]` → pola `PlayerRow`
@@ -280,7 +292,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (SCHEDULED, zakładka „Najbliższe”). Do statystyk wchodzą tylko mecze COMPLETE / VERIFIED już rozegrane.
 - Reguła w jednym miejscu: SQL `public.is_public_match` / `public.is_public_stats_match` (063), TypeScript
   `lib/matches/visibility.ts`. Karta ukrytego meczu = 404.
-- Statystyki, Kraje, Stadiony i Polska liczą tylko mecze VERIFIED (surowiej niż reguła — COMPLETE też pomijają).
+- Stare strony Kraje (strona kraju) i Stadiony liczą tylko mecze VERIFIED (surowiej niż reguła — COMPLETE też
+  pomijają); tak liczyły też usunięte 2026-12-14 strony Statystyki i Polska.
 - Stare karty liczone na kodzie admina (strona osoby, karta meczu, Kluby, Miasta) filtrują ukryte mecze tylko
   w wersjach publicznych funkcji: wspólne funkcje dostają `scope: MatchScope = {}` (domyślnie wszystkie mecze — admin),
   a publiczne opakowania przekazują `{ publicOnly: true }` (`isInMatchScope`). Zapytania tylko publiczne filtrują
@@ -307,8 +320,16 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Za kogo — wyliczane: trener, w którego kadencji (pierwszy–ostatni mecz) zastępstwo się mieści (bez osobnego pola w bazie).
 - Kadencja = kolejne mecze Polski z daną osobą; przerywa ją mecz, w którym Polskę prowadził ktoś inny (nie w zastępstwie).
   Mecz bez wpisanego trenera nie przerywa kadencji. Dni = od pierwszego do ostatniego meczu, z oboma dniami.
-- Numer trenera Polski: kolejność pierwszej własnej kadencji; wspólny debiut = wspólny numer, a następny pomija zajęte
-  miejsca (1, 1, 3 — jak ex aequo; najwyższy numer = liczba trenerów); tylko zastępstwa = brak numeru („Z”). Numer i kadencje liczone bez filtrów karty; bilans (Ogólne) i wiek (zakładka Wiek) — według filtrów.
+- Numer trenera Polski (od 2026-12-15 opisuje osobę, nie kadencję): kolejność pierwszego meczu na ławce Polski — także
+  w zastępstwie. Uwaga testerów („Czemu Blaut nie ma numeru? Był oficjalnym trenerem”) i decyzja użytkownika: Blaut —
+  4. (jeden mecz za Piechniczka, 1985), Ćmikiewicz — 7. (od zastępstwa za Strejlaua w 1991, choć własna kadencja
+  dopiero w 1993), od Łazarka wszyscy +1 (Urban 25.). Zastępstwo nadal nie jest kadencją i nie przerywa kadencji
+  zastępowanego. Wspólny debiut = wspólny numer, następny pomija zajęte miejsca (1, 1, 3 — sekcja 22; najwyższy
+  numer = liczba trenerów). Trener tylko w zastępstwie (`substituteOnlyCoaches`): numer jak każdy, „Z” przy nazwisku,
+  w dymku numeru „numer ma, kadencji nie”, dymek okresu „Zastępstwo” (Ćmikiewicz — „Kadencja i zastępstwo”); na
+  wykresach „(Z)” i „Nr 4 · w zastępstwie”. Do 2026-12-15 numer liczył się od pierwszej własnej kadencji, a same
+  zastępstwa nie miały numeru. Numer i kadencje liczone bez filtrów karty; bilans (Ogólne) i wiek (zakładka Wiek) —
+  według filtrów.
 - Numer trenera rywala (2026-12-08, `numberRivalCoaches`): kolejność pierwszego meczu przeciw Polsce — osoba raz, niezależnie
   od reprezentacji (Stange: NRD, potem Białoruś); wspólny debiut = wspólny numer (jak wyżej); zastępstw u rywali nie
   oznaczamy, więc numer ma każdy. Bez filtrów. Bez dopisku o brakujących latach — projektujemy wersję z pełnymi danymi
@@ -400,7 +421,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Wiek — Wiek (stała) · zmienna; Chronologia — Nr · nazwisko · Mecze · Długość (lata i dni, oba dni włącznie). Pozostałe liczby — linijka
   nad meczami w rozwinięciu.
 - Chronologia (2026-12-07): Lp · Nr · trener (okres) · Długość · Bilans (M Z R P) · Debiut. Nr = numer trenera,
-  zastępstwo — „Z” w kolumnie Nr (bez drugiego znaczka przy nazwisku); sortowanie po Nr = chronologicznie od początku
+  zastępstwo — numer osoby i niebieskie „Z” w kolumnie Nr (bez drugiego znaczka przy nazwisku); sortowanie po Nr = chronologicznie od początku
   kadencji (w jednym roku bywało kilku trenerów), zastępstwo pod kadencją, w której było; sortowanie także po Długości
   i Meczach.
 - Rozwinięcie: mecze trenera (`KvExpansion` / `KvMatchLine`), odnośnik „Strona trenera”. Komórka meczu według zakładki:
@@ -439,7 +460,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (`KV_POINTS_COLUMNS` — ta sama kolumna co u Trenerów). Ramka statystyk: Kraje | Konfederacje | Mecze.
 - Poprzednicy doliczani do następcy wg `tbl_Successions` (ZSRR → Rosja, RFN → Niemcy, Czechosłowacja → Czechy,
   Jugosławia → Serbia i Czarnogóra → Serbia). Jedna definicja w SQL: `football_successor_of(kraj, dzień)` — używają jej
-  katalog meczów, `get_poland_country_statistics` i `get_poland_match_ids_for_football_country` (strona kraju, mapa).
+  katalog meczów, `get_poland_country_statistics` (dawna strona Statystyki — usunięta 2026-12-14, funkcja SQL została)
+  i `get_poland_match_ids_for_football_country` (strona kraju).
   Wiersz następcy pokazuje „w tym …”; po rozwinięciu części (kolejne okresy kraju z dnia meczu) z bilansami i meczami.
 - Konfederacje: obecna = `tbl_Countries.federation_id` (pole „Federacja” w adminie); wcześniejsze przynależności
   (także „poza konfederacjami”) w `tbl_Country_Federation_Periods` (sekcja „Wcześniejsze konfederacje” na stronie kraju
@@ -482,7 +504,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 ## 17) Górna belka i wyszukiwarka (migracja 073)
 
 - `components/navigation/PublicTopMenu.tsx`: własne tokeny kolorów `.kv-nav` (globals.css) w palecie kart V2.
-  Komputer (od `lg`): wszystkie karty jako przyciski w grupach (Mecze i ludzie | Miejsca | Polska), ikony od `xl`.
+  Komputer (od `lg`): wszystkie karty jako przyciski w grupach (Mecze i ludzie | Miejsca | Ciekawostki), ikony od `xl`.
+  Ciekawostki (2026-12-14, decyzja użytkownika): Okrągłe liczby (`/milestones`, sekcja 21) i Serie (`/streaks` — na
+  razie pusta strona z tytułem, plan w TODO) — w miejscu kart Polska (`/poland`, mapa województw urodzenia)
+  i Statystyki (`/statistics`, mapa rywali), które usunięto razem z ich kodem; ich treść jest w mapach Piłkarzy
+  i Meczów, a stare adresy przekierowuje `next.config.ts` (`/players?as=map`, `/matches?as=map`).
   Telefon: zwarty pasek (domek, nazwa karty, lupa, ustawienia, „Menu”) + lista kart w grupach. Nowa karta = wpis w `GROUPS`.
 - Ustawienia (`SettingsMenu.tsx`): jeden przycisk z zębatką (dymek „Ustawienia”) — motyw Ciemny / Jasny oraz dla
   zalogowanego admina / edytora przełącznik Publiczny / Admin. Kliknięcie chowa dymki (FloatingTooltipLayer).
@@ -1105,7 +1131,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     kraje bez danych bez nazw. Mapy Polski — z liczbami (16
     województw zawsze je mieści). Kraje bez kształtu na dzisiejszej mapie (NRD) — w panelu pod
     rankingiem „Kraje, których nie ma na dzisiejszej mapie”. Ranking po 20 krajów („Pokaż więcej”), szczegóły kraju:
-    trzy liczby i lista osób (po 12). Mapa Statystyk (`WorldStatisticsMap`) korzysta z tych samych kształtów.
+    trzy liczby i lista osób (po 12).
   * mapy z obszarami — części wspólne (2026-12-09): `components/kadra-v2/KvMapRegions.tsx` (typy `MapRegion` /
     `MapMetric` / `MapRow`, zestawienie obszarów, kafelek obszaru bez kształtu, nagłówek listy, legenda, szczegóły
     obszaru) — lekki moduł bez granic krajów; używają go `KvWorldMap` i `KvPolandMap` (mapa województw dla dowolnej
@@ -1137,7 +1163,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (miasto w dniu urodzenia w Polsce, dziś za granicą — Lwów, Wilno; po meczach przedwojennych będzie ich więcej) i urodzeni
     za granicą — obie wg dzisiejszego kraju miasta (ten sam kraj może być w obu, np. Ukraina: Lwów 1930 i Kowel 1991);
     na końcu „brak danych” (`lib/public/players/birthMap.ts`). Rywale — bez mapy (bez ikonki).
-    Kolejne pomysły: Kraje — mapa świata (strona Statystyki); animacja „wyścig” rankingu występów / goli.
+    Kolejne pomysły: Kraje — mapa świata (mapa rywali jest już w Meczach); animacja „wyścig” rankingu występów / goli.
 - Nowa zakładka / widok na telefon — co ustalić z użytkownikiem przed wdrożeniem: (1) kolumna rozpoznawcza (nazwisko,
   data, rok, mecz…); (2) kolumna stała; (3) statystyki w „Według” — pełna nazwa na liście, krótka w nagłówku;
   (4) kolumna zmienna na start i domyślna kolejność; (5) opis kolejności słowami; (6) trzy liczby paska karty;
@@ -1217,3 +1243,88 @@ Osoba ma kilka „krajów”; każde miejsce odpowiada na jedno z trzech pytań 
   miarą, domyślna kolejność (Mecze ▼) — mapę na start (Sędziowie), jak w Piłkarzach.
   Szczegóły kraju: Sędziowie · Mecze · Pkt/mecz i lista sędziów (lata, bilans, mecze, Pkt/mecz; link do strony
   sędziego). Przełącznik „>1” działa także na mapie. Zmiana zakładki albo widoku wraca do tabeli.
+
+## 21) Okrągłe liczby (karta V2, migracje 089–091)
+
+- Karta `/milestones` (`components/milestones/PublicMilestonesV2.tsx`, dane `PublicMilestonesTable.tsx`, liczenie
+  `lib/public/milestones/milestones.ts` + testy). Uwaga testerów nr 5 (2026-12-14: „jubileusze” — strzelec 100. gola,
+  sędzia i trener 100. meczu) i decyzje użytkownika: jedna karta zamiast zakładek / filtrów w kartach, których liczby
+  dotyczą (rozproszenie po sześciu kartach, gole bez własnej karty, filtr działałby tylko na liście meczów); nazwa
+  „Okrągłe liczby” („Jubileusze” — zbyt szumna).
+- **Jubileusze reprezentacji, nie osób** (2026-12-15): „50. sędzia”, „10. trener Polski”, „50. trener rywali”,
+  „1000. reprezentant” — N-ta nowa osoba w historii reprezentacji; bez „100. występu zawodnika” itp.
+- Dwa rodzaje liczb: kolejne jednostki (`countMilestones` — mecz = 1, zwycięstwo = 1 / 0, gole = liczba goli; jeden
+  mecz może dać kilka liczb) i kolejni nowi (`countNewGroups` — pierwsze pojawienie się rywala, stadionu, osoby).
+  Mecze chronologicznie; liczy się mecz rozegrany, statystyczny, bez walkowerów (`isMilestoneMatch`, jak „Mecze”
+  w Krajach i Miastach). Wiersz = jedna liczba i mecz, w którym padła.
+- Zakładki = co liczymy; „Pokaż” = miara. Cztery zakładki od 2026-12-15 (decyzja użytkownika: „Rywale i miejsca”
+  mieszały „z kim” i „gdzie”; brakowało „kto strzelił Polsce 100. gola”). Każda odpowiada na jedno pytanie:
+  * Mecze (`games`; do 2026-12-15 „Mecze i gole” — krótsza nazwa mieści na telefonie 390 px trzy zakładki i „+1”) —
+    Mecze · Zwycięstwa · Gole. Mecze / Zwycięstwa: Nr · Mecz · Trener · Sędzia (pytanie testerów); Gole: strzelec
+    N-tego gola (089; „samobójczy”, bez danych „–”);
+  * Ludzie (`people`) — Reprezentanci (debiut = pierwszy mecz na boisku) · Strzelcy (pierwszy gol dla Polski;
+    w meczu w kolejności goli z 089) · Trenerzy Polski (także zastępstwa — jak Nr w Trenerach) · Sędziowie;
+    kolumna Wiek w dniu pierwszego meczu. Numery zgodne z Nr w Trenerach, Sędziach i Debiutach (sprawdzone 2026-12-15);
+  * Rywale (`rivals`, ikona flagi) — Reprezentacje (miara `rivals`: pierwszy mecz z krajem; poprzednicy u następców
+    jak w Krajach — ZSRR = Rosja, w wierszu kraj z dnia meczu i „dziś …”; nazwa „Reprezentacje”, nie „Rywale →
+    Rywale”) · Gole (miara `conceded`: strzelec N-tego gola rywali przeciw Polsce z flagą drużyny; samobójczy Polaka —
+    „samobójczy”; 091; nazwa „Gole”, nie „Gole stracone” — myliła, decyzja użytkownika 2026-12-15) · Strzelcy rywali (pierwszy gol zawodnika przeciw Polsce; w meczu w kolejności goli z 091) · Trenerzy rywali;
+  * Miejsca (`places`, ikona stadionu) — Stadiony · Miasta · Kraje (pierwszy mecz Polski w danym miejscu; kraj
+    z dnia meczu; kraje, w których graliśmy, zostają tu — decyzja użytkownika).
+  Kolumna Wiek i sortowanie po wieku — w miarach z osobami (`PERSON_MEASURES`), nie według zakładki.
+- **Kilku nowych naraz** (debiutanci w jednej chwili meczu, wspólne prowadzenie, sędziowie): numer ex aequo (sekcja 22) —
+  grupa ma numer pierwszego miejsca, w kolumnie Nr dopisek „ex aequo”; okrągła liczba wypadająca w grupie wskazuje
+  cały wiersz („499. ex aequo · Wójcik +1” przy co 100, dymek: „W tej grupie wypada 500. miejsce”). W wierszu pierwszy
+  alfabetycznie (po nazwisku) i zielony przycisk „+X” (jak „+N” paska / zakładek; otwarty — „−”), który rozwija
+  wiersz: numer i miejsca grupy, wszyscy alfabetycznie z wiekiem. Pierwszy mecz (1921): „1. ex aequo +10” — jeden
+  wiersz (do 2026-12-15 dwa wiersze: 1. i 10., numery w grupie kolejne).
+- Drugi pasek „Co ile”: Co 10 · Co 50 · Co 100 (`co`) — to, co się sprawdza, nie równe odstępy (bez co 5 i co 25,
+  2026-12-15); krok na start miary: co 100 — Mecze, Gole (obie zakładki), Reprezentanci; co 50 — Zwycięstwa, Strzelcy,
+  Sędziowie, Strzelcy rywali, Trenerzy rywali, Stadiony, Miasta; co 10 — Trenerzy Polski, Reprezentacje, Kraje. Zawsze pozycja 1. Pole wyboru „Pokaż ostatni” / „Pokaż ostatnie” (`last=1`):
+  ostatnia pozycja w danych (stan na dziś), w kolumnie Nr dopisek „ostatni”.
+- Filtry (decyzja z 2026-12-14): Rozgrywki, Rywal, Miejsce mówią „czego” — numeracja w ich zakresie („5. mecz
+  z Niemcami”, „1. sędzia meczu z Niemcami”); Okres mówi „kiedy” — tylko zawęża listę, numer zawsze od pierwszego meczu
+  w danych (`allowedMatches` bez `from` / `to` do numeracji, z nimi do listy).
+- Ramka (każda miara): Na liście · suma (Mecze / Reprezentanci / Stadiony… w zakresie filtrów) · „Do 600.” (ile brakuje
+  do kolejnej okrągłej liczby przy wybranym kroku).
+- Komórka meczu (data · drużyny · wynik z flagami) wypełnia kolumnę, drużyny zajmują resztę — flagi i okienko wyniku
+  w każdym wierszu w jednej linii (uwaga użytkownika 2026-12-15: w Meczach / Zwycięstwach stały tuż za nazwami).
+- Sortowanie: Nr ▼; w miarach z osobami także Wiek ▲ (grupy kilku osób na końcu). Mecz / Trener / Sędzia / Rok — nagłówki bez
+  sortowania (`sortable: false`, w jednej linii z Nr). Telefon: Nr · nazwisko (Mecze: drużyny FIFA i wynik) · Rok;
+  trener, sędzia, wiek w rozwinięciu (mecz + odnośnik do strony osoby lub miejsca).
+- Dane: katalog + sędziowie od razu (`PAGE_DATASETS`); `players-poland` przy Golach, Reprezentantach i Strzelcach,
+  `players-rivals` przy Golach rywali i Strzelcach rywali, `coaches` przy trenerach (`needsFromSearch` — od razu,
+  gdy adres tego wymaga). Gole rywali i Strzelcy rywali: `teamGoals` części rivals z 091 (bez niej strzelec
+  straconego gola „–” z dymkiem o migracji, strzelcy rywali jednego meczu — jeden numer). Strzelcy: `teamGoals` z 089
+  (sekcja 9; nałożona przed 2026-12-15); Reprezentanci: `subOn` z 090 (minuty wejścia z ławki; bez nich wszyscy nowi
+  zmiennicy meczu — jeden numer).
+- Na później (TODO): numer przy rzeczy w kartach, których dotyczy („500. mecz reprezentacji” w rozwinięciu meczu,
+  „932. reprezentant Polski” przy piłkarzu, „10. trener Polski”) z odnośnikiem do karty — ten sam mechanizm
+  i ta sama numeracja (sekcja 22).
+
+## 22) Numeracja — ex aequo (zasada całego serwisu, 2026-12-15)
+
+- Decyzja użytkownika: kto (co) pojawia się w tym samym momencie, ma ten sam numer; następny pomija zajęte miejsca
+  (1, 1, 3 — jak miejsca ex aequo; najwyższy numer = liczba osób / rzeczy). Cała jedenastka pierwszego meczu — nr 1,
+  w 1921 bez zmian, więc następny debiutant — nr 12.
+- Jeden kod: `lib/public/numbering.ts` (`numberInOrder` — pierwszy moment każdego i porównanie; `numberGroups` — grupy
+  w kolejności) + testy. Korzystają: trenerzy Polski i rywali (`lib/public/coaches/tenures.ts`), sędziowie
+  (`lib/public/referees/referees.ts`), debiutanci (`lib/public/players/debuts.ts` — `numberDebuts`, `groupByEntry`),
+  Okrągłe liczby (`countNewGroups`). Nowa numeracja — tylko przez te funkcje.
+- „Ten sam moment”:
+  * trenerzy, sędziowie, rywale, stadiony, miasta, kraje — ten sam mecz;
+  * reprezentant (debiut = pierwszy mecz na boisku) — ten sam mecz i ta sama chwila wejścia: cały 1. skład razem,
+    z ławki według minuty zmiany (minuta, potem doliczona; ta sama — ten sam numer); dane `subOn` (090, sekcja 9).
+- Wyjątki (zatwierdzone 2026-12-15):
+  * strzelcy — w kolejności goli (089: minuta, doliczona, kolejność zdarzeń), więc bez ex aequo; mecz bez `teamGoals`
+    — nowi strzelcy jedną grupą;
+  * brak minuty wejścia u któregokolwiek nowego zmiennika meczu → wszyscy nowi zmiennicy tego meczu dzielą jeden numer
+    po 1. składzie (kolejności nie zgadujemy); przed nałożeniem 090 tak jest w każdym meczu;
+  * trener w zastępstwie — numer ma (opisuje osobę), kadencji nie (sekcja 12).
+- Wyświetlanie: listy osób (Piłkarze → Debiuty, Trenerzy, Sędziowie) — każdy w swoim wierszu ze wspólnym numerem,
+  w grupie alfabetycznie (`comparePeopleByName`, `lib/public/people.ts`); Okrągłe liczby — jeden wiersz na grupę
+  z „+X” (sekcja 21). Dymek Nr w Debiutach mówi, jak liczymy (1. skład, minuta zmiany).
+- Dane (wersja 46660 + minuty wejścia z zapytania 090, 2026-12-15): 510 debiutantów → 375 numerów, 67 grup wspólnych
+  (15 — wejścia z ławki w tej samej minucie); 100. Czachowski, 400. Wszołek, 499. Wójcik i Żukowski (46'), ostatni
+  510. Poręba; w Debiutach zmieniło się 215 z 510 numerów. Bez minut (przed 090): 298 numerów. Trenerzy Polski: 25
+  (Blaut 4., Ćmikiewicz 7., Pawlak 10. — 10. trener Polski, Urban 25.).

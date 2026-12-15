@@ -1202,3 +1202,112 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   „+1”). Na telefonie jak na innych paskach — „+N”.
 - Sprawdzone w Edge: trzy paski po 39,5 px, podpisy w jednej linii; przełączanie miar, progów, tabeli i „Z ławki”;
   stary adres `view=assists2&mg=player`; telefon 390 px bez poziomego przewijania; błędów brak.
+
+## [2026-12-14] Nowa karta „Okrągłe liczby”, w menu zamiast Polski i Statystyk (+ „Serie”), migracja 089
+
+- Uwaga testera nr 5 („jubileusze”: strzelec 100. gola, sędzia i trener 100. meczu, 100. mecz) i decyzje użytkownika:
+  elastycznie (50. stadion, 100. miasto…), jedna nowa karta w miejscu kart Polska i Statystyki, nazwa „Okrągłe liczby”
+  („Jubileusze” — zbyt szumna), obok w menu karta „Serie” (na razie pusta strona).
+- Wdrożone: `/milestones` — zakładki Reprezentacja (Mecze · Zwycięstwa · Gole · Rywale), Piłkarze (Występy · Gole,
+  z wiekiem), Trenerzy (Mecze · Zwycięstwa), Sędziowie (Mecze), Miejsca (Stadiony · Miasta · Kraje — nowe); pasek
+  „Co ile” (5 · 10 · 25 · 50 · 100). Numeracja w zakresie filtrów Rozgrywki / Rywal / Miejsce, Okres tylko zawęża
+  listę. Ramka: Na liście · suma · „Do 600.” (osoby: Najwięcej). Liczenie `lib/public/milestones/milestones.ts` (+ 8 testów).
+- Menu: grupa „Ciekawostki” (Okrągłe liczby, Serie) zamiast „Polska” (Polska, Statystyki). Usunięte strony `/poland`
+  i `/statistics` z komponentami (`components/statistics/*`, `lib/db/polandStats.ts`, część `lib/db/statistics.ts`);
+  stare adresy → `/players?as=map` i `/matches?as=map`; `revalidatePath('/statistics')` w akcjach admina usunięte
+  (tag `public-statistics` zostaje — używa go strona kraju). Funkcje SQL tamtych stron zostały w bazie.
+- Migracja 089 (`get_public_players_data()`, klucz `teamGoals` w części Polska): gole Polski w meczu po kolei — strzelec
+  N-tego gola. Sprawdzenie tylko do odczytu: 524 mecze, 791 goli (12 samobójczych rywali, 0 bez strzelca), w każdym
+  meczu tyle goli w zdarzeniach, co w wyniku. Pierwsza wersja łączyła gole z listą osób przez CTE — planer wybrał pętlę
+  zagnieżdżoną (5,39 s); słownik osób w jsonb — 4,91 s (088 przy pomiarze: 4,23 s; limit ok. 8 s).
+- Dane (wersja 46647, strzelcy z podstawionego zbioru): 500. mecz — Chorwacja – Polska 1:0 (2024; Probierz, sędzia
+  Letexier), 100. mecz w danych — Egipt – Polska 4:0 (1991); 200. zwycięstwo — Bośnia i Hercegowina 3:0 (2020);
+  700. gol — Damian Szymański (Anglia 2021), 750. — Lewandowski (Francja, Euro 2024); 5. mecz z Niemcami — 2014;
+  Lewandowski: 50. / 100. / 150. występ — 2012 / 2018 / 2024; 200. stadion — Bolonia (2018). Liczby reprezentacji
+  i miejsc przestawią się same po uzupełnieniu meczów 1922–1986.
+- Sprawdzone w Edge: wszystkie zakładki i miary, filtr rywala i okresu, wyszukiwarka, sortowanie po wieku; paski
+  39,5 px; telefon 390 px bez poziomego przewijania; błędów brak.
+
+## [2026-12-15] Okrągłe liczby: jubileusze reprezentacji, nie osób; pozycja 1., „Pokaż ostatni”, grupy „+X”
+
+- Uwagi użytkownika po pierwszej wersji: na listach brakuje pozycji 1.; na pasku „Co ile” przycisk „Pokaż ostatni”;
+  bez co 5 i co 25 („liczy się to, co jest interesujące i sprawdzane, nie równe odstępy”); w zakładkach z osobami
+  nie jubileusze poszczególnych osób, tylko reprezentacji — kto był 50. sędzią, 10. trenerem Polski, 50. trenerem
+  rywali. Przemyślany układ (propozycja przyjęta): karta zostaje (zakładki w sześciu kartach rozproszyłyby liczby,
+  filtr działałby tylko na liście meczów), zakładki według tego, co liczymy — Mecze i gole · Ludzie · Rywale
+  i miejsca; w Ludziach także Strzelcy; kilku nowych w jednym meczu — „+X” i alfabetycznie.
+- Wdrożone: Mecze i gole (Mecze · Zwycięstwa · Gole), Ludzie (Reprezentanci · Strzelcy · Trenerzy Polski · Trenerzy
+  rywali · Sędziowie, z wiekiem w dniu pierwszego meczu), Rywale i miejsca (Rywale · Stadiony · Miasta · Kraje);
+  „Co ile”: 10 · 50 · 100 + pole „Pokaż ostatni” (`last=1`); zawsze pozycja 1. Liczenie: `countNewGroups` (tury
+  kandydatów w meczu — kolejność tur znana, w turze nie; nowi jednej tury = grupa z kolejnymi numerami), `countMilestones`
+  z pozycją 1. i ostatnią; usunięte liczby osób (`countPersonMilestones`, „Najwięcej”). Strzelcy w jednym meczu —
+  w kolejności goli (089), reszta jedną grupą. Nagłówki Mecz / Trener / Sędzia / Rok bez sortowania, w linii z Nr.
+- Migracja 089 nałożona przez użytkownika (zbiór 46660): 524 mecze, 792 gole (12 samobójczych rywali), w każdym meczu
+  tyle goli w `teamGoals`, co w wyniku; 685 par mecz–strzelec zgodnych z golami w występach.
+- Dane (wersja 46660): 524. mecz — Polska – Szwecja 1:1 (17.11.2026, Urban, sędzia Zwayer); 230. zwycięstwo — Rumunia
+  6:0; 700. gol — Buksa (San Marino 2021), 792. — Benedyczak; 510 reprezentantów (500. — grupa czterech debiutantów
+  z Ukrainą 31.05.2026, 1. i 10. — jedenastka z 1921), 187 strzelców, 24 trenerów Polski (1. — Pozsonyi
+  i Szkolnikowski), 313 trenerów rywali (300. — Haberli), 399 sędziów, 87 rywali, 221 stadionów, 187 miast, 77 krajów.
+  Numery trenerów i sędziów zgodne z Nr w kartach Trenerzy i Sędziowie (Urban 24, Hagi 313, Gishamer 399).
+- Sprawdzone w Edge: wszystkie miary, „Pokaż ostatni”, filtr rywala, sortowanie po wieku, rozwinięcie grupy „+10”;
+  paski 39,5 px; nagłówki w jednej linii; telefon 390 px bez poziomego przewijania (trzecia zakładka pod „+1”); błędów
+  brak. Testy: milestones 11/11.
+
+## [2026-12-15] Numeracja ex aequo w całym serwisie; numer trenera w zastępstwie; migracja 090 (minuty wejścia)
+
+- Decyzje użytkownika: kto pojawia się w tym samym momencie, ma ten sam numer, następny pomija zajęte miejsca
+  (jedenastka z 1921 — nr 1, następny debiutant — nr 12). Wyjątki: strzelcy w kolejności goli; brak minuty u nowego
+  zmiennika — wszyscy nowi zmiennicy meczu jednym numerem; trener w zastępstwie dostaje numer (opisuje osobę), ale nie
+  kadencję (uwaga testerów: „Czemu Blaut nie ma numeru?”; przypadek Ćmikiewicza — zastępstwo w 1991, własna kadencja
+  w 1993). Wyświetlanie: Debiuty — wszyscy ze wspólnym numerem; Okrągłe liczby — „499. ex aequo · Wójcik +1”.
+- Wdrożone: `lib/public/numbering.ts` (`numberInOrder`, `numberGroups`) — wspólne dla trenerów Polski i rywali,
+  sędziów, debiutantów (`lib/public/players/debuts.ts`) i Okrągłych liczb (`countNewGroups` — miejsca grupy, numer
+  pierwszego); trenerzy Polski numerowani od pierwszego meczu, także w zastępstwie (`substituteOnlyCoaches` — „Z”,
+  dymek „numer ma, kadencji nie”; Chronologia — numer i „Z”); Trenerzy Polski w Okrągłych liczbach z zastępstwami;
+  `PlayerRow.subOn` i klucz `subOn` w podziale zbioru; `comparePeopleByName` (alfabet w grupie).
+- Migracja 090 (`get_public_players_data`, część `poland`: `subOn` — minuta i doliczona ostatniej zmiany wejścia
+  zawodnika w meczu) — **do nałożenia przez użytkownika**. Pomiar na produkcji (tylko odczyt): EXPLAIN 7452 wobec
+  7446 dla 089; EXPLAIN ANALYZE treści funkcji 5,69 s wobec 5,52 s dla 089 (limit ok. 8 s); 2038 wejść z ławki. Klucz
+  `subOn` dodaje ok. 2 tys. krótkich wierszy do części `poland`.
+- Dane (wersja 46660 + minuty z zapytania 090): wszystkie 257 debiutów z ławki mają minutę zmiany (żaden zawodnik
+  nie ma dwóch wejść w meczu); 510 debiutantów → 375 numerów, 67 grup (15 — ta sama minuta z ławki); 215 z 510 numerów
+  w Debiutach się zmienia; 500. reprezentant — grupa 499. (Wójcik, Żukowski, 46'); bez minut 298 numerów (499. —
+  czterech zmienników z Ukrainą). Trenerzy Polski: 25 (Blaut 4., Ćmikiewicz 7., 10. — Pawlak, Urban 25.). Strzelcy:
+  ani jednej pary nowych strzelców z tą samą minutą pierwszego gola w meczu.
+- Sprawdzone w Edge (z podstawionym zbiorem z `subOn`): Debiuty, Okrągłe liczby (Reprezentanci, Trenerzy Polski,
+  rozwinięcie „+10”), Trenerzy (Ogólne, Chronologia, dymki numeru i okresu); błędów brak. Poprawione przy okazji:
+  podwójna kropka w dymku „+X”, dymki zastępstw u trenera tylko w zastępstwie („Zastępstwo”, „Mecz w zastępstwie …
+  nie przerywa”). Testy: 235/235, tsc i eslint bez uwag.
+
+## [2026-12-15] Okrągłe liczby: cztery zakładki (Mecze · Ludzie · Rywale · Miejsca), gole stracone; migracja 091
+
+- Migracja 090 nałożona przez użytkownika (zbiór 46661): `subOn` — 2038 wejść z ławki; Debiuty — 375 numerów,
+  499. Wójcik i Żukowski, jak w symulacji.
+- Decyzje użytkownika: „Rywale i miejsca” rozdzielone na Rywale i Miejsca (brakowało „kto strzelił Polsce 100. gola”;
+  trenerzy rywali przeniesieni z Ludzi do Rywali; kraje, w których graliśmy, zostają w Miejscach); „Mecze i gole” →
+  „Mecze”, w Rywalach miara „Reprezentacje”; nowa miara Strzelcy rywali.
+- Wdrożone: zakładki Mecze (Mecze · Zwycięstwa · Gole) · Ludzie (Reprezentanci · Strzelcy · Trenerzy Polski ·
+  Sędziowie) · Rywale (Reprezentacje · Gole · Strzelcy rywali · Trenerzy rywali) · Miejsca (Stadiony ·
+  Miasta · Kraje); Wiek i sortowanie po wieku według miary (`PERSON_MEASURES`); `players-rivals` wczytywany przy
+  Golach rywali i Strzelcach rywali; `decodeTeamGoals` dla obu części. Po uwagach użytkownika: „Gole stracone” →
+  „Gole” (myliło); komórka meczu wypełnia kolumnę — flagi i wynik w jednej linii w każdym widoku (zmierzone w Edge
+  przy 1440 i 1100 px: jedno położenie na widok; wcześniej w Meczach i Zwycięstwach wynik stał za nazwami drużyn).
+- Telefon (pomiar szerokości zakładek w Edge): „Mecze i gole” 131 px, „Mecze” 95, „Ludzie” 97, „Rywale” 101,
+  „Miejsca” 103, „+N” 40, rząd 358 px przy 390. Z „Mecze i gole” — dwie zakładki i „+2”, z „Mecze” — trzy i „+1”
+  (390 i 414 px), 360 px — dwie i „+2”.
+- Dane (tylko odczyt): gole zaliczone rywalowi — 558 + 41 z karnych + 15 samobójczych Polaków = 614, każdy ze strzelcem;
+  w każdym z 524 meczów liczba goli zgodna z wynikiem; 505 strzelców rywali. Okrągłe: 1. gol stracony — Szabó (1921),
+  100. — Rotariu (1990), 500. — Jorginho (2018), 600. — Hoxha (2026), ostatni 614. — Hugo Larsson; 100. strzelec
+  rywali — Papin (1991), 500. — Nygren (2026).
+- Migracja 091 (`teamGoals` w części rivals) — **do nałożenia przez użytkownika**. Pierwsza wersja: 12,4 s (EXPLAIN
+  ANALYZE treści funkcji) — sortowanie goli niosło w każdym wierszu słownik osób rywali (165 MB na dysku). Poprawka:
+  numer strzelca liczony przed sortowaniem (także po stronie Polski): 5,29 s (090 — 5,69 s); gole rywali 22 ms,
+  gole Polski 9 ms (było ok. 150 ms). EXPLAIN 7672 wobec 7452 dla 090.
+- Sprawdzone w Edge (z podstawionym `players-rivals` z kolejnością goli z bazy): wszystkie zakładki i miary, sortowanie
+  po wieku w Strzelcach rywali, telefon 414 / 390 / 360 px bez poziomego przewijania; bez podstawienia (przed 091) —
+  „–” z dymkiem o migracji i wspólne numery strzelców rywali jednego meczu; błędów brak. Testy 235/235, tsc i eslint
+  bez uwag.
+- Migracja 091 nałożona przez użytkownika (zbiór 46662), sprawdzone na żywo: część rivals — 341 meczów z golami,
+  614 goli (15 samobójczych Polaków), 0 bez strzelca, w każdym meczu liczba zgodna z wynikiem, 505 strzelców (100. Papin,
+  500. Nygren); część poland po przebudowie bez zmian (792 gole, 12 samobójczych, 187 strzelców, 700. Buksa). Karta
+  w Edge bez podstawionych danych — strzelcy przy golach rywali, błędów brak.
