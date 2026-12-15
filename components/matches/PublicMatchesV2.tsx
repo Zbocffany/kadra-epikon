@@ -11,7 +11,7 @@
 // „Wykres”, `CompetitionChart`: koło meczów · słupki Pkt/mecz · bilans) z belką „Na wykresie”. Zakładka Mecze bez Widzów — są we Frekwencji (decyzja użytkownika 2026-12-09). Dane: wspólny katalog meczów (lib/public/matches/catalog.ts), liczone w przeglądarce.
 //
 // Zakładka Frekwencja (2026-12-09): mecze z liczbą widzów — Wszystkie (na start rekordy na górze) / Wg lat / Wg dekad /
-// Dom / wyjazd (grupy: Mecze · Średnio · Najwięcej · Najmniej · Razem, po rozwinięciu mecze) i pole „Z meczami bez
+// Dom / wyjazd (grupy: Mecze · Średnio · Rekord · Najmniej · Razem, po rozwinięciu mecze) i pole „Z meczami bez
 // kibiców” (domyślnie odznaczone: mecze z 0 widzów poza listą, średnimi, „Najmniej” i ramką). Wg lat (komputer) i Wg
 // dekad — forma „Wykres” (słupki średniej, belka „Na wykresie” = filtr miejsca, na start Dom); Dom / wyjazd — forma „Mapa”
 // (belka „Na mapie”: Dom — mapa województw, Wyjazd / Neutralny — mapa Europy i świata; średnia widzów, 2026-12-09).
@@ -599,7 +599,7 @@ function formatShare(value: number | null): string {
   return value === null ? '–' : `${Math.round(value * 100)}%`
 }
 
-// Dymek liczby widzów w grupie (Najwięcej / Najmniej): który to mecz.
+// Dymek liczby widzów w grupie (Rekord / Najmniej): który to mecz.
 function matchTooltip(match: PublicMatch): string {
   const place = [match.venueStadiumName, match.venueCityName].filter(Boolean).join(', ')
   return `${match.homeTeamName} – ${match.awayTeamName}, ${formatDate(match.date)}${place ? ` (${place})` : ''}`
@@ -630,12 +630,14 @@ const POINTS_COLUMNS: StatColumn[] = [
   { key: 'ppm', label: 'Pkt/mecz', title: 'Średnia punktów Polski na mecz (3 za zwycięstwo, 1 za remis; karne = remis)', width: '5rem' },
 ]
 const ALL_COLUMNS: readonly StatColumn[] = [...BALANCE_COLUMNS, ...GOAL_COLUMNS, ...POINTS_COLUMNS, ...ATTENDANCE_COLUMNS]
-// Frekwencja — grupy: Mecze | Widzowie: Średnio · Najwięcej · Najmniej · Razem.
+// Frekwencja — grupy: Mecze | Widzowie: Średnio · Rekord · Najmniej · Razem. Rekord i Najmniej — jeden mecz grupy,
+// sortowane tylko w jedną stronę (`FIXED_DIR`); „Rekord” zamiast „Najwięcej” (2026-12-15): czytano kolumnę jak opis
+// całej grupy („rok z największą widownią”), a drugie kliknięcie dawało „lata, w których największy mecz był najmniejszy”.
 const ATT_COUNT_COLUMNS: StatColumn[] = [{ key: 'matches', label: 'Mecze', title: 'Mecze z podaną liczbą widzów', width: '4rem' }]
 const ATT_STAT_COLUMNS: StatColumn[] = [
   { key: 'attAvg', label: 'Średnio', title: 'Średnia liczba widzów na meczu', width: '5.75rem' },
-  { key: 'attMax', label: 'Najwięcej', title: 'Najwięcej widzów na jednym meczu (który — w dymku liczby)', width: '5.75rem' },
-  { key: 'attMin', label: 'Najmniej', title: 'Najmniej widzów na jednym meczu (który — w dymku liczby)', width: '5.75rem' },
+  { key: 'attMax', label: 'Rekord', title: 'Rekord frekwencji — najwięcej widzów na jednym meczu (który — w dymku liczby); lista zawsze od największej widowni', width: '5.75rem' },
+  { key: 'attMin', label: 'Najmniej', title: 'Najmniej widzów na jednym meczu (który — w dymku liczby); lista zawsze od najmniejszej widowni', width: '5.75rem' },
   { key: 'attSum', label: 'Razem', title: 'Widzowie wszystkich meczów razem', width: '6.75rem' },
 ]
 const ATT_COLUMNS: readonly StatColumn[] = [...ATT_COUNT_COLUMNS, ...ATT_STAT_COLUMNS]
@@ -775,10 +777,15 @@ function defaultSortFor(tab: Tab, view: View): SortKey {
   return 'date'
 }
 
+// Kolumny z jednym kierunkiem (uwaga użytkownika 2026-12-15): Rekord — zawsze od największej widowni, Najmniej — zawsze
+// od najmniejszej. Odwrotne kolejności („największy mecz był najmniejszy”) nic nie mówią, a myliły z sąsiednią kolumną.
+// Ponowne kliknięcie nic nie zmienia; na telefonie bez przycisku kolejności.
+const FIXED_DIR: Partial<Record<SortKey, SortDir>> = { attMax: 'desc', attMin: 'asc' }
+
 // Pierwsze kliknięcie kolumny: tak, jak czyta się jej nazwa (uwaga użytkownika 2026-12-10 — „Najmniej ▼” dawało na górze
 // duże liczby): „Najmniej” — od najmniejszej widowni, reszta — od największej wartości (jak Wiek / Rotacja u Trenerów).
 function firstDirOf(key: SortKey): SortDir {
-  return key === 'attMin' ? 'asc' : 'desc'
+  return FIXED_DIR[key] ?? 'desc'
 }
 
 // Nazwy w „Według” (telefon) — zaczynają się od napisu z nagłówka kolumny.
@@ -794,7 +801,7 @@ const SORT_LABELS: Record<SortKey, string> = {
   ppm: 'Pkt/mecz (punkty Polski na mecz)',
   attendance: 'Widzowie',
   attAvg: 'Średnio (widzów na meczu)',
-  attMax: 'Najwięcej (widzów na meczu)',
+  attMax: 'Rekord (najwięcej widzów na meczu)',
   attMin: 'Najmniej (widzów na meczu)',
   attSum: 'Razem (widzów)',
   pGoals: 'Gole (najlepszy strzelec)',
@@ -1193,13 +1200,13 @@ function attendanceRegion(key: string, name: string, fifa: string | null, list: 
     name,
     fifa,
     value: average,
-    summary: `${matchesLabel(list.length)} · najwięcej ${formatNumber(top?.attendance ?? 0)}`,
+    summary: `${matchesLabel(list.length)} · rekord ${formatNumber(top?.attendance ?? 0)}`,
     names: namesByCount(cities),
     note,
     tiles: [
       ['Mecze', formatNumber(list.length), null],
       ['Średnio', average !== null ? formatNumber(average) : '–', 'Średnia liczba widzów na meczu'],
-      ['Najwięcej', formatNumber(top?.attendance ?? 0), top ? matchTooltip(top) : null],
+      ['Rekord', formatNumber(top?.attendance ?? 0), top ? matchTooltip(top) : null],
     ],
     rows,
   }
@@ -1614,9 +1621,10 @@ export default function PublicMatchesV2({
   const defaultDir: SortDir = upcoming || cycleGrouping ? 'asc' : 'desc'
   const requestedSort = ui.sort && sortKeys.includes(ui.sort) ? ui.sort : null
   const sortKey: SortKey = requestedSort ?? defaultSort
-  const sortDir: SortDir = requestedSort ? ui.dir : defaultDir
+  // Rekord / Najmniej — zawsze swój kierunek (także ze starego adresu z `dir`).
+  const sortDir: SortDir = requestedSort ? FIXED_DIR[requestedSort] ?? ui.dir : defaultDir
   // Mecze w otwartej grupie: po widzach, gdy grupy są ułożone według widzów, inaczej po dacie. Na górze mecz, z którego
-  // jest wartość kolumny (uwaga użytkownika 2026-12-09): „Najmniej” — zawsze od najmniejszej widowni, „Najwięcej” —
+  // jest wartość kolumny (uwaga użytkownika 2026-12-09): „Najmniej” — zawsze od najmniejszej widowni, „Rekord” —
   // zawsze od największej (niezależnie od kolejności grup); Średnio i Razem — w kierunku sortowania. Wg rozgrywek przy
   // sortowaniu po „Rozgrywkach” — zawsze od najnowszego (kierunek dotyczy kolejności rozgrywek, nie dat).
   const rowSortKey: RowSortKey = isRowSortKey(sortKey) ? sortKey : isAttendanceSortKey(sortKey) ? 'attendance' : 'date'
@@ -1681,13 +1689,15 @@ export default function PublicMatchesV2({
     })
   }, [entries, grouping, sortKey, sortDir, withEmpty, peopleByGroup, cycleGrouping, competitionSplit])
 
-  // Dwa stany: nowa kolumna = malejąco („Najmniej” — rosnąco, `firstDirOf`), kolejne kliknięcia = odwrócenie. Kolejność na start (data ▼, Najbliższe ▲,
+  // Dwa stany: nowa kolumna = malejąco („Najmniej” — rosnąco, `firstDirOf`), kolejne kliknięcia = odwrócenie (Rekord
+  // i Najmniej — bez odwracania, `FIXED_DIR`). Kolejność na start (data ▼, Najbliższe ▲,
   // Frekwencja: Widzowie ▼ / Średnio ▼) — poza URL. Sortowanie po kolumnie stałej (data / rok, Mecze) zostawia
   // w kolumnie zmiennej telefonu to, co pokazywała.
   function changeSort(key: SortKey) {
     // Miesiąc / dzień tygodnia: pierwsze kliknięcie — kolejność kalendarza (▲), jak na start.
     const firstDir: SortDir = cycleGrouping && key === 'date' ? 'asc' : firstDirOf(key)
-    const nextDir: SortDir = sortKey !== key ? firstDir : sortDir === 'desc' ? 'asc' : 'desc'
+    const nextDir: SortDir = FIXED_DIR[key] ?? (sortKey !== key ? firstDir : sortDir === 'desc' ? 'asc' : 'desc')
+    if (key === sortKey && nextDir === sortDir) return
     const show = fixedKeys.includes(key) && phoneVariable !== defaultVariable && isSortKey(phoneVariable) ? phoneVariable : null
     if (key === defaultSort && nextDir === defaultDir) update({ sort: null, dir: 'desc', show })
     else update({ sort: key, dir: nextDir, show })
@@ -2156,7 +2166,7 @@ export default function PublicMatchesV2({
     )
   }
 
-  // Frekwencja — grupy (lata / dekady / Dom / wyjazd / kraje / stadiony): Mecze | Widzowie: Średnio · Najwięcej ·
+  // Frekwencja — grupy (lata / dekady / Dom / wyjazd / kraje / stadiony): Mecze | Widzowie: Średnio · Rekord ·
   // Najmniej · Razem. Nad nazwą grupy: sortowanie (rok / dekada, kraj / stadion A–Z) albo sam napis „Miejsce” (trzy
   // stałe grupy).
   function renderAttendanceGroupHeader() {
@@ -2189,7 +2199,7 @@ export default function PublicMatchesV2({
     )
   }
 
-  // Liczba widzów z dymkiem: który mecz (Najwięcej / Najmniej).
+  // Liczba widzów z dymkiem: który mecz (Rekord / Najmniej).
   function attendanceOf(entry: MatchEntry | null): ReactNode {
     if (!entry || entry.attendance === null) return '–'
     return <span data-tooltip={matchTooltip(entry.match)}>{formatNumber(entry.attendance)}</span>
@@ -2552,6 +2562,7 @@ export default function PublicMatchesV2({
     const sortOptions: KvMobileSortOption<SortKey>[] = sortKeys.map((key) => ({
       key,
       label: sortLabel(key),
+      fixed: FIXED_DIR[key] !== undefined,
       order: key === 'date' ? (upcoming ? UPCOMING_ORDER : grouping === 'competition' ? COMPETITION_ORDER[competitionSplit] : namedGrouping ? NAME_ORDER : cycleGrouping ? CYCLE_ORDER[cycleGrouping] : KV_ORDER_DATE) : undefined,
     }))
     const mobileSort = (

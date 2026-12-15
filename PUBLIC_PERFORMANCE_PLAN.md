@@ -1357,3 +1357,24 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   2 038 wejść z ławki, 387 + 341 meczów z golami po kolei).
 - Kolejność (decyzja użytkownika): 092 → rozgrzewanie zbiorów po zmianach w adminie → „podsumowanie meczu” → zakładki
   Meczów; później podział osób rywali i wyszukiwarki, osobne wersje dla grup (TODO, punkt 0a).
+
+## [2026-12-15] Przegląd: Okrągłe liczby i numeracja ex aequo zaakceptowane; rozgrzewanie zbiorów odłożone
+
+- Użytkownik i testerzy: karta Okrągłe liczby (cztery zakładki, prognoza w ramce) oraz numeracja ex aequo z numerem
+  trenera w zastępstwie — w porządku, bez uwag; punkty zdjęte z TODO.
+- Rozgrzewanie zbiorów po zmianach w adminie odłożone do publicznego startu (decyzja użytkownika): po 092 pierwsze
+  wejście po zmianie czeka najwyżej ok. 4 s, a przeliczanie wszystkich zbiorów przy dzisiejszym ruchu to więcej pracy
+  bazy niż liczenie na żądanie (budżet operacji dyskowych — przeliczanie po zapisie wyłączone 2026-11-28). Punkt
+  w TODO → „Później”.
+
+## [2026-12-15] Mecze → Frekwencja: „Rekord” zamiast „Najwięcej”, Rekord i Najmniej sortowane w jedną stronę
+
+- Uwaga użytkownika i testerów (po zmianie z 2026-12-10 — „Najmniej” od najmniejszej przy pierwszym kliknięciu):
+  nadal niezrozumiałe. Kolumny „Najwięcej” i „Najmniej” opisują jeden mecz grupy, a czytano je jak opis całego wiersza
+  („rok z największą widownią”); drugie kliknięcie „Najwięcej” dawało „lata, w których największy mecz był
+  najmniejszy” — wyglądało jak sortowanie po sąsiedniej „Najmniej”.
+- Wdrożone: „Najwięcej” → „Rekord” (rekord frekwencji = jeden mecz; także w dymku obszaru mapy Dom / wyjazd i dymku
+  wykresu Wg lat / dekad; ramka miała już „Rekord”); Rekord zawsze od największej widowni, Najmniej zawsze od
+  najmniejszej (`FIXED_DIR`) — ponowne kliknięcie nic nie zmienia, stary adres z odwrotnym `dir` daje ten sam kierunek;
+  na telefonie przy tych statystykach w „Według” bez przycisku kolejności (`KvMobileSortOption.fixed`). Średnio i Razem
+  — jak dotąd, w obie strony.

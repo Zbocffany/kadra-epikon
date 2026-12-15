@@ -19,25 +19,14 @@ dalej według planu zakładek (punkt 1b).
 - Ramka pasuje do widoku (nowa zasada) — wdrożone: Mecze → Wg rozgrywek, Frekwencja → Dom / wyjazd, Wg krajów,
   Wg stadionów. Karty wzorcowe przejrzane przez użytkownika 2026-12-10: zmieniona tylko ramka Piłkarze → Powroty
   (Zawodnicy · Powroty · Najdłuższa), reszta dobra.
-- „Najmniej” — pierwsze kliknięcie rosnąco: użytkownik pokaże testerom UX, czy usuwa problem.
-- **Okrągłe liczby** (`/milestones`, uwaga testera nr 5; przebudowa 2026-12-15 — jubileusze reprezentacji, nie
-  osób) — do przejrzenia przez użytkownika i testerów: zakładki Mecze · Ludzie · Rywale · Miejsca (na telefonie
-  390 px — trzy i „+1”, 360 px — dwie i „+2”), kroki na start, grupy „+X” (kilku nowych naraz), „Pokaż ostatni”,
-  ramka z prognozą (rok kolejnej okrągłej liczby w tempie z 5 lat), nazwa grupy w menu „Ciekawostki”.
-- **Numeracja ex aequo i numer trenera w zastępstwie** (2026-12-15) — do przejrzenia przez użytkownika i testerów:
-  Debiuty (wspólny numer 1. składu i tej samej minuty zmiany), Trenerzy (Blaut 4., Ćmikiewicz 7., Urban 25.),
-  Okrągłe liczby („499. ex aequo · Wójcik +1”).
 
 ### 0a. Dane — kolejność po pomiarze wczytywania (2026-12-15, kronika; decyzja użytkownika)
 
 Migracja 092 (hat-tricki w zbiorze piłkarzy) nałożona 2026-12-15 — piłkarze na zimno ok. 4 s zamiast 6–8 s (kronika).
 
-1. **Rozgrzewanie zbiorów po zmianach w adminie** — dziś zbiory przelicza pierwszy odwiedzający po zmianie (piłkarze
-   6–8 s, sędziowie 3 s, kluby 2 s). Pomysł: panel admina po ok. minucie bez zmian sam pobiera główne zbiory w nowej
-   wersji — odwiedzający dostają gotowe (0,1–0,3 s), baza liczy raz na przerwę w pracy, nie przy każdym zapisie.
-   Do ustalenia: które zbiory, ile czekać.
-2. **Zbiór „podsumowanie meczu”**, potem zakładki Meczów (punkt 1b).
-3. Później: podział osób rywali i wyszukiwarki, osobne wersje dla grup (punkt „Mniejsze zbiory danych” w „Później”).
+1. **Zbiór „podsumowanie meczu”**, potem zakładki Meczów (punkt 1b).
+2. Później: podział osób rywali i wyszukiwarki, osobne wersje dla grup (punkt „Mniejsze zbiory danych” w „Później”);
+   rozgrzewanie zbiorów po zmianach w adminie — odłożone do publicznego startu (punkt w „Później”).
 
 ### 1. Przebudowa pozostałych kart na wzór Piłkarzy
 
@@ -165,7 +154,7 @@ Najpierw (kolejność użytkownika 2026-12-09):
   debiutanci, wiek składu, minuty zdarzeń). Pomiar 2026-12-15 (kronika): ok. 7 tys. zdarzeń w 524 meczach, szacunek
   ok. 45 KB br (bez zmian ok. 20 KB), na zimno poniżej 0,5 s — wobec 374 KB i 6–8 s obu zbiorów piłkarzy. W nim
   zdarzenia i liczby na mecz; pełne składy z nazwiskami tylko tam, gdzie widok ich potrzebuje (wtedy zbiór piłkarzy).
-- Kolejność (Frekwencja, pomiar i 092 zrobione): rozgrzewanie zbiorów (punkt 0a) → zbiór „podsumowanie meczu” → Gole /
+- Kolejność (Frekwencja, pomiar i 092 zrobione): zbiór „podsumowanie meczu” → Gole /
   Kartki / Skład (/ Wiek) → Wyniki (minuty zdarzeń; razem z przeniesieniem Dogrywek, Po karnych i Walkowerów).
 
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
@@ -216,6 +205,12 @@ potem przy przebudowie kolejnych kart.
   „podsumowanie meczu” dla zakładek Meczów (punkt 0a). Kandydaci do podziału: osoby w `players-rivals` (526 KB
   surowe; cały zbiór 279 KB br) i `search-index` (405 KB br, wczytywany przy otwarciu wyszukiwarki — na słabym 4G
   ok. 2,5 s). Przy ok. 880 meczach Okrągłe liczby → Rywale na słabym 4G ok. 6 s (dziś 4,9 s).
+- **Rozgrzewanie zbiorów po zmianach w adminie** — odłożone do publicznego startu / większego ruchu (decyzja
+  użytkownika 2026-12-15). Dziś zbiór przelicza pierwszy odwiedzający po zmianie (po 092: piłkarze ok. 4 s, sędziowie
+  3 s, kluby 2 s; potem CDN 0,1–0,3 s). Przeliczanie po każdym zapisie wyłączone 2026-11-28 — wyczerpywało budżet
+  operacji dyskowych bazy (`publicDataChanged`). Pomysł: pasek stanu panelu admina (`AdminStatusBar`, każda strona
+  admina) sprawdza `/api/public/cache-version`; gdy wersja nie zmienia się przez kilka minut — pobiera zbiory w nowej
+  wersji po kolei (jedno ciężkie zapytanie naraz). Do ustalenia: które zbiory, ile czekać.
 - **Karta „Serie”** (decyzja użytkownika 2026-12-09: osobna karta w menu — miejsce po zdjęciu „Polska” i „Statystyki”
   z górnej belki; na razie bez serii w Meczach, Piłkarzach i Trenerach). Od 2026-12-14 w menu (grupa Ciekawostki) —
   `/streaks`, na razie pusta strona z tytułem. **Kolejność: po kartach Mecze, Kraje, Kluby, Miasta i stadiony**

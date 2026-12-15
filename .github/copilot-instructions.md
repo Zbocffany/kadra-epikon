@@ -886,12 +886,16 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * Mecze → Frekwencja (2026-12-09, tylko Rozegrane; `tab=attendance`): mecze z liczbą widzów (bez walkowerów). Pokaż:
     Wszystkie (na start Widzowie ▼ — rekordy na górze; kolumny: data · mecz · wynik · Widzowie, telefon bez kolumny
     zmiennej) · Wg lat · Wg dekad · Dom / wyjazd (grupy Dom / Wyjazd / Neutralny — nazwy jak w filtrze miejsca, bez
-    sortowania po nazwie, na start Średnio ▼); grupy: Mecze | Widzowie: Średnio · Najwięcej · Najmniej · Razem (który
+    sortowania po nazwie, na start Średnio ▼); grupy: Mecze | Widzowie: Średnio · Rekord · Najmniej · Razem (który
     mecz — w dymku liczby), po rozwinięciu mecze (ułożone po widzach, gdy grupy są ułożone według widzów; na górze mecz,
-    z którego jest wartość kolumny — „Najmniej” zawsze od najmniejszej widowni, „Najwięcej” zawsze od największej,
+    z którego jest wartość kolumny — „Najmniej” zawsze od najmniejszej widowni, „Rekord” zawsze od największej,
     Średnio i Razem w kierunku sortowania; uwaga użytkownika 2026-12-09). Pierwsze kliknięcie kolumny — tak, jak czyta
     się jej nazwa (2026-12-10, `firstDirOf`; „Najmniej ▼” dawało na górze duże liczby): „Najmniej” od najmniejszej
-    widowni, reszta od największej; drugie kliknięcie odwraca (do sprawdzenia przez testerów UX); telefon —
+    widowni, reszta od największej; drugie kliknięcie odwraca — poza Rekordem i Najmniej (2026-12-15, `FIXED_DIR`):
+    te dwie kolumny opisują jeden mecz grupy i sortują tylko w swoją stronę (ponowne kliknięcie nic nie zmienia, na
+    telefonie bez przycisku kolejności — `KvMobileSortOption.fixed`). Uwaga użytkownika i testerów: „Najwięcej” czytano
+    jak opis całej grupy („rok z największą widownią”), a drugie kliknięcie dawało „lata, w których największy mecz był
+    najmniejszy” — stąd nazwa „Rekord” (rekord frekwencji = jeden mecz; też w dymku mapy i wykresu); telefon —
     grupa · Mecze · zmienna (na start Średnio). Pole „Z meczami bez kibiców” (`empty=1`, domyślnie odznaczone; nazwa
     „dołączająca”, bo pozostałe pola zawężają): odznaczone — mecze z 0 widzów (2020–2021) poza listą, średnimi,
     „Najmniej” i ramką (liczba pominiętych — w dymku liczby meczów w belce); nad kolumną Widzowie bez napisu
@@ -899,7 +903,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Dom · Wyjazd · Neutralny (trzy średnie, liczba meczów w dymku). Zmiana
     zakładki: widok zostaje, jeśli jest na nowej (Wszystkie / Wg lat / Wg dekad), sortowanie i forma — od nowa.
   * Mecze → Frekwencja → Wg krajów / Wg stadionów (2026-12-09, decyzja użytkownika — mimo częściowego dublowania mapy
-    i przyszłej karty Miasta i stadiony; bez map i wykresów): grupy jak Dom / wyjazd (Mecze | Średnio · Najwięcej ·
+    i przyszłej karty Miasta i stadiony; bez map i wykresów): grupy jak Dom / wyjazd (Mecze | Średnio · Rekord ·
     Najmniej · Razem, na start Średnio ▼, po rozwinięciu mecze; ramka (2026-12-10): Wg krajów — Kraje · Średnio · Rekord,
     Wg stadionów — Stadiony · W Polsce · Za granicą (dzisiejsze granice); na początku wiersza pozycja na liście — także na
     telefonie, to ranking, uwaga użytkownika 2026-12-09). Kraj = dzisiejszy kraj miasta meczu, jak na mapie

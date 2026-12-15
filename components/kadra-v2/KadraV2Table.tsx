@@ -311,8 +311,9 @@ export const KV_ORDER_COUNT: KvOrderLabels = { desc: 'najwięcej', asc: 'najmnie
 export const KV_ORDER_DATE: KvOrderLabels = { desc: 'najnowsze', asc: 'najstarsze' }
 export const KV_ORDER_AGE: KvOrderLabels = { desc: 'najstarsi', asc: 'najmłodsi' }
 
-// order: opis kolejności tej statystyki (domyślnie KV_ORDER_COUNT — liczby).
-export type KvMobileSortOption<K extends string> = { key: K; label: string; order?: KvOrderLabels }
+// order: opis kolejności tej statystyki (domyślnie KV_ORDER_COUNT — liczby). fixed: statystyka sortowana tylko w jedną
+// stronę (np. Frekwencja → Rekord / Najmniej) — bez przycisku kolejności.
+export type KvMobileSortOption<K extends string> = { key: K; label: string; order?: KvOrderLabels; fixed?: boolean }
 
 // Telefon: „Według” (do 2026-12-08 „Pokaż” — ta nazwa przeszła na pasek widoków) — wybór statystyki z listy (wszystkie
 // kolumny z wersji na komputer); według niej ułożona jest lista, a jeśli nie jest kolumną stałą — pojawia się
@@ -331,7 +332,8 @@ export function KvMobileSort<K extends string>({
   onSelect: (key: K) => void
   onToggleDir: () => void
 }) {
-  const order = options.find((option) => option.key === active)?.order ?? KV_ORDER_COUNT
+  const activeOption = options.find((option) => option.key === active)
+  const order = activeOption?.order ?? KV_ORDER_COUNT
   const current = dir === 'asc' ? `▲ ${order.asc}` : `▼ ${order.desc}`
   const other = dir === 'asc' ? order.desc : order.asc
   return (
@@ -344,14 +346,16 @@ export function KvMobileSort<K extends string>({
           ))}
         </select>
       </label>
-      <button
-        type="button"
-        onClick={onToggleDir}
-        aria-label={`Kolejność: ${current.slice(2)} — zmień na: ${other}`}
-        className="kv-chip shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-semibold"
-      >
-        {current}
-      </button>
+      {activeOption?.fixed ? null : (
+        <button
+          type="button"
+          onClick={onToggleDir}
+          aria-label={`Kolejność: ${current.slice(2)} — zmień na: ${other}`}
+          className="kv-chip shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-semibold"
+        >
+          {current}
+        </button>
+      )}
     </div>
   )
 }

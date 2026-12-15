@@ -294,7 +294,7 @@ function SlotDetails({ slot, grouping, hint }: { slot: Slot; grouping: 'year' | 
       </div>
       {group?.top ? (
         <div className="mt-1 text-[12px] leading-snug text-[var(--kv-text-muted)]">
-          Najwięcej: <span className="font-semibold tabular-nums text-[var(--kv-text)]">{formatNumber(group.top.attendance)}</span> — {group.top.label}
+          Rekord: <span className="font-semibold tabular-nums text-[var(--kv-text)]">{formatNumber(group.top.attendance)}</span> — {group.top.label}
         </div>
       ) : null}
       {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
