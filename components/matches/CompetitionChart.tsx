@@ -1,9 +1,11 @@
 'use client'
 
-// Wykres Mecze → Wg rozgrywek (forma „Wykres”, komputer i telefon) — ładowany dopiero po wybraniu formy. Decyzje
-// użytkownika 2026-12-14: zawsze podział „MŚ i ME razem” (turnieje finałowe, eliminacje, baraże, Liga Narodów, inne,
-// towarzyskie — te same kategorie i kolory co słupki „Rozgrywki” na wykresie lat; „MŚ i ME osobno” i fazy — w tabeli,
-// bez trzeciej belki). Pasek „Na wykresie”:
+// Wykres Mecze → Wg rozgrywek i Mecze → Dom / wyjazd (forma „Wykres”, komputer i telefon) — ładowany dopiero po
+// wybraniu formy. Wycinek / wiersz = wiersz tabeli w stałej kolejności (kolejność, nazwy i kolory podaje karta).
+// Wg rozgrywek (decyzje użytkownika 2026-12-14): zawsze podział „MŚ i ME razem” (turnieje finałowe, eliminacje, baraże,
+// Liga Narodów, inne, towarzyskie — te same kategorie i kolory co słupki „Rozgrywki” na wykresie lat; „MŚ i ME osobno”
+// i fazy — w tabeli, bez trzeciej belki). Dom / wyjazd (2026-12-16, uwaga testerów: brak porównania wyników w domu,
+// na wyjeździe i na terenie neutralnym) — Dom, Wyjazd, Neutralny, kolory `--kv-chart-venue-*`. Pasek „Na wykresie”:
 // - Mecze (na start): koło (pierścień) — wycinek = mecze, cienki pierścień na zewnątrz dzieli każdy wycinek na Z / R / P;
 //   obok (telefon: pod spodem) zestawienie kolor · nazwa · mecze · % · Pkt/mecz. Przełączniki Zwycięstwa / Gole —
 //   usunięte (uwaga użytkownika: niepotrzebne);
@@ -17,12 +19,18 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { formatNumber, pluralPl } from '@/lib/public/format'
-import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, type CompetitionKind } from '@/components/matches/competitionKinds'
 
 export type CompetitionChartShow = 'matches' | 'ppm' | 'balance'
+// Czego dotyczą wiersze: rodzaje rozgrywek albo miejsca meczów (tytuły, nagłówek zestawienia, dymki).
+export type CompetitionChartTopic = 'competition' | 'venue'
 
 export type CompetitionChartSlice = {
-  kind: CompetitionKind
+  // Id wiersza tabeli (kliknięcie otwiera ten wiersz).
+  key: string
+  // Nazwa wiersza (legenda, zestawienie, środek koła); full — dymek nazwy; color — wycinek, kwadracik i słupek.
+  label: string
+  full: string
+  color: string
   // Mecze bez walkowerów.
   matches: number
   wins: number
@@ -34,10 +42,14 @@ export type CompetitionChartSlice = {
   ppm: number | null
 }
 
-const TITLES: Record<CompetitionChartShow, string> = {
-  matches: 'Mecze według rozgrywek',
-  ppm: 'Pkt/mecz według rozgrywek',
-  balance: 'Bilans według rozgrywek (% meczów)',
+const TOPICS: Record<CompetitionChartTopic, { of: string; head: string; each: string; groups: string }> = {
+  competition: { of: 'według rozgrywek', head: 'Rozgrywki', each: 'w każdym rodzaju rozgrywek', groups: 'rodzajów rozgrywek' },
+  venue: { of: 'według miejsca', head: 'Miejsce', each: 'w domu, na wyjeździe i na terenie neutralnym', groups: 'miejsc' },
+}
+const TITLES: Record<CompetitionChartShow, (of: string) => string> = {
+  matches: (of) => `Mecze ${of}`,
+  ppm: (of) => `Pkt/mecz ${of}`,
+  balance: (of) => `Bilans ${of} (% meczów)`,
 }
 const MATCH_WORDS = ['mecz', 'mecze', 'meczów'] as const
 const RESULT_LEGEND = [
@@ -128,15 +140,18 @@ function resultShares(slice: CompetitionChartSlice): { key: string; label: strin
 export default function CompetitionChart({
   slices,
   show,
+  topic,
   onSelect,
 }: {
+  // W stałej kolejności wierszy tabeli.
   slices: readonly CompetitionChartSlice[]
   show: CompetitionChartShow
-  onSelect: (kind: CompetitionKind) => void
+  topic: CompetitionChartTopic
+  onSelect: (key: string) => void
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
-  const [active, setActive] = useState<CompetitionKind | null>(null)
+  const [active, setActive] = useState<string | null>(null)
   // Dotyk (telefon): pierwsze dotknięcie = liczby, drugie = tabela. Mysz: najechanie = liczby, kliknięcie = tabela.
   const [touch, setTouch] = useState(false)
 
@@ -148,15 +163,14 @@ export default function CompetitionChart({
     return () => observer.disconnect()
   }, [])
 
-  // Stała kolejność (od turniejów, towarzyskie na końcu) — niezależnie od sortowania tabeli; tylko rodzaje z meczami.
-  const rows = COMPETITION_KIND_ORDER
-    .map((kind) => slices.find((slice) => slice.kind === kind))
-    .filter((slice): slice is CompetitionChartSlice => Boolean(slice && slice.matches > 0))
+  // Stała kolejność (od turniejów / od domu) — niezależnie od sortowania tabeli; tylko wiersze z meczami.
+  const rows = slices.filter((slice) => slice.matches > 0)
   const total = rows.reduce((sum, slice) => sum + slice.matches, 0)
   const wide = width >= WIDE
-  const activeRow = active ? rows.find((slice) => slice.kind === active) ?? null : null
+  const activeRow = active ? rows.find((slice) => slice.key === active) ?? null : null
+  const words = TOPICS[topic]
 
-  // Średnia Pkt/mecz całej listy: punkty ÷ mecze z wynikiem (nie średnia rodzajów).
+  // Średnia Pkt/mecz całej listy: punkty ÷ mecze z wynikiem (nie średnia wierszy).
   let points = 0
   let decided = 0
   for (const slice of rows) {
@@ -165,35 +179,35 @@ export default function CompetitionChart({
   }
   const average = decided ? points / decided : null
 
-  function choose(kind: CompetitionKind) {
+  function choose(key: string) {
     // Mysz: liczby już widać (najechanie) — kliknięcie otwiera tabelę. Dotyk: pierwsze dotknięcie = liczby, drugie = tabela.
-    if (touch && active !== kind) {
-      setActive(kind)
+    if (touch && active !== key) {
+      setActive(key)
       return
     }
-    onSelect(kind)
+    onSelect(key)
   }
 
-  const hover = (kind: CompetitionKind) => (event: PointerEvent) => {
+  const hover = (key: string) => (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return
     if (touch) setTouch(false)
-    setActive(kind)
+    setActive(key)
   }
   const leave = (event: PointerEvent) => {
     if (event.pointerType === 'mouse') setActive(null)
   }
-  const click = (kind: CompetitionKind) => (event: MouseEvent) => {
+  const click = (key: string) => (event: MouseEvent) => {
     event.preventDefault()
-    choose(kind)
+    choose(key)
   }
   // Wspólne dla wierszy zestawienia i słupków: wskazanie myszą / fokusem, dotyk, kliknięcie.
-  const rowHandlers = (kind: CompetitionKind) => ({
+  const rowHandlers = (key: string) => ({
     onPointerDown: (event: PointerEvent) => setTouch(event.pointerType !== 'mouse'),
-    onPointerEnter: hover(kind),
+    onPointerEnter: hover(key),
     onPointerLeave: leave,
-    onFocus: () => setActive(kind),
+    onFocus: () => setActive(key),
     onBlur: () => setActive(null),
-    onClick: click(kind),
+    onClick: click(key),
   })
 
   const hint = touch ? 'Dotknij ponownie, aby zobaczyć mecze w tabeli' : 'Kliknij, aby zobaczyć mecze w tabeli'
@@ -208,7 +222,7 @@ export default function CompetitionChart({
         {activeRow ? (
           <>
             <div className="text-[var(--kv-text-muted)]">
-              <span className="font-semibold text-[var(--kv-text)]">{COMPETITION_KINDS[activeRow.kind].label}</span>
+              <span className="font-semibold text-[var(--kv-text)]">{activeRow.label}</span>
               {' · '}
               {formatNumber(activeRow.matches)} {pluralPl(activeRow.matches, ...MATCH_WORDS)} · bilans{' '}
               <span className="font-semibold tabular-nums text-[var(--kv-text)]">{activeRow.wins}-{activeRow.draws}-{activeRow.losses}</span> (Z-R-P) · bramki{' '}
@@ -238,7 +252,7 @@ export default function CompetitionChart({
     if (!rows.length) return null
     if (show === 'ppm') {
       return average === null ? null : (
-        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--kv-text-muted)]" data-tooltip="Średnia wszystkich meczów z listy: punkty ÷ mecze (nie średnia rodzajów rozgrywek)">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--kv-text-muted)]" data-tooltip={`Średnia wszystkich meczów z listy: punkty ÷ mecze (nie średnia ${words.groups})`}>
           <span aria-hidden className="inline-block h-3 border-l-[1.5px] border-dashed border-[var(--kv-text-muted)]" />
           średnio <span className="tabular-nums text-[var(--kv-text)]">{formatDecimal(average)}</span>
         </span>
@@ -247,7 +261,7 @@ export default function CompetitionChart({
     return (
       <span
         className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]"
-        data-tooltip={show === 'matches' ? 'Zewnętrzny pierścień: zwycięstwa, remisy i porażki w każdym rodzaju rozgrywek (karne = remis)' : 'Zwycięstwa, remisy i porażki w procentach meczów (karne = remis)'}
+        data-tooltip={show === 'matches' ? `Zewnętrzny pierścień: zwycięstwa, remisy i porażki ${words.each} (karne = remis)` : 'Zwycięstwa, remisy i porażki w procentach meczów (karne = remis)'}
       >
         {show === 'matches' ? <span className="font-normal text-[var(--kv-text-subtle)]">Pierścień:</span> : null}
         {RESULT_LEGEND.map((item) => (
@@ -274,15 +288,15 @@ export default function CompetitionChart({
           <svg width={size} height={size} className="block touch-manipulation select-none" aria-hidden onPointerDown={(event) => setTouch(event.pointerType !== 'mouse')}>
             {arcs.map(({ slice, a0, a1 }) => (
               <g
-                key={slice.kind}
-                opacity={active !== null && active !== slice.kind ? 0.35 : 1}
+                key={slice.key}
+                opacity={active !== null && active !== slice.key ? 0.35 : 1}
                 style={{ cursor: touch ? undefined : 'pointer', transition: 'opacity 120ms' }}
-                onPointerEnter={hover(slice.kind)}
+                onPointerEnter={hover(slice.key)}
                 onPointerLeave={leave}
-                onClick={click(slice.kind)}
+                onClick={click(slice.key)}
               >
                 {/* Wycinek z przerwą 2 px (obrys w kolorze tła); cel najechania — cały wycinek z pierścieniem. */}
-                <path d={annularSector(c, sliceInner, sliceOuter, a0, a1)} fill={COMPETITION_KINDS[slice.kind].color} stroke="var(--kv-row-bg)" strokeWidth={2} strokeLinejoin="round" />
+                <path d={annularSector(c, sliceInner, sliceOuter, a0, a1)} fill={slice.color} stroke="var(--kv-row-bg)" strokeWidth={2} strokeLinejoin="round" />
                 <path d={annularSector(c, sliceOuter, outer, a0, a1)} fill="transparent" />
                 {ringArcs(slice, a0, a1).map((part) => (
                   <path key={part.key} d={annularSector(c, outer - RING, outer, part.from, part.to)} fill={part.color} stroke="var(--kv-row-bg)" strokeWidth={1} />
@@ -295,7 +309,7 @@ export default function CompetitionChart({
             {activeRow ? (
               <>
                 <span className="text-[26px] font-bold leading-tight tabular-nums text-[var(--kv-text)]">{formatShare(activeRow.matches, total)}</span>
-                <span className="max-w-[7.5rem] text-[12px] font-semibold leading-tight text-[var(--kv-text-muted)]">{COMPETITION_KINDS[activeRow.kind].label}</span>
+                <span className="max-w-[7.5rem] text-[12px] font-semibold leading-tight text-[var(--kv-text-muted)]">{activeRow.label}</span>
               </>
             ) : (
               <>
@@ -309,25 +323,25 @@ export default function CompetitionChart({
         {/* Zestawienie: wiersz = wycinek (najechanie / fokus — wskazanie, kliknięcie — tabela). */}
         <div className="min-w-0 flex-1" style={wide ? { maxWidth: '30rem' } : undefined}>
           <div className={`grid ${listColumns} items-end gap-x-2 border-b border-[var(--kv-chart-grid)] px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]`}>
-            <span>Rozgrywki</span>
+            <span>{words.head}</span>
             <span className="text-right">Mecze</span>
             <span className="text-right" data-tooltip="Udział w meczach z listy">%</span>
             <span className="text-right normal-case" data-tooltip="Punkty Polski na mecz (3 za zwycięstwo, 1 za remis; karne = remis)">Pkt/mecz</span>
           </div>
           <ul className="py-0.5" role="list">
             {rows.map((slice) => {
-              const isActive = active === slice.kind
+              const isActive = active === slice.key
               return (
-                <li key={slice.kind}>
+                <li key={slice.key}>
                   <button
                     type="button"
                     className={`grid w-full ${listColumns} items-center gap-x-2 rounded-md px-1 py-1.5 text-left text-[14px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[var(--kv-green-bright)] ${isActive ? 'bg-[var(--kv-chart-grid)]' : ''}`}
-                    aria-label={`${COMPETITION_KINDS[slice.kind].label}: ${formatNumber(slice.matches)} ${pluralPl(slice.matches, ...MATCH_WORDS)}, ${formatShare(slice.matches, total)}. ${hint}`}
-                    {...rowHandlers(slice.kind)}
+                    aria-label={`${slice.label}: ${formatNumber(slice.matches)} ${pluralPl(slice.matches, ...MATCH_WORDS)}, ${formatShare(slice.matches, total)}. ${hint}`}
+                    {...rowHandlers(slice.key)}
                   >
-                    <span className="flex min-w-0 items-center gap-2" data-tooltip={COMPETITION_KINDS[slice.kind].full}>
-                      <Swatch color={COMPETITION_KINDS[slice.kind].color} />
-                      <span className={`${wide ? 'truncate' : 'leading-tight'} ${isActive ? 'font-bold' : 'font-semibold'} text-[var(--kv-text)]`}>{COMPETITION_KINDS[slice.kind].label}</span>
+                    <span className="flex min-w-0 items-center gap-2" data-tooltip={slice.full}>
+                      <Swatch color={slice.color} />
+                      <span className={`${wide ? 'truncate' : 'leading-tight'} ${isActive ? 'font-bold' : 'font-semibold'} text-[var(--kv-text)]`}>{slice.label}</span>
                     </span>
                     <span className="text-right font-semibold text-[var(--kv-text)]">{formatNumber(slice.matches)}</span>
                     <span className="text-right text-[var(--kv-text-muted)]">{formatShare(slice.matches, total)}</span>
@@ -355,7 +369,7 @@ export default function CompetitionChart({
           <span
             aria-hidden
             className="absolute left-0 top-1/2 h-3.5 -translate-y-1/2 rounded-r-[4px]"
-            style={{ width: `${(value / PPM_MAX) * 100}%`, background: COMPETITION_KINDS[slice.kind].color, opacity: dim ? 0.4 : 1, transition: 'opacity 120ms' }}
+            style={{ width: `${(value / PPM_MAX) * 100}%`, background: slice.color, opacity: dim ? 0.4 : 1, transition: 'opacity 120ms' }}
           />
         ) : null}
         {average !== null ? (
@@ -419,14 +433,14 @@ export default function CompetitionChart({
         ) : null}
         <ul role="list">
           {rows.map((slice) => {
-            const isActive = active === slice.kind
+            const isActive = active === slice.key
             const dim = active !== null && !isActive
             const figure = figureOf(slice)
             const name = (
-              <span className="flex min-w-0 items-center gap-2" data-tooltip={COMPETITION_KINDS[slice.kind].full}>
-                <Swatch color={COMPETITION_KINDS[slice.kind].color} />
+              <span className="flex min-w-0 items-center gap-2" data-tooltip={slice.full}>
+                <Swatch color={slice.color} />
                 <span className="min-w-0">
-                  <span className={`block ${wide ? 'truncate' : 'leading-tight'} ${isActive ? 'font-bold' : 'font-semibold'} text-[var(--kv-text)]`}>{COMPETITION_KINDS[slice.kind].label}</span>
+                  <span className={`block ${wide ? 'truncate' : 'leading-tight'} ${isActive ? 'font-bold' : 'font-semibold'} text-[var(--kv-text)]`}>{slice.label}</span>
                   <span className="block text-[12px] leading-tight text-[var(--kv-text-subtle)]">
                     {formatNumber(slice.matches)} {pluralPl(slice.matches, ...MATCH_WORDS)}
                   </span>
@@ -438,13 +452,13 @@ export default function CompetitionChart({
             )
             const track = ppmMode ? ppmTrack(slice, dim) : balanceTrack(slice, dim)
             return (
-              <li key={slice.kind}>
+              <li key={slice.key}>
                 <button
                   type="button"
                   className={`w-full rounded-md px-1 text-left text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--kv-green-bright)] ${isActive ? 'bg-[var(--kv-chart-grid)]' : ''} ${wide ? `grid ${METER_COLUMNS} items-stretch gap-x-4` : 'block py-1.5'}`}
                   style={{ cursor: touch ? undefined : 'pointer' }}
-                  aria-label={`${COMPETITION_KINDS[slice.kind].label}: ${figure.label}, ${formatNumber(slice.matches)} ${pluralPl(slice.matches, ...MATCH_WORDS)}. ${hint}`}
-                  {...rowHandlers(slice.kind)}
+                  aria-label={`${slice.label}: ${figure.label}, ${formatNumber(slice.matches)} ${pluralPl(slice.matches, ...MATCH_WORDS)}. ${hint}`}
+                  {...rowHandlers(slice.key)}
                 >
                   {wide ? (
                     <>
@@ -475,7 +489,7 @@ export default function CompetitionChart({
   return (
     <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-2 pt-2 sm:px-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{TITLES[show]}</span>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{TITLES[show](words.of)}</span>
         {renderLegend()}
       </div>
       <div ref={boxRef}>

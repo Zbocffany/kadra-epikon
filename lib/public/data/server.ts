@@ -107,7 +107,15 @@ const SOURCES = {
   },
   matchSummary: {
     rpc: 'get_public_match_summary',
-    split: (raw) => ({ 'match-summary': raw as MatchSummaryDataset }),
+    split: (raw) => {
+      const summary = raw as MatchSummaryDataset
+      // Format 2 wymaga migracji 094 (asystenci, niewykorzystane karne). Bez niej błąd zamiast zapisania w cache zbioru
+      // w starym kształcie pod kluczem nowego formatu.
+      if (summary.matches.some((row) => row.length < 5 || row[3].some((goal) => goal.length < 6))) {
+        throw new Error('get_public_match_summary zwraca zbiór bez asyst / niewykorzystanych karnych — nałóż migrację 094')
+      }
+      return { 'match-summary': summary }
+    },
   },
   playerClubs: {
     rpc: 'get_public_player_clubs',

@@ -5,14 +5,18 @@ w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [
 
 Stan na 2026-12-16. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
 Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-16 (kronika — wpisy 2026-12-09 …
-2026-12-16). Nowe karty: Okrągłe liczby, Serie (na razie pusta strona). Teraz: **Mecze → Gole**, potem Kartki i Skład
-(punkt 1b).
+2026-12-16). Nowe karty: Okrągłe liczby, Serie (na razie pusta strona). **Mecze → Gole** zrobione 2026-12-16 (migracja
+094 nałożona; tego samego dnia dodane Rekordy, Wg rozgrywek, Dom / wyjazd, Samobójcze, Połowy w Wg minut oraz wykresy
+Gole w meczu i Rodzaje goli; po przeglądzie — przycisk Szczególne i pary słupków; czeka na przegląd użytkownika
+i wysłanie). Tego samego dnia zasada całego serwisu: **nowy widok zaczyna się od tabeli** (wykres i mapa tylko po
+kliknięciu ikonki — dokumentacja §18; nowe karty i zakładki od razu według niej) i widok **Mecze → Dom / wyjazd**
+(uwaga testerów). Potem Kartki i Skład (punkt 1b).
 
 ## Najbliżej
 
 ### 1. Przebudowa kart na wzór Piłkarzy
 
-Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (zostały zakładki Gole, Kartki, Skład —
+Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (zostały zakładki Kartki, Skład —
 punkt 1b) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
 użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
@@ -46,19 +50,21 @@ Karta **Kraje** — uwagi zebrane wcześniej:
 
 Sędziowie — otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
 
-### 1b. Mecze — zakładki Gole, Kartki, Skład (ustalenia 2026-12-09; szczegóły każdej — tabela 9 punktów)
+### 1b. Mecze — zakładki Kartki, Skład (ustalenia 2026-12-09; szczegóły każdej — tabela 9 punktów)
 
 Zasada: wiersz = mecz (albo okres, który sumuje mecze); rekordy meczów i trendy w czasie — osoby, rywale i miejsca
 mają własne karty. **Turnieje (edycje MŚ / ME, eliminacje) — nie tutaj, będą gdzie indziej**; **Serie — osobna karta**.
 Decyzje użytkownika 2026-12-09.
 
-- **Gole**, **Kartki** (od 1970), **Skład** (zawodnicy, zmiany, debiutanci — „Debiutanci” wcześniej odłożone) —
-  zakres potwierdzony, zawartość do ustalenia w tabelach. Pytania: Gole — nazwiska strzelców w wierszu; Kartki — sędzia
-  w wierszu. Wiersz meczu wszędzie: druga linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie
+- ~~**Gole**~~ (2026-12-16, kronika; strzelcy w wierszu — tak), **Kartki** (od 1970), **Skład** (zawodnicy, zmiany,
+  debiutanci — „Debiutanci” wcześniej odłożone) — zakres potwierdzony, zawartość do ustalenia w tabelach. Pytanie:
+  Kartki — sędzia w wierszu. Wiersz meczu wszędzie: druga linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie
   ustalane osobno dla każdej zakładki. **Kartki — „Wg rozgrywek”** (uwaga użytkownika 2026-12-09): też zrobić, ale może
-  tylko jako wykres porównawczy (np. kartki na mecz: turnieje / eliminacje / towarzyskie) — do rozważenia.
+  tylko jako wykres porównawczy (np. kartki na mecz: turnieje / eliminacje / towarzyskie) — do rozważenia. Wzór od
+  2026-12-16: Gole → Wg rozgrywek (tabela grup + dwa słupki obok siebie „Polska / rywal na mecz”).
 - **Wiek** — do decyzji: osobna zakładka (jak Wiek u Piłkarzy, Trenerów, Sędziów) czy kolumny w Składzie.
-- Dane: zbiór „podsumowanie meczu” (`match-summary`, migracja 093 — gole po kolei ze strzelcami, wynik do przerwy)
+- Dane: zbiór „podsumowanie meczu” (`match-summary`, migracje 093 i 094 — gole po kolei ze strzelcami i asystami,
+  niewykorzystane karne, wynik do przerwy)
   rośnie razem z zakładkami: kartki Polski i rywala, zmiany, debiutanci, wiek składu, minuty zdarzeń. Pomiar
   2026-12-15 (kronika): ok. 7 tys. zdarzeń w 524 meczach, szacunek ok. 45 KB br (bez zmian ok. 20 KB), na zimno
   poniżej 0,5 s — wobec 374 KB i 6–8 s obu zbiorów piłkarzy. Pełne składy z nazwiskami tylko tam, gdzie widok ich

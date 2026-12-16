@@ -389,6 +389,20 @@ html.theme-dark .public-theme .table-data-row:hover {
   --kv-chart-comp-nations: #9887ef;
   --kv-chart-comp-other: #e76624;
   --kv-chart-comp-friendly: #9e9892;
+  /* miejsce meczu (Mecze → Dom / wyjazd → Wykres, 2026-12-16): Dom (granat), Wyjazd (złoto), Neutralny (fiolet) — bez
+     zieleni i szarości, bo te są zwycięstwami i remisami w pierścieniu Z / R / P koła (stąd inne niż --kv-chart-home /
+     --kv-chart-away Frekwencji). Walidator palety (tło --kv-row-bg, wszystkie pary): ciemny — ΔE ≥ 14,4 przy
+     daltonizmie, ≥ 19,3 bez; jasny — ≥ 15,5 / ≥ 19,7; kontrast z tłem ≥ 3 : 1 */
+  --kv-chart-venue-home: #1b64be;
+  --kv-chart-venue-away: #d28e05;
+  --kv-chart-venue-neutral: #9887ef;
+  /* rodzaje goli (Mecze → Gole → Wszystkie → Wykres → Rodzaje goli, 2026-12-16): z gry (ciepła szarość — celowo bez
+     barwy, ok. 90% goli), z rzutu karnego (złoto), samobójcze (fiolet). Walidator palety (tło --kv-row-bg, wszystkie
+     pary): ciemny — ΔE ≥ 15,0 przy daltonizmie, ≥ 17,9 bez; jasny — ≥ 13,2 / ≥ 16,0; kontrast z tłem ≥ 3 : 1 (szarość
+     ciemniejsza niż --kv-chart-all: przy #a8a29e złoto i szarość miały bez daltonizmu ΔE 13,9) */
+  --kv-chart-kind-play: #7f7a75;
+  --kv-chart-kind-penalty: #d28e05;
+  --kv-chart-kind-own: #9887ef;
   /* mapy: skala „jak mapa wysokości” (2026-12-07, uwagi testerów; wcześniej viridis): blady zielony → żółty →
      pomarańczowy → czerwony — w obu motywach to samo znaczenie (zielony = mało, czerwony = dużo). Jasność maleje
      klasa po klasie, więc kolejność widać też przy daltonizmie (walidator: sąsiednie klasy ΔE ≥ 9 przy każdym rodzaju;
@@ -478,6 +492,12 @@ html.theme-light .kadra-v2 {
   --kv-chart-comp-nations: #8b78ee;
   --kv-chart-comp-other: #e0621f;
   --kv-chart-comp-friendly: #78716c;
+  --kv-chart-venue-home: #1757ac;
+  --kv-chart-venue-away: #c27f00;
+  --kv-chart-venue-neutral: #8b78ee;
+  --kv-chart-kind-play: #78716c;
+  --kv-chart-kind-penalty: #c27f00;
+  --kv-chart-kind-own: #8b78ee;
   --kv-map-0: #e2e8f0;
   --kv-map-1: #c8e69c;
   --kv-map-2: #f1c43c;

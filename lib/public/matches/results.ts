@@ -3,7 +3,7 @@
 // z katalogu meczów i zbioru „podsumowanie meczu” (lib/public/matches/summary.ts, migracja 093).
 
 import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
-import type { MatchSummary, SummaryGoal } from '@/lib/public/matches/summary'
+import type { MatchSummary, SummaryGoal, SummaryMiss } from '@/lib/public/matches/summary'
 
 export type ResultState = 'lead' | 'draw' | 'trail'
 // Co dał gol rozstrzygający w końcówce: zwycięstwo (z remisu), remis (z porażki), remis zamiast zwycięstwa, porażka
@@ -21,8 +21,13 @@ export type FlowGoal = SummaryGoal & {
   scoreAgainst: number
 }
 
+// Niewykorzystany rzut karny w meczu (migracja 094); `polish` — wykonywała Polska.
+export type FlowMiss = SummaryMiss & { polish: boolean }
+
 export type MatchFlow = {
   goals: FlowGoal[]
+  // Niewykorzystane rzuty karne obu drużyn po kolei (obronione i chybione; bez serii karnych).
+  misses: FlowMiss[]
   // Liczba goli w danych zgodna z wynikiem meczu — inaczej przebieg niepewny (pierwszy gol, prowadzenie, końcówka = brak).
   complete: boolean
   htFor: number | null
@@ -100,6 +105,7 @@ export function matchFlow(match: PublicMatch, summary: MatchSummary | undefined)
 
   return {
     goals,
+    misses: summary.misses.map((miss) => ({ ...miss, polish: miss.side === side })),
     complete,
     htFor,
     htAgainst,

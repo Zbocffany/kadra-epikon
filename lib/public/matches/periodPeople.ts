@@ -5,6 +5,8 @@
 // Kolejność (decyzja użytkownika): występy — więcej meczów, przy remisie więcej minut, potem alfabetycznie; bramkarze —
 // tak samo (mecze i minuty w bramce); strzelcy — więcej goli, potem alfabetycznie (remis na górze — „+N” w wierszu
 // okresu, `topTies`); trenerzy — chronologicznie (pierwszy mecz w okresie).
+// Bramkarze meczu (Gole → Czyste konta, prośba użytkownika 2026-12-16 — czyste konto to zasługa bramkarza, nie
+// strzelców): `matchKeepers` — z tego samego indeksu.
 
 import { formatInitialsAndSurname } from '@/lib/matches/display'
 import { outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
@@ -18,6 +20,8 @@ export type PeriodPlayer = {
   sortName: string
   // Telefon: inicjał imienia i nazwisko.
   short: string
+  // Wiersz meczu: pseudonim albo samo nazwisko („Szczęsny”, „Pelé”).
+  surname: string
   // Mecze, w których zagrał, i minuty.
   apps: number
   minutes: number
@@ -50,14 +54,15 @@ export type PeriodPeople = {
   coaches: PeriodCoach[]
 }
 
-type MatchFact = { person: number; goals: number; minutes: number; keeper: boolean }
+type MatchFact = { person: number; goals: number; minutes: number; keeper: boolean; starting: boolean }
 
 // Występy zbioru zawodników według meczu (id meczu — odporne na inną numerację katalogu) i nazwiska osób.
 export type PlayerFactsIndex = {
   byMatchId: Map<string, MatchFact[]>
-  people: Array<{ id: string; name: string; sortName: string; short: string }>
+  people: Array<{ id: string; name: string; sortName: string; short: string; surname: string }>
 }
 
+const FLAG_STARTING = 1
 const FLAG_PLAYED = 4
 const FLAG_POLAND_PLAYER = 8
 const POSITION_SHIFT = 5
@@ -76,7 +81,7 @@ export function indexPlayerFacts(dataset: PlayersDataset, matches: readonly Publ
     const match = matches[matchIdx]
     if (!match) continue
     const list = byMatchId.get(match.id)
-    const item = { person, goals, minutes, keeper: ((flags >> POSITION_SHIFT) & 7) === POSITION_KEEPER }
+    const item = { person, goals, minutes, keeper: ((flags >> POSITION_SHIFT) & 7) === POSITION_KEEPER, starting: (flags & FLAG_STARTING) !== 0 }
     if (list) list.push(item)
     else byMatchId.set(match.id, [item])
   }
@@ -84,7 +89,8 @@ export function indexPlayerFacts(dataset: PlayersDataset, matches: readonly Publ
     const person = decodePersonBase(tuple, dataset.countries)
     const name = displayName(person)
     const sortName = person.last_name ? `${person.last_name} ${person.first_name ?? ''}`.trim() : name
-    return { id: person.id, name, sortName, short: formatInitialsAndSurname(name) }
+    const surname = person.nickname?.trim() || person.last_name?.trim() || name
+    return { id: person.id, name, sortName, short: formatInitialsAndSurname(name), surname }
   })
   const index = { byMatchId, people }
   indexes.set(dataset, index)
@@ -143,6 +149,19 @@ export function periodPeople(matches: readonly PublicMatch[], index: PlayerFacts
     keepers: all.filter((player) => player.keeper > 0).sort((a, b) => b.keeper - a.keeper || b.keeperMinutes - a.keeperMinutes || byName(a, b)),
     coaches: [...coaches.values()].sort((a, b) => a.first.localeCompare(b.first) || byName(a, b)),
   }
+}
+
+export type MatchKeeper = { name: string; surname: string; minutes: number; starting: boolean }
+
+// Bramkarze Polski w meczu: najpierw z wyjściowego składu, potem zmiennicy (więcej minut wyżej). Pusta lista — brak
+// danych o składzie (albo bez bramkarza z pozycją w meczu).
+export function matchKeepers(index: PlayerFactsIndex, matchId: string): MatchKeeper[] {
+  const keepers: MatchKeeper[] = []
+  for (const fact of index.byMatchId.get(matchId) ?? []) {
+    const person = fact.keeper ? index.people[fact.person] : undefined
+    if (person) keepers.push({ name: person.name, surname: person.surname, minutes: fact.minutes, starting: fact.starting })
+  }
+  return keepers.sort((a, b) => Number(b.starting) - Number(a.starting) || b.minutes - a.minutes)
 }
 
 // Ilu zawodników ma tyle samo goli co najlepszy strzelec (poza nim) — „+N” w wierszu okresu.

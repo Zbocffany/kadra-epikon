@@ -1434,3 +1434,192 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   zasady kart (szkielet, telefon, panel filtrów, tabela 9 punktów) — odsyłacz do dokumentacji, sekcje 7 i 18. Otwarte
   zostały: Mecze → Gole / Kartki / Skład / Wiek, uwagi do karty Kraje, drobne pomysły (znaczniki turniejów na wykresie
   lat, % zapełnienia stadionu, nazwy stadionów). Następna: zakładka Gole.
+
+## [2026-12-16] Mecze → Gole (nowa zakładka), migracja 094 (asysty, niewykorzystane karne), wykres goli
+
+- Decyzje użytkownika: wszystkie sześć widoków (Wszystkie · Wg minut · Wg lat / Wg dekad · Czyste konta · Bez gola ·
+  Karne), migracja z asystami i niewykorzystanymi karnymi, wykresy lat / dekad (gole na mecz i gole) oraz wykres goli
+  wg minut — na osi X przedziały minut, widoki Strzelone · Stracone · Różnica.
+- Dane: migracja 094 (`get_public_match_summary()`, format 2 zbioru `match-summary`) — w golu szóste pole: asystent
+  (-1 bez asysty), w meczu piąte pole: niewykorzystane karne w meczu `[minuta, doliczona, strona, 0 obroniony /
+  1 chybiony, wykonawca, bramkarz]`; w `people` także asystenci, wykonawcy i bramkarze. `split` w `server.ts` rzuca
+  błąd, gdy funkcja zwraca stary kształt — **migrację trzeba nałożyć przed wysłaniem**. Nowy moduł
+  `lib/public/matches/goals.ts` (przedziały minut — doliczony czas w swojej połowie, Dogrywka osobno; strzelcy
+  w kolejności pierwszego gola, pseudonim przed nazwiskiem, samobójcze jako „sam.”; karne Polski i rywala), testy obok.
+- Wdrożone (na razie lokalnie): zakładka Gole po Wynikach (ikonka `GoalIcon`), `GoalsChart` (słupki pojedyncze,
+  słupki w górę / w dół, dwie linie z kółkami i kwadratami, podpisy na końcu linii; Różnica — oś od najniższej do
+  najwyższej wartości, bez pustej połowy, gdy wszystkie przedziały są na plusie), rozwinięcie meczu z asystą
+  i niewykorzystanym karnym (także w Wynikach). W rozwiniętej grupie roku / dekady mecze ze strzelcami Polski zamiast
+  kolumn wyrównanych pod golami grupy (tabela miała ok. 65 rem i wychodziła poza kartę). Wiersz Dogrywka w Wg minut
+  tylko wtedy, gdy na liście jest mecz z dogrywką. „Mecz bez goli.” tylko bez żadnego zdarzenia (0:0 z obronionym
+  karnym pokazywał napis nad przebiegiem).
+- Liczby (podstawiony zbiór z 094, 524 mecze): gole na mecz 1,51–1,17, 183 czyste konta (35%, 135-48-0), 137 meczów
+  bez gola (26%, 48 × 0:0); 792 gole Polski z minutą, najwięcej 76–90+ (177), 32 w doliczonym czasie; różnica w każdym
+  przedziale dodatnia (od +12 w 31–45+ do +43 w 1–15); karne: Polska 82% wykorzystanych, rywale 76% (103 mecze
+  z karnym). Mecz z Meksykiem 2022 — „58' Robert Lewandowski — karny obroniony”.
+- Sprawdzone w Edge z podstawionym zbiorem (komputer 1440 px i telefon 390 px, oba motywy): wszystkie widoki
+  i wykresy, adresy z `gcshow`, rozwinięcia (rok, przedział minut, mecz z asystami, karne), kliknięcie słupka →
+  tabela z rozwiniętym przedziałem, filtr „niemcy” (różnica na minusie); na telefonie bez obciętych napisów i bez
+  poziomego paska; bez błędów w konsoli. tsc, eslint, vitest (254) czyste.
+- Migracja 094 nałożona przez użytkownika tego samego dnia — na żywym zbiorze wszystkie siedem widoków z tymi samymi
+  liczbami co na podstawionym, bez błędów.
+- Prośba użytkownika po przeglądzie: „średnia ogółem” w Wg lat / Wg dekad (wybrane: gole obu drużyn na mecz; odrzucone —
+  sama przerywana średnia z całego okresu na obecnych wykresach). W tabeli kolumna **Razem** w grupie „Na mecz”
+  (telefon „Razem/mecz”, sortowanie — na górze 2015: 4,00), na wykresie przycisk **Razem na mecz** — słupki w ciepłej
+  szarości i przerywana średnia całej listy (2,68; dekady od 2,48 w latach 80. do 2,99 w obecnej). Podpisy słupków
+  przecinała linia średniej — rysowane po niej, z obwódką w kolorze tła. Dymek lat / dekad: „na mecz 1,69 – 0,94 ·
+  razem 2,63”.
+- Uwaga użytkownika: w Czystych kontach zamiast strzelców — bramkarz albo bramkarze Polski. Kolumna „Bramkarze Polski”
+  ze zbioru zawodników (pozycja w meczu, wyjściowy skład, minuty; ten sam zbiór co belka „Bramkarze” w Wg lat —
+  bez migracji), wczytywanego tylko w tym widoku; przy zmianie obaj („Drągowski, Grabara”, w dymku „z ławki — 45 min”;
+  41 takich meczów wśród 183), wszystkie 183 mają bramkarza w danych.
+- Nazwy na pasku „Na wykresie” Wg lat / Wg dekad (decyzja użytkownika): **PL/rywal na mecz** (było „Gole na mecz”),
+  **Średnia goli** (było „Razem na mecz”), a słupki liczb goli („Gole” — zdobyte w górę, stracone w dół) zastąpił
+  wykres **+/− na mecz** — różnica bramek na mecz, dodatnia zielona w górę, ujemna czerwona w dół (jak Różnica w Wg
+  minut; podziałka ułamkowa 0,5 / 1). Dekady: 1921–1930 −1,00 (jeden mecz), lata 80. +0,07, 90. −0,11, potem +0,56,
+  +0,75, +0,31; z Niemcami w obecnej dekadzie +1,00.
+- Uwagi użytkownika do +/− na mecz: (1) w dymku najpierw różnica — dymek lat / dekad zaczyna się od dużej liczby
+  wybranego wykresu („+/− na mecz +0,75” ze znacznikiem koloru; PL/rywal — „Polska 1,69 · rywale 0,94 na mecz”;
+  Średnia goli — „średnia goli w meczu 2,63”), pod nią bramki „191–106 (+85)” i pozostałe liczby; (2) „nie zgadza się
+  wysokość słupków” — sprawdzone pomiarem: wszystkie 41 słupków Wg lat zgadza się z tabelą (+ − mecze) co do setnej
+  (3 lata z różnicą 0 bez słupka). Mylić mogła oś: podziałka co 1 i dół na −2, choć najniżej jest 1996 (−1,11; 1921 —
+  −1,00 z jednego meczu). Teraz podziałka co 0,5 (lata −1,5 … +2,0). Bez wyjątków dla 1921 — wykres pisany pod pełne
+  dane. Legenda i podpisy linii PL/rywal: „Polska” / „rywale” (było „zdobyte / stracone na mecz”).
+
+## [2026-12-16] Gole — rekordy, rozgrywki i miejsce, samobójcze, połowy, rozkład i rodzaje goli
+
+- Na pytanie o dalsze pomysły do Goli zaproponowałem pięć; użytkownik: „Wprowadź od 1 do 5”. Bez migracji — wszystko
+  z `match-summary` (format 2).
+- (1) **Rekordy** — 14 rekordów meczu z bieżącej listy (`recordValue` w `goals.ts`), kolumny Rekord · Wartość · Mecz,
+  „+N” przy tej samej wartości, rozwinięcie — 10 najlepszych meczów. Na żywych danych: 10:0 z San Marino 2009,
+  0:6 z Hiszpanią 2010, remis 3:3 (Chorwacja 2024, +2), 6 strzelców (San Marino 2009), 4 gole jednego Polaka
+  (Lewandowski, Gibraltar 2014, +2), 3 karne (Singapur 2010, 3 z 3), najszybszy gol 1' (+4), najpóźniejszy 90+9'
+  (Lewandowski z karnego, Francja 2022). Poprawione przy sprawdzaniu: strzelcy w dopisku skróconym imieniem
+  („R. Lewandowski”) — same nazwiska dawały dwóch „Lewandowskich” (Robert i Mariusz).
+- (2) **Rodzaje goli** (wykres Wszystkie) — dwa pierścienie: Polska 730 z gry / 50 z karnego / 12 samobójczych rywali
+  (92 / 6 / 2%), rywale 558 / 41 / 15. Paleta `--kv-chart-kind-*` sprawdzona walidatorem (wszystkie pary): ciemny
+  motyw ΔE ≥ 15,0 przy daltonizmie i ≥ 17,9 normalnie, jasny ≥ 13,2 i ≥ 16,0, kontrast ≥ 3:1; szary celowo neutralny
+  (nie spełnia tylko progu nasycenia), #a8a29e odpadł w ciemnym (ΔE 13,9 ze złotym) — ciemniejszy #7f7a75. Do tego
+  widok **Samobójcze** (27 meczów: 12 dla Polski, 15 dla rywali).
+- (3) **Wg rozgrywek** i **Dom / wyjazd** — grupy z kolumnami Wg lat, wykresy jak lata / dekady, ale PL/rywal na mecz
+  jako hantle. Rozgrywki: turnieje 0,74–1,44 (34 mecze), eliminacje 1,83–1,11, baraże 2,20–1,00, Liga Narodów
+  1,21–1,68, towarzyskie 1,42–1,13. Miejsce: dom 1,71–0,93 (+0,77 na mecz), wyjazd 1,28–1,51 (−0,23), neutralny
+  1,55–1,01. Filtr miejsca w widoku Dom / wyjazd wyłączony (`inert`), w Wg rozgrywek działa.
+- (4) **Gole w meczu** (wykres Wszystkie, domyślny) — lustrzany rozkład: Polska 0–6+ goli w 137 / 174 / 104 / 64 / 26 /
+  10 / 9 meczach, rywale 183 / 165 / 110 / 46 / 11 / 7 / 2 (obie strony = 524; 137 i 183 zgadzają się z Bez gola
+  i Czystymi kontami).
+- (5) **Połowy** w Wg minut (belka „W tabeli”, `mins=halves`, tylko tabela): 1. połowa 354–274, 2. połowa 438–340,
+  dogrywka 0–0 w obecnych danych.
+- Sprawdzone w Edge na żywych danych: komputer 1440 px, telefon 390 / 360 / 320 px (prawdziwy dotyk przez emulację),
+  oba motywy; bez poziomego paska i bez błędów w konsoli. Poprawione przy sprawdzaniu: (a) na telefonie pierwsze
+  dotknięcie karnych / samobójczych w Rodzajach goli od razu otwierało tabelę — przycisk dostawał fokus między
+  dotknięciem a kliknięciem, a fokus zaznaczał wiersz; teraz liczy się stan z chwili dotknięcia; (b) panel opisu pod
+  kołami zmieniał wysokość (66 → 52 → 63 px) — na telefonie trzy krótkie linie i stała wysokość 68 px; panel rozkładu
+  podniesiony do 80 px (dymek miał 77 przy 76); (c) na 360 px „samobójcze” nachodziło na liczbę — na telefonie
+  wiersz listy w dwóch liniach (nazwa, pod nią „liczba · %”). tsc, eslint, vitest (260) czyste.
+
+## [2026-12-16] Gole — przycisk Szczególne, wykresy list w Szczególnych, pary słupków
+
+- Uwagi użytkownika po przeglądzie: (1) Dom / wyjazd — zamiast hantli dwa słupki obok siebie dla każdego miejsca;
+  (2) za dużo przycisków w „Pokaż” (11), a wykres Rodzaje goli był w Wszystkich, dane — w Karnych i Samobójczych;
+  pogrupować Czyste konta, Bez gola, Karne i Samobójcze. Nazwa grupy — propozycja użytkownika: **Szczególne**.
+- (1) PL/rywal na mecz w Wg rozgrywek i Dom / wyjazd — para słupków (Polska zielona z lewej, rywale czerwoni, 2 px
+  odstępu, liczby nad słupkami; komputer do 2 × 44 px, telefon prawie cała kolumna, przy 320 px liczby tylko
+  w dymku). Wg rozgrywek razem z Dom / wyjazd — ten sam rodzaj osi. Lata i dekady zostają z liniami.
+- (2) „Pokaż”: Wszystkie · Rekordy · Wg minut · Wg lat · Wg dekad · Wg rozgrywek · Dom / wyjazd · Szczególne (8 zamiast
+  11; telefon „+6” zamiast „+8”), pod Szczególnymi belka z czterema widokami (wzór: Zmiany wyniku w Wynikach), adresy
+  bez zmian. Oba wykresy list przeniesione do Szczególnych i liczone ze wszystkich meczów z filtrów; Wszystkie bez
+  wykresu. Gole w meczu → kliknięcie zera: zielony słupek — Bez gola (137), czerwony — Czyste konta (183); na start
+  w Karnych i Samobójczych — Rodzaje goli. Wysokość panelu pod wykresem na telefonie stała (100 px, przy 320 px —
+  120 px). React Compiler odrzucał wywołanie funkcji z rodzajem wykresu w treści komponentu („dependency may be
+  modified later”) — tryb na start liczony tam bez wywołania.
+- Sprawdzone w Edge na żywych danych (komputer 1440 px, telefon 414 / 390 / 375 / 360 / 320 px z prawdziwym dotykiem):
+  przełączanie widoków w belce, przycisk Szczególne w widoku grupy nic nie zmienia, wykres zostaje przy przejściu
+  z Wg minut, kliknięcia zer i wycinków prowadzą do właściwych widoków, podpisy słupków się nie nakładają; bez błędów
+  w konsoli. tsc, eslint, vitest (260) czyste.
+
+## [2026-12-16] Zasada serwisu: nowy widok zaczyna się od tabeli; Gole w meczu z powrotem w Wszystkich
+
+- Uwaga testerów (ogólna): „wkurzające jest to, że wykresy czasami są, czasami nie ma, że gdy klikam na wykresie na
+  inny widok, to czasami wyświetla się wykres, czasami tabela”. Przyczyna: forma zostawała przy przejściu między
+  widokami z wykresem i znikała przy innych — użytkownik nie widzi, które widoki mają wykres. Odrzucone wcześniej:
+  przygaszanie niedostępnych ikonek (testy). Odrzucone teraz: zwijane sekcje wykresów pod tabelą (przy mapach,
+  wykresach i animacjach w jednym widoku — za dużo rozwijanych list).
+- Decyzja użytkownika (cały serwis, każda karta): **nowy widok zawsze zaczyna się od tabeli**, wykres i mapa tylko po
+  kliknięciu ikonki, wybór nie jest zapamiętywany. Nowy widok = inna tabela (inne kolumny, nie przefiltrowane dane):
+  zakładka, tryb, przycisk w „Pokaż” i w belkach pod nim, kliknięcie wykresu prowadzące do innego widoku. Formy nie
+  zmieniają filtry, szukaj, pola wyboru, sortowanie i „Według”, belki „Na wykresie” / „Na mapie”. Adres z `as=chart`
+  (odnośnik, Wstecz) otwiera wykres. Wyjątek na przyszłość: widok bez tabeli — od swojej jedynej formy. Dokumentacja
+  §18 (formy prezentacji).
+- Przegląd kart (co było niezgodne): Mecze — wykres zostawał przy przejściu między Wg lat / dekad / miesięcy / dni /
+  rozgrywek, w Wynikach i Golach między widokami z wykresem; Trenerzy — zmiana widoku w „Pokaż” nie zmieniała formy
+  (`as=chart` zostawało w adresie widoku bez wykresu, powrót do Bilansu znów otwierał wykres), tryb wykresu `cshow`
+  zostawał w adresie przy tabeli; Piłkarze — Występy
+  → Wszyscy ↔ Rozpiętość i Debiuty Wg lat ↔ Wg dekad zostawały na wykresie; Sędziowie — zgodni (mapa tylko w Wszyscy).
+- Zmiany: `KvViewBar` i `KvTabs` — kliknięcie aktywnego przycisku nic nie robi (przy nowej zasadzie zamykałoby wykres).
+  Mecze — każda zmiana w „Pokaż”, Zmianach wyniku i Szczególnych przez `leaveFormPatch` (Frekwencja — z powrotem filtr
+  miejsca sprzed wykresu). Trenerzy — widok, zakładka i tryb: tabela i `cshow` na start; ikonka wykresu — tryb na
+  start; `cshow` w adresie tylko przy wykresie. Piłkarze — każdy widok w „Pokaż” i w Debiutach: tabela, `cshow`
+  i `mshow` na start; ikonka formy — tryb i miara mapy na start. Sędziowie — tak samo (mapa od miary na start).
+- Gole (decyzja użytkownika): **Gole w meczu wraca do Wszystkich** (kliknięcie zera — Bez gola / Czyste konta,
+  w tabeli), **Rodzaje goli zostaje w Szczególnych** — przy każdym z czterech widoków, tytuł „Rodzaje goli — wszystkie
+  mecze z filtrów” (koła nie zależą od widoku). Belka „Na wykresie” z jednym przyciskiem — nic nie przeskakuje przy
+  wejściu na wykres. Stare adresy `gcshow=distribution|kinds` — ignorowane (wykres widoku).
+- Sprawdzone w Edge na żywych danych (komputer 1440 px; telefon 390 / 320 px z dotykiem): wszystkie karty — przejście
+  z wykresu / mapy do innego widoku, zakładki i trybu daje tabelę; kliknięcie aktywnego widoku — bez zmian; szukaj przy
+  wykresie i mapie — forma zostaje; Wstecz po kliknięciu zera — wykres; ikonka po powrocie — tryb na start (Mecze
+  Bilans, Trenerzy Mecze, Debiuty liczba, Z ławki gole, Sędziowie miara na start). Bez błędów w konsoli. tsc, eslint,
+  vitest (260) czyste.
+
+## [2026-12-16] Mecze → Dom / wyjazd (porównanie wyników według miejsca)
+
+- Uwaga testerów: „brakuje w karcie Mecze porównania, jak nam szło lepiej — w domu kontra wyjazdy i neutralne”.
+  Słuszna: Dom / wyjazd był na Golach (gole) i Frekwencji (widzowie), a na zakładce z bilansem — nie; zostawał filtr
+  miejsca przełączany trzy razy i liczby w ramce.
+- Zrobione (propozycja zaakceptowana przez użytkownika): widok „Dom / wyjazd” na zakładce Mecze za Wg rozgrywek —
+  wiersze Dom · Wyjazd · Neutralny (stała kolejność), kolumny i rozwinięcie jak Wg rozgrywek, ramka Pkt/mecz w trzech
+  miejscach, telefon — kolumna zmienna Pkt/mecz, filtr miejsca nieaktywny (jak w Golach i Frekwencji). Wykres —
+  `CompetitionChart` uogólniony (wiersze, nazwy i kolory podaje karta; `topic` = rozgrywki / miejsce): koło meczów,
+  Pkt/mecz, Bilans. Kolory miejsc `--kv-chart-venue-*` (granat, złoto, fiolet) — walidator palety w obu motywach
+  (ΔE ≥ 14,4 przy daltonizmie, ≥ 19,3 bez); zieleń i szarość odpadły, bo to zwycięstwa i remisy w pierścieniu koła.
+  Dymki nazw Dom / Wyjazd / Neutralny także na Golach i Frekwencji. Walkower bez miejsca — poza widokiem (był pusty
+  wiersz „Bez danych” z zerami).
+- Dane (wszystkie mecze): Dom 234 meczów, 121-64-49, 1,82 pkt/mecz · Wyjazd 207, 67-53-87, 1,23 · Neutralny 83,
+  42-22-19, 1,78. Zastrzeżenie z rozmowy („neutralne to głównie turnieje”) okazało się nieprawdziwe — na neutralnym
+  54 z 83 meczów to towarzyskie, 27 to turnieje finałowe; z filtrem O stawkę: 1,86 · 1,33 · 1,07. Dlatego bez
+  dopisku w dymku — porównanie uczciwe daje filtr rozgrywek.
+- Sprawdzone w Edge na żywych danych (komputer 1440 px w obu motywach; telefon 390 / 320 px z dotykiem): tabela,
+  ramka, filtr miejsca nieaktywny, rozwinięcie, sortowanie po Pkt/mecz, trzy tryby wykresu, najechanie i kliknięcie
+  (tabela z rozwiniętym wierszem, Wstecz — wykres), przejście do Wg rozgrywek — tabela; Wg rozgrywek bez zmian; pasek
+  „Pokaż” 39,5 px, telefon bez przewijania w bok. Bez błędów w konsoli. tsc, eslint, vitest (260) czyste.
+
+## [2026-12-16] Wyniki → Do przerwy / Pierwszy gol: kolejność meczów po rozwinięciu według kolumny
+
+- Uwaga użytkownika: „sortowanie po rozwinięciu wiersza powinno pasować do sortowania w kolumnach” — mecze w otwartym
+  wierszu były zawsze od najnowszego, także przy „Pierwszy gol ▼” (minuty 16', 24', 32', 43', 15'…) i przy Z / R / P.
+- Teraz (`compareSplitEntries`): Z / R / P / Pkt/mecz — najpierw mecze z wynikiem kolumny (Z ▼ i Pkt/mecz ▼:
+  zwycięstwa, remisy, porażki; R ▼: remisy, zwycięstwa, porażki; P ▼: porażki, remisy, zwycięstwa; ▲ — odwrotnie);
+  nazwa wiersza i Mecze (mecz nie ma własnej liczby meczów) — wartość widoku z wiersza meczu: pierwszy gol od
+  najszybszego, wynik do przerwy od najwyższego prowadzenia do najwyższej straty; ta wartość rozstrzyga też przy tym
+  samym wyniku, na końcu data. Kierunek nazwy (▼ / ▲) odwraca tylko kolejność wierszy, nie meczów (jak Wg rozgrywek).
+- Sprawdzone w Edge na żywych danych (Polska / Rywal, Prowadzenie / Strata; każda kolumna, Pkt/mecz w obie strony):
+  kolejność jak wyżej, bez błędów w konsoli. tsc i eslint czyste.
+
+## [2026-12-16] Walkower wyraźniej przygaszony; Wyniki bez „Wszystkie” — na start Wg wyniku
+
+- Walkower na liście rozegranych (np. Wg rozgrywek → Baraże: Rosja – Polska) — `opacity-50 grayscale` zamiast
+  `opacity-70` (uwaga użytkownika: za mało wyszarzony — zielona ramka wyniku i flagi wyglądały jak zwykły mecz).
+- Wyniki → Wszystkie (uwaga użytkownika: „niemal taki sam jak Wszystkie z Mecze”). Opinia przed decyzją: kolumny były
+  inne, ale nic z nich nie było tylko tam — wynik do przerwy (Do przerwy po rozwinięciu), 1. gol (Pierwszy gol,
+  Gole → Rekordy), najwyższe prowadzenie / strata (Zmiany wyniku), przebieg gol po golu (Gole → Wszystkie), ramka
+  Odwrócone · Roztrwonione (Zmiany wyniku); z wejściem na zakładkę tester widział trzecią taką samą listę 524 meczów.
+  Decyzja użytkownika: usunąć, na start Wg wyniku (odpowiada na pytanie zakładki — jak kończą się mecze; własna ramka
+  i siatka wyników). Pasek: Wg wyniku · Do przerwy · Pierwszy gol · Zmiany wyniku · Dogrywki · Po karnych · Walkowery
+  (telefon — o jeden przycisk mniej). Zasada w dokumentacji §7: „Wszystkie” tylko tam, gdzie pełna lista pokazuje coś
+  nowego; widok na start = pierwszy z listy widoków zakładki, bez `view` w adresie. Stracone: sortowanie wszystkich
+  meczów po najwyższym prowadzeniu / stracie (np. 3:2 po 3:0 — są w Huśtawkach).
+- Sprawdzone w Edge na żywych danych (komputer 1440 px, telefon 390 / 320 px): `?tab=results` — Wg wyniku zapalony,
+  pasek karty „Pokaż Wg wyniku” jako widok na start, ramka 39 · 1:1 · 10:0; Do przerwy → `view=halftime`, z powrotem
+  Wg wyniku → adres bez `view`; zakładka Wyniki z Mecze → Wszystkie i Wg lat — Wg wyniku; stare adresy (`sort=first`,
+  `sort=lead&dir=asc`, `view=none`, `view=scores`) — Wg wyniku z kolejnością na start; `?view=extra` — Dogrywki;
+  wykres siatki z ikonki; bez przewijania w bok, bez błędów w konsoli. tsc i eslint czyste.

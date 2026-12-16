@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
-import { indexPlayerFacts, periodPeople, sharedRanks, topTies } from '@/lib/public/matches/periodPeople'
+import { indexPlayerFacts, matchKeepers, periodPeople, sharedRanks, topTies } from '@/lib/public/matches/periodPeople'
 import type { PlayersDataset } from '@/lib/public/players/players'
 
 // Mecz — tylko pola używane przez ludzi okresu. Polska gospodarzem; wynik „a:b” z perspektywy Polski.
@@ -76,5 +76,34 @@ describe('periodPeople', () => {
 describe('sharedRanks', () => {
   it('miejsca ex aequo', () => {
     expect(sharedRanks([5, 3, 3, 1], (a, b) => a === b)).toEqual([1, 2, 2, 4])
+  })
+})
+
+describe('matchKeepers', () => {
+  // Mecz m1: Skorupski z ławki (30 min), Szczęsny w wyjściowym składzie (60 min); m2 — bez danych o składzie.
+  const nick = [...person('f', 'Edson', 'Arantes'), null]
+  nick[3] = 'Pelé'
+  const keepers = {
+    ...dataset,
+    people: [...dataset.people, nick],
+    facts: [
+      fact(3, 0, KEEPER, 0, 30),
+      fact(2, 0, KEEPER | 1, 0, 60),
+      fact(0, 0, PLAYED | 1, 0, 90),
+      fact(5, 2, KEEPER | 1, 0, 90),
+    ],
+  } as unknown as PlayersDataset
+  const index = indexPlayerFacts(keepers, matches)
+
+  it('najpierw wyjściowy skład, potem zmiennik; tylko bramkarze', () => {
+    expect(matchKeepers(index, 'm1')).toEqual([
+      { name: 'Wojciech Szczęsny', surname: 'Szczęsny', minutes: 60, starting: true },
+      { name: 'Łukasz Skorupski', surname: 'Skorupski', minutes: 30, starting: false },
+    ])
+  })
+
+  it('pseudonim zamiast nazwiska; brak składu — pusta lista', () => {
+    expect(matchKeepers(index, 'm3').map((keeper) => keeper.surname)).toEqual(['Pelé'])
+    expect(matchKeepers(index, 'm2')).toEqual([])
   })
 })

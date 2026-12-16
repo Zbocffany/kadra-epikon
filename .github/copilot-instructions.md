@@ -132,11 +132,15 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * stały układ w obrębie karty; między kartami zestaw sekcji może się różnić. Filtr nieaktywny na karcie / zakładce:
     `disabled` (klucz → powód) — sekcja wyszarzona z dymkiem, wartość nie zawęża (`withoutDisabled`), nie liczy się
     do „Skasuj filtry” (np. Rywal na karcie Kraje). Same przyciski Dom / Wyjazd / Neutralny (kraj, miasto i stadion
-    działają): `venueTypeDisabled` (powód) — karta podaje filtry bez `venue` (Mecze → Frekwencja → Dom / wyjazd).
+    działają): `venueTypeDisabled` (powód) — karta podaje filtry bez `venue` (Mecze → Dom / wyjazd na zakładkach Mecze,
+    Gole i Frekwencja).
     Opis włączonych filtrów: `activeMatchFilters` (lib/public/filters).
 - Szkielet zakładki (wzór od 2026-11-29 na Piłkarzach, wdrażany karta po karcie — `TODO.md`), komputer i telefon:
   * pasek „Pokaż” na **każdej** zakładce: „Wszyscy” / „Wszystkie”, „>1” (jeśli dotyczy) i grupowania; później po prawej
-    Tabela / Wykres / Mapa. „>1” = tylko pozycje z więcej niż jednym wystąpieniem głównej liczby zakładki (mecze —
+    Tabela / Wykres / Mapa. „Wszystkie” tylko tam, gdzie pełna lista pokazuje coś, czego nie ma w innej zakładce karty
+    (decyzja użytkownika 2026-12-16): Mecze → Wyniki zaczynają się od Wg wyniku — lista meczów z kolumnami przebiegu była
+    trzecią prawie taką samą listą co Mecze i Gole. Widok na start = pierwszy z listy widoków zakładki (bez `view`
+    w adresie). „>1” = tylko pozycje z więcej niż jednym wystąpieniem głównej liczby zakładki (mecze —
     trenerzy, sędziowie, kraje, miasta, stadiony; występy — piłkarze; zawodnicy — kluby), po filtrach; stan w URL
     (`view=multi`); bez przycisku tam, gdzie zawsze jest 1 (Debiuty). Widok nie liczy się do „Skasuj filtry”.
     Piłkarze: progi to przełączniki (sekcja 18) — Ogólne Polski: „>0” (`min=0`, co najmniej jeden występ — bez tylko
@@ -202,13 +206,15 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Kraje (`countries`, `get_public_countries`, migracja 087): `[kod FIFA, nazwa]` wszystkich krajów z bazy — nazwy krajów
   bez danych na mapach Europy i świata (`lib/public/countries/countryNames.ts`); poza `PAGE_DATASETS`, pobierany przez
   `KvWorldMap` dopiero przy mapie.
-- Podsumowanie meczu (`match-summary`, `get_public_match_summary`, migracja 093 — 2026-12-15, nałożona):
-  `people` (strzelcy obu drużyn, także samobójczych) i `matches`: `[idx meczu, do przerwy gosp., do przerwy gość,
-  [[minuta, doliczona, strona drużyny, której gol się liczy, rodzaj 0 gol / 1 karny / 2 samobójczy, strzelec]]]` —
-  mecze statystyk bez walkowerów (`lib/public/matches/summary.ts`). Przebieg z perspektywy Polski (do przerwy,
+- Podsumowanie meczu (`match-summary`, `get_public_match_summary`, migracja 093 — 2026-12-15, nałożona; format 2 —
+  migracja 094, 2026-12-16): `people` (strzelcy obu drużyn, także samobójczych, asystenci, wykonawcy niewykorzystanych
+  karnych i bramkarze) i `matches`: `[idx meczu, do przerwy gosp., do przerwy gość, [[minuta, doliczona, strona
+  drużyny, której gol się liczy, rodzaj 0 gol / 1 karny / 2 samobójczy, strzelec, asystent lub -1]], [[minuta,
+  doliczona, strona wykonawcy, 0 obroniony / 1 chybiony, wykonawca, bramkarz lub -1]]]` — niewykorzystane karne
+  w meczu (bez serii karnych); mecze statystyk bez walkowerów (`lib/public/matches/summary.ts`). Przebieg z perspektywy Polski (do przerwy,
   pierwszy gol, najwyższe prowadzenie / strata, odwrócone, roztrwonione, gol w końcówce od 85. minuty) liczy
-  `lib/public/matches/results.ts` (testy obok). Poza `PAGE_DATASETS`; Mecze → Wyniki wczytuje go z katalogiem tej
-  samej wersji. 72 KB, ok. 27 KB br, EXPLAIN ANALYZE 0,3 s. Później dojdą kartki, zmiany, debiutanci (nowy format).
+  `lib/public/matches/results.ts` (testy obok), przedziały minut, strzelców i karne — `lib/public/matches/goals.ts`.
+  Poza `PAGE_DATASETS`; Mecze → Wyniki i Gole wczytują go z katalogiem tej samej wersji. 72 KB, ok. 27 KB br, EXPLAIN ANALYZE 0,3 s. Później dojdą kartki, zmiany, debiutanci (nowy format).
 - Każda funkcja SQL zbioru zwraca `version` (wersja public cache z tej samej migawki). Zbiory łączone w przeglądarce
   muszą mieć tę samą wersję — `loadPublicDatasets` sam dociąga brakujące w nowszej wersji.
 - Zmiana kształtu zbioru = podbicie jego `format` w rejestrze (nowy adres, stare odpowiedzi nie trafią do nowego kodu).
@@ -320,6 +326,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   nie tylko listy meczów).
 - Walkowery nie wchodzą do żadnych statystyk ani do liczby meczów (karty, belki lat, nagłówki list, SQL). Na karcie
   Mecze walkower zostaje na liście (bez numeru, widok „Walkowery”); nagłówek listy podaje liczbę meczów bez walkowerów.
+  Wiersz walkowera wśród rozegranych — `opacity-50 grayscale` (uwaga użytkownika 2026-12-16: `opacity-70` za słabe —
+  zielona ramka wyniku i kolorowe flagi wyglądały jak zwykły mecz); w widoku Walkowery bez przygaszenia.
 - Liczby drużyny (mecze, gole) liczyć z katalogu meczów, nie z wierszy zawodników — skład bywa nieznany
   (Kuwejt – Polska 1991: brak składu Kuwejtu). Gole drużyny = wynik meczu (z samobójczymi, z dogrywką, bez serii
   rzutów karnych). Piłkarze: przy niezawężonej liście (bez wyszukiwania, statusu, progu, przełączników, widoku)
@@ -800,7 +808,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (nazwy stadionów za długie; decyzja użytkownika 2026-12-09, na wszystkich zakładkach). Zakładka Mecze bez kolumny
     Widzowie (lista i Wg lat / dekad) — widzowie są na zakładce Frekwencja (decyzja użytkownika 2026-12-09: jedna
     zakładka, jeden temat; tabela węższa o ok. 100 px). Wiersz meczu = odnośnik do strony meczu,
-    bez rozwinięcia (mecz niczego nie sumuje) — poza zakładką Wyniki (tam rozwinięcie gol po golu, odnośnik na dole).
+    bez rozwinięcia (mecz niczego nie sumuje) — poza zakładkami Wyniki i Gole (tam rozwinięcie gol po golu, odnośnik na dole).
     Dogrywki / Po karnych / Walkowery — od 2026-12-15 na zakładce Wyniki. Najbliższe: pasek „Pokaż” z samym „Wszystkie” (wcześniej bez paska —
     tabela podskakiwała przy przełączeniu trybu), sortowanie tylko po dacie (na start ▲ „najbliższe”). Kolumna zmienna
     przy sortowaniu po kolumnie stałej (data / rok, Mecze) — parametr `show`, jak u Sędziów.
@@ -894,14 +902,27 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     w otwartej grupie przy sortowaniu po nazwie — od najnowszego. Wykres (`MatchesChart`, `grouping` month / weekday)
     także na telefonie, ta sama belka „Na wykresie” (Bilans · Pkt/mecz · Rozgrywki), oś zawsze pełny cykl (pełne nazwy,
     gdy kolumna ≥ 84 px, inaczej skróty Sty / Pon); Pkt/mecz jako słupki z przerywaną średnią (linia sugerowałaby
-    trend). Wykres zostaje przy przejściu między widokami z wykresem. Godziny i kwartały — świadomie pominięte.
+    trend). Godziny i kwartały — świadomie pominięte.
+  * Mecze → Dom / wyjazd (2026-12-16, `view=venue` na zakładce Mecze; uwaga testerów: „brakuje porównania, jak nam szło
+    w domu kontra wyjazdy i neutralne”, propozycja zaakceptowana przez użytkownika): ta sama nazwa i te same trzy
+    wiersze co na Golach i Frekwencji — Dom · Wyjazd · Neutralny w stałej kolejności (klucz `date` = „Miejsce”, ▼ od
+    domu), kolumny, rozwinięcie i sortowanie jak Wg rozgrywek; mecz bez miejsca (walkower) poza widokiem. Dymek nazwy
+    wiersza (wszystkie trzy zakładki): Dom — „Mecze w Polsce lub u siebie”, Wyjazd — „Mecze u rywala”, Neutralny —
+    „żadna z drużyn nie gra u siebie” (`VENUE_DETAILS`). Ramka: Pkt/mecz Dom · Wyjazd · Neutralny (mecze, bilans
+    i bramki w dymku); telefon — kolumna zmienna na start Pkt/mecz (jedną liczbę łatwiej porównać niż bilans). Filtr
+    miejsca nieaktywny, pozostałe filtry działają (O stawkę: 1,86 · 1,33 · 1,07 — wszystkie mecze: 1,82 · 1,23 · 1,78;
+    na neutralnym ok. ⅔ to mecze towarzyskie). Wykres — `CompetitionChart` z `topic="venue"` (ten sam co Wg rozgrywek:
+    koło meczów z pierścieniem Z / R / P · Pkt/mecz · Bilans, `pshow`; wycinki w kolorach `--kv-chart-venue-*` — granat,
+    złoto, fiolet, bez zieleni i szarości pierścienia; kliknięcie — tabela z rozwiniętym wierszem miejsca).
   * Mecze → Wyniki (2026-12-15, tylko Rozegrane; `tab=results`; propozycja w tabeli 9 punktów zaakceptowana przez
     użytkownika): przebieg wyniku z perspektywy Polski ze zbioru `match-summary` (wczytywany dopiero tu; do tego czasu
-    „Wczytywanie przebiegów meczów…”). Pokaż: **Wszystkie** (Do przerwy — wynik gospodarz:gość w ramce, kolor ramki =
-    stan Polski · 1. gol — flaga drużyny i minuta, sortowanie ▲ od najszybszego · Prowadzenie · Strata — najwyższe
-    w meczu; ramka Mecze · Odwrócone · Roztrwonione; telefon: kolumna zmienna na start Do przerwy) · **Do przerwy**
+    „Wczytywanie przebiegów meczów…”). Pokaż: Wg wyniku (na start, opis niżej) · **Do przerwy**
     i **Pierwszy gol** (trzy stałe wiersze Prowadzenie / Remis / Strata i Polska / Rywal / Bez goli — klucz `date`,
-    ▼ stała kolejność; Bilans · Pkt/mecz bez Bramek; rozwinięcie — mecze z wynikiem do przerwy / pierwszym golem;
+    ▼ stała kolejność; Bilans · Pkt/mecz bez Bramek; rozwinięcie — mecze z wynikiem do przerwy / pierwszym golem,
+    ułożone według kolumny sortowania (uwaga użytkownika 2026-12-16, `compareSplitEntries`): Z / R / P / Pkt/mecz —
+    najpierw mecze z tym wynikiem (Z ▼: zwycięstwa, remisy, porażki; R ▼: remisy, zwycięstwa, porażki; P ▼: porażki,
+    remisy, zwycięstwa; ▲ odwrotnie), nazwa i Mecze — wartość widoku: pierwszy gol od najszybszego, do przerwy od
+    najwyższego prowadzenia do najwyższej straty (także przy tym samym wyniku); na końcu data;
     ramki: Mecze · Utrzymane prowadzenie (wygrane po prowadzeniu do przerwy) · Odrobiona strata (nieprzegrane po
     stracie); Polska pierwsza · Wygrane po 1:0 · Wygrane po 0:1; wykres `ResultSplitChart` — słupek 100% Z / R / P na
     wiersz, kliknięcie — tabela z rozwiniętym wierszem) · **Zmiany wyniku** (decyzja użytkownika 2026-12-15: jeden
@@ -917,14 +938,88 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     przy kilku — najnowszy i ile jeszcze) · Z-R-P; nieparzyste zwroty = mecz rozstrzygnięty, parzyste = remis) ·
     **Końcówki** (gol od 85. minuty, który ustalił wynik — ostatnia zmiana Z / R / P, nie ostatni gol; Minuta · Co
     dał: zwycięstwo / remis / remis zamiast zwycięstwa / porażkę; ramka Końcówki · Zyskane · Stracone). Drugi klucz
-    sortowania (`Tiebreak`) — odwrócony kierunek odwraca i jego kolejność (uwagi użytkownika 2026-12-15) · **Wg wyniku** (wyniki końcowe, gole Polski pierwsze — wynik w ramce w kolorze wyniku; Mecze · Ostatni
+    sortowania (`Tiebreak`) — odwrócony kierunek odwraca i jego kolejność (uwagi użytkownika 2026-12-15) · **Wg wyniku**
+    (pierwszy w pasku i na start od 2026-12-16 — wcześniej **Wszystkie**: lista meczów z kolumnami Do przerwy · 1. gol ·
+    Prowadzenie · Strata, usunięta po uwadze użytkownika, że to prawie ta sama lista co Mecze → Wszystkie; to samo jest
+    w Do przerwy, Pierwszym golu, Zmianach wyniku, Gole → Rekordy i Gole → Wszystkie; stare adresy bez `view` albo
+    z `sort=ht|first|lead|deficit` otwierają Wg wyniku; wyniki końcowe, gole Polski pierwsze — wynik w ramce w kolorze wyniku; Mecze · Ostatni
     raz (data i rywal); na start najczęstsze, „Wynik” ▼ od najwyższych zwycięstw; ramka Różne wyniki · Najczęstszy ·
     Najwyższe zwycięstwo; wykres `ScoreGridChart` — siatka gole Polski × gole rywala, kolor = wynik, nasycenie =
     liczba meczów, napis `--kv-chart-*-ink`) · Dogrywki · Po karnych · Walkowery (przeniesione z zakładki Mecze bez
     zmian; stary adres `?view=extra|penalties|walkovers` bez `tab` otwiera Wyniki). Wiersz meczu z przebiegiem
     rozwija się (jeden naraz): gol po golu — minuta, wynik po golu w ramce stanu, flaga drużyny, której zaliczono gol,
-    strzelec (k. / sam.; telefon — `shortDisplayName`), „Przerwa”, „Po 90 minutach — dogrywka”, karne; na dole „Strona
-    meczu →”. Na telefonie bez strzałki przy meczu (skróty FIFA by się nie zmieściły). Karne = remis wszędzie.
+    strzelec (k. / sam.; telefon — `shortDisplayName`), asysta (od 094: „· asysta: imię i nazwisko”, telefon „· as.
+    I. Nazwisko”), niewykorzystany karny (ikona obronionego / chybionego, „— karny obroniony (bramkarz)” / „— karny
+    niewykorzystany”; przy tej samej minucie przed golem), „Przerwa”, „Po 90 minutach — dogrywka”, karne; na dole
+    „Strona meczu →”; „Mecz bez goli.” tylko bez żadnego zdarzenia. Na telefonie bez strzałki przy meczu (skróty FIFA
+    by się nie zmieściły). Karne = remis wszędzie.
+  * Mecze → Gole (2026-12-16, tylko Rozegrane; `tab=goals`; zakres i wykresy — decyzje użytkownika 2026-12-16: wszystkie
+    sześć widoków, migracja 094 z asystami i niewykorzystanymi karnymi, wykresy lat / dekad i minut): zbiór
+    `match-summary`, jak Wyniki („Wczytywanie goli meczów…”). Pokaż: **Wszystkie** (Strzelcy Polski — nazwiska
+    w kolejności pierwszego gola, „Lewandowski 2, sam.”, pseudonim przed nazwiskiem, pełna lista z minutami w dymku ·
+    Bramki + − Razem; na start data, „Według” na telefonie: Razem) · **Rekordy** (2026-12-16, pomysły 1–5 przyjęte przez
+    użytkownika: 14 rekordów meczu liczonych z bieżącej listy — Najwyższe zwycięstwo / porażka / remis (bez 0:0),
+    Najwięcej goli w meczu / Polski / straconych / do przerwy, Najwięcej strzelców, Najwięcej goli jednego Polaka,
+    Najwięcej karnych (wszystkie; „wykorzystane X z Y” w dopisku), Najszybszy / Najszybciej stracony / Najpóźniejszy /
+    Najpóźniej stracony gol; kolumny Rekord · Wartość · Mecz (data, mecz, dopisek — strzelcy skróconym imieniem
+    „R. Lewandowski”, bo nazwiska się powtarzają; „+N” = tyle meczów ma tę samą wartość, lista w dymku); przy tej samej
+    wartości pokazany najnowszy mecz; rozwinięcie — 10 najlepszych meczów (więcej przy ex aequo) z kolumną Wartość;
+    `recordValue` w `goals.ts`; ramka Najwyższe zwycięstwo · Najwięcej goli · Najszybszy gol; telefon: Rekord · Wartość,
+    mecz pod nazwą rekordu) · **Wg minut** (siedem stałych wierszy 1–15 · 16–30 ·
+    31–45+ · 46–60 · 61–75 · 76–90+ · Dogrywka — Dogrywka tylko, gdy na liście jest mecz z dogrywką; + − +/− i udział
+    w golach z minutą; doliczony czas liczy się do swojej połowy, liczba w dymku; klucz `date` = „Minuty”, ▲ od 1.
+    minuty; rozwinięcie — mecze z golami w przedziale, w wierszu meczu liczby z tego przedziału; ramka Gole ·
+    Najwięcej (przedział) · W doliczonym; gole bez minuty w danych poza widokiem; druga belka „W tabeli”: Co 15 minut ·
+    **Połowy** — `mins=halves`, wiersze 1. połowa · 2. połowa · Dogrywka, tylko tabela — wykres zawsze co 15 minut, jak
+    podział rozgrywek na zakładce Mecze) · **Wg lat** / **Wg dekad** (Mecze ·
+    Bramki + − · Na mecz + − Razem (Razem — gole obu drużyn na mecz, prośba użytkownika 2026-12-16 „średnia ogółem”) ·
+    Czyste konta · Bez gola; telefon — „+/mecz”, „Razem/mecz” itd.; w rozwiniętej grupie mecze ze strzelcami
+    Polski, nie z kolumnami grupy — tabela wyrównana pod golami byłaby za szeroka) · **Wg rozgrywek** (Turnieje finałowe ·
+    Eliminacje · Baraże · Liga Narodów · Towarzyskie; kolumny jak Wg lat; podział rozgrywek zawsze łączny; ramka
+    O stawkę · Towarzyskie · Turnieje — gole na mecz „1,62–1,22”) · **Dom / wyjazd** (Dom · Wyjazd · Neutralny w stałej
+    kolejności, ▼ = od domu; filtr miejsca wyłączony jak na Frekwencji; ramka Dom · Wyjazd · Neutralny na mecz) ·
+    **Szczególne** (decyzja użytkownika 2026-12-16 po przeglądzie — 11 przycisków w „Pokaż” to za dużo: cztery listy
+    meczów pod jednym przyciskiem, klucz `cleansheets`; pod nim belka „Szczególne” z czterema widokami, jak Zmiany
+    wyniku w Wynikach, tylko przy tabeli — przy wykresie belka „Na wykresie”; adresy `view=cleansheets|blanks|pens|owngoals`
+    bez zmian; pasek: Wszystkie · Rekordy · Wg minut · Wg lat · Wg dekad · Wg rozgrywek · Dom / wyjazd · Szczególne):
+    **Czyste konta** (mecze bez
+    straconego gola; Bramkarze Polski — nie strzelcy, uwaga użytkownika 2026-12-16: czyste konto to zasługa bramkarza;
+    przy zmianie obaj, najpierw z wyjściowego składu, minuty i „z ławki” w dymku; ze zbioru zawodników — wczytywany tylko
+    w tym widoku, lista od razu, w komórce „…” do wczytania; `matchKeepers` w `periodPeople.ts` · Bramki; ramka
+    liczba · % meczów · Z-R-P) · **Bez gola** (Strzelcy rywala; ramka
+    liczba · % · 0:0) · **Karne** (mecze z rzutem karnym w meczu, bez serii; Karne w meczu: Polska / Rywal „1/2”,
+    czerwone przy niewykorzystanym, sortowanie po liczbie karnych, przy równej — po wykorzystanych; ramka Karne Polski
+    · Wykorzystane % · Rywale %) · **Samobójcze** (mecze z golem samobójczym; kolumna Samobójcze — flaga drużyny
+    strzelca, nazwisko i minuta, Polak pogrubiony, pełne nazwiska i „gol dla:” w dymku; Samobójcze w meczu: Dla Polski ·
+    Dla rywala; ramka Samobójcze · Dla Polski · Dla rywali; telefon: Dla Polski). Ramka Wszystkie / Wg lat / dekad:
+    Mecze · Gole na mecz „1,51–1,17” · Czyste konta.
+    Wykres (`GoalsChart`, belka „Na wykresie”, parametr `gcshow` tylko poza domyślnym): Wg minut — **Strzelone** ·
+    **Stracone** (słupki, wspólna skala) · **Różnica** (w górę zielone, w dół czerwone; oś od najniższej do najwyższej
+    wartości — bez pustej połowy, gdy wszystkie po jednej stronie zera); Wg lat / dekad (nazwy — decyzja użytkownika
+    2026-12-16) — **PL/rywal na mecz** (`perMatch`; dwie linie: kółka — gole Polski, kwadraty — rywali, podpisy na końcu)
+    · **Średnia goli** (`total`; słupki goli obu drużyn na mecz w ciepłej szarości `--kv-chart-all` — ani zdobyte, ani
+    stracone; przerywana średnia całej listy, bramki ÷ mecze, podpis „średnio” z prawej; podpisy słupków z obwódką tła
+    nad linią) · **+/− na mecz** (`diffPerMatch`; różnica bramek na mecz — dodatnia w górę zielona, ujemna w dół czerwona,
+    oś jak w Różnicy, podziałka ułamkowa — zwykle co 0,5; zastąpiła słupki liczb goli zdobytych w górę i straconych
+    w dół). Lata bez meczów — przerwa w linii. Dymek: Wg minut — liczby, udział, w ilu meczach, doliczony czas; lata /
+    dekady — na początku duża liczba wybranego wykresu (uwaga użytkownika 2026-12-16: na +/− na mecz najważniejsza jest
+    różnica), pod nią bramki „191–106 (+85)” i pozostałe liczby na mecz; kliknięcie (telefon — drugie
+    dotknięcie) — tabela z rozwiniętym wierszem. Wg rozgrywek / Dom / wyjazd — te same trzy wykresy, ale kategorie
+    zamiast osi czasu: **PL/rywal na mecz** jako dwa słupki obok siebie (Polska zielona z lewej, rywale czerwoni, 2 px
+    odstępu, liczby nad słupkami — na najwęższych kolumnach tylko w dymku; decyzja użytkownika po przeglądzie
+    2026-12-16 — wcześniej hantle: kółko, kwadrat i łącznik), Średnia goli i +/− na mecz jako słupki; podpisy osi
+    skrócone, gdy się nie mieszczą (Elimin., Towarz.). Wykresy list (Rekordy — bez wykresu; decyzja użytkownika
+    2026-12-16) — oba ze **wszystkich meczów z filtrów i szukaj**, nie z meczów widoku (w Czystych kontach rywale
+    mieliby same zera), belka „Na wykresie” z jednym przyciskiem: Wszystkie → **Gole w meczu** (`distribution`; lustrzane słupki na wspólnej skali: w ilu meczach Polska — w górę, rywale —
+    w dół — strzelili 0, 1, … 5, 6+ goli; kliknięcie słupka „0” — telefon: drugie dotknięcie — zielony: Bez gola,
+    czerwony: Czyste konta, podpowiedź w dymku; `GoalCountChart`; po przeglądzie 2026-12-16 był w Szczególnych —
+    wrócił do Wszystkich) · Szczególne (każdy z czterech widoków) → **Rodzaje goli** (`kinds`; tytuł „Rodzaje goli —
+    wszystkie mecze z filtrów”, bo koła nie zależą od widoku; uwaga użytkownika: „wykres do rodzajów goli w jednym
+    widoku, a dane w innych”; dwa pierścienie Gole Polski /
+    Gole rywali: z gry · z rzutu karnego · samobójcze rywali / Polaków, kolory `--kv-chart-kind-*` sprawdzone
+    walidatorem palety w obu motywach; zaznaczenie w obu kołach naraz; kliknięcie — telefon: drugie dotknięcie — karnych
+    → widok Karne, samobójczych → Samobójcze; `GoalKindsChart`; na telefonie wiersz listy w dwóch liniach i panel opisu
+    o stałej wysokości). Oba w `GoalListCharts.tsx`. Wg lat na telefonie bez wykresu (jak na zakładce Mecze).
   * Mecze → Frekwencja (2026-12-09, tylko Rozegrane; `tab=attendance`): mecze z liczbą widzów (bez walkowerów). Pokaż:
     Wszystkie (na start Widzowie ▼ — rekordy na górze; kolumny: data · mecz · wynik · Widzowie, telefon bez kolumny
     zmiennej) · Wg lat · Wg dekad · Dom / wyjazd (grupy Dom / Wyjazd / Neutralny — nazwy jak w filtrze miejsca, bez
@@ -1023,7 +1118,17 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * forma tylko na komputer (`desktopOnly` w opcji przełącznika + `useKvDesktop()` przy wyborze formy; granica 768 px):
     na telefonie bez ikonki, adres z tą formą pokazuje tabelę. Dla form, które na wąskim ekranie nic nie mówią
     (słupki trenerów, Frekwencja Wg lat; wykresy Występów Piłkarzy były tylko na komputer do 2026-12-14).
-  * zmiana widoku na widok bez tej formy, zakładki albo trybu — wraca tabela; pasek karty: „Wg lat · Wykres”.
+  * **nowy widok zaczyna się od tabeli** (zasada całego serwisu, decyzja użytkownika 2026-12-16 po uwadze testerów:
+    „czasami wykres, czasami tabela”; zastępuje „widok bez tej formy — wraca tabela, z formą — forma zostaje”). Nowy
+    widok = inna tabela (inne kolumny, nie przefiltrowane dane): zmiana zakładki, trybu (Polska / Rywale, Rozegrane /
+    Najbliższe), przycisku w „Pokaż” i w belkach pod nim (Zmiany wyniku, Szczególne, 2+ w meczu, Debiuty → Wg lat…)
+    oraz kliknięcie wykresu albo mapy prowadzące do innego widoku (zero → Bez gola, karne → Karne). Wykres i mapę
+    otwiera tylko ikonka, zawsze w trybie na start (`cshow` / `gcshow` / `pshow` / `mshow` od nowa) — ani forma, ani
+    tryb wykresu nie są zapamiętywane. Formy nie zmieniają: filtry, szukaj, pola wyboru (progi, przełączniki),
+    sortowanie i „Według”, belki „Na wykresie” / „Na mapie”. Kliknięcie aktywnego przycisku (widok, zakładka) nic nie
+    robi (`KvViewBar`, `KvTabs`). Adres z `as=chart` / `as=map` (odnośnik, Wstecz po kliknięciu wykresu) otwiera formę.
+    Niedostępnych ikonek nie przygaszamy (odrzucone przez testerów). Wyjątek na przyszłość: widok bez tabeli zaczyna
+    się od swojej jedynej formy. Pasek karty: „Wg lat · Wykres”.
   * ikonka w widokach, w których forma pokazuje te same dane co tabela — zwykle w widokach grupujących (Wg lat,
     Wg dekad); dodatkowych przełączników na samym wykresie nie ma (grupowanie wybiera „Pokaż”).
   * wykres (zasady dataviz): dwie miary o różnych skalach = dwa panele ze wspólną osią, nigdy dwie osie Y; jedna

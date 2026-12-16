@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
-import { decodeMatchSummary, formatGoalMinute, type MatchSummaryDataset, type MatchSummaryGoalTuple } from '@/lib/public/matches/summary'
+import { decodeMatchSummary, formatGoalMinute, type MatchSummaryDataset, type MatchSummaryGoalTuple, type MatchSummaryMissTuple } from '@/lib/public/matches/summary'
 import { firstGoalSide, flowBalance, isSwing, lateGained, matchFlow, matchFlows } from '@/lib/public/matches/results'
 
 // Mecz — tylko pola używane przez przebieg. `polandSide` 1 = Polska gospodarzem.
@@ -17,13 +17,15 @@ const match = (idx: number, home: number, away: number, extra: Partial<PublicMat
     ...extra,
   }) as PublicMatch
 
-// Gol: [minuta, doliczona, strona (1 gospodarz, 2 gość), rodzaj, strzelec].
-const g = (minute: number, side: 1 | 2, extra = 0, kind = 0, scorer = 0): MatchSummaryGoalTuple => [minute, extra, side, kind, scorer]
+// Gol: [minuta, doliczona, strona (1 gospodarz, 2 gość), rodzaj, strzelec, asystent].
+const g = (minute: number, side: 1 | 2, extra = 0, kind = 0, scorer = 0, assist = -1): MatchSummaryGoalTuple => [minute, extra, side, kind, scorer, assist]
 
-const dataset = (matches: MatchSummaryDataset['matches']): MatchSummaryDataset => ({
+// Mecz: [idx, do przerwy gospodarz, gość, gole, niewykorzystane karne (domyślnie brak)].
+type MatchRow = [number, number | null, number | null, MatchSummaryGoalTuple[], MatchSummaryMissTuple[]?]
+const dataset = (matches: MatchRow[]): MatchSummaryDataset => ({
   version: 1,
-  people: [['p1', 'Robert', 'Lewandowski', null]],
-  matches,
+  people: [['p1', 'Robert', 'Lewandowski', null], ['p2', 'Piotr', 'Zieliński', null], ['k1', 'Gianluigi', 'Buffon', null]],
+  matches: matches.map(([idx, htHome, htAway, goals, misses]): MatchSummaryDataset['matches'][number] => [idx, htHome, htAway, goals, misses ?? []]),
 })
 
 describe('decodeMatchSummary', () => {
@@ -32,8 +34,24 @@ describe('decodeMatchSummary', () => {
     const decoded = decodeMatchSummary(data)
     expect(decoded.get(0)?.goals.map((goal) => [goal.kind, goal.scorer?.last_name ?? null])).toEqual([['penalty', 'Lewandowski'], ['own', null]])
     expect(decodeMatchSummary(data)).toBe(decoded)
+    expect(decoded.get(0)?.goals.map((goal) => goal.assist)).toEqual([null, null])
     expect(formatGoalMinute({ minute: 45, extra: 2 })).toBe("45+2'")
     expect(formatGoalMinute({ minute: null, extra: 0 })).toBe('–')
+  })
+})
+
+describe('decodeMatchSummary — format 2 (094)', () => {
+  it('asystent przy golu; niewykorzystane karne z wykonawcą i bramkarzem; przebieg z karnymi Polski i rywala', () => {
+    const data = dataset([[0, 1, 0, [g(30, 1, 0, 0, 0, 1)], [[20, 0, 2, 0, 1, 2], [70, 0, 1, 1, 0, -1]]]])
+    const summary = decodeMatchSummary(data).get(0)!
+    expect(summary.goals[0].assist?.last_name).toBe('Zieliński')
+    expect(summary.misses.map((miss) => [miss.minute, miss.kind, miss.taker?.last_name ?? null, miss.keeper?.last_name ?? null])).toEqual([
+      [20, 'saved', 'Zieliński', 'Buffon'],
+      [70, 'missed', 'Lewandowski', null],
+    ])
+    // Polska gościem: karny obroniony (strona 2) — Polski, chybiony (strona 1) — rywala.
+    const flow = matchFlow(match(0, 1, 0, { polandSide: 2 }), summary)!
+    expect(flow.misses.map((miss) => miss.polish)).toEqual([true, false])
   })
 })
 
