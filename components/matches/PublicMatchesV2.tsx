@@ -1091,7 +1091,9 @@ const WALKOVER_WORDS = ['walkower', 'walkowery', 'walkowerów'] as const
 // Najbliższe).
 type PhoneVariable = SortKey | 'balance' | 'shootout' | null
 
-const MOBILE_DATE_COL = '4.75rem'
+// Data: ramka z datą ma 65 px (cyfry o stałej szerokości — każda data tak samo szeroka); 4.75rem zabierało nazwie meczu
+// 10 px (uwaga 2026-12-15: obcięte skróty „POL – H…” przy 390 px).
+const MOBILE_DATE_COL = '4.125rem'
 const MOBILE_SCORE_COL = '5.75rem'
 // Najbliższe: w ramce wyniku „Dni do: 87” — szersza kolumna, bez kolumny zmiennej.
 const MOBILE_SCORE_WIDE_COL = '7.5rem'
@@ -1210,9 +1212,12 @@ function peopleMinRem(show: PeopleShow): number {
 }
 
 const HEAD_CLASS = `kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`
-const ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] items-center gap-x-1.5 py-1.5 pl-2 pr-2 md:min-h-[48px] md:gap-x-3 md:pr-4`
+// Wiersz bez lewego wcięcia — wiersze z paskiem z lewej (`kvGroupRowClass`, 4 px) mają o tyle mniejsze wcięcie (pl-1),
+// żeby kolumny stały pod nagłówkiem (dwa wcięcia w jednej klasie — wygrywało większe).
+const ROW_BASE = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] items-center gap-x-1.5 py-1.5 pr-2 md:min-h-[48px] md:gap-x-3 md:pr-4`
+const ROW_CLASS = `${ROW_BASE} pl-2`
 // Wiersz grupy: pasek 4 px z lewej jest zawsze (kvGroupRowClass) — mniejszy odstęp, żeby treść stała jak w belce.
-const GROUP_ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 py-1.5 pl-1 pr-2 md:min-h-[48px] md:gap-x-3 md:pl-2 md:pr-4`
+const GROUP_ROW_CLASS = `${ROW_BASE} cursor-pointer pl-1 md:pl-2`
 
 function toneClass(tone: KvTone | undefined, active: boolean): string {
   return tone ? KV_TONE_CLASS[tone] : active ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'
@@ -2419,8 +2424,10 @@ export default function PublicMatchesV2({
           onSort={headSort}
           className="justify-self-start"
         />
-        <span className="min-w-0 self-end pb-0.5" {...infoTooltip(countTitle, undefined, null)}>
-          <KvHeadCount count={count} words={onlyWalkovers ? WALKOVER_WORDS : MATCH_WORDS} className="block truncate text-[12px]" />
+        {/* Wąska kolumna nazwy (telefon ok. 360–375 px — w wierszach sam skrót rywala): sama liczba. */}
+        <span className="@container min-w-0 self-end pb-0.5" {...infoTooltip(countTitle, undefined, null)}>
+          <KvHeadCount count={count} words={onlyWalkovers ? WALKOVER_WORDS : MATCH_WORDS} className="hidden truncate text-[12px] @min-[3.75rem]:block" />
+          <span className="block truncate text-[12px] font-semibold text-[var(--kv-text-muted)] @min-[3.75rem]:hidden">{formatNumber(count)}</span>
         </span>
         <KvHeadGroup columns={[SCORE_HEAD]} activeKey={sortKey} dir={sortDir} onSort={headSort} />
         {columns.goals ? (
@@ -2505,6 +2512,8 @@ export default function PublicMatchesV2({
     const competition = getCompetitionDisplay(match.competitionName)
     const competitionLabel = `${competition.label}${shouldShowMatchLevel(match.competitionName, match.levelName) ? ` / ${match.levelName}` : ''}`
     const details = [competitionLabel, match.venueCityName].filter(Boolean).join(' · ')
+    // Telefon, wąska kolumna nazwy: sam skrót rywala (null — mecz bez Polski, zawsze obie drużyny).
+    const rivalFifa = match.polandSide === 1 ? match.awayFifa ?? match.awayTeamName : match.polandSide === 2 ? match.homeFifa ?? match.homeTeamName : null
     // Wyniki: wiersz z przebiegiem rozwija się (gol po golu); poza Wynikami i bez przebiegu — odnośnik do strony meczu.
     const expandable = resultsTab && flow !== null
     const isOpen = expandable && openMatch === match.idx
@@ -2518,9 +2527,14 @@ export default function PublicMatchesV2({
             {expandable ? <KvExpandChevron open={isOpen} /> : null}
           </span>
           {/* Telefon: jedna linijka, skróty FIFA (rozgrywki i miasto — na stronie meczu). Bez strzałki rozwinięcia — skróty
-              ledwo się mieszczą (strzałka obcinała rywala); otwarty wiersz poznać po tle i pasku z lewej. */}
-          <span className="block truncate text-[15px] font-bold md:hidden" data-tooltip={`${match.homeTeamName} – ${match.awayTeamName}`}>
-            {match.homeFifa ?? match.homeTeamName} – {match.awayFifa ?? match.awayTeamName}
+              ledwo się mieszczą (strzałka obcinała rywala); otwarty wiersz poznać po tle i pasku z lewej. Kolumna węższa
+              niż 60 px (ekrany ok. 360–375 px; najszerszy „POL – KUW” ma 58 px): sam skrót rywala — Polska gra w każdym
+              meczu, kolejność drużyn widać po flagach przy wyniku (2026-12-15; wcześniej przy 360 px zostawało „P…”). */}
+          <span className="@container block md:hidden" data-tooltip={`${match.homeTeamName} – ${match.awayTeamName}`}>
+            <span className={`truncate text-[15px] font-bold ${rivalFifa ? 'hidden @min-[3.75rem]:block' : 'block'}`}>
+              {match.homeFifa ?? match.homeTeamName} – {match.awayFifa ?? match.awayTeamName}
+            </span>
+            {rivalFifa ? <span className="block truncate text-[15px] font-bold @min-[3.75rem]:hidden">{rivalFifa}</span> : null}
           </span>
           <span className="block truncate text-[12px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
             {!columns.numberSlot ? null : entry.number !== null ? (
@@ -2590,7 +2604,7 @@ export default function PublicMatchesV2({
             aria-label={`${match.homeTeamName} – ${match.awayTeamName}, ${formatDate(match.date)}: ${isOpen ? 'zwiń' : 'rozwiń'} przebieg meczu`}
             onClick={toggle}
             onKeyDown={keyboardToggle(toggle)}
-            className={`${ROW_CLASS} cursor-pointer pl-1 ${nested ? 'md:pl-7' : 'md:pl-2'} ${kvGroupRowClass(isOpen)}`}
+            className={`${ROW_BASE} cursor-pointer pl-1 ${nested ? 'md:pl-7' : 'md:pl-2'} ${kvGroupRowClass(isOpen)}`}
             style={listGridStyle(columns, variable, upcoming)}
           >
             {cells}

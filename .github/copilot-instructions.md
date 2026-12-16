@@ -790,7 +790,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     pojemnik `kv-table-scroll kv-table-compact` + `md:min-w-[…]` (na telefonie nagłówek kolumn też się przykleja);
     szerokości kolumn w klasach `max-md:grid-cols-[…]` pisane w całości (Tailwind nie składa nazw klas).
   * Mecze (uspójnienie z kartami wzorcowymi 2026-12-09, decyzje użytkownika): lista — data (zamiast pozycji) · mecz
-    skrótami FIFA („POL – SWE”, pełne nazwy w dymku) · wynik z małymi flagami · kolumna zmienna; „Według”: Data,
+    skrótami FIFA („POL – SWE”, pełne nazwy w dymku) · wynik z małymi flagami · kolumna zmienna; kolumna daty 4.125rem
+    (ramka daty ma 65 px); gdy kolumna nazwy ma mniej niż 3.75rem (telefony ok. 360–375 px; najszerszy „POL – KUW”
+    58 px) — sam skrót rywala i sama liczba w nagłówku (`@container`, 2026-12-15; wcześniej przy 360 px „P…”); „Według”: Data,
     +, −, +/−, na start +/−; Po karnych — zamiast zmiennej wynik karnych, Walkowery i Najbliższe — bez kolumny zmiennej
     (Najbliższe — szersza kolumna wyniku na „Dni do: N”). Wg lat / dekad — rok · Mecze · kolumna zmienna, na start
     bilans „7-2-1” w kolorach Z / R / P (wybór Z / R / P / bramek w „Według” — ta liczba). Druga linijka:

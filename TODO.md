@@ -3,163 +3,69 @@
 Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopisać wpis do kroniki
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-Stan na 2026-12-15 (od 2026-12-13: miesiące i dni tygodnia, Bramkarze %, okres u Rywali, najmłodszy / najstarszy,
-dwie role piłkarz / trener, Mecze → Wg rozgrywek z kołem, „% zagranych” w Rozpiętości; po uwagach testerów: mapa
-rywali w Meczach, nowe wykresy Występów, druga belka przy każdym wykresie, Gole → „Najszybsi”, „2+ w meczu”, nowa
-karta **Okrągłe liczby**; w menu zamiast Polski i Statystyk — Okrągłe liczby i Serie). Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie (kronika — wpisy z 2026-12-02 … 2026-12-09).
-Ostatnio (2026-12-08–09): pasek „Pokaż” — przełączniki jako pola wyboru, „Wszyscy” to widok; Piłkarze → Kartki „Ukarani”;
-Piłkarze → Gole „Z ławki” (widok, wykres dekad, pole „Z ławki” w widokach „2+”). Teraz: **Mecze** — uspójnienie
-z kartami wzorcowymi, zakładka **Frekwencja** (z mapą) i **Wg rozgrywek** zrobione 2026-12-09;
-dalej według planu zakładek (punkt 1b).
+Stan na 2026-12-16. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
+Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-16 (kronika — wpisy 2026-12-09 …
+2026-12-16). Nowe karty: Okrągłe liczby, Serie (na razie pusta strona). Teraz: **Mecze → Gole**, potem Kartki i Skład
+(punkt 1b).
 
 ## Najbliżej
 
-### 0. Do sprawdzenia przez użytkownika (2026-12-10)
+### 1. Przebudowa kart na wzór Piłkarzy
 
-- Ramka pasuje do widoku (nowa zasada) — wdrożone: Mecze → Wg rozgrywek, Frekwencja → Dom / wyjazd, Wg krajów,
-  Wg stadionów. Karty wzorcowe przejrzane przez użytkownika 2026-12-10: zmieniona tylko ramka Piłkarze → Powroty
-  (Zawodnicy · Powroty · Najdłuższa), reszta dobra.
+Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (zostały zakładki Gole, Kartki, Skład —
+punkt 1b) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
+użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Każdą kartę przebudować raz, w całości. Przed każdą
+kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
+rozwijane wiersze, panel filtrów) — dokumentacja, sekcje 7 i 18.
 
-### 0a. Dane — kolejność po pomiarze wczytywania (2026-12-15, kronika; decyzja użytkownika)
+Kolumny na telefonie pozostałych kart (propozycja z 2026-11-29 — do potwierdzenia w tabeli ustaleń):
 
-Migracja 092 (hat-tricki w zbiorze piłkarzy) nałożona 2026-12-15 — piłkarze na zimno ok. 4 s zamiast 6–8 s (kronika).
-
-1. **Zbiór „podsumowanie meczu”** — pierwsza część (gole po kolei, wynik do przerwy) gotowa 2026-12-15: migracja 093
-   nałożona 2026-12-15 (sprawdzona na żywo), zakładka Wyniki zrobiona (punkt 1b, do obejrzenia). Kartki, zmiany i debiutanci dojdą do
-   zbioru przy zakładkach Gole / Kartki / Skład.
-2. Później: podział osób rywali i wyszukiwarki, osobne wersje dla grup (punkt „Mniejsze zbiory danych” w „Później”);
-   rozgrzewanie zbiorów po zmianach w adminie — odłożone do publicznego startu (punkt w „Później”).
-
-### 1. Przebudowa pozostałych kart na wzór Piłkarzy
-
-Każdą kartę przebudować raz, w całości, według zasad z sekcji 7 i 18 dokumentacji. Kolejność (ustalona 2026-12-02):
-**Trenerzy** → **Sędziowie** → **Mecze** → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**,
-a po nich karta **Serie** (decyzja użytkownika 2026-12-15 — dopiero po przebudowie Meczów, Krajów, Klubów oraz
-Miast i stadionów; zakres — punkt „Karta Serie” w „Później”).
-
-Trenerzy: szkielet przebudowany 2026-12-02; od 2026-12-07 przegląd zawartości zakładek po kolei (zmiany + pomysł na
-wykres / mapę). Gotowe: Ogólne (okres przy nazwisku; wykres — Mecze Z / R / P · Pkt/mecz · Polacy a zagraniczni),
-Chronologia (Nr, słupki długości kadencji); Bramki (widoki Bilans · Atak · Obrona · Strzelcy, wykres w dwie strony, Bez gola, Strzelcy — ilu różnych);
-Zawodnicy (Ulubieni, Wiek składu, wykres Rotacja składu (słupki) · Wiek składu (kropki), ranking kapitanów, debiuty wg meczu); Polacy / Zagraniczni już tylko w Ogólnych;
-Kartki (widoki Polska · Polska a rywal, kartki rywala, Bez kartki, wykres par Polska / rywal, bez „Po 1970”);
-Karne i ET (Karne Polski · Karne rywala · Dogrywki i serie; u Rywali zakładka usunięta); Wiek (wykres Polski: wiek od–do
-w kadencji · długość kadencji) — przegląd zakładek Trenerów Polski zakończony 2026-12-08. Rywale: Nr (kolejność
-pierwszego meczu z Polską) i trener po obu stronach (mała flaga Polski) — 2026-12-08.
-
-Sędziowie: szkielet przebudowany 2026-12-08 (Nr sędziego, Pkt/mecz, widok „Wg krajów”, Wiek — wiersz na sędziego;
-dokumentacja — sekcja 20). Gotowe 2026-12-08: zakładka Kartki i karne, widok „Nieneutralni” (Ogólne, Kartki i karne),
-mapa świata krajów sędziów (Ogólne → Wszyscy: Sędziowie · Mecze · Pkt/mecz; ujęcia Europa / Świat; `KvWorldMap` —
-gotowa też dla karty Kraje). Otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
-
-Uwaga do karty **Kraje** (2026-12-08): z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek
-na trenera) — przy przebudowie Kraje → Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski)
-według reprezentacji.
-Druga uwaga (2026-12-10, przy mapie Meczów): podział Mecze — „gdzie” (kraj rozegrania), Kraje — „z kim”. Mapa karty
-Kraje według rywala (bilans z krajem niezależnie od miejsca meczu), a w szczegółach kraju podział u siebie / na
-wyjeździe / na neutralnym (np. „z Niemcami: u siebie 6-3-2, na wyjeździe 2-4-7”). 2026-12-14 (uwaga testerów): mapa
-„z kim” jest już też w Meczach → Wszystkie → Mapa („Na mapie” Rywale · Miejsca meczów) — w Krajach może być pełniejsza
-(bilans na mapie, podział u siebie / na wyjeździe).
-Trzecia uwaga (2026-12-14, decyzja użytkownika po uwagach testerów): przy Krajach (Rywalach) zrobić **animację
-„kolejni rywale Polski”** — w miejsce usuniętej z Meczów statycznej mapy „Pierwszy mecz” (rok pierwszego meczu w kolorach
-epok — testerzy uznali ją za nieintuicyjną). Mapa rywali zapełnia się rok po roku (rok pierwszego meczu z danym krajem;
-dawne państwa u następców jak w karcie Kraje), nowi rywale danego roku — z obwódką; przycisk odtwarzania i suwak roku,
-podpis roku i licznik rywali; przy „ograniczonym ruchu” (prefers-reduced-motion) — sam suwak. Robić po uzupełnieniu
-meczów 1922–1986 (dziś przed 1980 jest jeden mecz — animacja do 1980 byłaby pusta).
-
-Przed każdą kartą — tabela ustaleń z użytkownikiem (lista 9 punktów z sekcji 18: kolumna rozpoznawcza, kolumna stała,
-statystyki w „Według”, kolumna zmienna i kolejność na start, opis kolejności słowami, trzy liczby, Pokaż (widoki) / progi /
-grupowania, rozwinięcie wiersza, inne formy — wykres / mapa / animacja). Na każdej karcie:
-
-- **Szkielet zakładek**: belka nagłówkowa tabeli tej samej wysokości (`KV_HEAD_HEIGHT`), bez ramek wokół grup kolumn,
-  podpis grupy małą linijką; pasek „Pokaż” zawsze (Wszyscy / Wszystkie, progi jako przełączniki, grupowania; z prawej
-  formy prezentacji, jeśli są).
-- **Trzy liczby według zakładki**: pierwsza = liczba pozycji na liście (po filtrach), dwie najważniejsze dla zakładki;
-  dodatkowe informacje w dymku. Liczby drużyny (mecze, gole) z katalogu meczów, bez walkowerów (zgodne z kartą Mecze).
-- **Tabela na telefonie**: poniżej 768 px bez przewijania w bok — „Według” + kolumna stała + jedna zmienna, nazwa
-  w jednej linijce; bilans w jednej kolumnie („30-12-14” w kolorach Z / R / P); pozostałe liczby w rozwinięciu.
-  Wiersz meczu w jednej linijce: data · skróty FIFA · wynik z flagami.
-- **Rozwijane wiersze** (`KadraV2Expand`) zamiast dzisiejszych własnych list w rozwinięciach.
-
-
-| Karta / zakładka | Kolumny na telefonie (propozycja z 2026-11-29 — do potwierdzenia w tabeli ustaleń) |
+| Karta / zakładka | Kolumny na telefonie |
 |---|---|
-| Trenerzy — Ogólne | Nr · nazwisko · Mecze · bilans |
-| Trenerzy — Chronologia / Wiek | nazwisko · okres / wiek · M albo wynik |
-| Sędziowie — Ogólne / Kartki i karne / Wiek | nazwisko · Mecze · bilans / statystyka z „Według” / wiek · wynik |
-| Mecze — lista | data · mecz skrótami FIFA · wynik z flagami |
-| Mecze — Wg lat / dekad… | rok · Mecze · bilans |
 | Kraje | kraj · Mecze · bilans |
 | Kluby | klub · Zawodnicy · Występy |
 | Miasta i stadiony — Mecze / Urodzeni | nazwa · Mecze · bilans / Piłkarze · Występy |
 
-Ustalenia panelu filtrów (2026-11-30, obowiązują przy przebudowie każdej karty):
+Karta **Kraje** — uwagi zebrane wcześniej:
 
-- Sekcja = nagłówek z podsumowaniem wyboru, pod nim najczęstsze przyciski, rzadsze po rozwinięciu; włączony filtr
-  nigdy nie jest schowany; kliknięcie filtra niczego nie przesuwa (stały „Skasuj filtry (N)”, „×” w nagłówku sekcji).
-- Panel zależny od karty, zakładki i przełącznika, opisany w danych; filtry nieaktywne — **wyszarzone z dymkiem**,
-  nie schowane; ustawiona wartość wraca po powrocie; „Skasuj filtry (N)” liczy tylko działające.
-- Stały układ w obrębie karty; między kartami wspólne sekcje wyglądają tak samo i są w tej samej kolejności.
-- Sekcja „Rywal” (Reprezentacja + Konfederacja); na karcie Kraje wyszarzona; „Rosja” = także ZSRR.
+- (2026-11-30, ustalenia panelu filtrów) Sekcja „Rywal” na karcie Kraje — wyszarzona z dymkiem (kraj wybiera sama
+  karta), nie schowana.
+- (2026-12-08) Z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek na trenera) — przy przebudowie
+  Kraje → Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski) według reprezentacji.
+- (2026-12-10, przy mapie Meczów) Podział: Mecze — „gdzie” (kraj rozegrania), Kraje — „z kim”. Mapa karty Kraje według
+  rywala (bilans z krajem niezależnie od miejsca meczu), a w szczegółach kraju podział u siebie / na wyjeździe / na
+  neutralnym (np. „z Niemcami: u siebie 6-3-2, na wyjeździe 2-4-7”). 2026-12-14 (uwaga testerów): mapa „z kim” jest już
+  też w Meczach → Wszystkie → Mapa („Na mapie” Rywale · Miejsca meczów) — w Krajach może być pełniejsza (bilans na
+  mapie, podział u siebie / na wyjeździe).
+- (2026-12-14, decyzja użytkownika po uwagach testerów) **Animacja „kolejni rywale Polski”** — w miejsce usuniętej
+  z Meczów statycznej mapy „Pierwszy mecz” (rok pierwszego meczu w kolorach epok — testerzy uznali ją za nieintuicyjną).
+  Mapa rywali zapełnia się rok po roku (rok pierwszego meczu z danym krajem; dawne państwa u następców jak w karcie
+  Kraje), nowi rywale danego roku — z obwódką; przycisk odtwarzania i suwak roku, podpis roku i licznik rywali; przy
+  „ograniczonym ruchu” (prefers-reduced-motion) — sam suwak. Robić po uzupełnieniu meczów 1922–1986 (dziś przed 1980
+  jest jeden mecz — animacja do 1980 byłaby pusta).
 
-### 1b. Mecze — zakładki (ustalenia 2026-12-09; szczegóły każdej zakładki — tabela 9 punktów przed wdrożeniem)
+Sędziowie — otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
+
+### 1b. Mecze — zakładki Gole, Kartki, Skład (ustalenia 2026-12-09; szczegóły każdej — tabela 9 punktów)
 
 Zasada: wiersz = mecz (albo okres, który sumuje mecze); rekordy meczów i trendy w czasie — osoby, rywale i miejsca
-mają własne karty. **Turnieje (edycje MŚ / ME, eliminacje) — nie tutaj, będą gdzie indziej**; **Serie — osobna karta**
-(niżej, „Później”). Decyzje użytkownika 2026-12-09.
+mają własne karty. **Turnieje (edycje MŚ / ME, eliminacje) — nie tutaj, będą gdzie indziej**; **Serie — osobna karta**.
+Decyzje użytkownika 2026-12-09.
 
-Najpierw (kolejność użytkownika 2026-12-09):
-
-1. ~~**Frekwencja — mapka**~~ — zrobione 2026-12-09 (Dom / wyjazd → mapa, belka „Na mapie”: Dom — województwa,
-   Wyjazd / Neutralny / Wszystkie — Europa / świat; migracja 086 nałożona). Belka „Na mapie” nie zmienia już filtra
-   (uwaga użytkownika 2026-12-09 — przełączanie się nawzajem było mylące); w widoku Dom / wyjazd przyciski miejsca
-   w panelu nieaktywne. Wykres Wg lat / dekad zostaje ze skrótem filtra (decyzja użytkownika 2026-12-09).
-   Widoki „Wg krajów” i „Wg stadionów” zrobione 2026-12-09 (bez map i wykresów, pole „>1”). Przy stadionach wraca
-   punkt o porządku w nazwach stadionów (najdłuższa: 65 znaków).
-2. ~~**Wg rozgrywek**~~ — zrobione 2026-12-09 (8 wierszy, baraże osobno); druga belka („W tabeli” — podział wierszy)
-   i koło — 2026-12-14 (punkt 3). Dodane 2026-12-09: Pkt/mecz w grupach i ramka zależna od widoku
-   (Dogrywki / Po karnych / Walkowery).
-3. **Wykresy i mapy zakładki Mecze** (kolejność użytkownika 2026-12-10): ~~mapa świata w Wszystkie~~ (zrobiona
-   2026-12-10: kraj rozegrania; Pkt/mecz usunięte — bilans z krajem to karta Kraje; 2026-12-14 po uwagach testerów
-   „Na mapie” Rywale (na start, z bilansem) · Miejsca meczów, bez „Pierwszego meczu”) →
-   ~~**Wg lat / Wg dekad**~~ (zrobione 2026-12-10, przed Wg rozgrywek — decyzja użytkownika: wykres, „Na wykresie”
-   Bilans · Pkt/mecz (linia) · Rozgrywki; tego samego dnia tabela — belka „W tabeli” Bilans · Strzelcy · Występy ·
-   Bramkarze · Trenerzy) → ~~**Wg rozgrywek**~~ (zrobione 2026-12-14: belka „W tabeli” MŚ i ME razem · MŚ i ME osobno ·
-   O stawkę / towarzyskie · Fazy turniejów; koło meczów z pierścieniem Z / R / P; kategorie wspólne z wykresem lat —
-   baraże osobno; wykres — belka „Na wykresie” Mecze (koło) · Pkt/mecz · Bilans (słupki); do obejrzenia).
-   Do rozważenia przy wykresie lat: znaczniki turniejów pod osią („MŚ” przy 2018).
-   Dogrywki, Po karnych, Walkowery — bez wykresów i map (od 2026-12-15 na zakładce Wyniki).
-   ~~Wykres bilansu w górę i w dół~~ — zrobiony 2026-12-15 (prośba użytkownika): Wg lat / Wg dekad → „Na wykresie”
-   Zwycięstwa / porażki (zwycięstwa w górę, porażki w dół, remisy na środku osi; do obejrzenia). Wykres Pkt/mecz
-   w latach — wystarczy obecny (decyzja użytkownika).
-4. ~~**Animacja mapy „Pierwszy mecz”**~~ — 2026-12-14 (decyzja użytkownika po uwagach testerów): mapa „Pierwszy mecz”
-   usunięta z Meczów, animacja przeniesiona do Krajów (Rywali) jako „kolejni rywale Polski” — patrz uwaga o karcie
-   Kraje na górze.
-
-- **Mecze** (nazwa zostaje — to też lista wszystkich meczów): Wszystkie · Wg lat · Wg dekad · Wg miesięcy · Wg dni
-  tygodnia (zrobione 2026-12-13, z wykresem; godziny i kwartały — świadomie bez) · **Wg rozgrywek** (MŚ, ME,
-  LN, towarzyskie — bilans grupy; zostaje tutaj, mimo turniejów gdzie indziej); „Wg wyniku” — w Wynikach (zrobione
-  2026-12-15); wykres bilansu Z / R / P w czasie (Zwycięstwa / porażki, 2026-12-15); mapa świata — kraje rozegrania
-  meczów (zrobiona 2026-12-10).
-- ~~**Wyniki**~~ — zrobione 2026-12-15 (propozycja w tabeli 9 punktów zaakceptowana; **do obejrzenia**; migracja
-  093 nałożona): Wszystkie · Do przerwy · Pierwszy gol (słupki 100% Z / R / P) · Zmiany wyniku (belka: Odwrócone ·
-  Roztrwonione · Huśtawki — mecze z co najmniej 2 zwrotami · Końcówki — gol od 85. minuty, który ustalił wynik) ·
-  Wg wyniku (siatka wyników) · Dogrywki · Po karnych · Walkowery
-  (przeniesione z Meczów, stare adresy otwierają Wyniki); wiersz meczu rozwija się gol po golu. Szczegóły —
-  copilot-instructions („Mecze → Wyniki”) i kronika.
 - **Gole**, **Kartki** (od 1970), **Skład** (zawodnicy, zmiany, debiutanci — „Debiutanci” wcześniej odłożone) —
   zakres potwierdzony, zawartość do ustalenia w tabelach. Pytania: Gole — nazwiska strzelców w wierszu; Kartki — sędzia
   w wierszu. Wiersz meczu wszędzie: druga linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie
   ustalane osobno dla każdej zakładki. **Kartki — „Wg rozgrywek”** (uwaga użytkownika 2026-12-09): też zrobić, ale może
   tylko jako wykres porównawczy (np. kartki na mecz: turnieje / eliminacje / towarzyskie) — do rozważenia.
-- Frekwencja — na później: % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (za długie —
-  dlatego nie ma ich w drugiej linijce).
 - **Wiek** — do decyzji: osobna zakładka (jak Wiek u Piłkarzy, Trenerów, Sędziów) czy kolumny w Składzie.
-- Dane: zamiast pełnych zbiorów piłkarzy — mały zbiór „podsumowanie meczu” (strzelcy, kartki Polski i rywala, zmiany,
-  debiutanci, wiek składu, minuty zdarzeń). Pomiar 2026-12-15 (kronika): ok. 7 tys. zdarzeń w 524 meczach, szacunek
-  ok. 45 KB br (bez zmian ok. 20 KB), na zimno poniżej 0,5 s — wobec 374 KB i 6–8 s obu zbiorów piłkarzy. W nim
-  zdarzenia i liczby na mecz; pełne składy z nazwiskami tylko tam, gdzie widok ich potrzebuje (wtedy zbiór piłkarzy).
-- Kolejność (Frekwencja, pomiar, 092 i Wyniki zrobione): Gole / Kartki / Skład (/ Wiek) — z kolejnymi częściami
-  zbioru „podsumowanie meczu”.
+- Dane: zbiór „podsumowanie meczu” (`match-summary`, migracja 093 — gole po kolei ze strzelcami, wynik do przerwy)
+  rośnie razem z zakładkami: kartki Polski i rywala, zmiany, debiutanci, wiek składu, minuty zdarzeń. Pomiar
+  2026-12-15 (kronika): ok. 7 tys. zdarzeń w 524 meczach, szacunek ok. 45 KB br (bez zmian ok. 20 KB), na zimno
+  poniżej 0,5 s — wobec 374 KB i 6–8 s obu zbiorów piłkarzy. Pełne składy z nazwiskami tylko tam, gdzie widok ich
+  potrzebuje (wtedy zbiór piłkarzy).
+- Przy okazji (drobniejsze): znaczniki turniejów pod osią wykresu lat („MŚ” przy 2018) — do rozważenia; Frekwencja —
+  % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (najdłuższa: 65 znaków — dlatego nie
+  ma ich w drugiej linijce wiersza meczu).
 
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 
@@ -206,7 +112,7 @@ potem przy przebudowie kolejnych kart.
 - **Mniejsze zbiory danych i osobne wersje dla grup** (mecze / osoby / geografia / kluby; dokumentacja: Roadmapa).
   Użytkownik 2026-12-09: wczytywanie już trochę trwa — nowe statystyki mogą mieć własne zbiory („jeśli coś potrzebne,
   dorobić zbiór”), a przy okazji dzielić duże na mniejsze. Pomiar zrobiony 2026-12-15 (kronika); pierwszy nowy —
-  „podsumowanie meczu” dla zakładek Meczów (punkt 0a). Kandydaci do podziału: osoby w `players-rivals` (526 KB
+  „podsumowanie meczu” dla zakładek Meczów (punkt 1b). Kandydaci do podziału: osoby w `players-rivals` (526 KB
   surowe; cały zbiór 279 KB br) i `search-index` (405 KB br, wczytywany przy otwarciu wyszukiwarki — na słabym 4G
   ok. 2,5 s). Przy ok. 880 meczach Okrągłe liczby → Rywale na słabym 4G ok. 6 s (dziś 4,9 s).
 - **Rozgrzewanie zbiorów po zmianach w adminie** — odłożone do publicznego startu / większego ruchu (decyzja

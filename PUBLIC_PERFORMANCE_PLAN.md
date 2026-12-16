@@ -1416,3 +1416,21 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   - Liczby (podstawiony zbiór): 184 huśtawki (56-91-37), rekord 5 zwrotów (11 meczów, m.in. Węgry – Polska 5:3 z 1987);
     nieparzysta liczba zwrotów = mecz rozstrzygnięty, parzysta = remis. Sprawdzone w Edge (komputer i telefon); tsc,
     eslint, vitest czyste.
+- Po wdrożeniu (aaa9b5f), poprawka telefonu w całej karcie Meczów: skróty rywali się obcinały — przy 390 px kolumna nazwy
+  miała 53 px (w Wynikach 49), przy 375 — 38, przy 360 — 23 („P…”), a najszerszy „POL – KUW” potrzebuje 58 px. Kolumna
+  daty 76 → 66 px (ramka daty ma 65 px); rozwijany wiersz Wyników miał dwa lewe wcięcia (`pl-2` z `pl-1` — wygrywało
+  większe, wiersz 4 px w prawo od nagłówka) — `ROW_BASE` bez wcięcia; kolumna nazwy węższa niż 60 px — sam skrót rywala
+  i sama liczba w nagłówku (`@container`). Wynik: 390 px — 63 px, pełne „POL – SWE”; 360 / 375 px — „SWE”; nic nie
+  obcięte (Mecze, Wyniki, Frekwencja, otwarta grupa roku); ostatnia kolumna bez zmian (nagłówek „Prowadzenie ▼”
+  potrzebuje jej 68 px).
+
+## [2026-12-16] Przegląd Meczów zaakceptowany; porządek w TODO
+
+- Użytkownik: zakładka Wyniki, wykres Zwycięstwa / porażki i Wg rozgrywek (koło, belka „W tabeli”) — „wszystko jest
+  ok, jeśli w przyszłości coś się pojawi, dam znać”. Bilans w górnym pasku ramki łamie się przy 360 px
+  („230-139-155”) — na razie zostaje (decyzja użytkownika).
+- TODO uporządkowane: usunięte zamknięte punkty (0 — przegląd kart wzorcowych z 2026-12-10, 0a — zbiór „podsumowanie
+  meczu” i migracja 092, przekreślone zakładki Meczów, opisy gotowych zakładek Trenerów i Sędziów — wszystko w kronice);
+  zasady kart (szkielet, telefon, panel filtrów, tabela 9 punktów) — odsyłacz do dokumentacji, sekcje 7 i 18. Otwarte
+  zostały: Mecze → Gole / Kartki / Skład / Wiek, uwagi do karty Kraje, drobne pomysły (znaczniki turniejów na wykresie
+  lat, % zapełnienia stadionu, nazwy stadionów). Następna: zakładka Gole.
