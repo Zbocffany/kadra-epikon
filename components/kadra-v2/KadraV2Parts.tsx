@@ -156,7 +156,8 @@ export function KvTabs<K extends string>({
               aria-selected={isActive}
               onClick={() => {
                 setExpanded(false)
-                onChange(tab.key)
+                // Aktywna zakładka — bez zmian (nie zeruje widoku, sortowania ani formy).
+                if (!isActive) onChange(tab.key)
               }}
               className={`${TAB_CLASS} ${index === 0 ? 'rounded-tl-xl' : ''} ${isLast ? 'rounded-tr-xl' : ''} ${isActive ? 'kv-tab--active rounded-t-xl' : ''}`}
             >

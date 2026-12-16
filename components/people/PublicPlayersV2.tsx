@@ -4334,6 +4334,7 @@ export default function PublicPlayersV2({
               keepers: 'all',
               as: 'table',
               mshow: null,
+              cshow: null,
             }, true)
           }}
           options={[
@@ -4613,7 +4614,7 @@ export default function PublicPlayersV2({
                 ...(subGoalsView ? [{ key: 'chart' as const, title: SUB_GOALS_CHART_TITLE }] : []),
                 ...(birthMapTab ? [{ key: 'map' as const, title: BIRTH_MAP_TITLE }] : []),
               ]}
-              onChange={(next) => update({ as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table', cshow: null })}
+              onChange={(next) => update({ as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table', cshow: null, mshow: null })}
             />
           ) : undefined}
           // Przełączniki („>1”, „W polu”… — pola wyboru) łączą się z każdym widokiem: „Wszyscy” świeci się także
@@ -4626,7 +4627,8 @@ export default function PublicPlayersV2({
             // „0”: od razu kolejność wg ławki; „Bez żółtej” / „Bez gola”: wg występów (domyślna). Wyjście z nich —
             // kolejność domyślna.
             // Widoki „2+”: układ (Wg meczów / Wg piłkarzy) przechodzi między nimi, przycisk liczby — od nowa.
-            // Mapa jest tylko w „Wszyscy”, wykres karier — w „Wszyscy” i „Rozpiętość”; inny widok wraca do tabeli.
+            // Nowy widok zaczyna się od tabeli (zasada serwisu, decyzja użytkownika 2026-12-16 po uwagach testerów);
+            // wykres albo mapa — po kliknięciu ikonki, w trybie na start.
             const multi = {
               mgroup: isMultiView(view) ? ui.mgroup : ('match' as const),
               mcount: 'all' as const,
@@ -4634,11 +4636,13 @@ export default function PublicPlayersV2({
               msub: isMultiView(view) ? ui.msub : false,
               // Najszybciej — próg od nowa (10 goli).
               fgoals: DEFAULT_FASTEST_TARGET,
-              ...(view === 'all' || (view === 'span' && ui.as === 'chart') ? {} : { as: 'table' as const }),
+              as: 'table' as const,
+              cshow: null,
+              mshow: null,
             }
             setExpandedPlayerId(null)
-            if (view === 'zero') update({ listView: 'zero', sort: 'bench', dir: 'desc', show: null, mshow: null, ...multi })
-            else if (SPECIAL_VIEWS.includes(view) || SPECIAL_VIEWS.includes(listView)) update({ listView: view, sort: null, dir: 'desc', show: null, mshow: null, ...multi })
+            if (view === 'zero') update({ listView: 'zero', sort: 'bench', dir: 'desc', show: null, ...multi })
+            else if (SPECIAL_VIEWS.includes(view) || SPECIAL_VIEWS.includes(listView)) update({ listView: view, sort: null, dir: 'desc', show: null, ...multi })
             else update({ listView: view, ...multi })
           }}
           options={viewOptions}
@@ -4733,8 +4737,8 @@ export default function PublicPlayersV2({
         <KvViewBar
           ariaLabel="Pokaż — debiuty"
           active={ui.dgroup}
-          // Widok bez wykresu (Wszyscy, Wg meczu) — wraca tabela.
-          onChange={(dgroup) => update({ dgroup, ...(DEBUT_CHART_VIEWS.includes(dgroup) ? {} : { as: 'table' as const }) })}
+          // Nowy widok zaczyna się od tabeli (zasada serwisu, 2026-12-16) — także Wg lat ↔ Wg dekad.
+          onChange={(dgroup) => update({ dgroup, as: 'table', cshow: null })}
           // Wykres tylko Wg lat / Wg dekad; Wszyscy, Wg meczu — bez przełącznika.
           presentation={debutChartView ? (
             <KvPresentationSwitch

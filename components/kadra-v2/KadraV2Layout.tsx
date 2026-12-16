@@ -139,9 +139,11 @@ export function KvViewBar<K extends string>({
       title: option.title,
       active: active === option.key,
       toggle: false,
+      // Kliknięcie aktywnego przycisku nic nie zmienia (jak przełącznik trybu) — m.in. nie wyrzuca z wykresu ani mapy
+      // (zasada serwisu 2026-12-16: nowy widok zaczyna się od tabeli; ten sam widok — bez zmian).
       onClick: () => {
         setExpanded(false)
-        onChange(option.key)
+        if (active !== option.key) onChange(option.key)
       },
     })),
     ...(toggles ?? []).map((toggle) => ({ key: `t:${toggle.key}`, label: toggle.label, title: toggle.title, active: toggle.active, toggle: true, onClick: toggle.onToggle })),

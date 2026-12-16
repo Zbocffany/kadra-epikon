@@ -1494,8 +1494,8 @@ export default function PublicRefereesV2({
         active={view}
         onChange={(next) => {
           setExpandedKey(null)
-          // Mapa tylko w „Wszyscy” — inny widok wraca do tabeli.
-          update({ view: next, sort: null, dir: SORT_SPECS[activeTab].dir, show: null, ...(next === 'all' ? {} : { as: 'table' as const, mshow: null }) })
+          // Nowy widok zaczyna się od tabeli (zasada serwisu, decyzja użytkownika 2026-12-16); mapa — po kliknięciu ikonki.
+          update({ view: next, sort: null, dir: SORT_SPECS[activeTab].dir, show: null, as: 'table', mshow: null })
         }}
         options={viewOptions}
         toggles={viewToggles}
@@ -1504,7 +1504,8 @@ export default function PublicRefereesV2({
           <KvPresentationSwitch
             active={presentation}
             options={[{ key: 'map', title: REFEREE_MAP_TITLE }]}
-            onChange={(next) => update({ as: next === 'map' ? 'map' : 'table' })}
+            // Mapa od miary na start (jak sortowanie tabeli) — wybór z „Na mapie” nie jest zapamiętywany.
+            onChange={(next) => update({ as: next === 'map' ? 'map' : 'table', mshow: null })}
           />
         ) : undefined}
       />

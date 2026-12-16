@@ -16,6 +16,8 @@
 // Bilans — strzelone i stracone na mecz w dwie strony, Zawodnicy → Wszyscy — rotacja składu albo wiek składu,
 // Kartki → Polska a rywal — kartki na mecz Polski i rywala, para słupków, Wiek — kadencje: wiek trenera (słupek od–do)
 // albo długość kadencji.
+// Nowy widok (zakładka, Polska / Rywale, przycisk „Pokaż”) zaczyna się od tabeli, wykres — po kliknięciu ikonki, w trybie
+// na start (zasada serwisu, decyzja użytkownika 2026-12-16).
 // Zasady liczenia (wspólne prowadzenie, zastępstwa, numer) — lib/public/coaches (sekcja 12 dokumentacji).
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -292,7 +294,8 @@ function buildSearch(state: UiState): string {
   if (state.minApps !== 'all') params.set('min', state.minApps === 'gt5' ? '5' : '1')
   if (state.show) params.set('show', state.show)
   if (state.as === 'chart') params.set('as', 'chart')
-  if (state.cshow !== 'matches') params.set('cshow', state.cshow)
+  // Tryb wykresu tylko przy wykresie — tabela go nie pamięta (nowy widok i ikonka zaczynają od trybu na start).
+  if (state.as === 'chart' && state.cshow !== 'matches') params.set('cshow', state.cshow)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -3844,6 +3847,7 @@ export default function PublicCoachesV2({
               dir: sortSpecOf(mode, tab, nextView).dir,
               show: null,
               as: 'table',
+              cshow: 'matches',
               ...(mode === 'rivals' && ui.minApps === 'gt5' ? { minApps: 'all' as const } : {}),
             }, true)
           }}
@@ -3881,7 +3885,7 @@ export default function PublicCoachesV2({
         setExpandedKey(null)
         // Widok zostaje, jeśli jest na nowej zakładce (np. „Wszyscy”); inaczej — pierwszy widok zakładki.
         const nextView: View = viewAllowed(view, ui.mode, tab) ? view : defaultViewOf(ui.mode, tab)
-        update({ tab, view: nextView, sort: null, dir: sortSpecOf(ui.mode, tab, nextView).dir, show: null, as: 'table' }, true)
+        update({ tab, view: nextView, sort: null, dir: sortSpecOf(ui.mode, tab, nextView).dir, show: null, as: 'table', cshow: 'matches' }, true)
       }}
     >
       {/* Pasek „Pokaż” (widoki) na każdej zakładce — zawsze w tym samym miejscu. Widok zmienia kolumny (kolejność
@@ -3892,11 +3896,15 @@ export default function PublicCoachesV2({
         active={view}
         onChange={(next) => {
           setExpandedKey(null)
+          // Nowy widok zaczyna się od tabeli (zasada serwisu, decyzja użytkownika 2026-12-16 po uwagach testerów);
+          // wykres — po kliknięciu ikonki, w trybie na start.
           update({
             view: next,
             sort: null,
             dir: sortSpecOf(ui.mode, activeTab, next).dir,
             show: null,
+            as: 'table',
+            cshow: 'matches',
           })
         }}
         options={viewOptions}
@@ -3911,7 +3919,7 @@ export default function PublicCoachesV2({
                 ? { key: 'chart', title: GENERAL_CHART_TITLE }
                 : { key: 'chart', desktopOnly: true, title: activeTab === 'chronology' ? CHRONOLOGY_CHART_TITLE : activeTab === 'squad' ? SQUAD_CHART_TITLE : activeTab === 'cards' ? CARDS_CHART_TITLE : activeTab === 'age' ? AGE_CHART_TITLE : GOALS_CHART_TITLE },
             ]}
-            onChange={(next) => update({ as: next === 'chart' ? 'chart' : 'table' })}
+            onChange={(next) => update(next === 'chart' ? { as: 'chart', cshow: 'matches' } : { as: 'table' })}
           />
         ) : undefined}
       />
