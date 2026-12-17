@@ -1787,3 +1787,42 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   sortowanie (mecze w rozwinięciu według kolumny), dymki, ramka, oba wykresy, kliknięcie słupka → tabela
   z rozwiniętym wierszem, 11 na 11 bez kliknięcia; bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest
   (275) czyste.
+
+## [2026-12-17] Piłkarze → Gole → Duety: strzelec i asystent
+
+- Pomysł użytkownika (razem z „grupami piłkarzy” — te później, TODO 1c). Decyzje: tylko Polska; % goli strzelca liczony
+  **bez karnych** (przy karnym nie ma asysty — z karnymi procent byłby zaniżony; napisane w dymku kolumny i komórki);
+  dodana kolumna % asyst asystenta.
+- Widok `view=duets` (pasek Goli Polski: Wszyscy · Bez gola · Z ławki · Najszybsi · **Duety** · Samobójcze · 2+ w meczu
+  — na 1280 px mieści się z przełącznikami, na 1024 px „2+ w meczu” w „+5”). Wiersz = para w kolejności (strzelec,
+  asystent); kolumny Duet — Mecze · Gole | Część dorobku — % goli strzelca · % asyst asystenta. Szczegóły:
+  dokumentacja, Piłkarze → Gole.
+- Liczby (525 meczów): 780 goli Polski bez samobójczych, z tego 532 z asystentem (bez karnych); 441 duetów, 57 z co
+  najmniej 2 golami, 17 z co najmniej 3. Na górze Lewandowski ← Grosicki: 7 goli w 5 meczach — 9% goli Lewandowskiego
+  bez karnych (7 z 75), 33% asyst Grosickiego (7 z 21); dalej Lewandowski ← Błaszczykowski / Zieliński / Milik po 5.
+  Asysty wpisane przy połowie goli lat 80. i przy ok. 3/4 goli od 2000 r.
+- Dane: zbiór `match-summary` (strzelec i asystent przy golach) — Piłkarze pobierają go dopiero w tym widoku
+  (`PublicPlayersTable`, `onSummariesNeeded`, jak trenerzy w „Też trener”); bez migracji. Liczenie:
+  `lib/public/players/duets.ts` (testy obok).
+- Telefon: strzelec nad asystentem (wiersz 48 px zamiast 42); od ok. 340 px nazwiska w całości, na 320 px dłuższe
+  nazwisko strzelca obcięte („R. Lewand…”) — jak długie nazwiska na innych kartach przy tej szerokości.
+- Sprawdzone w Edge (komputer 1440 / 1280 / 1024 px, telefon 390 / 360 / 320 px): kolejność, sortowanie po
+  kolumnach, wyszukiwarka (strzelec albo asystent), „Tylko aktywni”, filtr okresu, rozwinięcie z minutami goli,
+  dymki, ramka; wysokość pasków bez zmian; Rywale z `view=duets` w adresie → Wszyscy; bez przewijania w bok, bez
+  błędów w konsoli. tsc, eslint, vitest (280) czyste.
+- Tego samego dnia (uwagi użytkownika do pierwszej wersji): druga belka **Duety** — Kto komu · Razem, przełączniki
+  >1 gol · >3 gole. **Razem**: para bez kolejności, gole z podania partnera w obie strony (wariant „wszystkie gole obu”
+  odrzucony po analizie — 17 z 20 najlepszych par z Lewandowskim, Lewandowski + Szczęsny 44 gole). Kolumny: Mecze razem
+  na boisku · Gole · % goli Polski (gdy obaj na boisku, z karnymi i samobójami) · Gole/mecz. Liczby: 410 par (62 z co
+  najmniej 2 golami, 12 z co najmniej 4); Lewandowski i Grosicki 10 goli (7 + 3) w 75 meczach razem — 11% goli Polski,
+  0,13 na mecz; Lewandowski i Milik 9 w 48 (14%, 0,19); Lewandowski i Błaszczykowski 9 w 82 (11%); Smolarek i Krzynówek
+  6 w 35 (14%). Czas na boisku z występów (`pitchSpell`), bez migracji — zgodność z liczeniem bazy 99,8% występów.
+- Nazwa „Kto komu” zamiast „Strzelec i asystent”: z przełącznikami nie mieściła się na telefonie 390 px („>3 gole”
+  w „+1”). Na 360 px „>3 gole” w „+1”, na 320 px oba progi w „+2”. Rozwinięcie Razem na telefonie: nazwisko strzelca
+  bez ikony, komórka węższa (poniżej 380 px nazwisko nad minutami) — przy 360 px skrót drużyn miał 20 px, teraz 44 px;
+  te same kilka pikseli obcięcia (np. „POL – ROU” 45/49 px) jest już w Gole → Wszyscy — ogólne ograniczenie wiersza
+  meczu w rozwinięciu przy 360 px.
+- Sprawdzone w Edge (komputer 1440 px, telefon 390 / 360 / 320 px): obie belki, przełączanie Kto komu ↔ Razem, progi,
+  adres (`dv=pair`, `dmin`), sortowanie po każdej kolumnie, wyszukiwarka, filtr okresu, pusta lista z progiem
+  („Brak par z więcej niż 3 golami…”), rozwinięcia, dymki, ramka; wyjście z Duetów i powrót — od Kto komu bez progu;
+  bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest (286) czyste.

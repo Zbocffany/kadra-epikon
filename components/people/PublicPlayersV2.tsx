@@ -37,6 +37,7 @@ import { findComebacks, WAR_BREAK, type ComebackGap } from '@/lib/public/players
 import { buildMatchExtremes, countExtremes, extremeNeighbours, isExtreme, type ExtremeKind, type MatchExtremes } from '@/lib/public/players/ageExtremes'
 import { teamShare } from '@/lib/public/players/teamShare'
 import { DEFAULT_FASTEST_TARGET, FASTEST_TARGETS, fastestToGoals, isFastestTarget, type FastestGoal, type FastestTarget } from '@/lib/public/players/fastestGoals'
+import { buildDuets, buildPairs, pitchSpell, type Duet, type Pair, type PitchPlayer } from '@/lib/public/players/duets'
 import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
 import { rowsOfMode, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
@@ -54,8 +55,9 @@ import {
   type MatchFilterState,
   type Perspective,
 } from '@/lib/public/filters/matchFilters'
-import { teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { outcomeForSide, teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
+import { formatGoalMinute, type MatchSummary, type SummaryGoal, type SummaryPerson } from '@/lib/public/matches/summary'
 import { anyCardMatch, cardsCount, CARDS_SINCE_NOTE, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import { comparePeopleByName, displayName as getPersonDisplayName, POLISH_COLLATOR, shortDisplayName } from '@/lib/public/people'
 import type { PlayerRow, PlayersMode, PublicPlayer } from '@/lib/public/players/players'
@@ -197,14 +199,21 @@ type StatKey =
   // Najszybciej (Gole, Polska, 2026-12-14): do N-tego gola (10 / 20 / 30 / 50 — drugi pasek) — występy, minuty gry,
   // mecz z N-tym golem (dzień; bez sortowania) i wiek w nim (dni). Liczone tylko w tym widoku (`fastestToGoals`).
   | FastestStatKey
+  // Duety (Gole, Polska, 2026-12-17): strzelec i asystent — mecze i gole duetu, jaka część goli strzelca (bez karnych)
+  // i jaka część asyst asystenta; Razem — mecze razem na boisku, gole pary (w obie strony), jaka część goli Polski
+  // w tym czasie, gole na mecz (`lib/public/players/duets`). Wiersz = duet albo para, nie zawodnik — wartości z listy
+  // (`duetValue` / `pairValue`), w statystykach zawodnika zawsze null.
+  | DuetStatKey
 
 // Wartości, których może nie być (np. „co ile minut” bez goli, skuteczność bez karnych) — zawsze na końcu listy.
 type ComebackKey = 'cbGap' | 'cbYears' | 'cbMissed' | 'cbBeforeApps' | 'cbBeforeGoals' | 'cbAfterApps' | 'cbAfterGoals'
 const COMEBACK_KEYS: readonly ComebackKey[] = ['cbGap', 'cbYears', 'cbMissed', 'cbBeforeApps', 'cbBeforeGoals', 'cbAfterApps', 'cbAfterGoals']
 type FastestStatKey = 'fgMatches' | 'fgMinutes' | 'fgMatch' | 'fgAge'
 const FASTEST_STAT_KEYS: readonly FastestStatKey[] = ['fgMatches', 'fgMinutes', 'fgMatch', 'fgAge']
-type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'teamMatches' | 'teamShare' | 'age' | 'ageMatch' | 'youngestPct' | 'oldestPct' | 'coachPpm' | 'dualPpm' | ComebackKey | FastestStatKey
-const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'youngestPct', 'oldestPct', 'coachPpm', 'dualPpm', ...COMEBACK_KEYS, ...FASTEST_STAT_KEYS]
+type DuetStatKey = 'dMatches' | 'dGoals' | 'dGoalShare' | 'dAssistShare' | 'pMatches' | 'pGoals' | 'pShare' | 'pPerMatch'
+const DUET_STAT_KEYS: readonly DuetStatKey[] = ['dMatches', 'dGoals', 'dGoalShare', 'dAssistShare', 'pMatches', 'pGoals', 'pShare', 'pPerMatch']
+type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'teamMatches' | 'teamShare' | 'age' | 'ageMatch' | 'youngestPct' | 'oldestPct' | 'coachPpm' | 'dualPpm' | ComebackKey | FastestStatKey | DuetStatKey
+const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'youngestPct', 'oldestPct', 'coachPpm', 'dualPpm', ...COMEBACK_KEYS, ...FASTEST_STAT_KEYS, ...DUET_STAT_KEYS]
 // firstDay / lastDay — pierwszy i ostatni zagrany mecz (dzień od 1970-01-01; okres, rozpiętość) — liczby, jak reszta (mapa).
 // goalMatches — zagrane mecze z co najmniej jednym golem (licznik „% z golem”, do dymku).
 // (Powroty — lista przerw w PlayerEntry.comebacks; tu tylko liczby, jak reszta — mapa liczy na statystykach.)
@@ -258,6 +267,10 @@ type UiState = MatchFilterState & {
   msub: boolean
   // Najszybciej (Gole, Polska): do którego gola (`ng`: 20 / 30 / 50; brak = 10). Zmiana widoku albo zakładki — od nowa.
   fgoals: FastestTarget
+  // Duety: druga belka — Kto komu (strzelec i asystent, `scorer`) albo Razem (`pair`, adres `dv=pair`); przełączniki „>1 gol”
+  // / „>3 gole” (`dmin=1` / `dmin=3`) w obu. Zmiana widoku albo zakładki — od nowa.
+  dview: DuetView
+  dmin: DuetMin
 }
 
 type ChartShow = 'age' | 'share'
@@ -301,8 +314,8 @@ function isMapOnlyKey(key: string): key is MapOnlyKey {
 
 // Widoki: „all” = Wszyscy (Karne i ET: „W meczu”, Bramkarze: „Ogólne”). Karne i ET oraz Bramkarze — widoki
 // zmieniają kolumny („Seria karnych”, „Dogrywki”, „Karne w meczu”).
-type ListView = 'all' | 'balance' | 'alsoCoach' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'ageExtremes' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'comebacks' | 'noyellow' | 'nogoal' | 'subgoals' | 'fastest' | 'owngoals' | MultiView | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
-const LIST_VIEWS: readonly ListView[] = ['balance', 'alsoCoach', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'ageExtremes', 'starting', 'subs', 'captaincy', 'zero', 'comebacks', 'noyellow', 'nogoal', 'subgoals', 'fastest', 'owngoals', 'goals2', 'assists2', 'points2', 'shootout', 'extratime', 'gkpen', 'gkshootout']
+type ListView = 'all' | 'balance' | 'alsoCoach' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'ageExtremes' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'comebacks' | 'noyellow' | 'nogoal' | 'subgoals' | 'fastest' | 'duets' | 'owngoals' | MultiView | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
+const LIST_VIEWS: readonly ListView[] = ['balance', 'alsoCoach', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'ageExtremes', 'starting', 'subs', 'captaincy', 'zero', 'comebacks', 'noyellow', 'nogoal', 'subgoals', 'fastest', 'duets', 'owngoals', 'goals2', 'assists2', 'points2', 'shootout', 'extratime', 'gkpen', 'gkshootout']
 // Każdy widok poza „Wszyscy” ma własną listę, kolumny albo kolejność — wejście i wyjście z niego ustawia kolejność od nowa.
 const SPECIAL_VIEWS: readonly ListView[] = LIST_VIEWS
 
@@ -341,6 +354,8 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
     case 'subgoals':
     // Najszybciej (2026-12-14): do 10 / 20 / 30 / 50 goli — tylko Polska (rywale mają po kilka meczów z Polską).
     case 'fastest':
+    // Duety (2026-12-17): strzelec i asystent — tylko Polska (decyzja użytkownika).
+    case 'duets':
       return tab === 'goals' && mode === 'poland'
     case 'owngoals':
     case 'goals2':
@@ -498,6 +513,7 @@ const STAT_KEYS: readonly StatKey[] = [
   ...COMEBACK_KEYS,
   ...MULTI_STAT_KEYS,
   ...FASTEST_STAT_KEYS,
+  ...DUET_STAT_KEYS,
 ]
 
 // Debiuty — statystyki, które mogą stać w kolumnie zmiennej na telefonie.
@@ -564,6 +580,8 @@ function parseUiState(search: string): UiState {
     mcount: MULTI_BUCKETS.find((bucket) => MULTI_BUCKET_PARAM[bucket] === params.get('mc')) ?? 'all',
     msub: params.get('sub') === '1',
     fgoals: FASTEST_TARGETS.find((target) => String(target) === params.get('ng')) ?? DEFAULT_FASTEST_TARGET,
+    dview: params.get('dv') === 'pair' ? 'pair' : 'scorer',
+    dmin: params.get('dmin') === '3' ? 'gt3' : params.get('dmin') === '1' ? 'gt1' : 'all',
   }
 }
 
@@ -591,6 +609,8 @@ function buildSearch(state: UiState): string {
   if (state.mcount !== 'all') params.set('mc', MULTI_BUCKET_PARAM[state.mcount])
   if (state.msub) params.set('sub', '1')
   if (state.fgoals !== DEFAULT_FASTEST_TARGET) params.set('ng', String(state.fgoals))
+  if (state.dview !== 'scorer') params.set('dv', state.dview)
+  if (state.dmin !== 'all') params.set('dmin', state.dmin === 'gt3' ? '3' : '1')
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -830,6 +850,22 @@ function formatStatValue(key: StatKey, value: number): string {
   return formatNumber(Math.round(value))
 }
 
+// Duety: wartość kolumny dla wiersza duetu (sortowanie; komórki — `duetCell`).
+function duetValue(duet: Duet<PublicMatch>, key: StatKey): number {
+  if (key === 'dMatches') return duet.matches
+  if (key === 'dGoalShare') return duet.goalShare
+  if (key === 'dAssistShare') return duet.assistShare
+  return duet.goals.length
+}
+
+// Razem: wartość kolumny dla wiersza pary (sortowanie; komórki — `pairCell`).
+function pairValue(pair: Pair<PublicMatch>, key: StatKey): number {
+  if (key === 'pMatches') return pair.matches
+  if (key === 'pShare') return pair.share
+  if (key === 'pPerMatch') return pair.perMatch
+  return pair.goals.length
+}
+
 function normalizeText(value: string): string {
   return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 }
@@ -1048,6 +1084,54 @@ const FASTEST_BAR: ReadonlyArray<{ key: FastestKey; label: string; title: string
   title: `Kto najszybciej strzelił ${target} goli w kadrze — w ilu meczach i po ilu minutach gry (z uwzględnieniem filtrów)`,
 }))
 const FASTEST_GROUPS = Object.fromEntries(FASTEST_TARGETS.map((target) => [target, fastestGroups(target)])) as Record<FastestTarget, StatGroup[]>
+// Duety (Polska, 2026-12-17, decyzja użytkownika): wiersz = strzelec i asystent (kolejność ma znaczenie). Mecze z golem
+// duetu, gole duetu, jaka część goli strzelca (bez karnych — przy karnym nie ma asysty; napisane w dymku) i jaka część
+// asyst asystenta. Bez progów i przełączników bramkarzy; kolejność na start — Gole.
+const DUET_GROUPS: StatGroup[] = [
+  {
+    label: 'Duet',
+    columns: [
+      { key: 'dMatches', label: 'Mecze', title: 'Mecze, w których strzelec zdobył co najmniej jednego gola po podaniu asystenta (z uwzględnieniem filtrów)', icon: <PitchIcon className={`${ICON} text-[var(--kv-icon)]`} />, pokaz: 'Mecze (z golem duetu)' },
+      { key: 'dGoals', label: 'Gole', title: 'Gole strzelca po podaniu asystenta (z uwzględnieniem filtrów)', icon: <GoalIcon className={ICON} />, pokaz: 'Gole duetu' },
+    ],
+  },
+  {
+    label: 'Część dorobku',
+    columns: [
+      { key: 'dGoalShare', label: '% goli strzelca', short: '% goli', summary: '% goli strzelca', title: 'Jaka część goli strzelca padła po podaniu tego asystenta: gole duetu / gole strzelca bez karnych (przy karnym nie ma asysty — z karnymi procent byłby zaniżony)', icon: null, width: 8, pokaz: '% goli strzelca (bez karnych)' },
+      { key: 'dAssistShare', label: '% asyst asystenta', short: '% asyst', summary: '% asyst asystenta', title: 'Jaka część asyst asystenta trafiła do tego strzelca: gole duetu / wszystkie asysty asystenta', icon: null, width: 8.5, pokaz: '% asyst asystenta' },
+    ],
+  },
+]
+// Razem (Polska, 2026-12-17, decyzja użytkownika): para bez kolejności — gole jednego po podaniu drugiego w obie strony.
+// Mecze razem na boisku (obaj jednocześnie), gole pary, jaka część goli Polski w tym czasie (także karne i samobóje
+// rywala), gole pary na mecz razem.
+const PAIR_GROUPS: StatGroup[] = [
+  {
+    label: 'Razem',
+    columns: [
+      { key: 'pMatches', label: 'Mecze', title: 'Mecze, w których obaj byli jednocześnie na boisku (z uwzględnieniem filtrów)', icon: <PitchIcon className={`${ICON} text-[var(--kv-icon)]`} />, pokaz: 'Mecze razem (obaj na boisku)' },
+    ],
+  },
+  {
+    label: 'Gole pary',
+    columns: [
+      { key: 'pGoals', label: 'Gole', title: 'Gole jednego po podaniu drugiego — w obie strony (z uwzględnieniem filtrów)', icon: <GoalIcon className={ICON} />, pokaz: 'Gole pary (z podania partnera)' },
+      { key: 'pShare', label: '% goli Polski', short: '% goli', summary: '% goli Polski', title: 'Jaka część goli Polski padła z podania partnera: gole pary / wszystkie gole Polski, gdy obaj byli na boisku (także karne i samobóje rywala)', icon: null, width: 7.5, pokaz: '% goli Polski (gdy obaj na boisku)' },
+      { key: 'pPerMatch', label: 'Gole/mecz', short: 'Na mecz', summary: 'Gole/mecz', title: 'Gole pary średnio na mecz razem (gole pary / mecze razem)', icon: null, width: 6.5, pokaz: 'Gole/mecz (gole pary na mecz razem)' },
+    ],
+  },
+]
+type DuetView = 'scorer' | 'pair'
+type DuetMin = 'all' | 'gt1' | 'gt3'
+const DUET_MIN_GOALS: Record<DuetMin, number> = { all: 0, gt1: 1, gt3: 3 }
+const DUET_MIN_LABELS: Record<DuetMin, string> = { all: '', gt1: '>1 gol', gt3: '>3 gole' }
+const DUET_BAR: ReadonlyArray<{ key: DuetView; label: string; title: string }> = [
+  // „Kto komu” (2026-12-17): zatwierdzona nazwa „Strzelec i asystent” nie mieściła się z przełącznikami na telefonie
+  // (390 px — „>3 gole” w „+1”); zamiana uzgodniona z góry.
+  { key: 'scorer', label: 'Kto komu', title: 'Strzelec i asystent osobno — kto komu podał (kolejność ma znaczenie): mecze, gole, jaka część goli strzelca (bez karnych) i asyst asystenta' },
+  { key: 'pair', label: 'Razem', title: 'Para bez kolejności: gole jednego po podaniu drugiego w obie strony — mecze razem na boisku, jaka część goli Polski w tym czasie, gole na mecz' },
+]
 const GOAL_OWN_GROUPS: StatGroup[] = [
   { label: 'Występy', columns: [COL_APPEARANCES] },
   { label: 'Gole', columns: [COL_GOAL, COL_OWN_GOALS] },
@@ -1331,7 +1415,7 @@ function rankGroupsFor(tab: RankTab, view: ListView, mode: Mode): StatGroup[] {
   if (tab === 'apps') {
     return view === 'starting' ? APPS_START_GROUPS : view === 'subs' ? APPS_SUB_GROUPS : view === 'captaincy' ? APPS_CAPTAIN_GROUPS : view === 'zero' ? APPS_ZERO_GROUPS : view === 'comebacks' ? APPS_COMEBACK_GROUPS : view === 'span' ? SPAN_POLAND_GROUPS : APPS_GROUPS
   }
-  if (tab === 'goals') return view === 'owngoals' ? GOAL_OWN_GROUPS : view === 'nogoal' ? GOAL_NOGOAL_GROUPS : view === 'subgoals' ? GOAL_SUB_GROUPS : view === 'all' && mode === 'poland' ? GOAL_POLAND_GROUPS : GOAL_GROUPS
+  if (tab === 'goals') return view === 'duets' ? DUET_GROUPS : view === 'owngoals' ? GOAL_OWN_GROUPS : view === 'nogoal' ? GOAL_NOGOAL_GROUPS : view === 'subgoals' ? GOAL_SUB_GROUPS : view === 'all' && mode === 'poland' ? GOAL_POLAND_GROUPS : GOAL_GROUPS
   if (tab === 'cards' && view === 'noyellow') return CARD_NOYELLOW_GROUPS
   if (tab === 'general' && view === 'balance') return BALANCE_GROUPS
   if (tab === 'general' && view === 'alsoCoach') return ALSO_COACH_GROUPS[mode]
@@ -1342,7 +1426,7 @@ function rankGroupsFor(tab: RankTab, view: ListView, mode: Mode): StatGroup[] {
 }
 // Tabele (nie funkcje) — React Compiler zapamiętuje listę tylko przy wartościach z prostych odczytów.
 // Najpierw według widoku (widoki zmieniające kolumny / kolejność), potem według zakładki.
-const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { subgoals: 'subIn', fastest: 'fgMatches', balance: 'appearances', alsoCoach: 'appearances', span: 'appearances', ageExtremes: 'youngest', comebacks: 'cbGap', shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
+const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { subgoals: 'subIn', fastest: 'fgMatches', duets: 'dGoals', balance: 'appearances', alsoCoach: 'appearances', span: 'appearances', ageExtremes: 'youngest', comebacks: 'cbGap', shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
 const TAB_FIXED: Record<RankTab, StatKey> = { general: 'appearances', apps: 'appearances', goals: 'appearances', penalties: 'penTaken', cards: 'appearances', keepers: 'appearances', age: 'age' }
 const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   starting: 'starts',
@@ -1351,6 +1435,7 @@ const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   owngoals: 'ownGoals',
   subgoals: 'subGoals',
   fastest: 'fgMinutes',
+  duets: 'dGoalShare',
   shootout: 'soScored',
   extratime: 'etMinutes',
   balance: 'wins',
@@ -1372,6 +1457,7 @@ const VIEW_DEFAULT_SORT: Partial<Record<ListView, StatKey>> = {
   owngoals: 'ownGoals',
   subgoals: 'subGoals',
   fastest: 'fgMatches',
+  duets: 'dGoals',
   shootout: 'soScored',
   extratime: 'etMatches',
   balance: 'wins',
@@ -1571,6 +1657,14 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   fgMinutes: 'Minuty (do N-tego gola)',
   fgMatch: 'Mecz z N-tym golem',
   fgAge: 'Wiek (przy N-tym golu)',
+  dMatches: 'Mecze (z golem duetu)',
+  dGoals: 'Gole duetu',
+  dGoalShare: '% goli strzelca (bez karnych)',
+  dAssistShare: '% asyst asystenta',
+  pMatches: 'Mecze razem (obaj na boisku)',
+  pGoals: 'Gole pary (z podania partnera)',
+  pShare: '% goli Polski (gdy obaj na boisku)',
+  pPerMatch: 'Gole/mecz (gole pary na mecz razem)',
   etMatches: 'Dogrywki (mecze, w których grał w dogrywce)',
   etWins: 'Z (zwycięstwa po dogrywce)',
   etDraws: 'R (remisy po dogrywce)',
@@ -2160,6 +2254,7 @@ const LIST_VIEW_LABELS: Record<ListView, string> = {
   subgoals: 'Z ławki',
   // „Najszybsi” (nie „Najszybciej” — krótsze o 9 px; pasek Goli mieści się bez „+1”, 2026-12-14).
   fastest: 'Najszybsi',
+  duets: 'Duety',
   owngoals: 'Samobójcze',
   goals2: 'Gole 2+',
   assists2: 'Asysty 2+',
@@ -2267,6 +2362,9 @@ export default function PublicPlayersV2({
   coaches = null,
   coachesStatus = 'loading',
   onCoachesNeeded,
+  summaries = null,
+  summariesStatus = 'loading',
+  onSummariesNeeded,
   initialSearch,
   basePath = '/people',
 }: {
@@ -2283,6 +2381,11 @@ export default function PublicPlayersV2({
   coaches?: readonly PublicCoach[] | null
   coachesStatus?: PlayersDataStatus
   onCoachesNeeded?: () => void
+  // Przebieg meczów Polski (strzelec i asystent przy golach; Gole → „Duety”) — pobierany dopiero po wybraniu widoku
+  // (`onSummariesNeeded`). Numery meczów jak w katalogu Polski.
+  summaries?: ReadonlyMap<number, MatchSummary> | null
+  summariesStatus?: PlayersDataStatus
+  onSummariesNeeded?: () => void
   initialSearch: string
   basePath?: string
 }) {
@@ -2397,7 +2500,15 @@ export default function PublicPlayersV2({
   // (na liście i tak tylko zawodnicy z co najmniej 10 golami).
   const fastestView = ui.mode === 'poland' && ui.tab === 'goals' && ui.listView === 'fastest'
   const fastestTarget = ui.fgoals
-  const goalKeepers: Keepers = ui.mode === 'poland' && ui.tab === 'goals' && !multiView && !fastestView ? ui.keepers : 'all'
+  // Duety (Gole, Polska): wiersz = strzelec i asystent — z przebiegu meczów (pobieranego dopiero tutaj); bez progów
+  // występów i przełączników bramkarzy (to nie lista zawodników).
+  const duetsView = ui.mode === 'poland' && ui.tab === 'goals' && ui.listView === 'duets'
+  const pairView = duetsView && ui.dview === 'pair'
+  const duetMin: DuetMin = duetsView ? ui.dmin : 'all'
+  useEffect(() => {
+    if (duetsView) onSummariesNeeded?.()
+  }, [duetsView, onSummariesNeeded])
+  const goalKeepers: Keepers = ui.mode === 'poland' && ui.tab === 'goals' && !multiView && !fastestView && !duetsView ? ui.keepers : 'all'
   // Bramkarze: liczą się tylko występy w bramce.
   const keepersTab = ui.tab === 'keepers'
   // Najmłodszy / najstarszy (Wiek, Polska): liczby liczone tylko w tym widoku (u Polski zakładka i widok to te z adresu).
@@ -2411,7 +2522,7 @@ export default function PublicPlayersV2({
   // Próg występów: Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski; „>0” tylko Ogólne Polski;
   // bez progu w widoku „0”. Wiek — tylko „Najmłodszy / najstarszy” (kolumny procentów; małe próbki — przełącznikiem).
   // Też trener — bez progów (kilka osób na liście).
-  const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && (ui.tab !== 'age' || extremesView) && ui.listView !== 'zero' && !multiView && !alsoCoachView && !fastestView
+  const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && (ui.tab !== 'age' || extremesView) && ui.listView !== 'zero' && !multiView && !alsoCoachView && !fastestView && !duetsView
   // „>0” — tylko Ogólne Polski bez widoku Bilans (tam lista i tak ma tylko zawodników z występem).
   const gt0Tab = ui.tab === 'general' && ui.mode === 'poland' && ui.listView !== 'balance'
   const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') || (ui.minApps === 'gt0' && !gt0Tab) ? 'all' : ui.minApps
@@ -2752,12 +2863,14 @@ export default function PublicPlayersV2({
     ? (multiMatchList ? MULTI_MATCH_GROUPS[multiView] : MULTI_PLAYER_GROUPS[multiView])
     : fastestView
       ? FASTEST_GROUPS[fastestTarget]
-      : rankGroupsFor(rankTab, listView, ui.mode)
-  const fixedKey: StatKey = multiView ? (multiMatchList ? MULTI_COUNT_KEY[multiView] : 'mMatches') : VIEW_FIXED[listView] ?? TAB_FIXED[rankTab]
-  const companionKey: StatKey = multiView ? (multiMatchList ? 'age' : 'm3') : VIEW_COMPANION[listView] ?? TAB_COMPANION[rankTab]
+      : pairView
+        ? PAIR_GROUPS
+        : rankGroupsFor(rankTab, listView, ui.mode)
+  const fixedKey: StatKey = multiView ? (multiMatchList ? MULTI_COUNT_KEY[multiView] : 'mMatches') : pairView ? 'pGoals' : VIEW_FIXED[listView] ?? TAB_FIXED[rankTab]
+  const companionKey: StatKey = multiView ? (multiMatchList ? 'age' : 'm3') : pairView ? 'pShare' : VIEW_COMPANION[listView] ?? TAB_COMPANION[rankTab]
   const defaultSortKey: StatKey = multiView
     ? (multiMatchList ? MULTI_COUNT_KEY[multiView] : MULTI_BUCKET_SORT[multiBucket])
-    : VIEW_DEFAULT_SORT[listView] ?? TAB_DEFAULT_SORT[rankTab]
+    : pairView ? 'pGoals' : VIEW_DEFAULT_SORT[listView] ?? TAB_DEFAULT_SORT[rankTab]
   const sortKey: StatKey = ui.sort && groups.some((g) => g.columns.some((c) => c.key === ui.sort && c.sortable !== false))
     ? ui.sort
     : defaultSortKey
@@ -2893,6 +3006,74 @@ export default function PublicPlayersV2({
       || getPersonDisplayName(a.player).localeCompare(getPersonDisplayName(b.player), 'pl')
     )
   }, [entries, activeTab, sortKey, sortDir, listView, ui.mode, minApps, ageInfo, multiView, multiBucket, fastestView])
+
+  // Duety: z meczów w zakresie filtrów (tylko mecze ze statystykami). Osoba z przebiegu meczu → zawodnik z listy Polski
+  // (nazwisko, odnośnik, †, aktywny); brak (nie powinno się zdarzyć) — nazwisko z przebiegu, bez odnośnika.
+  const playerById = useMemo(() => new Map(players.map((player) => [player.id, player])), [players])
+  const allDuets = useMemo<Duet<PublicMatch>[]>(
+    () => (duetsView && !pairView && summaries ? buildDuets(catalog, summaries, (match) => allowed[match.idx] === 1 && match.isStatsMatch) : []),
+    [duetsView, pairView, summaries, catalog, allowed],
+  )
+  // Razem: czas gry zawodników Polski w każdym meczu (bez filtrów — zakres wybiera `buildPairs`).
+  const pitchByMatch = useMemo(() => {
+    const result = new Map<number, PitchPlayer[]>()
+    if (!pairView) return result
+    for (const { player, modeRows } of modePlayers) {
+      for (const row of modeRows) {
+        const spell = pitchSpell(row)
+        if (!spell) continue
+        const list = result.get(row.match.idx) ?? []
+        list.push({ id: player.id, spell })
+        result.set(row.match.idx, list)
+      }
+    }
+    return result
+  }, [pairView, modePlayers])
+  const allPairs = useMemo<Pair<PublicMatch>[]>(
+    () => (pairView && summaries ? buildPairs(catalog, summaries, pitchByMatch, (match) => allowed[match.idx] === 1 && match.isStatsMatch) : []),
+    [pairView, summaries, catalog, pitchByMatch, allowed],
+  )
+  // Wyszukiwarka — strzelec albo asystent; „Tylko aktywni” — obaj aktywni (duet, który może jeszcze coś dodać).
+  // Kolejność: kolumna, przy równej wartości — druga liczba duetu (gole ↔ mecze), % goli strzelca, nazwiska.
+  const duetRanking = useMemo(() => {
+    if (!duetsView) return []
+    const q = normalizeText(ui.q.trim())
+    const found = (person: SummaryPerson) => normalizeText(getPersonDisplayName(person)).includes(q) || normalizeText(person.nickname ?? '').includes(q)
+    const active = (id: string) => playerById.get(id)?.is_active === true
+    const list = allDuets.filter((duet) =>
+      duet.goals.length > DUET_MIN_GOALS[duetMin]
+      && (!q || found(duet.scorer) || found(duet.assist))
+      && (ui.status !== 'active' || (active(duet.scorer.id) && active(duet.assist.id)))
+    )
+    const factor = sortDir === 'asc' ? 1 : -1
+    const value = (duet: Duet<PublicMatch>) => duetValue(duet, sortKey)
+    return list.sort((a, b) =>
+      factor * (value(a) - value(b))
+      || (sortKey === 'dGoals' ? b.matches - a.matches : b.goals.length - a.goals.length)
+      || b.goalShare - a.goalShare
+      || comparePeopleByName(a.scorer, b.scorer)
+      || comparePeopleByName(a.assist, b.assist)
+    )
+  }, [duetsView, allDuets, duetMin, ui.q, ui.status, playerById, sortKey, sortDir])
+  // Razem: jak duety; przy równej wartości — druga liczba pary (gole ↔ % goli Polski), potem nazwiska.
+  const pairRanking = useMemo(() => {
+    if (!pairView) return []
+    const q = normalizeText(ui.q.trim())
+    const found = (person: SummaryPerson) => normalizeText(getPersonDisplayName(person)).includes(q) || normalizeText(person.nickname ?? '').includes(q)
+    const active = (id: string) => playerById.get(id)?.is_active === true
+    const list = allPairs.filter((pair) =>
+      pair.goals.length > DUET_MIN_GOALS[duetMin]
+      && (!q || found(pair.first) || found(pair.second))
+      && (ui.status !== 'active' || (active(pair.first.id) && active(pair.second.id)))
+    )
+    const factor = sortDir === 'asc' ? 1 : -1
+    return list.sort((a, b) =>
+      factor * (pairValue(a, sortKey) - pairValue(b, sortKey))
+      || (sortKey === 'pGoals' ? b.share - a.share : b.goals.length - a.goals.length)
+      || comparePeopleByName(a.first, b.first)
+      || comparePeopleByName(a.second, b.second)
+    )
+  }, [pairView, allPairs, duetMin, ui.q, ui.status, playerById, sortKey, sortDir])
 
   // Widoki „2+”: mecze zawodników z listy z przycisku liczby (Wg meczów — wiersze listy; liczby ramki w obu układach).
   const multiItems = useMemo<MultiItem[]>(() => {
@@ -3275,6 +3456,47 @@ export default function PublicPlayersV2({
     ]
   })()
 
+  // Duety w ramce: liczba duetów na liście, gole z asystą (suma goli duetów) i najwięcej goli jednego duetu (w dymku kto).
+  const duetStats = ((): [KvStatsItem, KvStatsItem, KvStatsItem] | null => {
+    if (!duetsView) return null
+    if (pairView) {
+      let goals = 0
+      let best = 0
+      for (const pair of pairRanking) {
+        goals += pair.goals.length
+        best = Math.max(best, pair.goals.length)
+      }
+      const leaders = best > 0 ? pairRanking.filter((pair) => pair.goals.length === best).map((pair) => `${getPersonDisplayName(pair.first)} i ${getPersonDisplayName(pair.second)}`) : []
+      return [
+        { value: formatNumber(pairRanking.length), label: 'Pary', title: 'Pary z co najmniej jednym golem jednego po podaniu drugiego (z uwzględnieniem filtrów)', filters: 'applied' },
+        { value: formatNumber(goals), label: 'Gole par', title: 'Gole par z listy — gole Polski z wpisanym asystentem (bez karnych i samobójczych)', filters: 'applied' },
+        {
+          value: best > 0 ? formatNumber(best) : '–',
+          label: 'Najwięcej goli',
+          title: best > 0 ? `Najwięcej goli jednej pary: ${formatNumber(best)} — ${leaders.join('; ')}` : 'Najwięcej goli jednej pary',
+          filters: 'applied',
+        },
+      ]
+    }
+    let goals = 0
+    let best = 0
+    for (const duet of duetRanking) {
+      goals += duet.goals.length
+      best = Math.max(best, duet.goals.length)
+    }
+    const leaders = best > 0 ? duetRanking.filter((duet) => duet.goals.length === best).map((duet) => `${getPersonDisplayName(duet.scorer)} po podaniu: ${getPersonDisplayName(duet.assist)}`) : []
+    return [
+      { value: formatNumber(duetRanking.length), label: 'Duety', title: 'Pary strzelec i asystent z co najmniej jednym golem (z uwzględnieniem filtrów)', filters: 'applied' },
+      { value: formatNumber(goals), label: 'Gole z asystą', title: 'Gole duetów z listy — gole Polski z wpisanym asystentem (bez karnych i samobójczych)', filters: 'applied' },
+      {
+        value: best > 0 ? formatNumber(best) : '–',
+        label: 'Najwięcej goli',
+        title: best > 0 ? `Najwięcej goli jednego duetu: ${formatNumber(best)} — ${leaders.join('; ')}` : 'Najwięcej goli jednego duetu',
+        filters: 'applied',
+      },
+    ]
+  })()
+
   // Widoki „2+” w ramce: Wg meczów — Występy (wiersze), Zawodnicy, suma liczby; Wg piłkarzy — Zawodnicy pierwsi.
   const multiStats = ((): [KvStatsItem, KvStatsItem, KvStatsItem] | null => {
     if (!multiView) return null
@@ -3417,6 +3639,7 @@ export default function PublicPlayersV2({
                 { key: 'nogoal' as const, label: 'Bez gola', title: 'Tylko zawodnicy bez gola — z co najmniej jednym występem (z uwzględnieniem filtrów); kolejność wg występów' },
                 { key: 'subgoals' as const, label: 'Z ławki', title: 'Gole po wejściu z ławki: zawodnicy z co najmniej jednym wejściem — wejścia, gole z ławki, co ile minut, część wszystkich goli; na wykresie gole z 1. składu i z ławki według dekad' },
                 { key: 'fastest' as const, label: LIST_VIEW_LABELS.fastest, title: 'Kto najszybciej strzelił 10, 20, 30 albo 50 goli w kadrze — w ilu meczach i po ilu minutach gry (z uwzględnieniem filtrów); liczbę goli wybiera pasek pod spodem' },
+                { key: 'duets' as const, label: LIST_VIEW_LABELS.duets, title: 'Strzelec i asystent: ile goli strzelec zdobył po podaniu tego asystenta, w ilu meczach, jaka to część goli strzelca (bez karnych) i asyst asystenta (z uwzględnieniem filtrów)' },
               ]
             : []),
           ...(activeTab === 'goals'
@@ -4280,6 +4503,311 @@ export default function PublicPlayersV2({
       <KvHeadCount count={sortedMultiItems.length} words={['występ', 'występy', 'występów']} />,
     )
   }
+
+  // Duety: liczby wiersza — procenty z liczbami w dymku (skąd procent; przy strzelcu — bez karnych).
+  const duetCell = (duet: Duet<PublicMatch>, key: StatKey): ReactNode => {
+    if (key === 'dGoalShare') {
+      return (
+        <span data-tooltip={`${formatNumber(duet.goals.length)} z ${formatNumber(duet.scorerGoals)} ${pluralPl(duet.scorerGoals, 'gola', 'goli', 'goli')} strzelca (bez karnych)`}>
+          {Math.round(duet.goalShare * 100)}%
+        </span>
+      )
+    }
+    if (key === 'dAssistShare') {
+      return (
+        <span data-tooltip={`${formatNumber(duet.goals.length)} z ${formatNumber(duet.assistTotal)} ${pluralPl(duet.assistTotal, 'asysty', 'asyst', 'asyst')} asystenta`}>
+          {Math.round(duet.assistShare * 100)}%
+        </span>
+      )
+    }
+    return formatNumber(duetValue(duet, key))
+  }
+
+  // Osoba duetu: odnośnik do strony zawodnika (telefon — inicjał imienia i nazwisko), † jak przy nazwisku w rankingu.
+  const duetPerson = (person: SummaryPerson, compact: boolean) => {
+    const player = playerById.get(person.id)
+    const label = compact ? (player ? mobileName(player) : shortDisplayName(person)) : getPersonDisplayName(person)
+    const content = (
+      <>
+        {label}
+        {player?.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
+      </>
+    )
+    if (!player) return <span className="min-w-0 truncate">{content}</span>
+    return (
+      <SmartPrefetchLink
+        href={`${basePath}/${player.id}`}
+        onClick={(event) => event.stopPropagation()}
+        className="kv-name min-w-0 truncate hover:text-[var(--kv-green-bright)]"
+      >
+        {content}
+      </SmartPrefetchLink>
+    )
+  }
+
+  // Razem: liczby wiersza — w dymkach liczby, z których wyszły (Gole — kto ile strzelił po podaniu partnera).
+  const pairCell = (pair: Pair<PublicMatch>, key: StatKey): ReactNode => {
+    const goals = pair.goals.length
+    if (key === 'pGoals') {
+      return (
+        <span data-tooltip={`Strzelił po podaniu partnera — ${getPersonDisplayName(pair.first)}: ${pair.firstGoals}, ${getPersonDisplayName(pair.second)}: ${pair.secondGoals}`}>
+          {formatNumber(goals)}
+        </span>
+      )
+    }
+    if (key === 'pShare') {
+      return (
+        <span data-tooltip={`${formatNumber(goals)} z ${formatNumber(pair.teamGoals)} ${pluralPl(pair.teamGoals, 'gola', 'goli', 'goli')} Polski, gdy obaj byli na boisku`}>
+          {Math.round(pair.share * 100)}%
+        </span>
+      )
+    }
+    if (key === 'pPerMatch') {
+      return (
+        <span data-tooltip={`${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')} w ${formatNumber(pair.matches)} ${pluralPl(pair.matches, 'meczu', 'meczach', 'meczach')} razem`}>
+          {pair.perMatch.toFixed(2).replace('.', ',')}
+        </span>
+      )
+    }
+    return formatNumber(pair.matches)
+  }
+
+  // Duety i Razem — wspólny wiersz: pozycja, dwie osoby (komputer — w jednej linii, telefon — jedna pod drugą, oba
+  // nazwiska w całości), liczby (komputer — wszystkie kolumny, telefon — stała i zmienna); kliknięcie rozwija.
+  // Strzelec i asystent: ikony gola i asysty, asystent szary; Razem: bez ikon (para równorzędna), między nazwiskami „i”.
+  function renderTwoPersonRow(
+    index: number,
+    rowKey: string,
+    first: SummaryPerson,
+    second: SummaryPerson,
+    icons: [ReactNode, ReactNode] | null,
+    cell: (key: StatKey) => ReactNode,
+    expansion: () => ReactNode,
+  ) {
+    const isExpanded = expandedPlayerId === rowKey
+    const toggle = () => setExpandedPlayerId(isExpanded ? null : rowKey)
+    const active = (id: string) => playerById.get(id)?.is_active === true
+    const secondTone = icons ? 'font-semibold text-[var(--kv-text-muted)]' : 'font-bold'
+    return (
+      <Fragment key={rowKey}>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={isExpanded}
+          data-player-row={rowKey}
+          onClick={toggle}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              toggle()
+            }
+          }}
+          className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4 ${ui.mark && active(first.id) && active(second.id) ? 'kv-marked' : ''}`}
+          style={gridStyle}
+        >
+          <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
+          {/* Komputer: obie osoby w jednej linii. */}
+          <span className="flex min-w-0 items-center gap-3 max-md:hidden">
+            <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-bold">
+              {icons?.[0]}
+              {duetPerson(first, false)}
+            </span>
+            {icons ? null : <span className="shrink-0 text-[14px] font-semibold text-[var(--kv-text-subtle)]">i</span>}
+            <span className={`flex min-w-0 items-center gap-1.5 ${icons ? 'text-[15px]' : 'text-[16px]'} ${secondTone}`}>
+              {icons?.[1]}
+              {duetPerson(second, false)}
+            </span>
+            <KvExpandChevron open={isExpanded} />
+          </span>
+          {/* Telefon: jedna pod drugą. */}
+          <span className="flex min-w-0 flex-col md:hidden">
+            <span className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold leading-tight">
+              {icons?.[0]}
+              {duetPerson(first, true)}
+              <KvExpandChevron open={isExpanded} />
+            </span>
+            <span className={`flex min-w-0 items-center gap-1.5 text-[13px] leading-tight ${secondTone}`}>
+              {icons?.[1]}
+              {duetPerson(second, true)}
+            </span>
+          </span>
+          {groups.map((group) => (
+            <div key={group.label} className="flex max-md:hidden">
+              {group.columns.map((column, colIndex) => (
+                <Fragment key={column.key}>
+                  {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                  <span
+                    className={`shrink-0 text-center text-[17px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+                    style={{ width: `${colWidth(column)}rem` }}
+                  >
+                    {cell(column.key)}
+                  </span>
+                </Fragment>
+              ))}
+            </div>
+          ))}
+          <div className="flex md:hidden">
+            {mobileColumns.map((column, colIndex) => (
+              <Fragment key={column.key}>
+                {colIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                <span className={`flex-1 text-center text-[16px] tabular-nums ${column.key === sortKey ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}>
+                  {cell(column.key)}
+                </span>
+              </Fragment>
+            ))}
+          </div>
+        </div>
+        {isExpanded ? expansion() : null}
+      </Fragment>
+    )
+  }
+
+  // Rozwinięcie duetu / pary: mecze z golami, od najnowszego; przy sortowaniu po Golach — najpierw mecze z największą
+  // liczbą goli. `goalsCell` — komórka meczu (minuty; w Razem także kto strzelił).
+  function renderGoalMatches(
+    goals: ReadonlyArray<{ match: PublicMatch; goal: SummaryGoal }>,
+    byGoals: boolean,
+    goalsCell: (goals: SummaryGoal[]) => ReactNode,
+    summary: ReactNode,
+    footer: ReactNode,
+  ) {
+    const byMatch = new Map<number, { match: PublicMatch; goals: SummaryGoal[] }>()
+    for (const { match, goal } of goals) {
+      const item = byMatch.get(match.idx) ?? { match, goals: [] }
+      item.goals.push(goal)
+      byMatch.set(match.idx, item)
+    }
+    const items = [...byMatch.values()].reverse()
+    return (
+      <KvExpansion
+        key={`${sortKey}:${sortDir}`}
+        items={kvOrderExpansion(items, byGoals ? (item) => item.goals.length : null)}
+        itemKey={(item) => item.match.id}
+        renderItem={(item) => (
+          <KvMatchLine
+            match={item.match}
+            score={<ScoreWithFlags row={{ match: item.match, outcome: outcomeForSide(item.match, item.match.polandSide) }} compact />}
+            cell={goalsCell(item.goals)}
+          />
+        )}
+        summary={summary}
+        footer={footer}
+      />
+    )
+  }
+
+  // Odnośniki do stron obu osób na dole rozwinięcia (na telefonie łatwo pomylić dotknięcie nazwiska z wierszem).
+  const twoPersonLinks = (links: Array<{ person: SummaryPerson; label: string }>) => (
+    <div className="kv-row flex flex-wrap justify-end gap-x-5 gap-y-1 px-3 py-2 md:px-4">
+      {links.map(({ person, label }) => (playerById.has(person.id) ? (
+        <SmartPrefetchLink key={person.id} href={`${basePath}/${person.id}`} className="text-[14px] font-semibold text-[var(--kv-green-bright)] hover:underline">
+          {label} →
+        </SmartPrefetchLink>
+      ) : null))}
+    </div>
+  )
+
+  // Strzelec i asystent: rozwinięcie — minuty goli duetu.
+  function renderDuets() {
+    const visible = duetRanking.slice(0, visibleCount)
+    const icons: [ReactNode, ReactNode] = [
+      <span key="scorer" className="inline-flex shrink-0" data-tooltip="Strzelec">
+        <GoalIcon className={ICON} />
+      </span>,
+      <span key="assist" className="inline-flex shrink-0" data-tooltip="Asystent (podał przy golu)">
+        <AssistIcon className={ICON} />
+      </span>,
+    ]
+    return renderTable(
+      visible.map((duet, index) => renderTwoPersonRow(
+        index,
+        `duet:${duet.key}`,
+        duet.scorer,
+        duet.assist,
+        icons,
+        (key) => duetCell(duet, key),
+        () => renderGoalMatches(
+          duet.goals,
+          sortKey === 'dGoals',
+          (goals) => (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap" data-tooltip={`${goals.length === 1 ? 'Gol' : 'Gole'} duetu: ${goals.map(formatGoalMinute).join(', ')}`}>
+              <GoalIcon className={`${ICON} shrink-0`} />
+              {goals.map(formatGoalMinute).join(', ')}
+            </span>
+          ),
+          renderMobileSummary((key) => duetCell(duet, key)),
+          twoPersonLinks([{ person: duet.scorer, label: 'Strona strzelca' }, { person: duet.assist, label: 'Strona asystenta' }]),
+        ),
+      )),
+      duetRanking.length - visible.length,
+      // Komputer: nad nazwiskami — co znaczą ikony w wierszach (na telefonie się nie mieści; dymki ikon zostają).
+      <KvHeadCount count={duetRanking.length} words={['duet', 'duety', 'duetów']}>
+        <span className="max-md:hidden">
+          {' · '}
+          <GoalIcon className="inline h-3.5 w-3.5 align-[-3px]" /> strzelec{' · '}
+          <AssistIcon className="inline h-3.5 w-3.5 align-[-3px]" /> asystent
+        </span>
+      </KvHeadCount>,
+    )
+  }
+
+  // Razem: rozwinięcie — przy każdym meczu, kto strzelił (nazwisko i minuty; dymki na telefonie nie działają), w dymku
+  // także kto podał. Telefon: bez ikony gola, komórka węższa (nazwisko nad minutami, gdy się nie mieści; poniżej 380 px
+  // zawsze) — inaczej ginęły skróty drużyn („LVA …”).
+  function renderPairs() {
+    const visible = pairRanking.slice(0, visibleCount)
+    const surname = (person: SummaryPerson) => person.nickname?.trim() || person.last_name?.trim() || getPersonDisplayName(person)
+    return renderTable(
+      visible.map((pair, index) => {
+        // Ten sam rodzinny przydomek (bracia) — z inicjałem imienia.
+        const label = (person: SummaryPerson) => (surname(pair.first) === surname(pair.second) ? shortDisplayName(person) : surname(person))
+        return renderTwoPersonRow(
+          index,
+          `pair:${pair.key}`,
+          pair.first,
+          pair.second,
+          null,
+          (key) => pairCell(pair, key),
+          () => renderGoalMatches(
+            pair.goals,
+            sortKey === 'pGoals',
+            (goals) => {
+              const byScorer = new Map<string, { person: SummaryPerson; minutes: string[] }>()
+              for (const goal of goals) {
+                if (!goal.scorer) continue
+                const entry = byScorer.get(goal.scorer.id) ?? { person: goal.scorer, minutes: [] }
+                entry.minutes.push(formatGoalMinute(goal))
+                byScorer.set(goal.scorer.id, entry)
+              }
+              return (
+                <span
+                  className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5 max-md:max-w-[6.5rem] max-[380px]:max-w-[4.75rem]!"
+                  data-tooltip={goals.map((goal) => `${formatGoalMinute(goal)} ${goal.scorer ? getPersonDisplayName(goal.scorer) : '–'} po podaniu: ${goal.assist ? getPersonDisplayName(goal.assist) : '–'}`).join('\n')}
+                >
+                  {[...byScorer.values()].map(({ person, minutes }) => (
+                    <span key={person.id} className="inline-flex flex-wrap items-center justify-end gap-x-1">
+                      <GoalIcon className={`${ICON} shrink-0 max-md:hidden`} />
+                      <span className="whitespace-nowrap">{label(person)}</span>
+                      <span className="whitespace-nowrap">{minutes.join(', ')}</span>
+                    </span>
+                  ))}
+                </span>
+              )
+            },
+            renderMobileSummary((key) => pairCell(pair, key)),
+            twoPersonLinks([pair.first, pair.second].map((person) => {
+              const player = playerById.get(person.id)
+              return { person, label: player ? mobileName(player) : shortDisplayName(person) }
+            })),
+          ),
+        )
+      }),
+      pairRanking.length - visible.length,
+      <KvHeadCount count={pairRanking.length} words={['para', 'pary', 'par']}>
+        <span className="max-md:hidden"> · gole jednego po podaniu drugiego, w obie strony</span>
+      </KvHeadCount>,
+    )
+  }
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
@@ -4298,6 +4826,8 @@ export default function PublicPlayersV2({
                 multiView && multiBucket !== 'all' ? multiBucketLabel(multiBucket) : null,
                 multiSub ? 'Z ławki' : null,
                 fastestView ? `${fastestTarget} goli` : null,
+                duetsView ? DUET_BAR.find((option) => option.key === ui.dview)?.label ?? null : null,
+                duetMin !== 'all' ? DUET_MIN_LABELS[duetMin] : null,
                 minApps === 'gt0' ? '>0' : minApps === 'gt1' ? '>1' : minApps === 'gt5' ? '>5' : null,
                 goalKeepers !== 'all' ? KEEPERS_LABELS[goalKeepers] : null,
                 kvPresentationLabel(presentation),
@@ -4335,6 +4865,8 @@ export default function PublicPlayersV2({
               as: 'table',
               mshow: null,
               cshow: null,
+              dview: 'scorer',
+              dmin: 'all',
             }, true)
           }}
           options={[
@@ -4404,6 +4936,8 @@ export default function PublicPlayersV2({
             ? multiStats
           : activeTab === 'goals' && fastestStats
             ? fastestStats
+          : activeTab === 'goals' && duetStats
+            ? duetStats
           : activeTab === 'goals' && listView === 'owngoals'
             ? [
                 { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym samobójem', filters: 'applied' },
@@ -4597,7 +5131,7 @@ export default function PublicPlayersV2({
         setExpandedPlayerId(null)
         // Widok niedostępny na nowej zakładce albo widok szczególny („0”, „Bez gola”, „Seria karnych”…) — wraca do
         // „Wszyscy” (w Karnych „W meczu”, w Bramkarzach „Ogólne”).
-        update({ tab, sort: null, dir: 'desc', show: null, keepers: 'all', as: 'table', mshow: null, cshow: null, mgroup: 'match', mcount: 'all', msub: false, fgoals: DEFAULT_FASTEST_TARGET, ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
+        update({ tab, sort: null, dir: 'desc', show: null, keepers: 'all', as: 'table', mshow: null, cshow: null, mgroup: 'match', mcount: 'all', msub: false, fgoals: DEFAULT_FASTEST_TARGET, dview: 'scorer', dmin: 'all', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
       }}
     >
       {/* Pasek widoku na każdej zakładce: sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników
@@ -4634,8 +5168,10 @@ export default function PublicPlayersV2({
               mcount: 'all' as const,
               // „Z ławki” zostaje między widokami „2+”; poza nimi — wyłączony.
               msub: isMultiView(view) ? ui.msub : false,
-              // Najszybciej — próg od nowa (10 goli).
+              // Najszybciej — próg od nowa (10 goli); Duety — od Strzelca i asystenta, bez progu.
               fgoals: DEFAULT_FASTEST_TARGET,
+              dview: 'scorer' as const,
+              dmin: 'all' as const,
               as: 'table' as const,
               cshow: null,
               mshow: null,
@@ -4648,7 +5184,7 @@ export default function PublicPlayersV2({
           options={viewOptions}
           toggles={[...thresholdToggles, ...(ui.mode === 'rivals'
             ? []
-            : activeTab === 'goals' && !multiView && !fastestView
+            : activeTab === 'goals' && !multiView && !fastestView && !duetsView
               ? [
                   {
                     key: 'outfield',
@@ -4713,6 +5249,28 @@ export default function PublicPlayersV2({
             update({ fgoals: target })
           }}
           options={FASTEST_BAR}
+        />
+      ) : null}
+      {duetsView ? (
+        // Duety: Kto komu (strzelec i asystent) albo Razem — pasek pod „Pokaż”, podpisany nazwą widoku (jak Najszybsi); progi goli
+        // łączą się z oboma.
+        <KvViewBar<DuetView>
+          label={LIST_VIEW_LABELS.duets}
+          ariaLabel="Duety — kto komu podał albo razem"
+          active={ui.dview}
+          onChange={(dview) => {
+            if (dview === ui.dview) return
+            setExpandedPlayerId(null)
+            update({ dview, sort: null, dir: 'desc', show: null })
+          }}
+          options={DUET_BAR}
+          toggles={(['gt1', 'gt3'] as const).map((key) => ({
+            key,
+            label: DUET_MIN_LABELS[key],
+            title: `Tylko ${pairView ? 'pary' : 'duety'} z więcej niż ${DUET_MIN_GOALS[key] === 1 ? '1 golem' : `${DUET_MIN_GOALS[key]} golami`} (z uwzględnieniem filtrów). Łączy się z oboma widokami.`,
+            active: ui.dmin === key,
+            onToggle: () => update({ dmin: ui.dmin === key ? 'all' : key }),
+          }))}
         />
       ) : null}
       {activeTab !== 'debuts' && presentation === 'chart' ? (
@@ -4812,6 +5370,20 @@ export default function PublicPlayersV2({
         )
       ) : alsoCoachView && !coaches ? (
         <KvPanelMessage>{coachesStatus === 'error' ? 'Nie udało się wczytać trenerów. Odśwież stronę.' : 'Wczytywanie trenerów…'}</KvPanelMessage>
+      ) : duetsView ? (
+        !summaries ? (
+          <KvPanelMessage>{summariesStatus === 'error' ? 'Nie udało się wczytać przebiegu meczów. Odśwież stronę.' : 'Wczytywanie goli i asyst…'}</KvPanelMessage>
+        ) : (pairView ? pairRanking : duetRanking).length === 0 ? (
+          <KvPanelMessage>
+            {duetMin !== 'all'
+              ? `Brak ${pairView ? 'par' : 'duetów'} z więcej niż ${DUET_MIN_GOALS[duetMin] === 1 ? '1 golem' : `${DUET_MIN_GOALS[duetMin]} golami`} w zakresie filtrów.`
+              : pairView ? 'Brak goli z podania partnera w zakresie filtrów.' : 'Brak goli z asystą w zakresie filtrów.'}
+          </KvPanelMessage>
+        ) : pairView ? (
+          renderPairs()
+        ) : (
+          renderDuets()
+        )
       ) : ranking.length === 0 ? (
         <KvPanelMessage>{multiView ? `Brak meczów ${multiScopeText(multiView, multiBucket, multiSub)} w zakresie filtrów.` : fastestView ? `Żaden zawodnik nie strzelił ${fastestTarget} goli w zakresie filtrów.` : activeTab === 'cards' && !anyCardMatch(catalog, allowed) ? NO_CARD_MATCHES_MESSAGE : 'Brak zawodników pasujących do filtrów.'}</KvPanelMessage>
       ) : presentation === 'chart' && subGoalsView ? (

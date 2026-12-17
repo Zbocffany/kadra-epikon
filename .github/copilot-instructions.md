@@ -214,7 +214,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   w meczu (bez serii karnych); mecze statystyk bez walkowerów (`lib/public/matches/summary.ts`). Przebieg z perspektywy Polski (do przerwy,
   pierwszy gol, najwyższe prowadzenie / strata, odwrócone, roztrwonione, gol w końcówce od 85. minuty) liczy
   `lib/public/matches/results.ts` (testy obok), przedziały minut, strzelców i karne — `lib/public/matches/goals.ts`.
-  Poza `PAGE_DATASETS`; Mecze → Wyniki, Gole i Kartki wczytują go z katalogiem tej samej wersji. Format 3 (migracja 095,
+  Poza `PAGE_DATASETS`; Mecze → Wyniki, Gole i Kartki wczytują go z katalogiem tej samej wersji, Piłkarze → Gole →
+  „Duety” — sam zbiór (katalog Polski już jest). Format 3 (migracja 095,
   2026-12-16 — Mecze → Kartki; najpierw migracja, potem kod: `server.ts` odrzuca odpowiedź bez nowych pól, komunikat
   „nałóż migrację 095”): na końcu krotek goli i niewykorzystanych karnych kolejność zdarzenia (`event_order`, 0 = brak —
   gol i czerwona w tej samej minucie), słownik `countries` `[nazwa, kod FIFA]` i w krotce meczu dalej: kartki
@@ -794,7 +795,40 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   bramkarzy; bez wykresu i mapy. Ramka: Zawodnicy · Najmniej meczów · Najmniej minut (w dymku kto, data i rywal; przy
   równych — wszyscy). Rozwinięcie: mecze z golem do meczu z N-tym golem (od niego w dół), przy każdym — które to gole
   w kadrze („16.–19. gol”), mecz z N-tym golem wyróżniony. Liczenie: `lib/public/players/fastestGoals.ts` (testy).
-  Bez danych z migracji 088 minuty „–” (kolejność wg meczów działa). Karne i ET
+  Bez danych z migracji 088 minuty „–” (kolejność wg meczów działa).
+  Gole → „Duety” (`view=duets`, 2026-12-17, tylko Polska — decyzja użytkownika). Druga belka „Duety” (jak
+  „Najszybsi”): **Kto komu** · **Razem** (`dv=pair`) i przełączniki **>1 gol** / **>3 gole** (`dmin=1` / `dmin=3`,
+  łączą się z oboma widokami; użytkownik wybrał >1 i >3 — przy „>5” Kto komu miałby 1 wiersz). Zmiana widoku albo
+  zakładki — od Kto komu, bez progu; Kto komu ↔ Razem — kolejność od nowa, próg zostaje. Nazwa „Kto komu” zamiast
+  zatwierdzonej „Strzelec i asystent” — tamta nie mieściła się z przełącznikami na telefonie 390 px (zamiana uzgodniona
+  z góry). Wspólne: tylko zwykłe gole Polski (asysta jest wpisana tylko przy nich); wyszukiwarka — którakolwiek z dwóch
+  osób; „Tylko aktywni” — obie aktywne; bez progów występów, przełączników bramkarzy, wykresu i mapy; wiersz z dwiema
+  osobami (`renderTwoPersonRow`) — na komputerze w jednej linii, na telefonie jedna pod drugą (wiersz 48 px; poniżej
+  ok. 340 px dłuższe pierwsze nazwisko się obcina), kolumny telefonu: Gole + wybrana (na start % goli); rozwinięcie —
+  mecze z golami (`renderGoalMatches`) i odnośniki do stron obu osób. Dane: `match-summary` pobierany dopiero w tym
+  widoku (`PublicPlayersTable` → `onSummariesNeeded`, jak trenerzy w „Też trener”); liczenie
+  `lib/public/players/duets.ts` (testy).
+  - **Kto komu**: wiersz = strzelec i asystent w kolejności („A po podaniu B” to inny duet niż „B po podaniu A”).
+    Kolumny: Duet — Mecze (z golem duetu) · Gole | Część dorobku — % goli strzelca (gole duetu / gole strzelca **bez
+    karnych** — przy karnym nie ma asysty, z karnymi procent byłby zaniżony; użytkownik: napisać to w dymku — dymek
+    kolumny i komórki „7 z 75 goli strzelca (bez karnych)”) · % asyst asystenta (gole duetu / wszystkie asysty
+    asystenta); mianowniki w tym samym zakresie filtrów. Na start Gole, przy równych — więcej meczów, potem wyższy
+    % goli strzelca. Strzelec z ikoną gola, asystent z ikoną asysty (szary), nad nazwiskami legenda ikon. Ramka: Duety ·
+    Gole z asystą · Najwięcej goli. Rozwinięcie: minuty goli.
+  - **Razem**: wiersz = para bez kolejności, gole jednego po podaniu drugiego **w obie strony** (decyzja użytkownika —
+    nie wszystkie gole obu: wtedy listę zdominowałby Lewandowski, np. z bramkarzem Szczęsnym 44 gole). Kolumny: Razem —
+    Mecze (obaj jednocześnie na boisku) | Gole pary — Gole (dymek: kto ile strzelił po podaniu partnera) · % goli Polski
+    (gole pary / wszystkie gole Polski, gdy obaj byli na boisku — także karne i samobóje rywala) · Gole/mecz (gole pary /
+    mecze razem). Pierwszy w wierszu — ten, który strzelił więcej goli pary; między nazwiskami „i”, bez ikon. Na start
+    Gole, przy równych — wyższy % goli Polski. Ramka: Pary · Gole par · Najwięcej goli. Rozwinięcie: przy meczu nazwisko
+    strzelca i minuty (dymki na telefonie nie działają; dymek — kto podał); na telefonie bez ikony, komórka węższa (poniżej
+    380 px nazwisko nad minutami), żeby zostało miejsce na skróty drużyn. Czas na boisku odtwarzany z występów
+    (`pitchSpell`: 1. skład od początku, zmiennik od minuty wejścia — migracja 090, zejście = początek + minuty gry);
+    sprawdzian 2026-12-17: gole drużyny w czasie gry zgodne z `pitchGoalsFor` z bazy w 99,8% występów (13 różnic na
+    7802 — zmiana i gol w tej samej minucie, doliczony czas). Zmiennik, który wszedł w minucie zejścia partnera, nie
+    grał z nim. Dokładnie (z kolejnością zdarzeń) — wymagałoby migracji z chwilą zejścia; na razie niepotrzebne.
+  Pary „grali razem” z bilansem (Z-R-P, punkty — widok w Ogólnych) i grupy 3+ — później (TODO 1c).
+  Karne i ET
   (do 2026-12-02 „Karne”): widoki „W meczu” / „Seria karnych” (różne kolumny: Karne · Gole/Strzelone · Obronione ·
   Spudłowane · Skuteczność; kolumna stała na telefonie — Karne) / „Dogrywki” (Dogrywki · Z · R · P · Minuty · Gole —
   tylko zawodnicy, którzy grali w dogrywce; kolumna stała Dogrywki, zmienna na start Minuty; ramka Zawodnicy ·

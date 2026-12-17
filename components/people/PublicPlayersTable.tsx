@@ -5,6 +5,7 @@ import PublicPlayersV2, { type PlayersDataStatus, type PlayersModeData } from '@
 import { decodeCoaches } from '@/lib/public/coaches/coaches'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import { decodeMatchCatalog } from '@/lib/public/matches/catalog'
+import { decodeMatchSummary } from '@/lib/public/matches/summary'
 import { decodePlayers, type PlayersMode } from '@/lib/public/players/players'
 import { decodeBirthplaces } from '@/lib/public/venues/birthplaces'
 
@@ -16,6 +17,8 @@ const RIVALS_DATASETS = ['match-catalog', 'players-rivals'] as const
 const BIRTH_DATASETS = ['player-birthplaces'] as const
 // Trenerzy — dopiero po wybraniu widoku Ogólne → „Też trener” (mecze jako trener).
 const COACH_DATASETS = ['match-catalog', 'coaches'] as const
+// Przebieg meczów (strzelec i asystent przy golach) — dopiero po wybraniu widoku Gole → „Duety” (Polska).
+const SUMMARY_DATASETS = ['match-summary'] as const
 
 function statusOf(data: unknown, error: string | null): PlayersDataStatus {
   return data ? 'ready' : error ? 'error' : 'loading'
@@ -30,18 +33,26 @@ export default function PublicPlayersTable({ version, initialSearch }: { version
     const params = new URLSearchParams(initialSearch ?? '')
     return (params.get('tab') ?? 'general') === 'general' && params.get('view') === 'alsoCoach'
   })
+  const [summariesRequested, setSummariesRequested] = useState(() => {
+    const params = new URLSearchParams(initialSearch ?? '')
+    return initialMode === 'poland' && params.get('tab') === 'goals' && params.get('view') === 'duets'
+  })
 
   const poland = usePublicDatasets(POLAND_DATASETS, version)
   const rivals = usePublicDatasets(RIVALS_DATASETS, version, rivalsRequested)
   const births = usePublicDatasets(BIRTH_DATASETS, version, birthsRequested)
   const coachData = usePublicDatasets(COACH_DATASETS, version, coachesRequested)
+  const summaryData = usePublicDatasets(SUMMARY_DATASETS, version, summariesRequested)
   const requestBirthplaces = useCallback(() => setBirthsRequested(true), [])
   const requestCoaches = useCallback(() => setCoachesRequested(true), [])
+  const requestSummaries = useCallback(() => setSummariesRequested(true), [])
   const birthplaces = useMemo(() => (births.data ? decodeBirthplaces(births.data['player-birthplaces']) : null), [births.data])
   const coaches = useMemo(
     () => (coachData.data ? decodeCoaches(coachData.data.coaches, decodeMatchCatalog(coachData.data['match-catalog'])) : null),
     [coachData.data]
   )
+  // Numery meczów jak w katalogu Polski (ta sama wersja danych).
+  const summaries = useMemo(() => (summaryData.data ? decodeMatchSummary(summaryData.data['match-summary']) : null), [summaryData.data])
 
   const requestMode = useCallback((mode: PlayersMode) => {
     if (mode === 'rivals') setRivalsRequested(true)
@@ -74,6 +85,9 @@ export default function PublicPlayersTable({ version, initialSearch }: { version
       coaches={coaches}
       coachesStatus={coachesRequested ? statusOf(coaches, coachData.error) : 'loading'}
       onCoachesNeeded={requestCoaches}
+      summaries={summaries}
+      summariesStatus={summariesRequested ? statusOf(summaries, summaryData.error) : 'loading'}
+      onSummariesNeeded={requestSummaries}
       initialSearch={initialSearch ?? ''}
       basePath="/people"
     />

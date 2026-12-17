@@ -3,7 +3,7 @@
 Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopisać wpis do kroniki
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-Stan na 2026-12-16. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
+Stan na 2026-12-17. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
 Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-16 (kronika — wpisy 2026-12-09 …
 2026-12-16). Nowe karty: Okrągłe liczby, Serie (na razie pusta strona). **Mecze → Gole** zrobione 2026-12-16 (migracja
 094 nałożona; tego samego dnia dodane Rekordy, Wg rozgrywek, Dom / wyjazd, Samobójcze, Połowy w Wg minut oraz wykresy
@@ -12,15 +12,17 @@ i wysłanie). Tego samego dnia zasada całego serwisu: **nowy widok zaczyna się
 kliknięciu ikonki — dokumentacja §18; nowe karty i zakładki od razu według niej) i widok **Mecze → Dom / wyjazd**
 (uwaga testerów). **Mecze → Kartki** zrobione 2026-12-16 (migracje 095 i 096 nałożone; po przeglądzie widok
 Zmiennicy i Liczba kartek z linią Pkt/mecz; wysłane 2026-12-17). 2026-12-17 po uwagach testerów widok **Czerwone**
-od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut i Wynik przy kartce — kronika; czeka na
-przegląd użytkownika i wysłanie). Potem Skład (punkt 1b).
+od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut i Wynik przy kartce — kronika; wysłane
+2026-12-17). Tego samego dnia **Piłkarze → Gole → Duety** (Kto komu · Razem, progi >1 / >3 gole — kronika; wysłane
+2026-12-17). Teraz Skład (punkt 1b); pary z bilansem i grupy zawodników (punkt 1c) — dopiero po zakończeniu karty
+Mecze.
 
 ## Najbliżej
 
 ### 1. Przebudowa kart na wzór Piłkarzy
 
 Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (została zakładka Skład —
-punkt 1b) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
+punkt 1b; po zakończeniu karty — pary i grupy zawodników, punkt 1c) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
 użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
 rozwijane wiersze, panel filtrów) — dokumentacja, sekcje 7 i 18.
@@ -77,6 +79,25 @@ Decyzje użytkownika 2026-12-09.
 - Przy okazji (drobniejsze): znaczniki turniejów pod osią wykresu lat („MŚ” przy 2018) — do rozważenia; Frekwencja —
   % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (najdłuższa: 65 znaków — dlatego nie
   ma ich w drugiej linijce wiersza meczu).
+
+### 1c. Piłkarze — pary i grupy zawodników: kto grał razem (pomysł użytkownika 2026-12-17; **po zakończeniu karty Mecze**)
+
+Decyzja użytkownika 2026-12-17: na później, dopiero po zakończeniu karty Mecze (zakładka Skład — punkt 1b). Przed
+robotą — ustalenia z użytkownikiem (pytania niżej).
+
+Gole par (z podania partnera, mecze razem na boisku, % goli Polski) są już w Gole → Duety → Razem (2026-12-17); tu
+zostaje bilans par i grup. Czas na boisku — `pitchSpell` (`lib/public/players/duets.ts`).
+
+Analiza przed decyzjami (2026-12-17, 525 meczów): par zawodników, którzy zagrali razem, jest ok. 12,5 tys. (liczenie
+w przeglądarce 30–75 ms); grup 3+ — eksplozja kombinacji (listy trójek i czwórek tylko od progu wspólnych meczów,
+nazwiska nie mieszczą się na telefonie). Przykłady: Lewandowski + Zieliński — 91 meczów, 44-19-28, 1,66 pkt/mecz,
+gole 164:119, 27 czystych kont; Glik + Lewandowski + Krychowiak — 71 meczów, 37-17-17, 1,80 pkt/mecz.
+
+- **Pary** — widok w Piłkarze → Ogólne (robocza nazwa „Razem”): para w wierszu, Mecze, Z / R / P, Pkt/mecz, gole
+  zdobyte / stracone, średnie, czyste konta. Do ustalenia: nazwa; gole z całego meczu czy tylko „obaj na boisku”.
+- **Grupy 3+** — propozycja: filtr „Skład” na karcie Mecze (wybrani zawodnicy grali w meczu → zwykłe liczby karty);
+  dane piłkarzy wczytywane na Meczach dopiero po użyciu filtra. Do decyzji: filtr, podbelka z listą trójek / czwórek
+  od progu wspólnych meczów, czy oba.
 
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 
