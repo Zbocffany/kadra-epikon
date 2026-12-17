@@ -17,15 +17,16 @@ const match = (idx: number, home: number, away: number, extra: Partial<PublicMat
     ...extra,
   }) as PublicMatch
 
-// Gol: [minuta, doliczona, strona (1 gospodarz, 2 gość), rodzaj, strzelec, asystent].
-const g = (minute: number, side: 1 | 2, extra = 0, kind = 0, scorer = 0, assist = -1): MatchSummaryGoalTuple => [minute, extra, side, kind, scorer, assist]
+// Gol: [minuta, doliczona, strona (1 gospodarz, 2 gość), rodzaj, strzelec, asystent, kolejność].
+const g = (minute: number, side: 1 | 2, extra = 0, kind = 0, scorer = 0, assist = -1): MatchSummaryGoalTuple => [minute, extra, side, kind, scorer, assist, 0]
 
 // Mecz: [idx, do przerwy gospodarz, gość, gole, niewykorzystane karne (domyślnie brak)].
 type MatchRow = [number, number | null, number | null, MatchSummaryGoalTuple[], MatchSummaryMissTuple[]?]
 const dataset = (matches: MatchRow[]): MatchSummaryDataset => ({
   version: 1,
   people: [['p1', 'Robert', 'Lewandowski', null], ['p2', 'Piotr', 'Zieliński', null], ['k1', 'Gianluigi', 'Buffon', null]],
-  matches: matches.map(([idx, htHome, htAway, goals, misses]): MatchSummaryDataset['matches'][number] => [idx, htHome, htAway, goals, misses ?? []]),
+  countries: [],
+  matches: matches.map(([idx, htHome, htAway, goals, misses]): MatchSummaryDataset['matches'][number] => [idx, htHome, htAway, goals, misses ?? [], [], [], [11, 11], null]),
 })
 
 describe('decodeMatchSummary', () => {
@@ -42,7 +43,7 @@ describe('decodeMatchSummary', () => {
 
 describe('decodeMatchSummary — format 2 (094)', () => {
   it('asystent przy golu; niewykorzystane karne z wykonawcą i bramkarzem; przebieg z karnymi Polski i rywala', () => {
-    const data = dataset([[0, 1, 0, [g(30, 1, 0, 0, 0, 1)], [[20, 0, 2, 0, 1, 2], [70, 0, 1, 1, 0, -1]]]])
+    const data = dataset([[0, 1, 0, [g(30, 1, 0, 0, 0, 1)], [[20, 0, 2, 0, 1, 2, 0], [70, 0, 1, 1, 0, -1, 0]]]])
     const summary = decodeMatchSummary(data).get(0)!
     expect(summary.goals[0].assist?.last_name).toBe('Zieliński')
     expect(summary.misses.map((miss) => [miss.minute, miss.kind, miss.taker?.last_name ?? null, miss.keeper?.last_name ?? null])).toEqual([

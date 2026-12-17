@@ -45,17 +45,21 @@
 // wyniku w Wynikach), Gole w meczu — wykres Wszystkich (zera ↔ Bez gola / Czyste konta), Rodzaje goli — wykres
 // Szczególnych (karne / samobójcze ↔ ich widoki). Wg rozgrywek i Dom / wyjazd → PL/rywal na mecz — dwa słupki obok siebie.
 //
+// Zakładka Kartki (2026-12-16, propozycja zaakceptowana przez użytkownika): mecze od 1970, ten sam zbiór w formacie 3
+// (migracja 095 — kartki, zmiany, sędzia). Cała zakładka — components/matches/MatchCardsTab.tsx (stan w adresie, widoki,
+// ramka, wykresy); tu tylko filtry, szukaj i układ karty. Części wiersza meczu wspólne z tą kartą — matchTableParts.tsx.
+//
 // Zasada całego serwisu (decyzja użytkownika 2026-12-16, uwaga testerów): nowy widok — inna tabela (zakładka, tryb,
 // przycisk „Pokaż” i belki pod nim, kliknięcie wykresu prowadzące do innego widoku) — zaczyna się od tabeli; wykres albo
 // mapę otwiera ikona, wybór nie jest zapamiętywany. Filtry, szukaj, pola wyboru, sortowanie i belki „Na wykresie” /
 // „Na mapie” formy nie zmieniają; adres z `as=chart` (odnośnik, Wstecz) otwiera wykres.
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
-import { GoalIcon, MissedPenaltyIcon, SavedPenaltyIcon } from '@/components/icons'
+import { GoalIcon, MissedPenaltyIcon, SavedPenaltyIcon, YellowCardIcon } from '@/components/icons'
 import { PeopleIcon, PitchIcon, ScoreboardIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { kvPresentationLabel, KvPresentationSwitch, useKvDesktop, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import type { MapMetric, MapRegion, MapRow } from '@/components/kadra-v2/KvMapRegions'
@@ -67,14 +71,45 @@ import type { ResultSplitRow, ScoreCell } from '@/components/matches/ResultsChar
 import type { GoalsChartAxis, GoalsChartShow, GoalsChartSlot } from '@/components/matches/GoalsChart'
 import type { GoalCountBucket, GoalKindKey, GoalListChartShow } from '@/components/matches/GoalListCharts'
 import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, competitionKindOf, type CompetitionKind } from '@/components/matches/competitionKinds'
+import { CARDS_VIEWS, DEFAULT_CARDS_UI, parseCardsUi, useMatchCardsTab, writeCardsUi, type CardsUi, type CardsView } from '@/components/matches/MatchCardsTab'
+import {
+  dateValue,
+  formatPerMatch,
+  formatShare,
+  GROUP_ROW_CLASS,
+  homeAway,
+  keyboardToggle,
+  MatchLeadCells,
+  MatchTable,
+  matchTooltip,
+  MOBILE_BALANCE_COL,
+  MOBILE_COL,
+  MOBILE_DATE_COL,
+  MOBILE_SCORE_COL,
+  MOBILE_SCORE_WIDE_COL,
+  MOBILE_WIDE_COL,
+  rem,
+  groupRem,
+  groupWidth,
+  ROW_BASE,
+  ROW_CLASS,
+  SMALL_FLAG,
+  STATE_BORDER,
+  StateChip,
+  stateOfDiff,
+  toneClass,
+  ValueCells,
+  VENUE_DETAILS,
+  VENUE_LABELS,
+  VENUE_ORDER,
+  type StatColumn as BaseStatColumn,
+} from '@/components/matches/matchTableParts'
 import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
-import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
+import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvExpandChevron, KvExpansionLink, kvGroupRowClass } from '@/components/kadra-v2/KadraV2Expand'
 import {
-  KV_HEAD_HEIGHT,
   KV_ORDER_DATE,
-  KV_RESPONSIVE_GRID,
   KV_TONE_CLASS,
   KvDiffValue,
   formatPointsPerMatch,
@@ -88,7 +123,8 @@ import {
   type KvTone,
 } from '@/components/kadra-v2/KadraV2Table'
 import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
-import { formatDate, formatInitialsAndSurname, getCompetitionDisplay, getCompetitionLevelTooltip, scheduledCountdownLabel, shouldShowMatchLevel } from '@/lib/matches/display'
+import { formatDate, formatInitialsAndSurname } from '@/lib/matches/display'
+import { anyCardMatch } from '@/lib/public/cards'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import {
@@ -105,7 +141,7 @@ import {
 import { decodeMatchCatalog, goalsOfSide, otherSide, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
 import type { StageKey } from '@/lib/public/matches/competition'
 import { decadeStartForYear, monthOfDate, MONTH_NAMES, weekdayOfDate, WEEKDAY_NAMES } from '@/lib/public/matches/periods'
-import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/public/matches/stats'
+import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
 import { indexPlayerFacts, matchKeepers, periodPeople, sharedRanks, topTies, type MatchKeeper, type PeriodCoach, type PeriodPeople, type PeriodPlayer } from '@/lib/public/matches/periodPeople'
 import { decodeMatchSummary, formatGoalMinute } from '@/lib/public/matches/summary'
 import { firstGoalSide, flowBalance, isSwing, lateGained, LATE_MINUTE, matchFlows, type FirstGoalSide, type FlowGoal, type FlowMiss, type LateEffect, type MatchFlow, type ResultState } from '@/lib/public/matches/results'
@@ -134,7 +170,7 @@ import { displayName, shortDisplayName } from '@/lib/public/people'
 // ---------------------------------------------------------------------------
 
 type Mode = 'played' | 'upcoming'
-type Tab = 'matches' | 'attendance' | 'results' | 'goals'
+type Tab = 'matches' | 'attendance' | 'results' | 'goals' | 'cards'
 // Wyniki: grupy według wyniku do przerwy, pierwszego gola i wyniku końcowego.
 type ResultGrouping = 'halftime' | 'firstgoal' | 'scores'
 // Grupowanie: lata, dekady, miesiące, dni tygodnia, rozgrywki (Mecze), miejsce meczu (Frekwencja) — Dom / Wyjazd /
@@ -166,6 +202,8 @@ const TAB_VIEWS: Record<Tab, readonly View[]> = {
   attendance: ['none', 'year', 'decade', 'venue', 'country', 'stadium'],
   results: ['scores', 'halftime', 'firstgoal', 'comebacks', 'blown', 'swings', 'late', 'extra', 'penalties', 'walkovers'],
   goals: ['none', 'records', 'minutes', 'year', 'decade', 'competition', 'venue', 'cleansheets', 'blanks', 'pens', 'owngoals'],
+  // Kartki — własne widoki i stan (`UiState.cards`, MatchCardsTab); tu tylko „na start”.
+  cards: ['none'],
 }
 // Gole → Szczególne (decyzja użytkownika 2026-12-16): w pasku „Pokaż” jeden przycisk (klucz Czystych kont), pod nim
 // belka z czterema widokami, podpisana jego nazwą — jak Zmiany wyniku. Adresy bez zmian (`view=cleansheets|blanks|pens|owngoals`).
@@ -260,6 +298,8 @@ type UiState = MatchFilterState & {
   mvenue: MapVenue
   // Mapa Meczów: które kraje (pasek „Na mapie”) — Rywale (na start) albo Miejsca meczów.
   mshow: MatchMapShow
+  // Zakładka Kartki: widok, sortowanie, belki i forma (te same nazwy parametrów, czytane tylko na tej zakładce).
+  cards: CardsUi
 }
 
 // Mapa frekwencji (Dom / wyjazd → Mapa; decyzje użytkownika 2026-12-09): pasek „Na mapie” wybiera, które mecze są na
@@ -388,7 +428,7 @@ function parseUiState(search: string): UiState {
     ...filters,
     mode: params.get('mode') === 'upcoming' || legacyPeriod === 'upcoming' ? 'upcoming' : 'played',
     // Dogrywki / Po karnych / Walkowery ze starego adresu zakładki Mecze — zakładka Wyniki.
-    tab: rawTab === 'attendance' ? 'attendance' : rawTab === 'goals' ? 'goals' : rawTab === 'results' || MOVED_TO_RESULTS.includes(view) ? 'results' : 'matches',
+    tab: rawTab === 'attendance' ? 'attendance' : rawTab === 'goals' ? 'goals' : rawTab === 'cards' ? 'cards' : rawTab === 'results' || MOVED_TO_RESULTS.includes(view) ? 'results' : 'matches',
     q: params.get('q') ?? '',
     view,
     sort: asSortKey(params.get('sort')),
@@ -406,6 +446,7 @@ function parseUiState(search: string): UiState {
     gshow: GROUP_SHOW_KEYS.find((key) => key === params.get('gshow')) ?? 'balance',
     csplit: COMPETITION_SPLIT_KEYS.find((key) => key === params.get('csplit')) ?? 'joint',
     pshow: COMPETITION_CHART_SHOW_KEYS.find((key) => key === params.get('pshow')) ?? 'matches',
+    cards: parseCardsUi(params),
   }
 }
 
@@ -415,6 +456,11 @@ function buildSearch(state: UiState): string {
   if (state.tab !== 'matches') params.set('tab', state.tab)
   if (state.q.trim()) params.set('q', state.q.trim())
   writeMatchFilters(params, state)
+  if (state.tab === 'cards') {
+    writeCardsUi(params, state.cards)
+    const search = params.toString()
+    return search ? `?${search}` : ''
+  }
   if (state.view !== 'none' && state.view !== TAB_VIEWS[state.tab][0]) params.set('view', state.view)
   if (state.sort) params.set('sort', state.sort)
   if (state.sort && state.dir === 'asc') params.set('dir', 'asc')
@@ -461,10 +507,6 @@ type MatchEntry = {
   // Przebieg wyniku (Wyniki, Gole; zbiór „podsumowanie meczu”) — null poza tymi zakładkami, przed wczytaniem i dla
   // walkowerów.
   flow: MatchFlow | null
-}
-
-function dateValue(match: PublicMatch): number {
-  return Number(`${match.date.replace(/-/g, '')}${(match.time ?? '00:00').slice(0, 5).replace(':', '')}`)
 }
 
 // Numer meczu: chronologicznie wśród faktycznie rozegranych meczów publicznych (data, godzina, id).
@@ -611,17 +653,6 @@ function compareSplitEntries(grouping: SplitGrouping, key: SortKey, dir: SortDir
 // lata 2020–2021) tylko z polem „Z meczami bez kibiców”.
 function hasAttendance(match: PublicMatch, withEmpty: boolean): boolean {
   return match.resultType !== 'WALKOVER' && match.attendance !== null && (withEmpty || match.attendance > 0)
-}
-
-// Grupy widoku Dom / wyjazd — kolejność i nazwy jak przyciski filtra „Miejsce rozegrania meczu”.
-const VENUE_ORDER: Record<string, number> = { HOME: 1, AWAY: 2, NEUTRAL: 3 }
-const VENUE_LABELS: Record<number, string> = { 1: 'Dom', 2: 'Wyjazd', 3: 'Neutralny' }
-// Dom / wyjazd: dymek nazwy wiersza (wszystkie zakładki) i kolor wycinka / słupka wykresu Meczów (`--kv-chart-venue-*`;
-// bez zieleni i szarości — to zwycięstwa i remisy w pierścieniu Z / R / P koła).
-const VENUE_DETAILS: Record<number, { full: string; color: string }> = {
-  1: { full: 'Mecze w Polsce lub u siebie', color: 'var(--kv-chart-venue-home)' },
-  2: { full: 'Mecze u rywala', color: 'var(--kv-chart-venue-away)' },
-  3: { full: 'Mecze na terenie neutralnym — żadna z drużyn nie gra u siebie', color: 'var(--kv-chart-venue-neutral)' },
 }
 
 type MatchGroup = {
@@ -919,17 +950,6 @@ function peopleValue(people: PeriodPeople | undefined, group: MatchGroup, key: P
   }
 }
 
-// Udział w procentach, bez miejsc po przecinku („38%”).
-function formatShare(value: number | null): string {
-  return value === null ? '–' : `${Math.round(value * 100)}%`
-}
-
-// Dymek liczby widzów w grupie (Rekord / Najmniej): który to mecz.
-function matchTooltip(match: PublicMatch): string {
-  const place = [match.venueStadiumName, match.venueCityName].filter(Boolean).join(', ')
-  return `${match.homeTeamName} – ${match.awayTeamName}, ${formatDate(match.date)}${place ? ` (${place})` : ''}`
-}
-
 // Gole → Wg minut: przedział minut (po 15 minut albo połowa — `MinuteSplit`) — gole zdobyte / stracone (i ile
 // w doliczonym czasie) oraz mecze z golem w przedziale; w meczu wiersza (`entries`) bramki to gole meczu w tym przedziale
 // (wynik meczu — bez zmian). Dogrywka — tylko gdy na liście są mecze z dogrywką (albo gole po 90. minucie).
@@ -980,7 +1000,7 @@ function minuteGroupValue(group: MinuteGroup, key: SortKey): number {
 // Kolumny (stałe szerokości: belka nagłówkowa i wiersze mają kreski w tych samych miejscach)
 // ---------------------------------------------------------------------------
 
-type StatColumn = { key: SortKey; label: string; title: string; width: string; tone?: KvTone }
+type StatColumn = BaseStatColumn<SortKey>
 
 const GOAL_COLUMNS: StatColumn[] = [
   { key: 'scored', label: '+', title: 'Bramki zdobyte przez Polskę', width: '2.75rem' },
@@ -1147,12 +1167,6 @@ const PEOPLE_VIEW_SORT_KEYS: Record<PeopleShow, readonly SortKey[]> = {
 }
 const SHOOTOUT_WIDTH = '6rem'
 const SCORE_HEAD: KvHeadColumn = { key: 'score', label: 'Wynik', title: 'Wynik meczu (ramka: zielona — zwycięstwo Polski, czerwona — porażka)', sortable: false }
-
-const rem = (width: string) => Number.parseFloat(width)
-// Szerokość grupy kolumn: kolumny i kreski (1 px) między nimi.
-const groupRem = (columns: readonly StatColumn[]) => columns.reduce((sum, column) => sum + rem(column.width), 0) + (columns.length - 1) / 16
-const groupWidth = (columns: readonly StatColumn[]) =>
-  `calc(${columns.reduce((sum, column) => sum + rem(column.width), 0)}rem + ${columns.length - 1}px)`
 
 const EXTRA_TIME_RESULTS = new Set(['EXTRA_TIME', 'EXTRA_TIME_AND_PENALTIES', 'GOLDEN_GOAL'])
 const PENALTY_RESULTS = new Set(['PENALTIES', 'EXTRA_TIME_AND_PENALTIES'])
@@ -1322,6 +1336,8 @@ const VIEW_SORT_KEYS: Record<Tab, Partial<Record<View, readonly SortKey[]>>> = {
     // Rekordy — stała kolejność wierszy, bez sortowania.
     records: [],
   },
+  // Kartki — sortowanie w MatchCardsTab.
+  cards: {},
 }
 
 // Kolejność na start: data ▼ (najnowsze); Frekwencja → Wszystkie — Widzowie ▼ (rekordy na górze), Dom / wyjazd,
@@ -1456,15 +1472,7 @@ const WALKOVER_WORDS = ['walkower', 'walkowery', 'walkowerów'] as const
 // null = bez kolumny zmiennej (Walkowery, Najbliższe).
 type PhoneVariable = SortKey | 'balance' | 'shootout' | 'record' | null
 
-// Data: ramka z datą ma 65 px (cyfry o stałej szerokości — każda data tak samo szeroka); 4.75rem zabierało nazwie meczu
-// 10 px (uwaga 2026-12-15: obcięte skróty „POL – H…” przy 390 px).
-const MOBILE_DATE_COL = '4.125rem'
-const MOBILE_SCORE_COL = '5.75rem'
-// Najbliższe: w ramce wyniku „Dni do: 87” — szersza kolumna, bez kolumny zmiennej.
-const MOBILE_SCORE_WIDE_COL = '7.5rem'
-const MOBILE_COL = '3.25rem'
-const MOBILE_WIDE_COL = '4.25rem'
-const MOBILE_BALANCE_COL = '5rem'
+// Szerokości kolumn telefonu (data, wynik, kolumna zmienna) — matchTableParts.tsx.
 const PHONE_TONE: Partial<Record<SortKey, KvTone>> = { wins: 'win', draws: 'draw', losses: 'loss' }
 // Wyniki: kolumna zmienna na start — wynik do przerwy (Wszystkie), strata (Odwrócone), prowadzenie (Roztrwonione),
 // zwroty (Huśtawki), minuta gola (Końcówki).
@@ -1641,36 +1649,8 @@ function peopleMinRem(show: PeopleShow): number {
   return Math.ceil(rem(PEOPLE_PERIOD_COL) + PEOPLE_NAME_MIN + groupRem(PEOPLE_VIEWS[show].columns) + groupRem(PEOPLE_MATCHES_COLUMNS) + 0.75 * 3 + 1.75 + 2)
 }
 
-const HEAD_CLASS = `kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`
-// Wiersz bez lewego wcięcia — wiersze z paskiem z lewej (`kvGroupRowClass`, 4 px) mają o tyle mniejsze wcięcie (pl-1),
-// żeby kolumny stały pod nagłówkiem (dwa wcięcia w jednej klasie — wygrywało większe).
-const ROW_BASE = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] items-center gap-x-1.5 py-1.5 pr-2 md:min-h-[48px] md:gap-x-3 md:pr-4`
-const ROW_CLASS = `${ROW_BASE} pl-2`
-// Wiersz grupy: pasek 4 px z lewej jest zawsze (kvGroupRowClass) — mniejszy odstęp, żeby treść stała jak w belce.
-const GROUP_ROW_CLASS = `${ROW_BASE} cursor-pointer pl-1 md:pl-2`
 
-function toneClass(tone: KvTone | undefined, active: boolean): string {
-  return tone ? KV_TONE_CLASS[tone] : active ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'
-}
-
-// Liczby w kolumnach o stałej szerokości; kreski w tych samych miejscach co w belce nagłówkowej (KvHeadGroup).
-function ValueCells({ columns, values, activeKey, className = '' }: { columns: readonly StatColumn[]; values: ReactNode[]; activeKey: SortKey; className?: string }) {
-  return (
-    <div className={`flex ${className}`}>
-      {columns.map((column, index) => (
-        <Fragment key={column.key}>
-          {index > 0 ? <KvDivider className="h-5 self-center" /> : null}
-          <span
-            className={`shrink-0 text-center text-[16px] tabular-nums ${activeKey === column.key ? 'font-bold' : 'font-semibold'} ${toneClass(column.tone, activeKey === column.key)}`}
-            style={{ width: column.width }}
-          >
-            {values[index]}
-          </span>
-        </Fragment>
-      ))}
-    </div>
-  )
-}
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Drobne komponenty
@@ -1678,46 +1658,6 @@ function ValueCells({ columns, values, activeKey, className = '' }: { columns: r
 
 function normalizeText(value: string): string {
   return value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-}
-
-// Wynik z flagami; telefon — mniejsze flagi (wiersz w jednej linijce).
-function ScoreWithFlags({ match }: { match: PublicMatch }) {
-  const label = match.finalScore ?? (match.status === 'SCHEDULED' ? scheduledCountdownLabel(match.date) : null) ?? '–'
-  const outcome = match.finalScore ? polandOutcome(match) : null
-  const borderColor = !match.finalScore
-    ? 'var(--kv-upcoming)'
-    : outcome === 'WIN' ? 'var(--kv-win)' : outcome === 'LOSS' ? 'var(--kv-loss)' : 'var(--kv-chip-border)'
-
-  let homeMark: string | null = null
-  let awayMark: string | null = null
-  if (match.shootoutScore && match.homeShootoutGoals !== null && match.awayShootoutGoals !== null) {
-    if (match.homeShootoutGoals > match.awayShootoutGoals) homeMark = '★'
-    if (match.awayShootoutGoals > match.homeShootoutGoals) awayMark = '★'
-  }
-  if (match.resultType === 'WALKOVER') {
-    if (match.walkoverWinnerSide === 1) homeMark = '★'
-    if (match.walkoverWinnerSide === 2) awayMark = '★'
-  }
-  const markClass = 'absolute -top-2.5 z-10 select-none text-[15px] leading-none text-amber-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
-  const flagClass = 'h-[12px] w-[18px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)] md:h-[18px] md:w-[27px]'
-  const tooltip = match.shootoutScore ? `Karne ${match.shootoutScore}` : match.resultType === 'WALKOVER' ? 'Mecz zakończony walkowerem' : undefined
-
-  return (
-    <span className="inline-flex items-center gap-1.5 md:gap-3">
-      <CountryFlag fifaCode={match.homeFifa} countryName={match.homeTeamName} glossy className={flagClass} />
-      <span className="relative" data-tooltip={tooltip}>
-        {homeMark ? <span className={`${markClass} -left-2.5`}>{homeMark}</span> : null}
-        {awayMark ? <span className={`${markClass} -right-2.5`}>{awayMark}</span> : null}
-        <span
-          className={`inline-flex min-w-[2.75rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-1.5 py-0.5 text-[14px] font-bold tabular-nums md:min-w-[3rem] md:px-2 ${match.finalScore ? '' : 'text-[var(--kv-upcoming)]'}`}
-          style={{ borderColor }}
-        >
-          {label}
-        </span>
-      </span>
-      <CountryFlag fifaCode={match.awayFifa} countryName={match.awayTeamName} glossy className={flagClass} />
-    </span>
-  )
 }
 
 function ShootoutValue({ match }: { match: PublicMatch }) {
@@ -1738,7 +1678,6 @@ function ShootoutValue({ match }: { match: PublicMatch }) {
 // Wyniki: komórki przebiegu i rozwinięcie meczu
 // ---------------------------------------------------------------------------
 
-const STATE_BORDER: Record<ResultState, string> = { lead: 'var(--kv-win)', draw: 'var(--kv-chip-border)', trail: 'var(--kv-loss)' }
 const STATE_WORDS: Record<ResultState, string> = { lead: 'Polska prowadziła', draw: 'remis', trail: 'Polska przegrywała' }
 const LATE_EFFECT_LABELS: Record<LateEffect, string> = {
   win: 'zwycięstwo',
@@ -1758,28 +1697,6 @@ const OUTCOME_LABELS: Record<MatchFlow['outcome'], { label: string; tone: KvTone
   L: { label: 'porażka', tone: 'loss' },
 }
 
-// Wynik w ramce jak wynik meczu (gospodarz:gość); kolor ramki — stan Polski.
-function StateChip({ home, away, state, title }: { home: number; away: number; state: ResultState; title?: string }) {
-  return (
-    <span
-      className="inline-flex min-w-[2.5rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-1.5 py-0.5 text-[13px] font-bold tabular-nums"
-      style={{ borderColor: STATE_BORDER[state] }}
-      data-tooltip={title}
-    >
-      {home}:{away}
-    </span>
-  )
-}
-
-function stateOfDiff(diff: number): ResultState {
-  return diff > 0 ? 'lead' : diff < 0 ? 'trail' : 'draw'
-}
-
-// Wynik z perspektywy Polski → gospodarz:gość (jak wynik meczu na liście).
-function homeAway(match: PublicMatch, scoreFor: number, scoreAgainst: number): [number, number] {
-  return match.polandSide === 2 ? [scoreAgainst, scoreFor] : [scoreFor, scoreAgainst]
-}
-
 function HalftimeValue({ match, flow }: { match: PublicMatch; flow: MatchFlow }) {
   if (flow.htFor === null || flow.htAgainst === null || !flow.htState) return <span className="text-[var(--kv-text-subtle)]">–</span>
   const [home, away] = homeAway(match, flow.htFor, flow.htAgainst)
@@ -1795,8 +1712,6 @@ function goalScorerText(goal: FlowGoal, short = false): string {
 function goalTeam(match: PublicMatch, goal: { side: FlowGoal['side'] }): { fifa: string | null; name: string } {
   return goal.side === 1 ? { fifa: match.homeFifa, name: match.homeTeamName } : { fifa: match.awayFifa, name: match.awayTeamName }
 }
-
-const SMALL_FLAG = 'h-[12px] w-[18px] shrink-0 ring-1 ring-neutral-500/70'
 
 function FirstGoalValue({ match, flow }: { match: PublicMatch; flow: MatchFlow }) {
   if (!flow.complete) return <span className="text-[var(--kv-text-subtle)]">–</span>
@@ -2117,11 +2032,6 @@ function RecordValueCell({ record }: { record: RecordValue | null }) {
   )
 }
 
-// Gole na mecz: „1,51”.
-function formatPerMatch(value: number | null): string {
-  return value === null ? '–' : value.toFixed(2).replace('.', ',')
-}
-
 // Wartość kolumny zmiennej (telefon) w wierszu roku / dekady.
 function groupCell(group: MatchGroup, key: PhoneVariable): ReactNode {
   switch (key) {
@@ -2159,15 +2069,6 @@ function groupCell(group: MatchGroup, key: PhoneVariable): ReactNode {
       return value !== null ? formatNumber(value) : '–'
     }
     default: return null
-  }
-}
-
-function keyboardToggle(action: () => void) {
-  return (event: KeyboardEvent) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      action()
-    }
   }
 }
 
@@ -2286,6 +2187,13 @@ const RESULT_CHART_TITLES: Partial<Record<View, string>> = {
   halftime: 'słupki: jak kończyły się mecze po prowadzeniu, remisie i stracie do przerwy',
   firstgoal: 'słupki: jak kończyły się mecze, gdy pierwszego gola strzeliła Polska, rywal albo nikt',
   scores: 'siatka wyników: gole Polski × gole rywala, w komórce liczba meczów',
+}
+// Belka „Na wykresie” Wyników — jeden wykres na widok, jeden zapalony przycisk z nazwą (zasada §18; dopisane 2026-12-16 —
+// wykresy Wyników były bez belki).
+const RESULT_CHART_BAR: Partial<Record<View, { key: 'one'; label: string; title: string }>> = {
+  halftime: { key: 'one', label: 'Wynik końcowy', title: 'Jak kończyły się mecze po prowadzeniu, remisie i stracie do przerwy — słupki Z / R / P' },
+  firstgoal: { key: 'one', label: 'Wynik końcowy', title: 'Jak kończyły się mecze, gdy pierwszego gola strzeliła Polska, rywal albo nikt — słupki Z / R / P' },
+  scores: { key: 'one', label: 'Siatka wyników', title: 'Gole Polski × gole rywala, w komórce liczba meczów' },
 }
 const RESULT_SPLIT_TITLES: Partial<Record<View, string>> = {
   halftime: 'Wynik do przerwy → jak skończył się mecz',
@@ -2633,7 +2541,8 @@ export default function PublicMatchesV2({
   // Rozwinięte okresy z pełną listą osób („Pokaż wszystkich”).
   const [fullGroups, setFullGroups] = useState<Set<string>>(() => new Set())
   // Wyniki i Gole: przebiegi meczów (zbiór „podsumowanie meczu”) — dopiero na tych zakładkach, z katalogiem tej samej wersji.
-  const wantsSummary = ui.mode !== 'upcoming' && (ui.tab === 'results' || ui.tab === 'goals')
+  // Kartki — ten sam zbiór w formacie 3 (kartki, zmiany, wyjściowe składy, sędziowie; migracja 095).
+  const wantsSummary = ui.mode !== 'upcoming' && (ui.tab === 'results' || ui.tab === 'goals' || ui.tab === 'cards')
   const summaryState = usePublicDatasets(SUMMARY_DATASETS, version, wantsSummary)
   const flows = useMemo<ReadonlyMap<number, MatchFlow>>(
     () => (summaryState.data ? matchFlows(decodeMatchCatalog(summaryState.data['match-catalog']), decodeMatchSummary(summaryState.data['match-summary'])) : NO_FLOWS),
@@ -2685,7 +2594,8 @@ export default function PublicMatchesV2({
   const view: View = upcoming ? 'none' : TAB_VIEWS[tab].includes(ui.view) ? ui.view : defaultView
   // Dom / wyjazd (Mecze, Frekwencja, Gole): przyciski filtra miejsca nieaktywne (widok sam dzieli mecze według miejsca) —
   // wybór zostaje w adresie i wraca w innym widoku, ale tu nie zawęża meczów, pigułek ani licznika filtrów.
-  const venueTypeOff = view === 'venue'
+  const cardsTab = tab === 'cards'
+  const venueTypeOff = view === 'venue' || (cardsTab && ui.cards.view === 'venue')
   // Gole → Wg minut: przedziały tabeli z paska „W tabeli” (wykres — zawsze po 15 minut).
   const minuteSplit: MinuteSplit = goalsTab && view === 'minutes' && ui.mins === 'halves' && ui.as !== 'chart' ? 'halves' : 'fifteen'
   const appliedFilters = useMemo<MatchFilterState>(
@@ -3113,6 +3023,7 @@ export default function PublicMatchesV2({
   const venueChartView = !upcoming && tab === 'matches' && view === 'venue'
   const splitChartView = competitionChartView || venueChartView
   const resultChartView = !upcoming && resultsTab && RESULT_CHART_VIEWS.includes(view)
+  const resultChartBar = resultChartView ? RESULT_CHART_BAR[view] ?? null : null
   // Gole → Wg minut, Wg rozgrywek, Dom / wyjazd (komputer i telefon), Wg lat (komputer) / Wg dekad — `GoalsChart`;
   // Szczególne — `GoalListCharts` (rozkład i rodzaje goli); Wszystkie i Rekordy — bez wykresu.
   const goalChartKind: GoalChartKind | null = upcoming || !goalsTab ? null : goalChartKindOf(view)
@@ -3276,6 +3187,23 @@ export default function PublicMatchesV2({
   const activeFilterCount = countActiveMatchFilters(appliedFilters) + (ui.q.trim() ? 1 : 0)
   const listHref = `${basePath}${buildSearch(ui)}`
   const matchHref = (match: PublicMatch) => `${basePath}/${match.id}?from=${encodeURIComponent(listHref)}`
+
+  // Zakładka Kartki (MatchCardsTab): mecze z zakresu filtrów i szukaj, przebiegi z kartkami; własny pasek „Pokaż”, tabele
+  // i ramka.
+  const cardsView = useMatchCardsTab({
+    active: cardsTab,
+    state: ui.cards,
+    onChange: (patch, push) => update({ cards: { ...ui.cards, ...patch } }, push),
+    matches: searched,
+    flows,
+    numbers: matchNumbers,
+    pending: !summaryState.data,
+    error: summaryState.error,
+    noCardMatches: cardsTab && !anyCardMatch(playedMatches, allowed),
+    matchHref,
+    desktop,
+    resetKey: listHref,
+  })
 
   // Kolumny belki nagłówkowej; kolumny spoza sortowania widoku (np. w Najbliższych) — sam napis.
   const headColumns = (columns: readonly StatColumn[], filters?: KvFilterDependence): KvHeadColumn[] =>
@@ -3456,48 +3384,12 @@ export default function PublicMatchesV2({
 
   function renderRow(entry: MatchEntry, index: number, columns: ListColumns, variable: PhoneVariable, nested = false) {
     const { match, flow } = entry
-    const competition = getCompetitionDisplay(match.competitionName)
-    const competitionLabel = `${competition.label}${shouldShowMatchLevel(match.competitionName, match.levelName) ? ` / ${match.levelName}` : ''}`
-    const details = [competitionLabel, match.venueCityName].filter(Boolean).join(' · ')
-    // Telefon, wąska kolumna nazwy: sam skrót rywala (null — mecz bez Polski, zawsze obie drużyny).
-    const rivalFifa = match.polandSide === 1 ? match.awayFifa ?? match.awayTeamName : match.polandSide === 2 ? match.homeFifa ?? match.homeTeamName : null
     // Wyniki i Gole: wiersz z przebiegiem rozwija się (gol po golu); poza nimi i bez przebiegu — odnośnik do strony meczu.
     const expandable = (resultsTab || goalsTab) && flow !== null
     const isOpen = expandable && openMatch === match.idx
     const cells = (
       <>
-        <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip-info="Pozycja na liście">{index + 1}</span>
-        <span className="kv-chip inline-flex w-fit items-center rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums md:px-2">{formatDate(match.date)}</span>
-        <span className="min-w-0 leading-tight">
-          <span className="flex min-w-0 items-center gap-1.5 max-md:hidden">
-            <span className="truncate text-[15px] font-bold">{match.homeTeamName} – {match.awayTeamName}</span>
-            {expandable ? <KvExpandChevron open={isOpen} /> : null}
-          </span>
-          {/* Telefon: jedna linijka, skróty FIFA (rozgrywki i miasto — na stronie meczu). Bez strzałki rozwinięcia — skróty
-              ledwo się mieszczą (strzałka obcinała rywala); otwarty wiersz poznać po tle i pasku z lewej. Kolumna węższa
-              niż 60 px (ekrany ok. 360–375 px; najszerszy „POL – KUW” ma 58 px): sam skrót rywala — Polska gra w każdym
-              meczu, kolejność drużyn widać po flagach przy wyniku (2026-12-15; wcześniej przy 360 px zostawało „P…”). */}
-          <span className="@container block md:hidden" data-tooltip={`${match.homeTeamName} – ${match.awayTeamName}`}>
-            <span className={`truncate text-[15px] font-bold ${rivalFifa ? 'hidden @min-[3.75rem]:block' : 'block'}`}>
-              {match.homeFifa ?? match.homeTeamName} – {match.awayFifa ?? match.awayTeamName}
-            </span>
-            {rivalFifa ? <span className="block truncate text-[15px] font-bold @min-[3.75rem]:hidden">{rivalFifa}</span> : null}
-          </span>
-          <span className="block truncate text-[12px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
-            {!columns.numberSlot ? null : entry.number !== null ? (
-              <span className="font-semibold text-[var(--kv-text)]" data-tooltip-info="Numer meczu reprezentacji (od pierwszego w historii)">
-                nr {formatNumber(entry.number)}
-                {details ? ' · ' : ''}
-              </span>
-            ) : match.resultType === 'WALKOVER' ? (
-              <span className="font-black text-sky-400" data-tooltip="Walkower — mecz nierozegrany, bez numeru">
-                W{details ? <span className="font-normal text-[var(--kv-text-muted)]"> · </span> : null}
-              </span>
-            ) : null}
-            {details}
-          </span>
-        </span>
-        <span className="flex justify-center"><ScoreWithFlags match={match} /></span>
+        <MatchLeadCells match={match} index={index} number={entry.number} numberSlot={columns.numberSlot} expandable={expandable} open={isOpen} />
         {columns.scorers ? <ScorersCell flow={flow} side={columns.scorers} /> : null}
         {columns.keepers ? <KeepersCell keepers={playerIndex ? matchKeepers(playerIndex, match.id) : playersState.error ? [] : null} /> : null}
         {columns.ownGoals ? <OwnGoalsCell match={match} flow={flow} /> : null}
@@ -4097,17 +3989,7 @@ export default function PublicMatchesV2({
 
   // Tabela: belka nagłówkowa (stała wysokość, przyklejona) + wiersze + „Pokaż więcej”.
   function renderTable(gridStyle: CSSProperties, minRem: number, header: ReactNode, rows: ReactNode, remaining: number) {
-    return (
-      <div className="kv-table-scroll kv-table-compact">
-        <div className="md:min-w-[var(--kv-table-min)]" style={{ '--kv-table-min': `${minRem}rem` } as CSSProperties}>
-          <div className="kv-table-clip rounded-xl">
-            <div className={HEAD_CLASS} style={gridStyle}>{header}</div>
-            <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{rows}</div>
-          </div>
-          <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
-        </div>
-      </div>
-    )
+    return <MatchTable gridStyle={gridStyle} minRem={minRem} header={header} rows={rows} remaining={remaining} onMore={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
   }
 
   function sortLabel(key: SortKey): string {
@@ -4745,6 +4627,7 @@ export default function PublicMatchesV2({
     ...(upcoming ? [] : [
       { key: 'results' as const, label: 'Wyniki', icon: (cls: string) => <ScoreboardIcon className={cls} /> },
       { key: 'goals' as const, label: 'Gole', icon: (cls: string) => <GoalIcon className={cls} /> },
+      { key: 'cards' as const, label: 'Kartki', icon: (cls: string) => <YellowCardIcon className={cls} />, keepIconColors: true },
       { key: 'attendance' as const, label: 'Frekwencja', icon: (cls: string) => <PeopleIcon className={cls} /> },
     ]),
   ]
@@ -4776,7 +4659,7 @@ export default function PublicMatchesV2({
   ].filter(Boolean).join(' · ')
 
   const record = attendanceStats?.record ?? null
-  const stats: CardStats = recordsStats ?? viewStats ?? resultsStats ?? goalsStats ?? (subsetStats?.kind === 'extra'
+  const stats: CardStats = cardsTab ? cardsView.stats : recordsStats ?? viewStats ?? resultsStats ?? goalsStats ?? (subsetStats?.kind === 'extra'
     ? [
         { value: formatNumber(subsetStats.totalMatches), label: 'Dogrywki', title: 'Mecze z dogrywką (bez walkowerów)', filters: 'applied' },
         { value: `${subsetStats.wins}-${subsetStats.draws}-${subsetStats.losses}`, label: 'Z-R-P', title: 'Zwycięstwa – remisy – porażki w meczach z dogrywką (rozstrzygnięte w karnych — remisy)', filters: 'applied' },
@@ -4815,7 +4698,7 @@ export default function PublicMatchesV2({
     <KvCardLayout
       title="Mecze reprezentacji Polski"
       shortTitle="Mecze"
-      view={{ label: viewLabel, isDefault: view === defaultView && !withEmpty && presentation === 'table' }}
+      view={cardsTab ? { label: cardsView.label, isDefault: cardsView.isDefault } : { label: viewLabel, isDefault: view === defaultView && !withEmpty && presentation === 'table' }}
       activeFilters={activeFilterChips(appliedFilters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       modeLabel={upcoming ? 'Najbliższe' : 'Rozegrane'}
       modeSwitch={
@@ -4825,7 +4708,7 @@ export default function PublicMatchesV2({
           onChange={(mode) => {
             setOpenGroups(new Set())
             setOpenMatch(null)
-            update({ mode, tab: mode === 'upcoming' ? 'matches' : ui.tab, sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
+            update({ mode, tab: mode === 'upcoming' ? 'matches' : ui.tab, sort: null, dir: 'desc', show: null, cards: DEFAULT_CARDS_UI, ...leaveFormPatch() }, true)
           }}
           options={[
             { key: 'played', label: 'Rozegrane' },
@@ -4848,11 +4731,16 @@ export default function PublicMatchesV2({
         setOpenGroups(new Set())
         setOpenMatch(null)
         // Widok zostaje, jeśli jest na nowej zakładce (Wszystkie / Wg lat / Wg dekad); inaczej — widok na start zakładki.
-        update({ tab: next, view: TAB_VIEWS[next].includes(view) ? view : 'none', sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
+        // Kartki mają własne widoki (`ui.cards.view`) — te same nazwy przechodzą w obie strony (Wg lat, Rekordy…).
+        const current: string = cardsTab ? ui.cards.view : view
+        const cardsNext: CardsView = next === 'cards' && (CARDS_VIEWS as readonly string[]).includes(current) ? (current as CardsView) : 'none'
+        const viewNext: View = next !== 'cards' && (TAB_VIEWS[next] as readonly string[]).includes(current) ? (current as View) : 'none'
+        update({ tab: next, view: viewNext, cards: { ...DEFAULT_CARDS_UI, view: cardsNext }, sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
       }}
       tabsAriaLabel="Zakładki karty meczów"
       activeFilterCount={activeFilterCount}
     >
+      {cardsTab ? cardsView.content : (<>
       {/* Pasek „Pokaż” zawsze — także w Najbliższych (sam „Wszystkie”: zaplanowanych meczów jest kilka, bez grup i
           podzbiorów), żeby przełączenie Rozegrane / Najbliższe nie przesuwało tabeli (decyzja użytkownika 2026-12-09). */}
       <KvViewBar
@@ -4934,7 +4822,15 @@ export default function PublicMatchesV2({
           />
         ) : undefined}
       />
-      {presentation === 'chart' && splitChartView ? (
+      {presentation === 'chart' && resultChartBar ? (
+        <KvViewBar<'one'>
+          label="Na wykresie"
+          ariaLabel="Na wykresie — co pokazać"
+          active="one"
+          onChange={() => {}}
+          options={[resultChartBar]}
+        />
+      ) : presentation === 'chart' && splitChartView ? (
         <KvViewBar<CompetitionChartShow>
           label="Na wykresie"
           ariaLabel="Na wykresie — co pokazać"
@@ -5042,6 +4938,7 @@ export default function PublicMatchesV2({
         />
       ) : null}
       {renderList()}
+      </>)}
     </KvCardLayout>
   )
 }

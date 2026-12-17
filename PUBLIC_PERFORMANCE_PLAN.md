@@ -1623,3 +1623,137 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   Wg wyniku → adres bez `view`; zakładka Wyniki z Mecze → Wszystkie i Wg lat — Wg wyniku; stare adresy (`sort=first`,
   `sort=lead&dir=asc`, `view=none`, `view=scores`) — Wg wyniku z kolejnością na start; `?view=extra` — Dogrywki;
   wykres siatki z ikonki; bez przewijania w bok, bez błędów w konsoli. tsc i eslint czyste.
+
+## [2026-12-16] Mecze → Kartki (nowa zakładka), migracja 095 (kartki, zmiany, sędzia w podsumowaniu meczu)
+
+- Zakres (propozycja zaakceptowana przez użytkownika, z jego uzupełnieniami): mecze od 31 maja 1970; pasek Pokaż —
+  Wszystkie · Rekordy · Wg minut (Polska / rywal, Wyjściowi / zmiennicy) · Wg lat · Wg rozgrywek · Dom / wyjazd ·
+  Kartki w meczu (Polski / Rywala / Obu drużyn — „0 kartek w ilu meczach, 1 w ilu…”, prośba użytkownika) · Czerwone
+  (W osłabieniu / W przewadze — minuty, gole i wyniki w osłabieniu i w przewadze, stan meczu w chwili czerwonej;
+  prośba użytkownika). Wg dekad pominięte (decyzja użytkownika). Nowy widok zaczyna się od tabeli, wykres z ikonki.
+- Odstępstwo od propozycji: w Wszystkich osobne kolumny Czerwone i kolumna Sędzia nie zmieściły się w szerokości karty
+  (ok. 59,5 rem; szersza tabela przewija się w bok) — czerwona to znaczek przy liczbie kartek (żółte i czerwone
+  w dymku), sędzia w rozwinięciu wiersza na każdym ekranie (odnośnik do `/people/{id}` — nie ma strony sędziego).
+- Migracja 095 (format 3 `match-summary`): kartki zawodników z rolą w składzie w chwili kartki (z wyjściowego składu /
+  zmiennik po wejściu / poza boiskiem / brak w składzie), zmiany bez nazwisk, liczba zawodników wyjściowego składu,
+  sędzia główny z krajem w dniu meczu, `event_order` przy golach, karnych i kartkach (gol i czerwona w tej samej
+  minucie). Pierwsza wersja — 6,9 s (podzapytania na zdarzenie); po przebudowie na CTE `MATERIALIZED` i słowniki
+  liczone przed sortowaniem — 196 ms (EXPLAIN ANALYZE). Rozmiar 85,2 KB brotli (094: 27 KB) — szacunek z 2026-12-15
+  (45 KB) był za niski: zmiany i role w składzie to więcej zdarzeń niż same kartki. Kolejność wdrożenia: najpierw
+  migracja, potem kod (`server.ts` odrzuca odpowiedź w starym formacie).
+- Dane: kartki trenerów (7) pominięte — jak na kartach osób (kartki ze zbiorów zawodników). 523 mecze od 1970 (bez
+  walkowerów): kartki Polska – rywale 699-840, czerwone 27-31; mecze bez kartki Polski 164. Najwięcej kartek w 76–90+,
+  w doliczonym czasie 39-37. Kartki Polski na mecz: o stawkę 1,76, towarzyskie 0,96, turnieje finałowe 2,18; dom 1,19,
+  wyjazd 1,47, neutralny 1,41. W osłabieniu 26 meczów (8-8-10, gole 4-19), w przewadze 29 meczów (16-9-4, 713 minut,
+  gole 23-4).
+- Pytanie użytkownika „czy wchodzący dostają kartki częściej niż zawodnicy z wyjściowego składu”: kartki na 90 minut
+  gry — Polska: zmiennicy 0,17, wyjściowi 0,12; rywale 0,22 wobec 0,14. Ale zmiennicy grają głównie w końcówkach, gdy
+  kartek jest najwięcej, więc porównanie w tych samych przedziałach minut: zmiennicy Polski 95 kartek wobec ok. 89
+  oczekiwanych (+6% — prawie bez różnicy), rywale +28%. Ramka widoku Wyjściowi / zmiennicy pokazuje oba porównania
+  (Zmiennicy · Wyjściowi · Te same minuty).
+- Kod: `components/matches/MatchCardsTab.tsx` (moduł zakładki — stan w adresie, widoki, ramki, rozwinięcia),
+  `components/matches/matchTableParts.tsx` (części wiersza meczu wydzielone z PublicMatchesV2), `CardsCharts.tsx`
+  (pary słupków / linie / słupki ze średnią; kartki w meczu w górę i w dół), `lib/public/matches/cards.ts` z testami
+  (liczenie kartek, osłabienie / przewaga, minuty wyjściowych i zmienników, rekordy); `summary.ts` i `results.ts`
+  czytają format 3.
+- Sprawdzone w Edge na lokalnej kopii odpowiedzi w formacie 3 (migracja jeszcze nienałożona — zapytanie tylko do
+  odczytu z kopią funkcji, wersja jak katalog): komputer 1440 px (wszystkie widoki i belki, 9 wykresów, rozwinięcia,
+  kliknięcie słupka → widok z rozwiniętym wierszem, sortowanie i „Według”), telefon 390 / 320 px (bez przewijania
+  w bok; w Wyjściowi / zmiennicy przy 320 px nic nie jest obcięte), przełączanie zakładek (widok przechodzi, gdy istnieje
+  na drugiej zakładce), filtr miejsca w Dom / wyjazd, filtry bez meczów od 1970 (komunikat), pozostałe zakładki Meczów
+  bez zmian. Bez błędów w konsoli. tsc, eslint, vitest (lib/public: 170) czyste.
+
+## [2026-12-16] Kartki po pierwszym przeglądzie: czerwone w nawiasie, rekord czerwonych Polaków, jedna belka przy wykresie
+
+- Uwagi użytkownika: (1) „4▮” przy liczbie kartek czytało się jak cztery czerwone — teraz „4 (1▮)”: liczba kartek,
+  w nawiasie liczba czerwonych z ikoną (mniejsza, szara cyfra); dymek bez zmian. Mieści się w kolumnach na komputerze
+  i telefonie. (2) Rekordy — dodane „Najwięcej czerwonych Polaków” (przy tej samej liczbie — więcej kartek Polski;
+  w dopisku ukarani): dziś 2 — Słowacja – Polska 1995 (R. Kosecki, P. Świerczewski). (3) Przy wykresie w Kartki w meczu
+  została belka widoku „Kartki w meczu: Polski · Rywala · Obu drużyn” — wyglądała jak wybór kilku wykresów.
+- To była już zasada (§18, 2026-12-14: każdy wykres ma belkę „Na wykresie”, także z jednym przyciskiem); Kartki ją
+  łamały w sześciu widokach (Wszystkie, Wg minut — dwie belki naraz, Wg rozgrywek, Dom / wyjazd, Kartki w meczu,
+  Czerwone), Wyniki — w trzech (Wg wyniku, Do przerwy, Pierwszy gol; od 2026-12-15). Poprawione: przy wykresie pod
+  „Pokaż” zawsze tylko „Na wykresie”; belka widoku znika, a jej wybory, które zmieniają wykres, są przyciskami
+  „Na wykresie” nazwanymi tym, co pokazuje wykres (Kartki Polski · Kartki rywala · Kartki obu drużyn; Polska / rywal ·
+  Polska: wyjściowi / zmiennicy · Rywale: wyjściowi / zmiennicy; W osłabieniu · W przewadze) — ten sam stan w adresie
+  (`side`, `cmin`, `cshow`, `red`), po powrocie do tabeli belka widoku pokazuje ten sam wybór. Wyniki: Siatka wyników,
+  Wynik końcowy (po jednym przycisku). Wykres Wszystkich przemianowany z „Kartki w meczu” na „Mecze wg liczby kartek”
+  (nazwa widoku z „Pokaż” myliła). Zasada §18 dopisana: przy wykresie tylko ta belka; nazwy wykresów nie powtarzają
+  nazw widoków.
+- Ryzyka (odpowiedź na pytanie użytkownika): jednoprzyciskowa belka wygląda na klikalną (kliknięcie nic nie robi — przycisk już
+  świeci się, opis w dymku); długie nazwy wykresów na telefonie chowają się za „+2” (wybrany zawsze widoczny).
+- Sprawdzone w Edge (lokalna kopia formatu 3; komputer 1440 px, telefon 390 / 320 px): każdy wykres Kartek i Wyników
+  ma jedną belkę „Na wykresie” z zapalonym przyciskiem; przełączanie w belce zmienia wykres i adres, powrót do tabeli
+  pokazuje ten sam wybór w belce widoku; kliknięcie jedynego przycisku nic nie zmienia; bez przewijania w bok; bez
+  błędów w konsoli. tsc, eslint, vitest (lib/public: 171) czyste. Przy okazji znalezione: na 320 px wszystkie zakładki
+  Meczów obcinają skrót rywala do jednej litery (kolumna nazwy 8 px) — TODO, do decyzji.
+
+## [2026-12-16] Kartki → Zmiennicy (osobny widok), migracja 096; Wg minut bez belki
+
+- Uwaga użytkownika: „Wyjściowi / zmiennicy” pod Wg minut było niejasne i nie na miejscu — „nie chodzi o minuty,
+  w których zmiennik wszedł, ale jak długo po wejściu dostał kartkę”; bez podziału zmienników według minut meczu.
+  Propozycja (osobny widok z liczbami) zaakceptowana.
+- Nowy przycisk **Zmiennicy** w „Pokaż” (po Wg minut, razem 9). Wiersze — 5 stałych przedziałów czasu od wejścia:
+  Do 5 min · 6–10 · 11–15 · 16–30 · Ponad 30 min; kolumny Kartki (Polska · Rywal) i Na 90 min gry (Polska · Rywal).
+  Minuty gry zmiennika — od wejścia do zejścia (zmiana, czerwona / druga żółta) albo końca meczu, rozłożone na
+  przedziały od wejścia z granicami co pół minuty (0–5,5, 5,5–10,5…: minuty meczu są pełne, kartka w minucie wejścia
+  to 0); czas do kartki bez doliczonego, chyba że wejście i kartka wypadły w tej samej minucie meczu (90. i 90+4 →
+  4 min). Tylko mecze z pełnym wyjściowym składem drużyny w danych (dziś wszystkie). Rozwinięcie — mecze z kartką
+  zmiennika w przedziale („Lewandowski 88' → 90+2'”, pełny opis w dymku). Ramka: Zmiennicy na 90 min 0,17 ·
+  Wyjściowi na 90 min 0,12 · Do 5 min po wejściu 26%; w dymku porównanie w tych samych minutach meczu (Polska +6%,
+  rywale +28% — zmiennicy grają w końcówkach, gdy kartek najwięcej). Wykres — „Na wykresie: Na 90 min po wejściu”,
+  pary słupków Polska / rywale. Telefon: Po wejściu · Polska · zmienna (PL/90 min, Ryw./90 min, Rywal). Rekordy —
+  nowy „Najszybsza kartka zmiennika” (Polaka; dziś 0 min — A. Milik, Anglia – Polska 2021, wszedł 46', kartka 46').
+- Liczby (Polska od 1970, 2038 wejść): kartki na 90 min w przedziałach 0,21 · 0,13 · 0,12 · 0,18 · 0,15 — najczęściej
+  tuż po wejściu; rywale 0,21 · 0,25 · 0,12 · 0,18 · 0,36. Mediana czasu do kartki 16 min. Ramka liczy też 3 kartki
+  zmienników bez minuty w danych (98 kartek w 52 742 min → 0,17; w propozycji 0,16 bez nich).
+- Wg minut wraca do samych przedziałów meczu Polska / rywal (bez belki pod paskiem; `cmin` usunięty — stary adres
+  `cmin=lineup` pokazuje zwykłe Wg minut).
+- Dane: 095 była już nałożona, więc zmiany poszły do nowej migracji 096 (`get_public_match_summary`, format 4):
+  na końcu krotki kartki minuta i doliczona minuta wejścia ukaranego zmiennika, na końcu krotki zmiany minuta zejścia
+  wchodzącego. EXPLAIN — plan jak w 095; EXPLAIN ANALYZE ciała 0,25–0,27 s (pierwsze, zimne uruchomienie 0,9 s);
+  298,6 KB, 86,9 KB br (format 3: 85,2 KB). `server.ts` odrzuca odpowiedź bez nowych pól („nałóż migracje 095 i 096”),
+  format w rejestrze 3 → 4 (nowy klucz cache). Kolejność: najpierw 096, potem kod.
+- Sprawdzone w Edge (lokalna kopia formatu 4 z bazy; komputer 1440 px, telefon 390 / 320 px): tabela, rozwinięcie,
+  dymki, ramka, wykres z jedną belką, rekord, Wg minut bez belki; bez przewijania w bok, bez błędów w konsoli. tsc,
+  eslint, vitest (lib/public: 173) czyste.
+
+## [2026-12-16] Zmiennicy po testach: pierwszy skład / zmiennicy w tabeli, dwa wykresy
+
+- Uwaga użytkownika po testach: przedziały czasu od wejścia w tabeli i pary słupków „to nie o to chodzi”. Jego
+  układ: wiersze Pierwszy skład i Zmiennicy; kolumny Kartki na 90 minut · Co ile kartka · % występów z kartką; dwa
+  wykresy — poziome słupki pierwszy skład / zmiennicy (szkic) i kartki na 90 minut w przedziałach po 5 minut od
+  wejścia. Przyjęte z sześcioma zmianami (zaakceptowane): (1) kolumna Minut na występ — bez niej tabela wyglądała na
+  sprzeczną (zmiennicy: więcej kartek na 90 minut, a mniej występów z kartką, bo grają ok. 26 minut); (2) każda
+  kolumna Polska · Rywal; (3) wszystkie kartki, nie tylko żółte jak na szkicu; (4) w ramce „Te same minuty meczu” —
+  różnica +44% na 90 minut to w tych samych minutach meczu tylko +6%; (5) ostatni przedział „Ponad 45 min” i linia
+  pierwszego składu na wykresie Po wejściu; (6) belka „Na wykresie”: Pierwszy skład / zmiennicy · Po wejściu — Polska
+  · Po wejściu — rywale.
+- Liczby (Polska / rywale): na 90 min 0,12 / 0,14 (pierwszy skład) i 0,17 / 0,22 (zmiennicy); kartka co 777 / 654
+  i 538 / 400 min; występy z kartką 10% / 12% i 5% / 6%; minut na występ 81 / 82 i 26 / 24. Ramka: +44% · +6% · 26%.
+  Po wejściu (Polska, co 5 minut): 0,21 · 0,13 · 0,12 · 0,19 · 0,10 · 0,25 · 0,21 · 0,06 · 0,16 · 0,18 — linia
+  pierwszego składu 0,12.
+- Rozwinięcie wiersza — mecze z kartką zawodnika z tej grupy (Polak pierwszy; zmiennik „63' → 90+1'”); Pierwszy skład
+  ma ok. 430 meczów. Telefon: PL/90 min i zmienna („PL co” na start); poniżej 360 px wiersz „1. skład”. Rekord
+  „Najszybsza kartka zmiennika” bez zmian. Migracja 096 bez zmian (minuty wejścia i zejścia — wykres Po wejściu).
+- Sprawdzone w Edge (lokalna kopia formatu 4; komputer 1440 px, telefon 390 / 320 px): tabela, rozwinięcia, dymki,
+  ramka, trzy wykresy i przełączanie w belce, powrót do tabeli; bez przewijania w bok, bez błędów w konsoli. tsc,
+  eslint, vitest (lib/public: 174) czyste.
+
+## [2026-12-16] Kartki: „Kartki w meczu” → „Liczba kartek”, linia Pkt/mecz według kartek Polaków
+
+- Nazwa widoku (propozycja użytkownika): „Liczba kartek” — wiersze to liczby 0, 1, 2… kartek, belka czyta się
+  „Liczba kartek: Polski · Rywala · Obu drużyn”; „Kartki w meczu” mogło sugerować kartki jednego meczu. Zmienione:
+  przycisk w „Pokaż”, belka, nagłówek pierwszej kolumny, dymek wykresu w Wszystkie. Adres bez zmian (`view=count`).
+  Wykres w Wszystkie zostaje „Mecze wg liczby kartek” — te same dane, kliknięcie prowadzi do tego widoku.
+- Nowy wykres (prośba użytkownika — brakowało zależności punktów od kartek): czwarty przycisk w belce „Na wykresie”
+  **Pkt/mecz — kartki Polski** (`cshow=ppm`): linia punktów Polski na mecz przy 0, 1, 2… kartkach Polaków, przerywana
+  średnia wszystkich meczów (1,59), pod osią liczba meczów każdego punktu. Dziś: 0 kartek 1,72 (164 mecze) · 1 — 1,60
+  (151) · 2 — 1,59 (123) · 3 — 1,33 (51) · 4 — 1,36 (22) · 5 — 1,09 (11) · 6 — 0,00 (1 mecz). Punkt z jednego meczu
+  nie jest ukryty (zasada: bez programowego progu próby) — liczby meczów pod osią pokazują, na czym stoi.
+  `CardsBarsChart` ma formę `line` (jedna linia z kółkami i liczbami) i drugą linijkę pod osią (`note`).
+- Sprawdzone w Edge (lokalna kopia formatu 4; komputer 1440 px, telefon 390 / 320 px): nazwa w pasku, belce
+  i nagłówku; przełączanie w belce (także z powrotem na wyniki rywala); kliknięcie punktu — tabela z rozwiniętym
+  wierszem; bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest (lib/public: 174) czyste.
+- 2026-12-17 (użytkownik): Pkt/mecz — kartki Polski pierwszy w belce „Na wykresie” i wykresem na start (jak pierwsze
+  przyciski innych belek); wyniki Z / R / P — `cshow=split`.

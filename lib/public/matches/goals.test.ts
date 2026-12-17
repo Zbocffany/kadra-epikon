@@ -7,14 +7,15 @@ import { goalKinds, goalsByBucket, minuteBucketOf, ownGoalsOf, penaltiesOf, reco
 const match = (home: number, away: number, polandSide: 1 | 2 = 1) =>
   ({ idx: 0, id: 'm0', date: '2020-01-01', status: 'FINISHED', resultType: 'REGULAR_TIME', polandSide, homeGoals: home, awayGoals: away }) as PublicMatch
 
-// Gol: [minuta, doliczona, strona, rodzaj (0 gol, 1 karny, 2 samobójczy), strzelec, asystent].
-const g = (minute: number, side: 1 | 2, scorer: number, kind = 0, extra = 0): MatchSummaryGoalTuple => [minute, extra, side, kind, scorer, -1]
+// Gol: [minuta, doliczona, strona, rodzaj (0 gol, 1 karny, 2 samobójczy), strzelec, asystent, kolejność].
+const g = (minute: number, side: 1 | 2, scorer: number, kind = 0, extra = 0): MatchSummaryGoalTuple => [minute, extra, side, kind, scorer, -1, 0]
 
 const flowOf = (home: number, away: number, goals: MatchSummaryGoalTuple[], misses: MatchSummaryMissTuple[] = [], polandSide: 1 | 2 = 1) => {
   const data: MatchSummaryDataset = {
     version: 1,
     people: [['p1', 'Robert', 'Lewandowski', null], ['p2', 'Piotr', 'Zieliński', null], ['r1', 'John', 'Smith', null], ['n1', 'Edson', 'Nascimento', 'Pelé']],
-    matches: [[0, null, null, goals, misses]],
+    countries: [],
+    matches: [[0, null, null, goals, misses, [], [], [11, 11], null]],
   }
   return matchFlow(match(home, away, polandSide), decodeMatchSummary(data).get(0))!
 }
@@ -60,7 +61,7 @@ describe('scorersOf', () => {
 
 describe('penaltiesOf', () => {
   it('karne w meczu: wykorzystane (gole z karnego) i wszystkie (z obronionymi i chybionymi)', () => {
-    const flow = flowOf(1, 1, [g(10, 1, 0, 1), g(50, 2, 2, 1)], [[30, 0, 1, 0, 1, -1], [70, 0, 2, 1, 2, -1], [88, 0, 2, 0, 2, -1]])
+    const flow = flowOf(1, 1, [g(10, 1, 0, 1), g(50, 2, 2, 1)], [[30, 0, 1, 0, 1, -1, 0], [70, 0, 2, 1, 2, -1, 0], [88, 0, 2, 0, 2, -1, 0]])
     expect(penaltiesOf(flow)).toEqual({ poland: { scored: 1, taken: 2 }, rival: { scored: 1, taken: 3 } })
   })
 })
@@ -87,7 +88,7 @@ describe('recordValue', () => {
   })
 
   it('przebieg: strzelcy, najwięcej goli jednego Polaka, karne, najszybszy i najpóźniejszy gol', () => {
-    const flow = flowOf(4, 1, [g(3, 1, 0, 1), g(20, 1, 1), g(44, 2, 3), g(60, 1, 0), g(90, 1, 2, 2, 4)], [[30, 0, 1, 0, 0, -1]])
+    const flow = flowOf(4, 1, [g(3, 1, 0, 1), g(20, 1, 1), g(44, 2, 3), g(60, 1, 0), g(90, 1, 2, 2, 4)], [[30, 0, 1, 0, 0, -1, 0]])
     const item = { scored: 4, conceded: 1, flow }
     expect(recordValue('scorers', item)).toEqual({ value: 2, text: '2', detail: 'R. Lewandowski, P. Zieliński' })
     expect(recordValue('topScorer', item)).toEqual({ value: 2, text: '2', detail: 'R. Lewandowski' })

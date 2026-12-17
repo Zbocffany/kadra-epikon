@@ -133,7 +133,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     `disabled` (klucz → powód) — sekcja wyszarzona z dymkiem, wartość nie zawęża (`withoutDisabled`), nie liczy się
     do „Skasuj filtry” (np. Rywal na karcie Kraje). Same przyciski Dom / Wyjazd / Neutralny (kraj, miasto i stadion
     działają): `venueTypeDisabled` (powód) — karta podaje filtry bez `venue` (Mecze → Dom / wyjazd na zakładkach Mecze,
-    Gole i Frekwencja).
+    Gole, Kartki i Frekwencja).
     Opis włączonych filtrów: `activeMatchFilters` (lib/public/filters).
 - Szkielet zakładki (wzór od 2026-11-29 na Piłkarzach, wdrażany karta po karcie — `TODO.md`), komputer i telefon:
   * pasek „Pokaż” na **każdej** zakładce: „Wszyscy” / „Wszystkie”, „>1” (jeśli dotyczy) i grupowania; później po prawej
@@ -214,7 +214,21 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   w meczu (bez serii karnych); mecze statystyk bez walkowerów (`lib/public/matches/summary.ts`). Przebieg z perspektywy Polski (do przerwy,
   pierwszy gol, najwyższe prowadzenie / strata, odwrócone, roztrwonione, gol w końcówce od 85. minuty) liczy
   `lib/public/matches/results.ts` (testy obok), przedziały minut, strzelców i karne — `lib/public/matches/goals.ts`.
-  Poza `PAGE_DATASETS`; Mecze → Wyniki i Gole wczytują go z katalogiem tej samej wersji. 72 KB, ok. 27 KB br, EXPLAIN ANALYZE 0,3 s. Później dojdą kartki, zmiany, debiutanci (nowy format).
+  Poza `PAGE_DATASETS`; Mecze → Wyniki, Gole i Kartki wczytują go z katalogiem tej samej wersji. Format 3 (migracja 095,
+  2026-12-16 — Mecze → Kartki; najpierw migracja, potem kod: `server.ts` odrzuca odpowiedź bez nowych pól, komunikat
+  „nałóż migrację 095”): na końcu krotek goli i niewykorzystanych karnych kolejność zdarzenia (`event_order`, 0 = brak —
+  gol i czerwona w tej samej minucie), słownik `countries` `[nazwa, kod FIFA]` i w krotce meczu dalej: kartki
+  `[[minuta, doliczona, strona ukaranego, 0 żółta / 1 druga żółta / 2 czerwona, zawodnik, na boisku 0 z wyjściowego
+  składu / 1 zmiennik, który wszedł / 2 poza boiskiem — czerwona nie osłabia / 3 brak w składzie, kolejność]]` (tylko
+  zawodnicy — kartki trenerów pominięte, jak na kartach osób), zmiany `[[minuta, doliczona, strona, kto zszedł 0 z
+  wyjściowego / 1 zmiennik / 2 nieznany, kolejność]]` (bez nazwisk — wystarczą do minut na boisku), `[wyjściowy skład
+  gospodarza, gościa]` i `[sędzia, kraj sędziego w dniu meczu (-1 = nieznany)] | null` (`person_country_on`, jak karta
+  Sędziowie). 196 ms (EXPLAIN ANALYZE), ok. 85 KB br (094: 27 KB). Kartki, gra w osłabieniu / przewadze i minuty
+  wyjściowych / zmienników — `lib/public/matches/cards.ts` (testy obok); `MatchFlow` (`results.ts`) niesie kartki, zmiany,
+  wyjściowe składy, sędziego i długość meczu (90 / 120). Format 4 (migracja 096, 2026-12-16 — Kartki → Zmiennicy;
+  komunikat „nałóż migracje 095 i 096”): na końcu krotki kartki minuta i doliczona minuta wejścia ukaranego zmiennika
+  (na boisku = 1, inaczej null), na końcu krotki zmiany minuta zejścia wchodzącego (zmieniony albo czerwona / druga
+  żółta; null — grał do końca). Ok. 0,25 s (EXPLAIN ANALYZE), 87 KB br. Później dojdą debiutanci (nowy format).
 - Każda funkcja SQL zbioru zwraca `version` (wersja public cache z tej samej migawki). Zbiory łączone w przeglądarce
   muszą mieć tę samą wersję — `loadPublicDatasets` sam dociąga brakujące w nowszej wersji.
 - Zmiana kształtu zbioru = podbicie jego `format` w rejestrze (nowy adres, stare odpowiedzi nie trafią do nowego kodu).
@@ -591,6 +605,14 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Druga belka przy każdym wykresie i mapie (decyzja użytkownika 2026-12-14, uwaga testerów): forma „Wykres” / „Mapa”
   ma zawsze pasek „Na wykresie” / „Na mapie” — także gdy pokazuje jedną rzecz (wtedy jeden zapalony przycisk z nazwą
   tego, co jest na wykresie, np. „Długość kadencji”, „Okres gry”). Mówi, co widać, i każdy wykres ma ten sam układ.
+  Przy wykresie pod „Pokaż” jest **tylko** ta belka (przypomnienie użytkownika 2026-12-16 — Mecze → Kartki: belka widoku
+  „Kartki w meczu: Polski · Rywala · Obu drużyn” (dziś „Liczba kartek”) przy wykresie sugerowała, że to kilka
+  wykresów): belka widoku (wybór
+  wewnątrz widoku, „W tabeli”) przy wykresie znika; jeśli jej wybór zmienia wykres, przechodzi do „Na wykresie” jako
+  przyciski nazwane tym, co pokazuje wykres („Kartki rywala”, „W przewadze”) — ten sam stan w adresie,
+  więc po powrocie do tabeli belka widoku pokazuje ten sam wybór. Nazwa wykresu nie powtarza nazwy innego widoku
+  z „Pokaż” (Kartki → Wszystkie: „Mecze wg liczby kartek”, nie „Kartki w meczu”). Nowa zakładka — sprawdzić każdy
+  wykres: jedna belka „Na wykresie”.
 - Pasek „Pokaż” (`KvViewBar`): zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze); gdy przyciski
   się nie mieszczą — tyle, ile się zmieści, i „+N” (ile ukrytych, zielony tekst; po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
   wybrany widok i włączone przełączniki zawsze widoczne; wybór widoku zwija pasek.
@@ -808,7 +830,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (nazwy stadionów za długie; decyzja użytkownika 2026-12-09, na wszystkich zakładkach). Zakładka Mecze bez kolumny
     Widzowie (lista i Wg lat / dekad) — widzowie są na zakładce Frekwencja (decyzja użytkownika 2026-12-09: jedna
     zakładka, jeden temat; tabela węższa o ok. 100 px). Wiersz meczu = odnośnik do strony meczu,
-    bez rozwinięcia (mecz niczego nie sumuje) — poza zakładkami Wyniki i Gole (tam rozwinięcie gol po golu, odnośnik na dole).
+    bez rozwinięcia (mecz niczego nie sumuje) — poza zakładkami Wyniki i Gole (tam rozwinięcie gol po golu, odnośnik na dole)
+    i Kartki (kartki po kolei i sędzia).
     Dogrywki / Po karnych / Walkowery — od 2026-12-15 na zakładce Wyniki. Najbliższe: pasek „Pokaż” z samym „Wszystkie” (wcześniej bez paska —
     tabela podskakiwała przy przełączeniu trybu), sortowanie tylko po dacie (na start ▲ „najbliższe”). Kolumna zmienna
     przy sortowaniu po kolumnie stałej (data / rok, Mecze) — parametr `show`, jak u Sędziów.
@@ -945,7 +968,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     z `sort=ht|first|lead|deficit` otwierają Wg wyniku; wyniki końcowe, gole Polski pierwsze — wynik w ramce w kolorze wyniku; Mecze · Ostatni
     raz (data i rywal); na start najczęstsze, „Wynik” ▼ od najwyższych zwycięstw; ramka Różne wyniki · Najczęstszy ·
     Najwyższe zwycięstwo; wykres `ScoreGridChart` — siatka gole Polski × gole rywala, kolor = wynik, nasycenie =
-    liczba meczów, napis `--kv-chart-*-ink`) · Dogrywki · Po karnych · Walkowery (przeniesione z zakładki Mecze bez
+    liczba meczów, napis `--kv-chart-*-ink`; belka „Na wykresie”: Siatka wyników — w Do przerwy i Pierwszym golu: Wynik
+    końcowy, po jednym przycisku, od 2026-12-16) · Dogrywki · Po karnych · Walkowery (przeniesione z zakładki Mecze bez
     zmian; stary adres `?view=extra|penalties|walkovers` bez `tab` otwiera Wyniki). Wiersz meczu z przebiegiem
     rozwija się (jeden naraz): gol po golu — minuta, wynik po golu w ramce stanu, flaga drużyny, której zaliczono gol,
     strzelec (k. / sam.; telefon — `shortDisplayName`), asysta (od 094: „· asysta: imię i nazwisko”, telefon „· as.
@@ -1020,6 +1044,67 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     walidatorem palety w obu motywach; zaznaczenie w obu kołach naraz; kliknięcie — telefon: drugie dotknięcie — karnych
     → widok Karne, samobójczych → Samobójcze; `GoalKindsChart`; na telefonie wiersz listy w dwóch liniach i panel opisu
     o stałej wysokości). Oba w `GoalListCharts.tsx`. Wg lat na telefonie bez wykresu (jak na zakładce Mecze).
+  * Mecze → Kartki (2026-12-16, tylko Rozegrane; `tab=cards`; propozycja zaakceptowana przez użytkownika, migracje 095–096):
+    mecze od 31 maja 1970 (`lib/public/cards.ts`, bez walkowerów), zbiór `match-summary` w formacie 4. Moduł zakładki —
+    `components/matches/MatchCardsTab.tsx` (`useMatchCardsTab` zwraca ramkę, nazwę widoku i treść; stan w adresie —
+    `parseCardsUi` / `writeCardsUi`, parametry czytane tylko na tej zakładce: `view`, `sort`, `dir`, `show`, `as=chart`,
+    `side`, `red=adv`, `cshow`); części wiersza meczu wspólne z PublicMatchesV2 —
+    `components/matches/matchTableParts.tsx`; wykresy — `CardsCharts.tsx` (`CardsBarsChart`, `CardCountChart`) i
+    `ResultSplitChart`, wczytywane dopiero przy wykresie. Liczenie: kartki = żółte + drugie żółte + bezpośrednie czerwone
+    (druga żółta to jedna kartka — jak na kartach osób), żółte = Y + 2Y, czerwone = 2Y + R; tylko zawodnicy. Kolory:
+    Polska `--kv-chart-mark`, rywal `--kv-chart-draw`. Pokaż (9): **Wszystkie**
+    (Ukarani Polacy — ikony kartek przy nazwisku, pełne nazwiska i minuty w dymku · Kartki: Polska · Rywal · Razem;
+    czerwone w nawiasie z ikoną — „4 (1▮)” (uwaga użytkownika 2026-12-16: sama ikona przy liczbie, „4▮”, czytała się
+    jak cztery czerwone), żółte i czerwone w dymku; kolumny Czerwone i Sędzia z propozycji nie zmieściły
+    się w szerokości karty — sędzia w rozwinięciu na każdym ekranie, odnośnik `/people/{id}`, bo nie ma strony
+    `/referees/[id]`; rozwinięcie — kartki obu drużyn po kolei: minuta · ikona · flaga · nazwisko (Polak pogrubiony,
+    „poza boiskiem”, „zmiennik”), sędzia, „Strona meczu →”; ramka Mecze · Kartki „699-840” · Czerwone; wykres
+    **Mecze wg liczby kartek** — słupki Polski w górę, rywala w dół; kliknięcie → Liczba kartek z rozwiniętym wierszem) ·
+    **Rekordy** (jak Gole → Rekordy, 11 rekordów: najwięcej kartek w meczu / Polski / rywala, najwięcej czerwonych,
+    najwięcej czerwonych Polaków (2026-12-16; w dopisku ukarani), najszybsza kartka Polaka, najszybsza kartka zmiennika
+    (Polaka, najmniej minut od wejścia; w dopisku „wszedł 62', kartka 64'”), najszybsza czerwona Polaka / rywala,
+    najdłużej w osłabieniu / w przewadze; `cardRecordValue`) ·
+    **Wg minut** (bez belki; przedziały jak Gole → Wg minut, Kartki i Udział Polski i rywali, ramka Kartki · Najwięcej ·
+    W doliczonym) · **Zmiennicy** (2026-12-16, układ użytkownika po testach — osobny widok zamiast dawnego „Wyjściowi /
+    zmiennicy” pod Wg minut; pierwsza wersja z przedziałami czasu od wejścia w tabeli odrzucona: wiersze **Pierwszy
+    skład** i **Zmiennicy** (poniżej 360 px „1. skład”), kolumny Na 90 min · Kartka co („538 min”) · % występów
+    z kartką · Minut na występ — każda Polska · Rywal (`matchLineupCards`: występ z kartką liczy się raz, druga żółta
+    to ten sam występ; minuty pierwszego składu z `matchExposure`, zmienników — od wejścia do zejścia / czerwonej /
+    końca meczu, `matchAfterEntry`; „Minut na występ” wyjaśnia, czemu zmiennicy mają więcej kartek na 90 minut, a mniej
+    występów z kartką — grają ok. 26 minut); tylko mecze z pełnym wyjściowym składem drużyny w danych; rozwinięcie —
+    mecze z kartką zawodnika z tej grupy: ikona · nazwisko (Polak pierwszy, pogrubiony) · minuta albo „62' → 64'”;
+    ramka **Zmiennicy wobec 1. składu** (+44%) · **Te same minuty meczu** (`sameMinuteComparison`: Polska +6%, rywale
+    +28% — zmiennicy grają w końcówkach, gdy kartek najwięcej; bez tego tabela sugeruje mocniejszy wniosek) · **Do 5 min
+    po wejściu** (udział kartek zmienników); dwa wykresy: **Pierwszy skład / zmiennicy** (`LineupCompareChart` — poziome
+    słupki jak na szkicu użytkownika, Polska i rywale jeden pod drugim, pierwszy skład szary, zmiennicy zieloni, liczby
+    pod wykresem po najechaniu) i **Po wejściu — Polska / rywale** (`cshow=entry` / `entryRival`; kartki zmienników na
+    90 minut w przedziałach po 5 minut od wejścia, ostatni „Ponad 45 min” — dalej grają tylko zmiennicy z wczesnych
+    zmian; `AFTER_ENTRY_BUCKETS`, minuty gry dzielone co pół minuty: 0–5,5, 5,5–10,5…, bo minuty meczu są pełne;
+    przerywana linia „1. skład” — pierwszy skład tej drużyny; czas od wejścia bez doliczonego, chyba że wejście i kartka
+    w tej samej minucie meczu: 90. i 90+4 → 4 min, `minutesAfterEntry`)) · **Wg lat** · **Wg rozgrywek** · **Dom / wyjazd** (Mecze · Bez kartki (Polski)
+    | Kartki na mecz: Polska · Rywal · Razem | Czerwone: Polska · Rywal; wykres lat — **PL/rywal na mecz** (linie) albo
+    **Razem na mecz** (słupki i średnia), na telefonie bez wykresu; rozgrywek i miejsca — pary słupków; filtr miejsca
+    wyłączony w Dom / wyjazd) · **Liczba kartek** (do 2026-12-16 „Kartki w meczu” — zmiana użytkownika; `view=count`
+    bez zmian; belka „Liczba kartek”: Polski / Rywala / Obu drużyn, `side`; wiersze 0, 1, 2… kartek z Mecze · % meczów
+    · Bilans Z R P · Pkt/mecz; ramka Bez kartki · Najczęściej · Średnio; wykresy — linia **Pkt/mecz — kartki
+    Polski** (na start i pierwsza w belce — prośba użytkownika 2026-12-17) i wyniki Z / R / P według liczby kartek
+    (`ResultSplitChart`, `cshow=split`); linia (prośba użytkownika 2026-12-16;
+    zawsze kartki Polaków: punkty Polski na mecz przy 0, 1, 2… kartkach, przerywana średnia wszystkich meczów,
+    pod osią liczba meczów każdego punktu — przy 6 kartkach jeden mecz, więc spadek do zera to jedna porażka;
+    `CardsBarsChart` w formie `line`, kliknięcie punktu → tabela z rozwiniętym wierszem)) · **Czerwone** (belka W osłabieniu / W przewadze, `red=adv`; zawsze trzy wiersze — stan meczu
+    w chwili pierwszej czerwonej, która osłabiła drużynę: prowadzenie / remis / strata; Mecze · Bilans · Minuty gry
+    w osłabieniu / przewadze (do końca 90 / 120 minut, bez doliczonego) · Gole + −; czerwona zawodnika poza boiskiem
+    nie osłabia; gol i czerwona w tej samej minucie — według `event_order`; ramka Mecze · Z-R-P · Gole, w dymku gole
+    przy tej samej liczbie zawodników po czerwonych obu drużyn; `matchStrength`). Telefon: „Według” jak na innych
+    zakładkach (stałe i zmienna kolumna — `FIXED_KEYS` / `DEFAULT_VARIABLE`; Zmiennicy — PL/90 min i zmienna, na start
+    „PL co”). Zmiana widoku — tabela
+    i belki od nowa. Przy wykresie zawsze jedna belka „Na wykresie” (`CHART_BAR_OPTIONS`), belki widoku tylko przy
+    tabeli: Wszystkie — Mecze wg liczby kartek; Wg minut — Polska / rywal; Zmiennicy — Pierwszy skład / zmiennicy ·
+    Po wejściu — Polska · Po wejściu — rywale (`cshow`); Wg lat —
+    PL/rywal na mecz · Razem na mecz; Wg rozgrywek, Dom / wyjazd —
+    PL/rywal na mecz; Liczba kartek — Pkt/mecz — kartki Polski · Kartki Polski · Kartki rywala · Kartki obu drużyn
+    (`cshow=split` + `side`); Czerwone —
+    W osłabieniu · W przewadze (`red`). Bez meczów od 1970 w filtrach — komunikat `NO_CARD_MATCHES_MESSAGE`.
   * Mecze → Frekwencja (2026-12-09, tylko Rozegrane; `tab=attendance`): mecze z liczbą widzów (bez walkowerów). Pokaż:
     Wszystkie (na start Widzowie ▼ — rekordy na górze; kolumny: data · mecz · wynik · Widzowie, telefon bez kolumny
     zmiennej) · Wg lat · Wg dekad · Dom / wyjazd (grupy Dom / Wyjazd / Neutralny — nazwy jak w filtrze miejsca, bez

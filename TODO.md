@@ -10,13 +10,14 @@ Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-1
 Gole w meczu i Rodzaje goli; po przeglądzie — przycisk Szczególne i pary słupków; czeka na przegląd użytkownika
 i wysłanie). Tego samego dnia zasada całego serwisu: **nowy widok zaczyna się od tabeli** (wykres i mapa tylko po
 kliknięciu ikonki — dokumentacja §18; nowe karty i zakładki od razu według niej) i widok **Mecze → Dom / wyjazd**
-(uwaga testerów). Potem Kartki i Skład (punkt 1b).
+(uwaga testerów). **Mecze → Kartki** zrobione 2026-12-16 (migracje 095 i 096 nałożone; po przeglądzie widok
+Zmiennicy i Liczba kartek z linią Pkt/mecz; wysłane 2026-12-17). Potem Skład (punkt 1b).
 
 ## Najbliżej
 
 ### 1. Przebudowa kart na wzór Piłkarzy
 
-Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (zostały zakładki Kartki, Skład —
+Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (została zakładka Skład —
 punkt 1b) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
 użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
@@ -50,25 +51,27 @@ Karta **Kraje** — uwagi zebrane wcześniej:
 
 Sędziowie — otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
 
-### 1b. Mecze — zakładki Kartki, Skład (ustalenia 2026-12-09; szczegóły każdej — tabela 9 punktów)
+### 1b. Mecze — zakładka Skład (Gole i Kartki zrobione; ustalenia 2026-12-09; szczegóły każdej — tabela 9 punktów)
 
 Zasada: wiersz = mecz (albo okres, który sumuje mecze); rekordy meczów i trendy w czasie — osoby, rywale i miejsca
 mają własne karty. **Turnieje (edycje MŚ / ME, eliminacje) — nie tutaj, będą gdzie indziej**; **Serie — osobna karta**.
 Decyzje użytkownika 2026-12-09.
 
-- ~~**Gole**~~ (2026-12-16, kronika; strzelcy w wierszu — tak), **Kartki** (od 1970), **Skład** (zawodnicy, zmiany,
-  debiutanci — „Debiutanci” wcześniej odłożone) — zakres potwierdzony, zawartość do ustalenia w tabelach. Pytanie:
-  Kartki — sędzia w wierszu. Wiersz meczu wszędzie: druga linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie
-  ustalane osobno dla każdej zakładki. **Kartki — „Wg rozgrywek”** (uwaga użytkownika 2026-12-09): też zrobić, ale może
-  tylko jako wykres porównawczy (np. kartki na mecz: turnieje / eliminacje / towarzyskie) — do rozważenia. Wzór od
-  2026-12-16: Gole → Wg rozgrywek (tabela grup + dwa słupki obok siebie „Polska / rywal na mecz”).
+- ~~**Gole**~~ (2026-12-16, kronika; strzelcy w wierszu — tak), ~~**Kartki**~~ (2026-12-16, kronika; od 1970; sędzia
+  — w rozwinięciu, bo kolumna nie zmieściła się w szerokości karty), **Skład** (zawodnicy, zmiany, debiutanci —
+  „Debiutanci” wcześniej odłożone) — zakres potwierdzony, zawartość do ustalenia w tabeli. Wiersz meczu wszędzie: druga
+  linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie ustalane osobno dla każdej zakładki.
 - **Wiek** — do decyzji: osobna zakładka (jak Wiek u Piłkarzy, Trenerów, Sędziów) czy kolumny w Składzie.
-- Dane: zbiór „podsumowanie meczu” (`match-summary`, migracje 093 i 094 — gole po kolei ze strzelcami i asystami,
-  niewykorzystane karne, wynik do przerwy)
-  rośnie razem z zakładkami: kartki Polski i rywala, zmiany, debiutanci, wiek składu, minuty zdarzeń. Pomiar
-  2026-12-15 (kronika): ok. 7 tys. zdarzeń w 524 meczach, szacunek ok. 45 KB br (bez zmian ok. 20 KB), na zimno
-  poniżej 0,5 s — wobec 374 KB i 6–8 s obu zbiorów piłkarzy. Pełne składy z nazwiskami tylko tam, gdzie widok ich
-  potrzebuje (wtedy zbiór piłkarzy).
+- Dane: zbiór „podsumowanie meczu” (`match-summary`, migracje 093–096 — gole po kolei ze strzelcami i asystami,
+  niewykorzystane karne, wynik do przerwy; od 095 kartki zawodników, zmiany bez nazwisk, wyjściowe składy, sędzia;
+  od 096 wejście ukaranego zmiennika i zejście wchodzącego) rośnie razem z zakładkami: debiutanci, wiek składu.
+  Format 4: ok. 87 KB br, 0,25 s (kronika 2026-12-16). Pełne składy
+  z nazwiskami tylko tam, gdzie widok ich potrzebuje (wtedy zbiór piłkarzy) — przy Składzie sprawdzić, czy nazwiska
+  zmienników do `match-summary` nie wyjdą taniej.
+- **Telefon 320 px — wiersz meczu bez nazwy** (znalezione 2026-12-16 przy Kartkach): na wszystkich zakładkach Meczów
+  kolumna nazwy ma 8 px — zamiast skrótu rywala jedna litera („M…”); od ok. 340 px dobrze (360 px — 48 px, bez obcięć).
+  Data 66 px + wynik z flagami 92 px + kolumna zmienna 68 px nie zostawiają miejsca. Do decyzji: krótsza data poniżej
+  ok. 340 px („15.10.23”), węższy wynik albo bez flag przy wyniku. Ekrany 320 px to rzadkość (stary iPhone SE).
 - Przy okazji (drobniejsze): znaczniki turniejów pod osią wykresu lat („MŚ” przy 2018) — do rozważenia; Frekwencja —
   % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (najdłuższa: 65 znaków — dlatego nie
   ma ich w drugiej linijce wiersza meczu).
@@ -97,8 +100,8 @@ potem przy przebudowie kolejnych kart.
 - **Formy prezentacji** (mechanizm i wzór: Piłkarze, sekcja 18): mapa świata w Krajach — razem z przebudową Krajów
   (strony Polska i Statystyki usunięte 2026-12-14; ich mapy są w Piłkarzach i Meczach); animacja „wyścig” rankingu
   występów / goli;
-  mniejsze: Kartki — żółte na mecz w dekadach (od 1970), średni wiek wyjściowej jedenastki w czasie, wykres punktowy
-  debiutantów (Wszyscy: data × wiek), rozkład goli wg minut (wymaga minut w zbiorze); inne karty — np. frekwencja
+  mniejsze: średni wiek wyjściowej jedenastki w czasie, wykres punktowy debiutantów (Wszyscy: data × wiek; kartki na
+  mecz w latach i gole wg minut — zrobione 2026-12-16 w Meczach → Kartki / Gole); inne karty — np. frekwencja
   według lat (Mecze). Przy dwóch formach w widoku telefon pokazuje dwie ikonki (bez bieżącej) — przy trzech sprawdzić,
   czy pasek się mieści.
 - **Animacja: mapa reprezentantów według dekad** (pomysł 2026-12-07; Piłkarze → Ogólne → Wszyscy → Mapa). Forma

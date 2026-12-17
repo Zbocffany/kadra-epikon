@@ -30,9 +30,11 @@ export const PUBLIC_DATASETS = {
   // danych. Pobierany dopiero po otwarciu mapy (nie ma go w PAGE_DATASETS).
   countries: { format: 1 },
   // Podsumowanie meczu (migracja 093): gole po kolei (minuta, drużyna, rodzaj, strzelec) i wynik do przerwy — zakładki
-  // Wyniki i Gole karty Mecze. Pobierany dopiero na tych zakładkach (nie ma go w PAGE_DATASETS); później kartki, zmiany,
-  // debiutanci. Format 2 (094): asystent przy golu i niewykorzystane rzuty karne w meczu.
-  'match-summary': { format: 2 },
+  // Wyniki, Gole i Kartki karty Mecze. Pobierany dopiero na tych zakładkach (nie ma go w PAGE_DATASETS); później
+  // debiutanci. Format 2 (094): asystent przy golu i niewykorzystane rzuty karne w meczu. Format 3 (095): kolejność
+  // zdarzeń, kartki zawodników, zmiany, wyjściowe składy i sędzia główny z krajem. Format 4 (096): minuta wejścia
+  // ukaranego zmiennika i minuta zejścia wchodzącego (Kartki → Zmiennicy).
+  'match-summary': { format: 4 },
 } as const satisfies Record<string, { format: number }>
 
 export type PublicDatasetName = keyof typeof PUBLIC_DATASETS

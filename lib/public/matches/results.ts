@@ -1,9 +1,10 @@
 // Mecze → Wyniki (2026-12-15): przebieg wyniku meczu z perspektywy Polski — do przerwy, pierwszy gol, najwyższe
 // prowadzenie i strata, mecze odwrócone i roztrwonione, gol rozstrzygający w końcówce. Liczone w przeglądarce
-// z katalogu meczów i zbioru „podsumowanie meczu” (lib/public/matches/summary.ts, migracja 093).
+// z katalogu meczów i zbioru „podsumowanie meczu” (lib/public/matches/summary.ts, migracja 093). Od formatu 3 (095)
+// przebieg niesie też kartki, zmiany, wyjściowe składy i sędziego — zakładka Kartki (lib/public/matches/cards.ts).
 
 import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
-import type { MatchSummary, SummaryGoal, SummaryMiss } from '@/lib/public/matches/summary'
+import type { MatchSummary, SummaryCard, SummaryGoal, SummaryMiss, SummaryReferee, SummarySub } from '@/lib/public/matches/summary'
 
 export type ResultState = 'lead' | 'draw' | 'trail'
 // Co dał gol rozstrzygający w końcówce: zwycięstwo (z remisu), remis (z porażki), remis zamiast zwycięstwa, porażka
@@ -23,6 +24,13 @@ export type FlowGoal = SummaryGoal & {
 
 // Niewykorzystany rzut karny w meczu (migracja 094); `polish` — wykonywała Polska.
 export type FlowMiss = SummaryMiss & { polish: boolean }
+// Kartka zawodnika (migracja 095); `polish` — ukarany Polak.
+export type FlowCard = SummaryCard & { polish: boolean }
+// Zmiana (migracja 095); `polish` — zmiana Polski.
+export type FlowSub = SummarySub & { polish: boolean }
+
+// Wyniki z dogrywką — mecz trwa 120 minut (złoty gol — do minuty gola).
+const EXTRA_TIME_RESULTS = new Set(['EXTRA_TIME', 'EXTRA_TIME_AND_PENALTIES', 'GOLDEN_GOAL'])
 
 export type MatchFlow = {
   goals: FlowGoal[]
@@ -48,6 +56,17 @@ export type MatchFlow = {
   blown: boolean
   // Gol, który ustalił wynik (ostatnia zmiana Z / R / P), jeśli padł w końcówce.
   late: { goal: FlowGoal; effect: LateEffect } | null
+  // Kartki zawodników obu drużyn po kolei (minuta, doliczona, kolejność zdarzeń; bez minuty — na końcu).
+  cards: FlowCard[]
+  // Zmiany obu drużyn (do minut na boisku wyjściowego składu i zmienników).
+  subs: FlowSub[]
+  // Zawodnicy wyjściowego składu Polski i rywala (0 — brak składu w danych).
+  startersFor: number
+  startersAgainst: number
+  referee: SummaryReferee | null
+  // Długość meczu w minutach bez doliczonego czasu: 90, z dogrywką 120, złoty gol — minuta gola (do minut w przewadze
+  // i na boisku).
+  length: number
 }
 
 function stateOf(diff: number): ResultState {
@@ -102,6 +121,8 @@ export function matchFlow(match: PublicMatch, summary: MatchSummary | undefined)
   const firstHalf = goals.filter((goal) => goal.minute !== null && goal.minute <= 45)
   const htFor = htFromDb ? (side === 1 ? summary.htHome : summary.htAway) : complete ? firstHalf.filter((goal) => goal.polish).length : null
   const htAgainst = htFromDb ? (side === 1 ? summary.htAway : summary.htHome) : complete ? firstHalf.filter((goal) => !goal.polish).length : null
+  const extraTime = EXTRA_TIME_RESULTS.has(match.resultType ?? '')
+  const goldenGoal = match.resultType === 'GOLDEN_GOAL' ? Math.max(0, ...goals.map((goal) => goal.minute ?? 0)) : 0
 
   return {
     goals,
@@ -118,6 +139,12 @@ export function matchFlow(match: PublicMatch, summary: MatchSummary | undefined)
     comeback: complete && maxDeficit > 0 && outcome !== 'L',
     blown: complete && maxLead > 0 && outcome !== 'W',
     late: complete ? late : null,
+    cards: summary.cards.map((card) => ({ ...card, polish: card.side === side })),
+    subs: summary.subs.map((sub) => ({ ...sub, polish: sub.side === side })),
+    startersFor: side === 1 ? summary.starters[0] : summary.starters[1],
+    startersAgainst: side === 1 ? summary.starters[1] : summary.starters[0],
+    referee: summary.referee,
+    length: goldenGoal > 90 ? goldenGoal : extraTime ? 120 : 90,
   }
 }
 
