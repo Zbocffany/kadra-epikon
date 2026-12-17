@@ -609,8 +609,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   „Kartki w meczu: Polski · Rywala · Obu drużyn” (dziś „Liczba kartek”) przy wykresie sugerowała, że to kilka
   wykresów): belka widoku (wybór
   wewnątrz widoku, „W tabeli”) przy wykresie znika; jeśli jej wybór zmienia wykres, przechodzi do „Na wykresie” jako
-  przyciski nazwane tym, co pokazuje wykres („Kartki rywala”, „W przewadze”) — ten sam stan w adresie,
-  więc po powrocie do tabeli belka widoku pokazuje ten sam wybór. Nazwa wykresu nie powtarza nazwy innego widoku
+  przyciski nazwane tym, co pokazuje wykres („Kartki rywala”) — ten sam stan w adresie,
+  więc po powrocie do tabeli belka widoku pokazuje ten sam wybór. Wykresy mogą też być niezależne od widoków tabeli
+  (zasada użytkownika 2026-12-17: część danych lepiej wygląda w tabeli, część na wykresie, a te same dane mogą mieć
+  jedno i drugie; Kartki → Czerwone: tabele Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut ·
+  Wynik przy kartce) — wtedy „Na wykresie” ma własne przyciski, te same przy każdej tabeli. Nazwa wykresu nie powtarza nazwy innego widoku
   z „Pokaż” (Kartki → Wszystkie: „Mecze wg liczby kartek”, nie „Kartki w meczu”). Nowa zakładka — sprawdzić każdy
   wykres: jedna belka „Na wykresie”.
 - Pasek „Pokaż” (`KvViewBar`): zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze); gdy przyciski
@@ -1048,7 +1051,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     mecze od 31 maja 1970 (`lib/public/cards.ts`, bez walkowerów), zbiór `match-summary` w formacie 4. Moduł zakładki —
     `components/matches/MatchCardsTab.tsx` (`useMatchCardsTab` zwraca ramkę, nazwę widoku i treść; stan w adresie —
     `parseCardsUi` / `writeCardsUi`, parametry czytane tylko na tej zakładce: `view`, `sort`, `dir`, `show`, `as=chart`,
-    `side`, `red=adv`, `cshow`); części wiersza meczu wspólne z PublicMatchesV2 —
+    `side`, `red=points` / `red=state`, `cshow`); części wiersza meczu wspólne z PublicMatchesV2 —
     `components/matches/matchTableParts.tsx`; wykresy — `CardsCharts.tsx` (`CardsBarsChart`, `CardCountChart`) i
     `ResultSplitChart`, wczytywane dopiero przy wykresie. Liczenie: kartki = żółte + drugie żółte + bezpośrednie czerwone
     (druga żółta to jedna kartka — jak na kartach osób), żółte = Y + 2Y, czerwone = 2Y + R; tylko zawodnicy. Kolory:
@@ -1091,11 +1094,30 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (`ResultSplitChart`, `cshow=split`); linia (prośba użytkownika 2026-12-16;
     zawsze kartki Polaków: punkty Polski na mecz przy 0, 1, 2… kartkach, przerywana średnia wszystkich meczów,
     pod osią liczba meczów każdego punktu — przy 6 kartkach jeden mecz, więc spadek do zera to jedna porażka;
-    `CardsBarsChart` w formie `line`, kliknięcie punktu → tabela z rozwiniętym wierszem)) · **Czerwone** (belka W osłabieniu / W przewadze, `red=adv`; zawsze trzy wiersze — stan meczu
-    w chwili pierwszej czerwonej, która osłabiła drużynę: prowadzenie / remis / strata; Mecze · Bilans · Minuty gry
-    w osłabieniu / przewadze (do końca 90 / 120 minut, bez doliczonego) · Gole + −; czerwona zawodnika poza boiskiem
-    nie osłabia; gol i czerwona w tej samej minucie — według `event_order`; ramka Mecze · Z-R-P · Gole, w dymku gole
-    przy tej samej liczbie zawodników po czerwonych obu drużyn; `matchStrength`). Telefon: „Według” jak na innych
+    `CardsBarsChart` w formie `line`, kliknięcie punktu → tabela z rozwiniętym wierszem)) · **Czerwone** (przebudowa
+    2026-12-17 po uwagach testerów: pierwsza wersja — belka W osłabieniu / W przewadze i wiersze prowadzenie / remis /
+    „strata” — była niejasna, „Strata” myliła, a nie odpowiadała na pytanie „ile punktów i goli straciliśmy w osłabieniu,
+    a ile zyskaliśmy w przewadze”. Belka „Czerwone”: **Ogólne** (na start, prośba użytkownika; wiersze-statystyki
+    w stałej kolejności, kolumny Polska · Rywale: czerwone kartki „27 w 26 meczach”, za drugą żółtą, bezpośrednie,
+    czerwona średnio co N meczów, najwięcej w jednym meczu, najszybsza, ukarani zmiennicy, zawodnik i sędzia
+    z najwięcej czerwonymi, mecze z czerwoną — jedna komórka na obie drużyny, na telefonie „49 z 523”; rozwinięcie —
+    mecze, których dotyczy liczba, z czerwonymi po kolei; `redOverview`) · **Punkty i gole** (`red=points`; wiersze
+    W osłabieniu / W przewadze: Mecze · Wynik meczu Z R P · Minuty · Gole + − · Punkty + −; rozwinięcie — mecze:
+    kartka, od której Polska grała w osłabieniu / w przewadze, wynik w tej chwili, gole w tym czasie, punkty;
+    sortowanie układa też mecze w rozwinięciu) · **Wynik przy kartce** (`red=state`; dwie części tabeli W osłabieniu /
+    W przewadze, w każdej Polska prowadziła · Remis · Polska przegrywała (poniżej 360 px „Prowadziła” / „Przegrywała”):
+    Mecze · Wynik meczu · Punkty + −). W osłabieniu / w przewadze = Polska miała mniej / więcej zawodników niż rywal
+    (decyzja użytkownika: liczy się liczba zawodników, nie czyja kartka — czerwona Polaka, gdy rywal grał już
+    w dziesiątkę, tylko wyrównuje; `matchStrength` → `shortStart` / `advantageStart`). Punkty (`pointsChange`) = wynik
+    końcowy wobec wyniku w chwili kartki, 3 / 1 / 0, karne = remis („prowadziła 1:0, skończyło się 1:1” — 2 stracone).
+    Minuty do końca 90 / 120 bez doliczonego; czerwona zawodnika poza boiskiem nie osłabia; gol i czerwona w tej samej
+    minucie — według `event_order`. Ramka (wspólna dla trzech tabel): Czerwone 27-31 · W osłabieniu −8 pkt ·
+    W przewadze +7 pkt. Wykresy niezależne od tabel: **Gole na 90 minut** (na start; pary słupków Polska / rywale
+    w osłabieniu, **11 na 11** — od początku meczu do pierwszej czerwonej, `fullStrength`, kolumna bez kliknięcia —
+    i w przewadze, pod osią minuty gry; kolory goli jak Gole: strzelone `--kv-chart-win`, stracone `--kv-chart-loss`)
+    i **Wynik przy kartce** (`cshow=state`; `ResultSplitChart` z częściami W osłabieniu / W przewadze i wierszem
+    Razem, przy bilansie punkty; zamiast diagramu przejść z propozycji testerów); kliknięcie → Punkty i gole albo
+    Wynik przy kartce z rozwiniętym wierszem). Telefon: „Według” jak na innych
     zakładkach (stałe i zmienna kolumna — `FIXED_KEYS` / `DEFAULT_VARIABLE`; Zmiennicy — PL/90 min i zmienna, na start
     „PL co”). Zmiana widoku — tabela
     i belki od nowa. Przy wykresie zawsze jedna belka „Na wykresie” (`CHART_BAR_OPTIONS`), belki widoku tylko przy
@@ -1104,7 +1126,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     PL/rywal na mecz · Razem na mecz; Wg rozgrywek, Dom / wyjazd —
     PL/rywal na mecz; Liczba kartek — Pkt/mecz — kartki Polski · Kartki Polski · Kartki rywala · Kartki obu drużyn
     (`cshow=split` + `side`); Czerwone —
-    W osłabieniu · W przewadze (`red`). Bez meczów od 1970 w filtrach — komunikat `NO_CARD_MATCHES_MESSAGE`.
+    Gole na 90 minut · Wynik przy kartce (`cshow`, ten sam wybór z każdej tabeli). Bez meczów od 1970 w filtrach — komunikat `NO_CARD_MATCHES_MESSAGE`.
   * Mecze → Frekwencja (2026-12-09, tylko Rozegrane; `tab=attendance`): mecze z liczbą widzów (bez walkowerów). Pokaż:
     Wszystkie (na start Widzowie ▼ — rekordy na górze; kolumny: data · mecz · wynik · Widzowie, telefon bez kolumny
     zmiennej) · Wg lat · Wg dekad · Dom / wyjazd (grupy Dom / Wyjazd / Neutralny — nazwy jak w filtrze miejsca, bez

@@ -31,8 +31,9 @@ export type CardsChartMode = 'pairs' | 'lines' | 'line' | 'total'
 // Kolumna osi: `a` / `b` — wartości dwóch serii (forma `total` — tylko `a`); null — brak danych (rok bez meczów,
 // przedział bez minut gry). `lines` — linijki dymka pod nazwą kolumny.
 // `note` / `noteShort` — druga linijka pod osią (np. liczba meczów punktu: „164 mecze” / „164”), żeby było widać,
-// na ilu meczach stoi wartość.
-export type CardsChartSlot = { id: string; label: string; short?: string; note?: string; noteShort?: string; a: number | null; b: number | null; lines: string[] }
+// na ilu meczach stoi wartość. `selectable: false` — kolumna bez tabeli do otwarcia (np. „11 na 11” przy Czerwonych):
+// dymek bez „Kliknij…”, kliknięcie nic nie robi.
+export type CardsChartSlot = { id: string; label: string; short?: string; note?: string; noteShort?: string; a: number | null; b: number | null; lines: string[]; selectable?: boolean }
 export type CardsChartSeries = { label: string; color: string; shape?: 'circle' | 'square' }
 
 const PAD_LEFT = 40
@@ -213,7 +214,8 @@ export function CardsBarsChart({
     if (x < 0 || x > plotW || slots.length === 0) return null
     return Math.min(slots.length - 1, Math.max(0, Math.floor(x / slotW)))
   }
-  const hasData = (index: number) => slots[index].a !== null || slots[index].b !== null
+  const canSelect = (slot: CardsChartSlot) => (slot.a !== null || slot.b !== null) && slot.selectable !== false
+  const hasData = (index: number) => canSelect(slots[index])
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
     if (event.pointerType !== 'mouse') return
     if (touch) setTouch(false)
@@ -264,7 +266,7 @@ export function CardsBarsChart({
   const tooltipLeft = active !== null
     ? (xCenter(active) + slotW / 2 + 10 + tooltipWidth <= width ? xCenter(active) + slotW / 2 + 10 : Math.max(0, xCenter(active) - slotW / 2 - 10 - tooltipWidth))
     : 0
-  const hint = (slot: CardsChartSlot | null) => (slot && (slot.a !== null || slot.b !== null)
+  const hint = (slot: CardsChartSlot | null) => (slot && canSelect(slot)
     ? selectWhat ? `${touch || narrow ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć ${selectWhat}` : `${touch || narrow ? 'Dotknij ponownie' : 'Kliknij'}, aby wrócić do tabeli`
     : null)
 
@@ -289,7 +291,7 @@ export function CardsBarsChart({
             onClick={onClick}
             onKeyDown={onKeyDown}
             onBlur={() => setActive(null)}
-            style={{ cursor: activeSlot && !touch ? 'pointer' : undefined }}
+            style={{ cursor: activeSlot && canSelect(activeSlot) && !touch ? 'pointer' : undefined }}
           >
             {active !== null ? <rect x={PAD_LEFT + active * slotW} y={0} width={slotW} height={plotBottom} fill="var(--kv-chart-grid)" /> : null}
             {ticks.map((value) => (

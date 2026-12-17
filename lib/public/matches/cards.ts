@@ -1,6 +1,7 @@
 // Mecze → Kartki (2026-12-16, propozycja zaakceptowana przez użytkownika): kartki w meczach Polski od mistrzostw świata
 // 1970 (lib/public/cards.ts) — liczby kartek Polski i rywala w meczu, gra w osłabieniu i w przewadze po czerwonych
-// kartkach (minuty, gole, stan meczu w chwili czerwonej), kartki zmienników według czasu od wejścia, kartki zawodników
+// kartkach (minuty, gole, stan meczu w chwili kartki, punkty zyskane i stracone od tej chwili, 11 na 11 jako punkt
+// odniesienia), kartki zmienników według czasu od wejścia, kartki zawodników
 // z wyjściowego składu i zmienników na 90 minut gry oraz rekordy meczów. Liczone w przeglądarce z przebiegów meczów
 // (results.ts) zbioru „podsumowanie meczu” w formacie 4 (migracje 095–096).
 //
@@ -75,7 +76,7 @@ function stateOf(diff: number): ResultState {
 // Okres gry z inną liczbą zawodników: minuty (od minuty czerwonej do końca meczu — 90, z dogrywką 120 — bez
 // doliczonego czasu) i gole Polski / rywala w tym czasie.
 export type StrengthPeriod = { minutes: number; scored: number; conceded: number }
-// Stan meczu w chwili pierwszej czerwonej drużyny: kartka, wynik z perspektywy Polski (gole przed kartką).
+// Stan meczu w chwili kartki: kartka, wynik z perspektywy Polski (gole przed kartką).
 export type RedMoment = { card: FlowCard; scoreFor: number; scoreAgainst: number; state: ResultState }
 export type MatchStrength = {
   // Polska w osłabieniu — mniej zawodników niż rywal.
@@ -86,8 +87,11 @@ export type MatchStrength = {
   even: StrengthPeriod
   polishReds: FlowCard[]
   rivalReds: FlowCard[]
-  firstPolish: RedMoment | null
-  firstRival: RedMoment | null
+  // Chwila, w której Polska pierwszy raz miała mniej (więcej) zawodników niż rywal — liczy się liczba zawodników na
+  // boisku, nie czyja kartka (decyzja użytkownika 2026-12-17): czerwona Polaka, gdy rywal grał już w dziesiątkę, tylko
+  // wyrównuje (10 na 10) — Polska nie gra w osłabieniu. null — Polska nie grała w osłabieniu (w przewadze).
+  shortStart: RedMoment | null
+  advantageStart: RedMoment | null
 }
 
 const strengths = new WeakMap<MatchFlow, MatchStrength | null>()
@@ -150,11 +154,49 @@ export function matchStrength(flow: MatchFlow): MatchStrength | null {
     }
     return { card, scoreFor, scoreAgainst, state: stateOf(scoreFor - scoreAgainst) }
   }
+  // Początek gry w osłabieniu / w przewadze: kartki po kolei, pierwsza, po której Polska ma mniej (więcej) zawodników.
+  let shortCard: FlowCard | undefined
+  let advantageCard: FlowCard | undefined
+  let balance = 0
+  for (const card of [...sendOffs].sort((a, b) => timeKey(a) - timeKey(b))) {
+    balance += card.polish ? -1 : 1
+    if (balance < 0 && !shortCard) shortCard = card
+    if (balance > 0 && !advantageCard) advantageCard = card
+  }
   const polishReds = sendOffs.filter((card) => card.polish)
   const rivalReds = sendOffs.filter((card) => !card.polish)
-  const result = { short, advantage, even, polishReds, rivalReds, firstPolish: momentOf(polishReds[0]), firstRival: momentOf(rivalReds[0]) }
+  const result = { short, advantage, even, polishReds, rivalReds, shortStart: momentOf(shortCard), advantageStart: momentOf(advantageCard) }
   strengths.set(flow, result)
   return result
+}
+
+// Czerwone → Punkty i gole (decyzja użytkownika 2026-12-17): punkty, które Polska zyskała (+) albo straciła (−) od
+// chwili kartki — wynik końcowy wobec wyniku w chwili kartki („prowadziła 1:0, skończyło się 1:1” — −2). Punkty jak
+// w Pkt/mecz: 3 za zwycięstwo, 1 za remis (karne = remis). Gdy grupy liczą się po liczbie zawodników na boisku
+// (`shortStart` / `advantageStart`), w dzisiejszych danych to w każdym meczu tyle samo, ile zmieniły gole strzelone
+// w osłabieniu (w przewadze) — sprawdzone 2026-12-17. null — przebieg niepewny (gole w danych niezgodne z wynikiem).
+const STATE_POINTS: Record<ResultState, number> = { lead: 3, draw: 1, trail: 0 }
+const OUTCOME_POINTS: Record<MatchFlow['outcome'], number> = { W: 3, D: 1, L: 0 }
+
+export function pointsChange(flow: MatchFlow, moment: RedMoment): number | null {
+  if (!flow.complete) return null
+  return OUTCOME_POINTS[flow.outcome] - STATE_POINTS[moment.state]
+}
+
+// 11 na 11 — od początku meczu do pierwszej czerwonej, która osłabiła drużynę (mecz bez takiej czerwonej — cały):
+// minuty (bez doliczonego czasu) i gole w tym czasie. Punkt odniesienia dla gry w osłabieniu i w przewadze (wykres
+// Gole na 90 minut).
+export function fullStrength(flow: MatchFlow): StrengthPeriod {
+  const sendOffs = flow.cards.filter(weakensTeam)
+  const first = sendOffs.reduce<FlowCard | null>((best, card) => (!best || timeKey(card) < timeKey(best) ? card : best), null)
+  const end = first ? timeKey(first) : Infinity
+  const period: StrengthPeriod = { minutes: first ? Math.min(first.minute ?? 0, flow.length) : flow.length, scored: 0, conceded: 0 }
+  for (const goal of flow.goals) {
+    if (goal.minute === null || timeKey(goal) >= end) continue
+    if (goal.polish) period.scored += 1
+    else period.conceded += 1
+  }
+  return period
 }
 
 // Minuty na boisku i kartki zawodników z wyjściowego składu i zmienników w przedziałach po 15 minut (MINUTE_BUCKETS:
@@ -468,7 +510,7 @@ export function cardRecordValue(key: CardRecordKey, flow: MatchFlow): RecordValu
       const strength = matchStrength(flow)
       const period = strength ? (key === 'longestShort' ? strength.short : strength.advantage) : null
       if (!strength || !period || period.minutes <= 0) return null
-      const first = key === 'longestShort' ? strength.firstPolish : strength.firstRival
+      const first = key === 'longestShort' ? strength.shortStart : strength.advantageStart
       const goals = period.scored + period.conceded > 0 ? ` · gole ${period.scored}:${period.conceded}` : ''
       return {
         value: period.minutes,

@@ -15,12 +15,14 @@ import {
   cardRecordValue,
   emptyExposure,
   exposureTotals,
+  fullStrength,
   matchCards,
   matchAfterEntry,
   matchExposure,
   matchLineupCards,
   matchStrength,
   per90,
+  pointsChange,
   sameMinuteComparison,
   substituteCards,
 } from '@/lib/public/matches/cards'
@@ -64,22 +66,59 @@ describe('matchStrength', () => {
     const strength = matchStrength(flow)!
     expect(strength.short).toEqual({ minutes: 30, scored: 0, conceded: 1 })
     expect(strength.advantage.minutes).toBe(0)
-    expect(strength.firstPolish?.state).toBe('draw')
-    expect([strength.firstPolish?.scoreFor, strength.firstPolish?.scoreAgainst]).toEqual([1, 1])
+    expect(strength.shortStart?.state).toBe('draw')
+    expect([strength.shortStart?.scoreFor, strength.shortStart?.scoreAgainst]).toEqual([1, 1])
+    expect(strength.advantageStart).toBeNull()
   })
 
-  it('przewaga, potem 10 na 10; dogrywka — do 120. minuty', () => {
+  it('przewaga, potem 10 na 10 (czerwona Polaka tylko wyrównuje — nie osłabienie); dogrywka — do 120. minuty', () => {
     const flow = flowOf(2, 0, { goals: [g(40, 1, 2), g(100, 1, 5)], cards: [c(30, 2, 1, 0, 1), c(70, 1, 2, 1, 3)] }, { resultType: 'EXTRA_TIME' })
     const strength = matchStrength(flow)!
     expect(strength.advantage).toEqual({ minutes: 40, scored: 1, conceded: 0 })
     expect(strength.even).toEqual({ minutes: 50, scored: 1, conceded: 0 })
     expect(strength.short.minutes).toBe(0)
-    expect(strength.firstRival?.state).toBe('draw')
+    expect(strength.advantageStart?.state).toBe('draw')
+    expect(strength.shortStart).toBeNull()
+    expect(strength.polishReds).toHaveLength(1)
+  })
+
+  it('osłabienie zaczyna się od kartki, po której Polska ma mniej zawodników — druga czerwona Polaka po wyrównaniu', () => {
+    const flow = flowOf(1, 1, { goals: [g(10, 1, 1), g(80, 2, 9)], cards: [c(20, 2, 2, 0, 2), c(40, 1, 1, 0, 3), c(60, 1, 2, 0, 5)] })
+    const strength = matchStrength(flow)!
+    expect(strength.advantageStart?.card.minute).toBe(20)
+    expect(strength.shortStart?.card.minute).toBe(60)
+    expect(strength.shortStart?.state).toBe('lead')
+    expect(strength.short).toEqual({ minutes: 30, scored: 0, conceded: 1 })
   })
 
   it('czerwona dla zawodnika poza boiskiem nie osłabia; mecz bez czerwonej — null', () => {
     expect(matchStrength(flowOf(0, 0, { cards: [c(80, 1, 2, 2)] }))).toBeNull()
     expect(matchStrength(flowOf(0, 0, { cards: [c(80, 1)] }))).toBeNull()
+  })
+})
+
+describe('pointsChange', () => {
+  it('wynik końcowy wobec wyniku w chwili kartki: prowadzenie → remis −2, remis → zwycięstwo +2, karne = remis', () => {
+    const lost = flowOf(1, 1, { goals: [g(10, 1, 1), g(80, 2, 9)], cards: [c(60, 1, 2, 0, 5)] })
+    expect(pointsChange(lost, matchStrength(lost)!.shortStart!)).toBe(-2)
+    const won = flowOf(1, 0, { goals: [g(70, 1, 9)], cards: [c(50, 2, 2, 0, 5)] })
+    expect(pointsChange(won, matchStrength(won)!.advantageStart!)).toBe(2)
+    const shootout = flowOf(0, 0, { cards: [c(50, 1, 2, 0, 5)] }, { resultType: 'EXTRA_TIME_AND_PENALTIES' })
+    expect(pointsChange(shootout, matchStrength(shootout)!.shortStart!)).toBe(0)
+  })
+
+  it('przebieg niepewny (brak gola w danych) — null', () => {
+    const flow = flowOf(2, 0, { goals: [g(10, 1, 1)], cards: [c(60, 1, 2, 0, 5)] })
+    expect(pointsChange(flow, matchStrength(flow)!.shortStart!)).toBeNull()
+  })
+})
+
+describe('fullStrength', () => {
+  it('11 na 11 — do pierwszej czerwonej, która osłabiła drużynę; gole przed nią; bez czerwonej — cały mecz', () => {
+    const flow = flowOf(2, 1, { goals: [g(10, 1, 1), g(55, 2, 3), g(70, 1, 9)], cards: [c(30, 1, 2, 2, 2), c(60, 2, 1, 0, 5)] })
+    expect(fullStrength(flow)).toEqual({ minutes: 60, scored: 1, conceded: 1 })
+    expect(fullStrength(flowOf(1, 0, { goals: [g(88, 1, 1)] }, { resultType: 'EXTRA_TIME' }))).toEqual({ minutes: 120, scored: 1, conceded: 0 })
+    expect(fullStrength(flowOf(0, 0, { cards: [c(90, 2, 2, 0, 5, 0, null, 3)] })).minutes).toBe(90)
   })
 })
 

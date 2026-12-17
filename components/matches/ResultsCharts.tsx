@@ -12,10 +12,14 @@
 //   kolor tylko pomaga.
 // Ta sama lista co tabela (filtry, szukaj). Kliknięcie słupka / komórki — tabela w tym samym widoku z rozwiniętym
 // wierszem (`onSelect`).
+// ResultSplitChart w Kartkach → Czerwone (2026-12-17): części wykresu (`section` — W osłabieniu, W przewadze) i dopisek
+// po bilansie (`extra` — punkty zyskane / stracone).
+
+import { Fragment } from 'react'
 
 import { formatNumber, pluralPl } from '@/lib/public/format'
 
-export type ResultSplitRow = { id: string; label: string; title?: string; matches: number; wins: number; draws: number; losses: number }
+export type ResultSplitRow = { id: string; label: string; title?: string; matches: number; wins: number; draws: number; losses: number; section?: string; extra?: string }
 export type ScoreCell = { id: string; scored: number; conceded: number; matches: number; last: string | null }
 
 const MATCH_WORDS = ['mecz', 'mecze', 'meczów'] as const
@@ -57,38 +61,43 @@ export function ResultSplitChart({ title, rows, onSelect }: { title: string; row
         <div className="flex h-32 items-center justify-center text-[14px] text-[var(--kv-text-muted)]">Brak meczów w zakresie filtrów</div>
       ) : (
         <div className="flex flex-col gap-1">
-          {rows.map((row) => (
-            <button
-              key={row.id}
-              type="button"
-              onClick={() => onSelect(row.id)}
-              className="block w-full rounded-lg px-1.5 py-2 text-left transition-colors hover:bg-[var(--kv-row-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kv-green-bright)]"
-              aria-label={`${row.label}: ${formatNumber(row.matches)} ${pluralPl(row.matches, ...MATCH_WORDS)}, zwycięstwa ${row.wins}, remisy ${row.draws}, porażki ${row.losses}. Pokaż mecze w tabeli`}
-            >
-              <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="text-[15px] font-bold text-[var(--kv-text)]" data-tooltip={row.title}>{row.label}</span>
-                <span className="text-[13px] tabular-nums text-[var(--kv-text-muted)]">
-                  {formatNumber(row.matches)} {pluralPl(row.matches, ...MATCH_WORDS)} · bilans{' '}
-                  <span className="font-semibold text-[var(--kv-text)]">{row.wins}-{row.draws}-{row.losses}</span>
+          {rows.map((row, index) => (
+            <Fragment key={row.id}>
+              {row.section && row.section !== rows[index - 1]?.section ? (
+                <div className={`px-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] ${index > 0 ? 'mt-3' : ''}`}>{row.section}</div>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => onSelect(row.id)}
+                className="block w-full rounded-lg px-1.5 py-2 text-left transition-colors hover:bg-[var(--kv-row-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kv-green-bright)]"
+                aria-label={`${row.label}: ${formatNumber(row.matches)} ${pluralPl(row.matches, ...MATCH_WORDS)}, zwycięstwa ${row.wins}, remisy ${row.draws}, porażki ${row.losses}. Pokaż mecze w tabeli`}
+              >
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="text-[15px] font-bold text-[var(--kv-text)]" data-tooltip={row.title}>{row.label}</span>
+                  <span className="text-[13px] tabular-nums text-[var(--kv-text-muted)]">
+                    {formatNumber(row.matches)} {pluralPl(row.matches, ...MATCH_WORDS)} · bilans{' '}
+                    <span className="font-semibold text-[var(--kv-text)]">{row.wins}-{row.draws}-{row.losses}</span>
+                    {row.extra ? <> · {row.extra}</> : null}
+                  </span>
                 </span>
-              </span>
-              <span className="mt-1.5 flex h-7 w-full gap-[2px] overflow-hidden rounded-md">
-                {SEGMENTS.filter((segment) => row[segment.key] > 0).map((segment) => {
-                  const value = row[segment.key]
-                  const share = row.matches ? value / row.matches : 0
-                  return (
-                    <span
-                      key={segment.key}
-                      className="flex min-w-[3px] items-center justify-center text-[12px] font-bold tabular-nums text-white [text-shadow:0_1px_1px_rgba(0,0,0,0.45)]"
-                      style={{ flexGrow: value, flexBasis: 0, background: segment.color }}
-                      data-tooltip={`${segment.name}: ${value} z ${formatNumber(row.matches)} (${percent(value, row.matches)}%)`}
-                    >
-                      {share >= LABEL_MIN_SHARE ? `${percent(value, row.matches)}%` : ''}
-                    </span>
-                  )
-                })}
-              </span>
-            </button>
+                <span className="mt-1.5 flex h-7 w-full gap-[2px] overflow-hidden rounded-md">
+                  {SEGMENTS.filter((segment) => row[segment.key] > 0).map((segment) => {
+                    const value = row[segment.key]
+                    const share = row.matches ? value / row.matches : 0
+                    return (
+                      <span
+                        key={segment.key}
+                        className="flex min-w-[3px] items-center justify-center text-[12px] font-bold tabular-nums text-white [text-shadow:0_1px_1px_rgba(0,0,0,0.45)]"
+                        style={{ flexGrow: value, flexBasis: 0, background: segment.color }}
+                        data-tooltip={`${segment.name}: ${value} z ${formatNumber(row.matches)} (${percent(value, row.matches)}%)`}
+                      >
+                        {share >= LABEL_MIN_SHARE ? `${percent(value, row.matches)}%` : ''}
+                      </span>
+                    )
+                  })}
+                </span>
+              </button>
+            </Fragment>
           ))}
           <div className="px-1.5 pt-1 text-[12px] text-[var(--kv-text-subtle)]">Kliknij słupek, aby zobaczyć mecze w tabeli.</div>
         </div>

@@ -1757,3 +1757,33 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   wierszem; bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest (lib/public: 174) czyste.
 - 2026-12-17 (użytkownik): Pkt/mecz — kartki Polski pierwszy w belce „Na wykresie” i wykresem na start (jak pierwsze
   przyciski innych belek); wyniki Z / R / P — `cshow=split`.
+
+## [2026-12-17] Kartki → Czerwone od nowa: Ogólne, Punkty i gole, Wynik przy kartce, dwa wykresy
+
+- Uwagi testerów o pierwszej wersji (belka W osłabieniu / W przewadze, wiersze prowadzenie / remis / „strata”): długo
+  trzeba się zastanawiać, co autor miał na myśli, „Strata” myli, a widok nie pokazuje najciekawszego — ile goli
+  i punktów Polska straciła w osłabieniu, a ile zyskała w przewadze. Nowy układ (propozycja zaakceptowana, z jedną
+  zmianą użytkownika — domyślny widok z ogólnymi liczbami czerwonych): belka „Czerwone” **Ogólne** · **Punkty
+  i gole** · **Wynik przy kartce**; ramka Czerwone 27-31 · W osłabieniu −8 pkt · W przewadze +7 pkt; wykresy
+  niezależne od tabel — **Gole na 90 minut** i **Wynik przy kartce**.
+- Decyzje: (1) w osłabieniu / w przewadze liczy się liczba zawodników na boisku, nie czyja kartka — czerwona Polaka,
+  gdy rywal grał już w dziesiątkę, tylko wyrównuje (22 mecze w osłabieniu zamiast 26 z pierwszą czerwoną Polaka,
+  27 w przewadze zamiast 29); (2) punkty = wynik końcowy wobec wyniku w chwili kartki (3 / 1 / 0, karne = remis) —
+  w dzisiejszych danych w każdym meczu tyle samo, ile zmieniły gole w osłabieniu / w przewadze; (3) zamiast diagramu
+  przejść (Sankey) z propozycji — słupki 100% Z / R / P z wierszem Razem.
+- Liczby (523 mecze od 1970): w osłabieniu 22 mecze, 8-5-9, 394 min, gole 4:19, punkty +0 / −8 (prowadziła 10 —
+  8-2-0, −4; remis 7 — 0-3-4, −4; przegrywała 5 — 0-0-5); w przewadze 27 meczów, 15-9-3, 713 min, 23:4, +9 / −2
+  (prowadziła 12 — 11-1-0, −2; remis 11 — 4-7-0, +8; przegrywała 4 — 0-1-3, +1). Gole na 90 minut: w osłabieniu
+  0,91 : 4,34, 11 na 11 1,49 : 1,16, w przewadze 2,90 : 0,50. Ogólne: Polska 27 czerwonych (18 za drugą żółtą,
+  9 bezpośrednich) w 26 meczach, rywale 31 (17 / 14) w 29; najwięcej w meczu 2 (Słowacja 1995) i 3 (Armenia 2001);
+  najszybsza 34' (Boruc, Izrael 2005) i 1' (Cucu, Andora 2021); mecze z czerwoną 49, z czerwonymi obu drużyn 6.
+- `lib/public/matches/cards.ts`: `MatchStrength.shortStart` / `advantageStart` zamiast pierwszej czerwonej Polaka /
+  rywala, `pointsChange`, `fullStrength` (11 na 11 — do pierwszej czerwonej, która osłabiła drużynę). `CardsBarsChart`:
+  kolumna `selectable: false` (bez kliknięcia i „Kliknij…”); `ResultSplitChart`: części (`section`) i dopisek po
+  bilansie (`extra`). Adres: `red=points` / `red=state` (Ogólne bez parametru; stare `red=adv` → Ogólne).
+- Przy okazji: dymki kartek „w 26 meczach”, „z 523 meczów” (było „w 26 mecze”, „z 523 mecze”).
+- W danych: „Slawomir Peszko” bez „ł” (do poprawy w panelu).
+- Sprawdzone w Edge (komputer 1440 px, telefon 390 / 320 px, jasny i ciemny motyw): trzy tabele, rozwinięcia,
+  sortowanie (mecze w rozwinięciu według kolumny), dymki, ramka, oba wykresy, kliknięcie słupka → tabela
+  z rozwiniętym wierszem, 11 na 11 bez kliknięcia; bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest
+  (275) czyste.

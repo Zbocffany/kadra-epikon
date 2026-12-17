@@ -11,7 +11,9 @@ Gole w meczu i Rodzaje goli; po przeglądzie — przycisk Szczególne i pary sł
 i wysłanie). Tego samego dnia zasada całego serwisu: **nowy widok zaczyna się od tabeli** (wykres i mapa tylko po
 kliknięciu ikonki — dokumentacja §18; nowe karty i zakładki od razu według niej) i widok **Mecze → Dom / wyjazd**
 (uwaga testerów). **Mecze → Kartki** zrobione 2026-12-16 (migracje 095 i 096 nałożone; po przeglądzie widok
-Zmiennicy i Liczba kartek z linią Pkt/mecz; wysłane 2026-12-17). Potem Skład (punkt 1b).
+Zmiennicy i Liczba kartek z linią Pkt/mecz; wysłane 2026-12-17). 2026-12-17 po uwagach testerów widok **Czerwone**
+od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut i Wynik przy kartce — kronika; czeka na
+przegląd użytkownika i wysłanie). Potem Skład (punkt 1b).
 
 ## Najbliżej
 
