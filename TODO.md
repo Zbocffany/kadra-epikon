@@ -14,8 +14,9 @@ kliknięciu ikonki — dokumentacja §18; nowe karty i zakładki od razu według
 Zmiennicy i Liczba kartek z linią Pkt/mecz; wysłane 2026-12-17). 2026-12-17 po uwagach testerów widok **Czerwone**
 od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut i Wynik przy kartce — kronika; wysłane
 2026-12-17). Tego samego dnia **Piłkarze → Gole → Duety** (Kto komu · Razem, progi >1 / >3 gole — kronika; wysłane
-2026-12-17). Teraz Skład (punkt 1b); pary z bilansem i grupy zawodników (punkt 1c) — dopiero po zakończeniu karty
-Mecze.
+2026-12-17). Tego samego dnia **Oznacz dekady kolorem** na kartach osób (pole w sekcji Okres — kronika), 2026-12-18
+rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). Teraz Skład (punkt 1b); pary z bilansem i grupy zawodników (punkt 1c) — dopiero po zakończeniu
+karty Mecze.
 
 ## Najbliżej
 

@@ -125,7 +125,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     — `onClear`), pod nim `primary` zawsze widoczne, reszta po rozwinięciu (także na telefonie) — z prawej w nagłówku zielony napis
     „Rozwiń” / „Zwiń” (2026-12-03, zamiast małej strzałki: przy widocznych przyciskach sekcja wyglądała na kompletną). Na wierzchu:
     Rozgrywki — O stawkę / Towarzyskie, Rywal — lista Reprezentacja, Miejsce — Dom / Wyjazd / Neutralny; Okres
-    w całości w rozwinięciu. Włączony filtr z części rozwijanej → sekcja otwarta bez możliwości zwinięcia (`forceOpen`);
+    w całości w rozwinięciu (na kartach osób i na karcie Mecze nad nim zawsze widoczne pole „Oznacz dekady kolorem”
+    — `periodPinned`, niżej). Włączony filtr z części rozwijanej → sekcja otwarta bez możliwości zwinięcia (`forceOpen`);
   * „Rywal” (`opp`, kraj-następca jak karta Kraje — „Rosja (w tym ZSRR)”) w obu perspektywach i na każdej karcie
     (zastąpił dawny filtr `team` z trybu Rywale); konfederacje w tej samej sekcji. W trybie Rywale ta sama sekcja
     nazywa się „Reprezentacja” (`opponentTitle`) — kraj pokazanych osób;
@@ -167,6 +168,30 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Gdy dojście do niej wymaga zbyt wielu kliknięć w filtrach, dajemy bezpośredni skrót (widok, zakładkę, przycisk,
   kolumnę), nawet jeśli dubluje funkcję dostępną inaczej (np. widoki Dogrywki / Walkowery, przycisk „O stawkę”).
   Warunki: obie drogi dają ten sam wynik (jedna definicja w kodzie) i skrót nie łamie stałego układu karty.
+- „Oznacz dekady kolorem” (pomysł i decyzje użytkownika 2026-12-17 i 2026-12-18; `components/kadra-v2/KadraV2Decades.tsx`,
+  `lib/public/decades.ts`): wiersze tabel zabarwione sepią według dekady. **Kolor dostaje każdy wiersz, który ma
+  „kiedy”**: osoba — dekada, w której rozegrała najwięcej meczów (piłkarz — zagrane mecze trybu, tylko ławka — mecze
+  w kadrze meczowej; trener — prowadzone; sędzia — sędziowane), ze wszystkich meczów, **bez filtrów** (kolor = stała
+  cecha osoby; remis — dekada bliższa środkowemu meczowi kariery, równo — późniejsza); wiersz z dwiema osobami
+  (Piłkarze → Duety, Razem) — dekada większości wspólnych goli pary, bez filtrów; rok i dekada (Wg lat / Wg dekad —
+  Mecze, Frekwencja, Gole, Kartki, Debiuty) — ich dekada; mecz (listy meczów, mecze w rozwinięciu, Debiuty → Wg meczu)
+  — dekada meczu; Rekordy (Gole, Kartki) — dekada meczu z rekordem. Dekady jak w widokach Wg dekad: 1921–1930 …
+  2021–2030 (`decadeStartForYear`, klucz = pierwszy rok). Wiersze bez „kiedy” (kraje, reprezentacje, rozgrywki,
+  miesiące, dni tygodnia, Dom / wyjazd, stadiony, wyniki, przedziały minut, grupy sędziów, statystyki) — bez koloru:
+  widok, w którym takie są wiersze tabeli, wyszarza pole z powodem w dymku (`kvDecadesRowsReason` — „W tym widoku
+  wiersze to …”), mecze i osoby rozwinięte pod takim wierszem też bez koloru; tak samo Mecze → Najbliższe (cała lista
+  w dekadzie bez koloru) oraz wykres i mapa (`kvDecadesReason`). Otwarty wiersz grupy (tło belki) — bez atrybutu. Im
+  starsza dekada, tym mocniejsza sepia, 2021–2030 bez koloru; skala w `app/globals.css` (`--kv-decade-1921` …
+  `-2021`, osobno dla jasnego motywu — „stara kartka”; wariant B z podglądu wariantów — sąsiednie dekady ΔE ok.
+  2,1–3,2), w zabarwionych wierszach i paskach legendy własne odcienie liczb, zielonego, czerwonego i szarego tekstu
+  (kontrast przy najstarszej dekadzie) i własne przyciemnienie przy najechaniu. Wiersz dostaje atrybut `data-decade`
+  (`kvDecadeAttr`). Włącznik: pole wyboru w sekcji Okres panelu filtrów (`MatchFiltersPanel periodPinned` →
+  `FilterPanelSection pinned` — zawsze widoczne i czynne, także gdy okres jest wyszarzony, np. Chronologia Trenerów)
+  na kartach Piłkarze, Trenerzy, Sędziowie i Mecze; domyślnie wyłączone, stan w localStorage (`kv-decades`) dla całej
+  strony, nie w adresie; nie filtr (nie liczy się do „Skasuj filtry”, nie zmienia podsumowania Okresu). Opis w dymku
+  pola i legendy mówi, co znaczy kolor w tym widoku (`meaning`, osoby — `kvPersonDecades`). Gdy działa — legenda nad
+  tabelą (`KvDecadeLegend`: pasek 1921 … 2021, na telefonie podpisy 1921 / 1971 / 2021, cała dekada w dymku paska).
+  Nowa tabela: wiersz z „kiedy” — `data-decade` i legenda w szkielecie tabeli; widok bez „kiedy” — powód wyszarzenia.
 - Sekcja filtrów nazywa wprost to, czego dotyczy: „Miejsce rozegrania meczu” = tylko miejsce meczu (dom / wyjazd /
   neutralny, kraj, miasto, stadion); inne cechy mają własne sekcje (np. „Konfederacja rywala”, „Kraj sędziego”,
   „Kraj klubu”, „Miejsce urodzenia”).

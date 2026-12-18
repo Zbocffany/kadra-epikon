@@ -51,6 +51,8 @@ import {
   type KvOrderLabels,
 } from '@/components/kadra-v2/KadraV2Table'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, kvPersonDecades, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
+import { careerDecades } from '@/lib/public/decades'
 import { formatDate } from '@/lib/matches/display'
 import {
   allowedMatches,
@@ -1786,6 +1788,18 @@ export default function PublicCoachesV2({
     return result
   }, [coaches, ui.mode])
 
+  // „Oznacz dekady kolorem” (KadraV2Decades.tsx): dekada trenera z meczów trybu, które prowadził (bez filtrów) — wiersze
+  // trenerów we wszystkich tabelach (także Chronologia — kadencja w kolorze trenera); przy wykresie wyszarzone, tak samo
+  // w Wg reprezentacji (wiersze to reprezentacje — bez „kiedy”, trenerzy w rozwinięciu też bez koloru; zasada 2026-12-18).
+  const decadesReason = kvDecadesReason(presentation) ?? (view === 'byteam' ? kvDecadesRowsReason('reprezentacje') : undefined)
+  const decadesMeaning = kvPersonDecades('trener poprowadził najwięcej meczów')
+  const decadesStored = useKvDecades()
+  const decadesOn = decadesStored && !decadesReason
+  const coachDecades = useMemo(
+    () => (decadesOn ? careerDecades(modeCoaches, ({ coach }) => coach.id, ({ modeRows }) => modeRows.map((row) => row.match.year)) : new Map<string, number>()),
+    [decadesOn, modeCoaches],
+  )
+
   const modeMatches = useMemo(() => {
     const byIdx = new Map<number, PublicMatch>()
     for (const { modeRows } of modeCoaches) for (const row of modeRows) byIdx.set(row.match.idx, row.match)
@@ -2385,17 +2399,20 @@ export default function PublicCoachesV2({
   // Tabela: belka nagłówkowa (stała wysokość, przyklejona) + wiersze + „Pokaż więcej”.
   function renderTable(gridStyle: CSSProperties, minRem: number, header: ReactNode, rows: ReactNode, remaining: number) {
     return (
-      <div className="kv-table-scroll kv-table-compact">
-        <div className="md:min-w-[var(--kv-table-min)]" style={{ '--kv-table-min': `${minRem}rem` } as CSSProperties}>
-          <div className="kv-table-clip rounded-xl">
-            <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`} style={gridStyle}>
-              {header}
+      <>
+        {decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
+        <div className="kv-table-scroll kv-table-compact">
+          <div className="md:min-w-[var(--kv-table-min)]" style={{ '--kv-table-min': `${minRem}rem` } as CSSProperties}>
+            <div className="kv-table-clip rounded-xl">
+              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`} style={gridStyle}>
+                {header}
+              </div>
+              <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{rows}</div>
             </div>
-            <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{rows}</div>
+            <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
           </div>
-          <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
         </div>
-      </div>
+      </>
     )
   }
 
@@ -2804,7 +2821,7 @@ export default function PublicCoachesV2({
       const open = expandedKey === entry.key
       return (
         <Fragment key={entry.key}>
-          <div {...expandableRowProps(entry.key)} data-coach-row={entry.key} className={`${ROW_CLASS} ${nested ? 'md:pl-8' : ''}`} style={gridStyle}>
+          <div {...expandableRowProps(entry.key)} data-coach-row={entry.key} className={`${ROW_CLASS} ${nested ? 'md:pl-8' : ''}`} style={gridStyle} {...kvDecadeAttr(decadesOn, coachDecades.get(entry.coach.id))}>
             <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden">{nested ? '' : index + 1}</span>
             {renderNumber(entry)}
             {renderCoachCell(entry, open, undefined, false, true)}
@@ -2958,7 +2975,7 @@ export default function PublicCoachesV2({
       ) : null
       return (
         <Fragment key={entry.key}>
-          <div {...expandableRowProps(entry.key)} className={ROW_CLASS} style={gridStyle}>
+          <div {...expandableRowProps(entry.key)} className={ROW_CLASS} style={gridStyle} {...kvDecadeAttr(decadesOn, coachDecades.get(entry.coach.id))}>
             <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden">{index + 1}</span>
             {renderNumber(entry)}
             {renderCoachCell(entry, open, birthChip, true)}
@@ -3084,7 +3101,7 @@ export default function PublicCoachesV2({
       ]
       return (
         <Fragment key={key}>
-          <div {...expandableRowProps(key)} data-tenure-row={entry.key} className={`${ROW_CLASS} ${entry.substitute ? 'opacity-80' : ''}`} style={gridStyle}>
+          <div {...expandableRowProps(key)} data-tenure-row={entry.key} className={`${ROW_CLASS} ${entry.substitute ? 'opacity-80' : ''}`} style={gridStyle} {...kvDecadeAttr(decadesOn, coachDecades.get(entry.coach.id))}>
             <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden">{index + 1}</span>
             {renderTenureNumber(entry)}
             <span className={`flex min-w-0 items-center gap-1.5 ${isNested ? 'pl-1' : ''}`}>
@@ -3874,6 +3891,7 @@ export default function PublicCoachesV2({
             onVenueSelect={selectVenue}
             opponentTitle={isPoland ? 'Rywal' : 'Reprezentacja'}
             disabled={activeTab === 'chronology' ? CHRONOLOGY_DISABLED_FILTERS : ageChart ? AGE_CHART_DISABLED_FILTERS : undefined}
+            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={decadesReason} />}
           />
         </>
       }

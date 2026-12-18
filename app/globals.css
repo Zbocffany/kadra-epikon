@@ -713,6 +713,95 @@ html.theme-light .kadra-v2 {
 .kadra-v2 .kv-row.kv-marked {
   background-image: linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade));
 }
+
+/* „Oznacz dekady kolorem” (2026-12-17, components/kadra-v2/KadraV2Decades.tsx): wiersz z `data-decade` (osoba, rok,
+   dekada, mecz) — nakładka sepii na tło wiersza; dekady jak w widokach Wg dekad (1921–1930 … 2021–2030, klucz = pierwszy
+   rok), im starsza, tym mocniejsza, 2021–2030 bez koloru. Równe kroki od tła (OKLab ×100):
+   ciemny motyw do ΔE 30 (ciemna, nasycona sepia — różnica bardziej barwą niż jasnością, tekst zostaje czytelny), jasny
+   do 24 („stara kartka”); sąsiednie dekady ok. 2,1–3,2, co trzy dekady 7–9 — skala czytana jak „dawniej → później”,
+   dokładna dekada w legendzie. Wariant B z podglądu 2026-12-17 (wybór użytkownika; pierwsza wersja miała różnice
+   o 1/3 mniejsze — sąsiednie dekady prawie nie do odróżnienia). W zabarwionych wierszach (i paskach legendy) odcienie
+   tekstu dobrane do najstarszej dekady: liczby ≥ 4,5 : 1, szary, zielony i czerwony ≥ 3 : 1 (ciemny — jaśniejsze,
+   jasny — ciemniejsze); tekst główny ≥ 6 : 1. Najechanie — własne przyciemnienie (nakładka zasłaniała zmianę tła). */
+.kadra-v2 {
+  --kv-decade-1921: rgba(150, 88, 40, 0.863);
+  --kv-decade-1931: rgba(150, 88, 40, 0.774);
+  --kv-decade-1941: rgba(150, 88, 40, 0.685);
+  --kv-decade-1951: rgba(150, 88, 40, 0.592);
+  --kv-decade-1961: rgba(150, 88, 40, 0.5);
+  --kv-decade-1971: rgba(150, 88, 40, 0.419);
+  --kv-decade-1981: rgba(150, 88, 40, 0.331);
+  --kv-decade-1991: rgba(150, 88, 40, 0.248);
+  --kv-decade-2001: rgba(150, 88, 40, 0.167);
+  --kv-decade-2011: rgba(150, 88, 40, 0.085);
+  --kv-decade-2021: rgba(150, 88, 40, 0);
+  --kv-decade-hover: rgba(255, 255, 255, 0.035);
+}
+
+html.theme-light .kadra-v2 {
+  --kv-decade-1921: rgba(205, 140, 50, 0.757);
+  --kv-decade-1931: rgba(205, 140, 50, 0.681);
+  --kv-decade-1941: rgba(205, 140, 50, 0.597);
+  --kv-decade-1951: rgba(205, 140, 50, 0.52);
+  --kv-decade-1961: rgba(205, 140, 50, 0.445);
+  --kv-decade-1971: rgba(205, 140, 50, 0.374);
+  --kv-decade-1981: rgba(205, 140, 50, 0.299);
+  --kv-decade-1991: rgba(205, 140, 50, 0.224);
+  --kv-decade-2001: rgba(205, 140, 50, 0.148);
+  --kv-decade-2011: rgba(205, 140, 50, 0.073);
+  --kv-decade-2021: rgba(205, 140, 50, 0);
+  --kv-decade-hover: rgba(15, 23, 42, 0.035);
+}
+
+.kadra-v2 [data-decade="1921"] { --kv-dec: var(--kv-decade-1921); }
+.kadra-v2 [data-decade="1931"] { --kv-dec: var(--kv-decade-1931); }
+.kadra-v2 [data-decade="1941"] { --kv-dec: var(--kv-decade-1941); }
+.kadra-v2 [data-decade="1951"] { --kv-dec: var(--kv-decade-1951); }
+.kadra-v2 [data-decade="1961"] { --kv-dec: var(--kv-decade-1961); }
+.kadra-v2 [data-decade="1971"] { --kv-dec: var(--kv-decade-1971); }
+.kadra-v2 [data-decade="1981"] { --kv-dec: var(--kv-decade-1981); }
+.kadra-v2 [data-decade="1991"] { --kv-dec: var(--kv-decade-1991); }
+.kadra-v2 [data-decade="2001"] { --kv-dec: var(--kv-decade-2001); }
+.kadra-v2 [data-decade="2011"] { --kv-dec: var(--kv-decade-2011); }
+.kadra-v2 [data-decade="2021"] { --kv-dec: var(--kv-decade-2021); }
+
+.kadra-v2 .kv-row[data-decade],
+.kadra-v2 .kv-decade-swatch {
+  --kv-text-muted: #cdd5de;
+  --kv-text-subtle: #a6b0bb;
+  --kv-loss: #f79197;
+}
+
+html.theme-light .kadra-v2 .kv-row[data-decade],
+html.theme-light .kadra-v2 .kv-decade-swatch {
+  --kv-text-muted: #374252;
+  --kv-text-subtle: #505d6f;
+  --kv-green-bright: #0e682f;
+  --kv-win: #0e682f;
+  --kv-loss: #b41f1f;
+}
+
+.kadra-v2 .kv-row[data-decade] {
+  background-image: linear-gradient(var(--kv-dec), var(--kv-dec));
+}
+
+.kadra-v2 .kv-row[data-decade]:hover {
+  background-image: linear-gradient(var(--kv-decade-hover), var(--kv-decade-hover)), linear-gradient(var(--kv-dec), var(--kv-dec));
+}
+
+.kadra-v2 .kv-row.kv-marked[data-decade] {
+  background-image: linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade)), linear-gradient(var(--kv-dec), var(--kv-dec));
+}
+
+.kadra-v2 .kv-row.kv-marked[data-decade]:hover {
+  background-image: linear-gradient(var(--kv-decade-hover), var(--kv-decade-hover)), linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade)), linear-gradient(var(--kv-dec), var(--kv-dec));
+}
+
+/* Pasek legendy dekad (nad tabelą) — te same kolory na tle wiersza. */
+.kadra-v2 .kv-decade-swatch {
+  background-color: var(--kv-row-bg);
+  background-image: linear-gradient(var(--kv-dec), var(--kv-dec));
+}
 /* ==========================================================================
    Górna belka publiczna (components/navigation/PublicTopMenu.tsx) — paleta jak karty V2,
    ale własne tokeny: belka leży poza .kadra-v2 (w app/layout.tsx) i nie ma jej zmiennych.

@@ -34,6 +34,8 @@ import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatch
 import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import type { WorldMapFrame, WorldMapMetric, WorldMapRegion } from '@/components/kadra-v2/KvWorldMap'
 import { activeFilterChips, FilterPanelSection, FilterSelect, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, kvPersonDecades, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
+import { careerDecades } from '@/lib/public/decades'
 import {
   formatPointsPerMatch,
   KV_HEAD_HEIGHT,
@@ -726,6 +728,18 @@ export default function PublicRefereesV2({
   // Mapa świata: tylko Ogólne → Wszyscy (adres z `as=map` gdzie indziej pokazuje tabelę).
   const presentation: KvPresentation = ui.as === 'map' && activeTab === 'general' && view === 'all' ? 'map' : 'table'
   const mapOn = presentation === 'map'
+  // „Oznacz dekady kolorem” (KadraV2Decades.tsx): dekada sędziego z meczów Polski, które sędziował (bez filtrów); przy
+  // mapie wyszarzone, tak samo w Wg krajów i Nieneutralnych (wiersze to kraje / grupy — bez „kiedy”, sędziowie
+  // w rozwinięciu też bez koloru; zasada 2026-12-18).
+  const decadesReason = kvDecadesReason(presentation)
+    ?? (view === 'bycountry' ? kvDecadesRowsReason('kraje sędziów') : view === 'nonneutral' ? kvDecadesRowsReason('grupy „Z kraju rywala” i „Z Polski”') : undefined)
+  const decadesMeaning = kvPersonDecades('sędzia sędziował najwięcej meczów Polski')
+  const decadesStored = useKvDecades()
+  const decadesOn = decadesStored && !decadesReason
+  const refereeDecades = useMemo(
+    () => (decadesOn ? careerDecades(referees, (referee) => referee.id, (referee) => referee.rows.map((row) => row.match.year)) : new Map<string, number>()),
+    [decadesOn, referees],
+  )
 
   // Piłkarze (kartki i karne w każdym meczu) — dopiero na zakładce Kartki i karne.
   useEffect(() => {
@@ -1104,17 +1118,20 @@ export default function PublicRefereesV2({
   // Tabela: belka nagłówkowa (stała wysokość, przyklejona) + wiersze + „Pokaż więcej”.
   function renderTable(gridStyle: CSSProperties, minRem: number, header: ReactNode, rows: ReactNode, remaining: number) {
     return (
-      <div className="kv-table-scroll kv-table-compact">
-        <div className="md:min-w-[var(--kv-table-min)]" style={{ '--kv-table-min': `${minRem}rem` } as CSSProperties}>
-          <div className="kv-table-clip rounded-xl">
-            <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`} style={gridStyle}>
-              {header}
+      <>
+        {decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
+        <div className="kv-table-scroll kv-table-compact">
+          <div className="md:min-w-[var(--kv-table-min)]" style={{ '--kv-table-min': `${minRem}rem` } as CSSProperties}>
+            <div className="kv-table-clip rounded-xl">
+              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`} style={gridStyle}>
+                {header}
+              </div>
+              <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{rows}</div>
             </div>
-            <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{rows}</div>
+            <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
           </div>
-          <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
         </div>
-      </div>
+      </>
     )
   }
 
@@ -1227,7 +1244,7 @@ export default function PublicRefereesV2({
       const open = expandedKey === entry.key
       return (
         <Fragment key={entry.key}>
-          <div {...expandableRowProps(entry.key)} className={`${ROW_CLASS} ${nested ? 'md:pl-8' : ''}`} style={gridStyle}>
+          <div {...expandableRowProps(entry.key)} className={`${ROW_CLASS} ${nested ? 'md:pl-8' : ''}`} style={gridStyle} {...kvDecadeAttr(decadesOn, refereeDecades.get(entry.referee.id))}>
             <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden">{nested ? '' : index + 1}</span>
             {renderNumber(entry)}
             <RefereeName referee={entry.referee} short={shortName(entry.referee)} basePath={basePath} flags={representedFlags(entry.referee)} open={open} period={periodOf(entry)} />
@@ -1344,7 +1361,7 @@ export default function PublicRefereesV2({
       ]
       return (
         <Fragment key={entry.key}>
-          <div {...expandableRowProps(entry.key)} className={ROW_CLASS} style={gridStyle}>
+          <div {...expandableRowProps(entry.key)} className={ROW_CLASS} style={gridStyle} {...kvDecadeAttr(decadesOn, refereeDecades.get(entry.referee.id))}>
             <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden">{index + 1}</span>
             {renderNumber(entry)}
             <RefereeName referee={entry.referee} short={shortName(entry.referee)} basePath={basePath} flags={representedFlags(entry.referee)} open={open} />
@@ -1462,6 +1479,7 @@ export default function PublicRefereesV2({
             options={filterOptions}
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
+            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={decadesReason} />}
             extraSections={
               <FilterPanelSection
                 id="referee-country"

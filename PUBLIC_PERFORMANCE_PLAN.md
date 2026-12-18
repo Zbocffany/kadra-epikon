@@ -1826,3 +1826,49 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   adres (`dv=pair`, `dmin`), sortowanie po każdej kolumnie, wyszukiwarka, filtr okresu, pusta lista z progiem
   („Brak par z więcej niż 3 golami…”), rozwinięcia, dymki, ramka; wyjście z Duetów i powrót — od Kto komu bez progu;
   bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest (286) czyste.
+
+## [2026-12-17] Oznacz dekady kolorem (Piłkarze, Trenerzy, Sędziowie)
+
+- Pomysł użytkownika: w tabelach osób trzeba czytać nazwiska albo daty, żeby wiedzieć, czy ktoś grał dawno. Decyzje:
+  kolor według dekady z największą liczbą meczów osoby, delikatna skala (sepia), domyślnie wyłączony, włącznik
+  w sekcji Okres panelu filtrów, zawsze widoczny (wyszarzony tam, gdzie nie działa), stan zapamiętany na całej
+  stronie. Szczegóły: dokumentacja, §7 („Oznacz dekady kolorem”).
+- Skala: 11 dekad (1920 … 2020) jako nakładka na tło wiersza, równe kroki od tła (OKLab). Pierwsza wersja (ciemny
+  motyw do ΔE 20, jasny do 16; sąsiednie dekady 1,5–2,3 — prawie nie do odróżnienia) → podgląd czterech wariantów
+  (makieta wszystkich dekad i zrzuty strony z podmienionymi kolorami; A obecny, B ×1,5, C ×2, D jak B z przejściem
+  barwy) → użytkownik wybrał **B**: ciemny motyw do ΔE 30 (ciemniejsza, nasycona sepia — różnica bardziej barwą niż
+  jasnością), jasny do 24; sąsiednie dekady 2,1–3,2, co trzy dekady 7–9. Kontrast tekstu sprawdzony skryptem (WCAG
+  i APCA): w zabarwionych wierszach i paskach legendy własne odcienie liczb, szarego, zielonego i czerwonego —
+  przy najstarszej dekadzie liczby ≥ 4,5 : 1, kolorowe ≥ 3 : 1, tekst główny ≥ 6 : 1 (wariant C odrzucony m.in.
+  dlatego, że w ciemnym motywie tekst główny spadał do 4,1 : 1, a liczby musiałyby być prawie białe). Najechanie:
+  własne przyciemnienie (bez niego nakładka zasłaniała zmianę tła).
+- Dziś w danych przeważają mecze od lat 80. (braki 1922–1986), więc na listach widać głównie lata 80. – 2020.
+  i delikatne różnice; mocniejsze odcienie pojawią się same po uzupełnieniu dawnych meczów.
+- Sprawdzone w Edge (komputer 1440 px, telefon 390 / 360 px, oba motywy): włączenie i wyłączenie, zapamiętanie po
+  przeładowaniu i na innej karcie, Piłkarze (Ogólne, Gole, Debiuty, Duety, Razem), Trenerzy (Ogólne, Chronologia —
+  pole czynne mimo wyszarzonego okresu), Sędziowie; wykres / mapa — pole wyszarzone z dymkiem, bez legendy;
+  legenda bez przewijania w bok; bez błędów w konsoli. tsc, eslint, vitest (294) czyste.
+
+## [2026-12-18] Dekady kolorem — zasada „kiedy” (Mecze, Debiuty) i dekady jak w Wg dekad
+
+- Uwaga użytkownika (zrzuty Debiutów Wg lat / Wg meczu): legenda nad tabelą, a wiersze bez koloru — wygląda na błąd;
+  „w Meczach na Wg lat też by mogło być”. Decyzja: **kolor dostaje każdy wiersz, który ma „kiedy”** — osoba (dekada
+  kariery, jak dotąd), rok i dekada (ich dekada), mecz (dekada meczu). Wiersze bez „kiedy” (kraje, reprezentacje,
+  rozgrywki, miesiące, dni tygodnia, Dom / wyjazd, stadiony, wyniki, przedziały minut, grupy) — bez koloru; widok,
+  w którym takie są wiersze tabeli, wyszarza pole z powodem w dymku („W tym widoku wiersze to …”), a mecze i osoby
+  rozwinięte pod nimi też zostają bez koloru — legenda jest tylko tam, gdzie są kolorowe wiersze.
+- Karta Mecze (wszystkie zakładki): pole w sekcji Okres; kolor w listach meczów (Wszystkie, Zmiany wyniku, Dogrywki,
+  Po karnych, Walkowery, Szczególne, Kartki → Wszystkie), w Wg lat / Wg dekad (Mecze, Frekwencja, Gole, Kartki → Wg
+  lat) z meczami w rozwinięciu, w osobach okresu (W tabeli: Strzelcy, Występy, Bramkarze, Trenerzy — dekada kariery
+  ze wszystkich meczów, bez filtrów) i w Rekordach (Gole, Kartki — dekada meczu z rekordem; rekord sprzed lat od razu
+  widać). Wyszarzone: Wg miesięcy, Wg dni tygodnia, Wg rozgrywek, Dom / wyjazd, Wg krajów, Wg stadionów, Wyniki → Wg
+  wyniku / Do przerwy / Pierwszy gol, Gole → Wg minut, Kartki → Rozgrywki / Dom / wyjazd / Wg minut / Zmiennicy /
+  Liczba kartek / Czerwone, Najbliższe, wykresy i mapy.
+- Piłkarze → Debiuty: Wg lat / Wg dekad — wiersz roku / dekady, Wg meczu — dekada meczu; debiutanci w rozwinięciu —
+  dekada kariery. Trenerzy rywali → Wg reprezentacji i Sędziowie → Wg krajów / Nieneutralni — pole wyszarzone (wcześniej
+  kolorowały się osoby w rozwinięciu pod krajem).
+- Dekady kolorów przestawione na układ strony (1921–1930 … 2021–2030, jak widoki Wg dekad w Meczach i Debiutach):
+  wcześniej kolory liczyły 1920–1929, więc rok 2000 miałby inny odcień niż wiersz „1991–2000”. Legenda: 1921 … 2021.
+- Sprawdzone w Edge (komputer 1440 px, telefon 390 px, oba motywy): 34 widoki — stan pola, powód w dymku, wiersze
+  z dekadą, legenda; otwarty rok bez koloru, mecze w nim z dekadą; Strzelcy i Trenerzy okresu z dekadą kariery; bez
+  przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest (294) czyste.

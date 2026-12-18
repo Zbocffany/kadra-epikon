@@ -108,6 +108,7 @@ import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvExpandChevron, KvExpansionLink, kvGroupRowClass } from '@/components/kadra-v2/KadraV2Expand'
+import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, kvPersonDecades, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
 import {
   KV_ORDER_DATE,
   KV_TONE_CLASS,
@@ -125,6 +126,7 @@ import {
 import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import { formatDate, formatInitialsAndSurname } from '@/lib/matches/display'
 import { anyCardMatch } from '@/lib/public/cards'
+import { careerDecades, decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import {
@@ -176,6 +178,19 @@ type ResultGrouping = 'halftime' | 'firstgoal' | 'scores'
 // Grupowanie: lata, dekady, miesiące, dni tygodnia, rozgrywki (Mecze), miejsce meczu (Frekwencja) — Dom / Wyjazd /
 // Neutralny, kraj, stadion — albo przebieg wyniku (Wyniki).
 type Grouping = 'none' | 'year' | 'decade' | 'month' | 'weekday' | 'competition' | 'venue' | 'country' | 'stadium' | ResultGrouping
+// „Oznacz dekady kolorem”: grupowania, których wiersze nie mają „kiedy” — pole wyszarzone, w dymku „W tym widoku wiersze
+// to …” (zasada użytkownika 2026-12-18; Wg lat / Wg dekad i listy meczów — w kolorze).
+const DECADE_LESS_ROWS: Partial<Record<Grouping, string>> = {
+  month: 'miesiące',
+  weekday: 'dni tygodnia',
+  competition: 'rozgrywki',
+  venue: 'Dom, Wyjazd i Neutralny',
+  country: 'kraje',
+  stadium: 'stadiony',
+  halftime: 'wyniki do przerwy',
+  firstgoal: 'Polska, Rywal i Bez goli (kto strzelił pierwszy)',
+  scores: 'wyniki meczów',
+}
 // Wyniki: listy meczów według przebiegu — odwrócone, roztrwonione, huśtawki, gol w końcówce (razem: Zmiany wyniku).
 type FlowListView = 'comebacks' | 'blown' | 'swings' | 'late'
 // Gole: listy meczów — czyste konta, bez gola Polski, z rzutem karnym w meczu (`pens`; `penalties` to Po karnych — seria),
@@ -3190,8 +3205,10 @@ export default function PublicMatchesV2({
 
   // Zakładka Kartki (MatchCardsTab): mecze z zakresu filtrów i szukaj, przebiegi z kartkami; własny pasek „Pokaż”, tabele
   // i ramka.
+  const decadesStored = useKvDecades()
   const cardsView = useMatchCardsTab({
     active: cardsTab,
+    decades: decadesStored,
     state: ui.cards,
     onChange: (patch, push) => update({ cards: { ...ui.cards, ...patch } }, push),
     matches: searched,
@@ -3204,6 +3221,58 @@ export default function PublicMatchesV2({
     desktop,
     resetKey: listHref,
   })
+
+  // „Oznacz dekady kolorem” (KadraV2Decades.tsx, zasada „kiedy” — decyzja użytkownika 2026-12-18): wiersz meczu — dekada
+  // meczu, wiersz roku / dekady — jego dekada, osoby okresu w rozwinięciu (W tabeli: Strzelcy, Występy, Bramkarze,
+  // Trenerzy) — dekada osoby ze wszystkich meczów, bez filtrów (jak na kartach osób), Rekordy — dekada meczu z rekordem.
+  // Widoki z wierszami bez „kiedy” (`DECADE_LESS_ROWS`, przedziały minut) — pole wyszarzone, mecze w rozwinięciu też bez
+  // koloru; tak samo Najbliższe (cała lista w dekadzie 2021–2030, która jest bez koloru), wykres i mapa. Kartki — powód
+  // i opis z MatchCardsTab.
+  const decadeLessRows = minuteView ? 'przedziały minut' : DECADE_LESS_ROWS[grouping]
+  const decadesReason = cardsTab
+    ? cardsView.decadesReason
+    : upcoming
+      ? 'Najbliższe mecze są w dekadzie 2021–2030, która jest bez koloru'
+      : kvDecadesReason(presentation) ?? (decadeLessRows ? kvDecadesRowsReason(decadeLessRows) : undefined)
+  const decadesOn = decadesStored && !decadesReason
+  const periodGrouping = grouping === 'year' || grouping === 'decade'
+  const decadesMeaning = cardsTab
+    ? cardsView.decadesMeaning
+    : recordsView
+      ? 'dekada meczu z rekordem; w rozwinięciu — dekada każdego meczu'
+      : periodGrouping
+        ? `${grouping === 'year' ? 'dekada roku wiersza' : 'dekada wiersza'}; ${peopleShow === 'coaches'
+          ? `trenerzy w rozwinięciu — ${kvPersonDecades('trener poprowadził najwięcej meczów')}`
+          : peopleShow
+            ? `zawodnicy w rozwinięciu — ${kvPersonDecades('zawodnik rozegrał najwięcej meczów')}`
+            : 'mecze w rozwinięciu — dekada meczu'}`
+        : 'dekada, w której rozegrano mecz'
+  // Osoby okresu: zawodnik (id) — zagrane mecze ze zbioru zawodników, trener (nazwa, jak w wierszu) — prowadzone mecze;
+  // wszystkie rozegrane mecze, bez filtrów.
+  const peopleDecadesOn = decadesOn && peopleShow !== null
+  const personDecades = useMemo(() => {
+    const years = new Map<string, number[]>()
+    const add = (key: string, year: number) => {
+      const list = years.get(key)
+      if (list) list.push(year)
+      else years.set(key, [year])
+    }
+    if (peopleDecadesOn && peopleShow === 'coaches') {
+      for (const match of playedMatches) {
+        for (const name of (match.polandCoach ?? '').split(',').map((part) => part.trim()).filter(Boolean)) add(name, match.year)
+      }
+    } else if (peopleDecadesOn && playerIndex) {
+      for (const match of playedMatches) {
+        for (const fact of playerIndex.byMatchId.get(match.id) ?? []) {
+          const person = playerIndex.people[fact.person]
+          if (person) add(person.id, match.year)
+        }
+      }
+    }
+    return careerDecades(years, ([key]) => key, ([, list]) => list)
+  }, [peopleDecadesOn, peopleShow, playedMatches, playerIndex])
+  // Wiersz roku / dekady (zwinięty; otwarty ma tło belki).
+  const periodDecadeAttr = (group: MatchGroup, isOpen: boolean) => kvDecadeAttr(decadesOn && periodGrouping && !isOpen, decadeOfYear(group.start))
 
   // Kolumny belki nagłówkowej; kolumny spoza sortowania widoku (np. w Najbliższych) — sam napis.
   const headColumns = (columns: readonly StatColumn[], filters?: KvFilterDependence): KvHeadColumn[] =>
@@ -3463,6 +3532,7 @@ export default function PublicMatchesV2({
             onKeyDown={keyboardToggle(toggle)}
             className={`${ROW_BASE} cursor-pointer pl-1 ${nested ? 'md:pl-7' : 'md:pl-2'} ${kvGroupRowClass(isOpen)}`}
             style={listGridStyle(columns, variable, upcoming)}
+            {...kvDecadeAttr(decadesOn && !isOpen, decadeOfYear(match.year))}
           >
             {cells}
           </div>
@@ -3479,6 +3549,7 @@ export default function PublicMatchesV2({
         // (uwaga użytkownika 2026-12-16: samo `opacity-70` za słabe — wynik w zielonej ramce i flagi wyglądały jak zwykły mecz).
         className={`${ROW_CLASS} ${nested ? 'md:pl-8' : 'md:pl-3'} ${match.resultType === 'WALKOVER' && columns.numberSlot ? 'opacity-50 grayscale' : ''}`}
         style={listGridStyle(columns, variable, upcoming)}
+        {...kvDecadeAttr(decadesOn, decadeOfYear(match.year))}
       >
         {cells}
       </SmartPrefetchLink>
@@ -3502,6 +3573,7 @@ export default function PublicMatchesV2({
           className={`${GROUP_ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
           style={goalsTab ? GOAL_GROUP_GRID_STYLE : resultGrouping === 'scores' ? SCORE_GROUP_GRID_STYLE : resultGrouping ? RESULT_GROUP_GRID_STYLE : GROUP_GRID_STYLE}
           data-group={group.key}
+          {...periodDecadeAttr(group, isOpen)}
         >
           <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap pl-1 text-[17px] font-bold tabular-nums">
             {resultGrouping === 'scores' && group.last?.scored != null && group.last.conceded != null ? (
@@ -3760,6 +3832,7 @@ export default function PublicMatchesV2({
           className={`${GROUP_ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
           style={peopleGridStyle(show)}
           data-group={group.key}
+          {...periodDecadeAttr(group, isOpen)}
         >
           <span className="min-w-0 pl-1 leading-tight">
             <span className="flex items-center gap-1.5 whitespace-nowrap text-[17px] font-bold tabular-nums">
@@ -3838,6 +3911,7 @@ export default function PublicMatchesV2({
         aria-label={`Otwórz zawodnika ${player.name}`}
         className={`${ROW_CLASS} md:pl-8`}
         style={gridStyle}
+        {...kvDecadeAttr(decadesOn, personDecades.get(player.id))}
       >
         <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip-info="Miejsce w okresie (ex aequo — to samo miejsce)">{rank}</span>
         <span className="min-w-0 leading-tight">
@@ -3857,7 +3931,7 @@ export default function PublicMatchesV2({
 
   function renderCoachRow(group: MatchGroup, coach: PeriodCoach, gridStyle: CSSProperties, variable: PhoneVariable) {
     return (
-      <div key={`${group.key}-${coach.name}`} className={`${ROW_CLASS} md:pl-8`} style={gridStyle}>
+      <div key={`${group.key}-${coach.name}`} className={`${ROW_CLASS} md:pl-8`} style={gridStyle} {...kvDecadeAttr(decadesOn, personDecades.get(coach.name))}>
         <span className="max-md:hidden" aria-hidden />
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-[15px] font-bold max-md:hidden">{coach.name}</span>
@@ -3932,6 +4006,7 @@ export default function PublicMatchesV2({
           className={`${GROUP_ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
           style={namedGrouping ? ATT_NAMED_GRID_STYLE : ATT_GROUP_GRID_STYLE}
           data-group={group.key}
+          {...periodDecadeAttr(group, isOpen)}
         >
           {namedGrouping ? (
             <span className="text-right text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)] md:text-[14px]" data-tooltip-info="Pozycja na liście">
@@ -4234,6 +4309,7 @@ export default function PublicMatchesV2({
           className={`${ROW_BASE} pl-1 md:pl-2 ${holder ? 'cursor-pointer' : ''} ${kvGroupRowClass(isOpen)}`}
           style={RECORD_GRID_STYLE}
           data-group={key}
+          {...kvDecadeAttr(decadesOn && !isOpen, match ? decadeOfYear(match.year) : null)}
         >
           <span className="min-w-0 pl-1 leading-tight">
             <span className="flex min-w-0 items-center gap-1.5">
@@ -4539,16 +4615,20 @@ export default function PublicMatchesV2({
         ? (upcoming ? UPCOMING_ORDER : minuteView ? MINUTE_ORDER : resultGrouping ? RESULT_GROUP_ORDER[resultGrouping] : grouping === 'competition' ? COMPETITION_ORDER[competitionSplit] : grouping === 'venue' ? VENUE_GROUP_ORDER : namedGrouping ? NAME_ORDER : cycleGrouping ? CYCLE_ORDER[cycleGrouping] : KV_ORDER_DATE)
         : FLOW_ORDER[key],
     }))
+    // Nad tabelą: wybór sortowania (telefon) i legenda dekad (gdy kolor działa).
     const mobileSort = (
-      <KvMobileSort
-        options={sortOptions}
-        active={sortKey}
-        dir={sortDir}
-        onSelect={(key) => {
-          if (key !== sortKey) changeSort(key)
-        }}
-        onToggleDir={() => changeSort(sortKey)}
-      />
+      <>
+        <KvMobileSort
+          options={sortOptions}
+          active={sortKey}
+          dir={sortDir}
+          onSelect={(key) => {
+            if (key !== sortKey) changeSort(key)
+          }}
+          onToggleDir={() => changeSort(sortKey)}
+        />
+        {decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
+      </>
     )
     if (attendanceGroups) {
       return (
@@ -4580,7 +4660,12 @@ export default function PublicMatchesV2({
       )
     }
     if (recordsView) {
-      return renderTable(RECORD_GRID_STYLE, RECORD_MIN_REM, renderRecordHeader(), recordRows.map((row) => renderRecord(row)), 0)
+      return (
+        <>
+          {decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
+          {renderTable(RECORD_GRID_STYLE, RECORD_MIN_REM, renderRecordHeader(), recordRows.map((row) => renderRecord(row)), 0)}
+        </>
+      )
     }
     if (minuteView) {
       // Udział przedziału — wobec goli z minutą z całej listy.
@@ -4722,7 +4807,14 @@ export default function PublicMatchesV2({
         <>
           <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: rywal, miasto…" ariaLabel="Szukaj meczu" />
           <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
-          <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} venueTypeDisabled={venueTypeOff ? VENUE_VIEW_REASON : undefined} />
+          <MatchFiltersPanel
+            state={filters}
+            options={filterOptions}
+            onChange={(patch) => update(patch)}
+            onVenueSelect={selectVenue}
+            venueTypeDisabled={venueTypeOff ? VENUE_VIEW_REASON : undefined}
+            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={decadesReason} />}
+          />
         </>
       }
       tabs={tabs}

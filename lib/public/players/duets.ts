@@ -141,7 +141,8 @@ export type Pair<M extends DuetMatch> = {
 
 export type PitchPlayer = { id: string; spell: PitchSpell }
 
-const pairKeyOf = (a: string, b: string) => (a < b ? `${a}+${b}` : `${b}+${a}`)
+// Klucz pary (Razem) — także dekada pary przy „Oznacz dekady kolorem” (gole pary = gole duetów w obie strony).
+export const pairKeyOf = (a: string, b: string) => (a < b ? `${a}+${b}` : `${b}+${a}`)
 
 function pairKeyOfGoal(goal: SummaryGoal): string | null {
   if (goal.kind !== 'goal' || !goal.scorer || !goal.assist || goal.scorer.id === goal.assist.id) return null

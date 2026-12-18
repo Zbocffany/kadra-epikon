@@ -25,6 +25,7 @@ import { PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { activeFilterChips, FilterChip, FilterPanelSection, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvPersonDecades, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion, KvSubOffArrow, KvSubOnArrow } from '@/components/kadra-v2/KadraV2Expand'
 import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
@@ -37,7 +38,8 @@ import { findComebacks, WAR_BREAK, type ComebackGap } from '@/lib/public/players
 import { buildMatchExtremes, countExtremes, extremeNeighbours, isExtreme, type ExtremeKind, type MatchExtremes } from '@/lib/public/players/ageExtremes'
 import { teamShare } from '@/lib/public/players/teamShare'
 import { DEFAULT_FASTEST_TARGET, FASTEST_TARGETS, fastestToGoals, isFastestTarget, type FastestGoal, type FastestTarget } from '@/lib/public/players/fastestGoals'
-import { buildDuets, buildPairs, pitchSpell, type Duet, type Pair, type PitchPlayer } from '@/lib/public/players/duets'
+import { buildDuets, buildPairs, pairKeyOf, pitchSpell, type Duet, type Pair, type PitchPlayer } from '@/lib/public/players/duets'
+import { careerDecade, careerDecades, decadeOfYear } from '@/lib/public/decades'
 import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
 import { rowsOfMode, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
@@ -2791,6 +2793,48 @@ export default function PublicPlayersV2({
   useEffect(() => {
     if (presentation === 'map') onBirthplacesNeeded?.()
   }, [presentation, onBirthplacesNeeded])
+  // „Oznacz dekady kolorem” (KadraV2Decades.tsx): dekada zawodnika z zagranych meczów trybu, bez filtrów (tylko ławka —
+  // z meczów w kadrze meczowej); wiersz z dwiema osobami (Duety, Razem) — z ich wspólnych goli, bez filtrów. Wszystkie
+  // tabele zawodników (także „2+” Wg meczów — wiersz podpisany nazwiskiem); przy wykresie i mapie — wyszarzone.
+  // Debiuty → Wg lat / Wg dekad / Wg meczu: wiersz grupy — dekada roku, dekady albo meczu debiutu (zasada „kiedy”,
+  // 2026-12-18), debiutanci w rozwinięciu — dekada zawodnika.
+  const decadesReason = kvDecadesReason(presentation)
+  const decadesStored = useKvDecades()
+  const decadesOn = decadesStored && !decadesReason
+  const playerDecades = useMemo(() => (decadesOn
+    ? careerDecades(modePlayers, ({ player }) => player.id, ({ modeRows }) => {
+      const played = modeRows.filter((row) => row.played)
+      return (played.length > 0 ? played : modeRows).map((row) => row.match.year)
+    })
+    : new Map<string, number>()), [decadesOn, modePlayers])
+  const duetDecades = useMemo(() => {
+    const result = new Map<string, number>()
+    if (!decadesOn || !duetsView || !summaries) return result
+    const years = new Map<string, number[]>()
+    const add = (key: string, year: number) => {
+      const list = years.get(key)
+      if (list) list.push(year)
+      else years.set(key, [year])
+    }
+    for (const duet of buildDuets(catalog, summaries, (match) => match.isStatsMatch)) {
+      for (const { match } of duet.goals) {
+        add(`duet:${duet.key}`, match.year)
+        add(`pair:${pairKeyOf(duet.scorer.id, duet.assist.id)}`, match.year)
+      }
+    }
+    for (const [key, list] of years) {
+      const decade = careerDecade(list)
+      if (decade !== null) result.set(key, decade)
+    }
+    return result
+  }, [decadesOn, duetsView, summaries, catalog])
+  const playerMeaning = kvPersonDecades('zawodnik rozegrał najwięcej meczów')
+  const debutGrouping = activeTab === 'debuts' ? ui.dgroup : 'none'
+  const decadesMeaning = duetsView
+    ? kvPersonDecades('para zdobyła najwięcej wspólnych goli')
+    : debutGrouping === 'none'
+      ? playerMeaning
+      : `${debutGrouping === 'year' ? 'dekada roku debiutu' : debutGrouping === 'decade' ? 'dekada wiersza' : 'dekada meczu debiutu'}; debiutanci w rozwinięciu — ${playerMeaning}`
   const debutChartGroups = useMemo<DebutChartGroup[]>(() => {
     if (ui.dgroup !== 'year' && ui.dgroup !== 'decade') return []
     const byStart = new Map<number, { count: number; ageSum: number; ageCount: number; names: string[] }>()
@@ -3704,6 +3748,7 @@ export default function PublicPlayersV2({
           }
         }}
         className={`kv-row ${DEBUT_GRID} cursor-pointer py-2 pl-2 pr-3 text-[15px] ${debutRowGrid} max-md:pr-2 ${ui.mark && entry.player.is_active ? 'kv-marked' : ''}`}
+        {...kvDecadeAttr(decadesOn, playerDecades.get(entry.player.id))}
       >
         {/* Telefon: data | nazwisko | kolumna zmienna („Według”). */}
         <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Numer debiutanta w historii reprezentacji — kolejność wejścia na boisko: cały 1. skład ma ten sam numer, z ławki — według minuty zmiany (ta sama minuta — ten sam numer)">{entry.number}.</span>
@@ -3887,6 +3932,7 @@ export default function PublicPlayersV2({
             toggleBar(group.key)
           }}
           className={`kv-row ${DEBUT_GRID} min-h-[44px] cursor-pointer list-none py-1.5 pl-1.5 pr-3 marker:content-none max-md:pr-2 ${debutGroupGrid} ${kvGroupRowClass(isOpen)}`}
+          {...kvDecadeAttr(decadesOn && !isOpen, decadeOfYear(group.start))}
         >
           {/* Telefon: rok | liczba debiutantów | kolumna zmienna („Według”). */}
           <span className="col-span-2 flex items-center gap-1.5 whitespace-nowrap pl-2 text-[17px] font-bold tabular-nums max-md:col-span-1">
@@ -3927,6 +3973,7 @@ export default function PublicPlayersV2({
             toggleBar(group.key)
           }}
           className={`kv-row ${MATCH_GRID} min-h-[44px] cursor-pointer list-none py-1.5 pl-1.5 pr-3 marker:content-none ${DEBUT_MATCH_GRID_M} max-md:pr-2 ${kvGroupRowClass(isOpen)}`}
+          {...kvDecadeAttr(decadesOn && !isOpen, decadeOfYear(match.match.year))}
         >
           {/* Telefon: data | rywal | liczba debiutantów | gole debiutantów. */}
           <span className="pl-2 max-md:pl-0.5">
@@ -4124,6 +4171,7 @@ export default function PublicPlayersV2({
           }}
           onToggleDir={() => changeSort(sortKey)}
         />
+        {decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
         <div className="kv-table-scroll kv-table-compact">
           <div className="md:min-w-[var(--kv-table-min)]" style={{ '--kv-table-min': `${tableMinRem}rem` } as CSSProperties}>
             <div className="kv-table-clip rounded-xl">
@@ -4199,6 +4247,7 @@ export default function PublicPlayersV2({
           }}
           className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4 ${ui.mark && player.is_active ? 'kv-marked' : ''}`}
           style={gridStyle}
+          {...kvDecadeAttr(decadesOn, playerDecades.get(player.id))}
         >
           <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
           <PlayerName
@@ -4604,6 +4653,7 @@ export default function PublicPlayersV2({
           }}
           className={`kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4 ${ui.mark && active(first.id) && active(second.id) ? 'kv-marked' : ''}`}
           style={gridStyle}
+          {...kvDecadeAttr(decadesOn, duetDecades.get(rowKey))}
         >
           <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
           {/* Komputer: obie osoby w jednej linii. */}
@@ -5098,6 +5148,7 @@ export default function PublicPlayersV2({
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
             periodTitle={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}
+            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={decadesReason} />}
             opponentTitle={ui.mode === 'rivals' ? 'Reprezentacja' : 'Rywal'}
             extraSections={
               <FilterPanelSection
@@ -5345,6 +5396,7 @@ export default function PublicPlayersV2({
             }}
             onToggleDir={() => changeDebutSort(debutSortKey)}
           />
+          {decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
           <div className="kv-table-scroll kv-table-compact">
             <div className="md:min-w-[52rem]">
               <div className="kv-table-clip rounded-xl">

@@ -182,12 +182,15 @@ function useOpenSections(): Set<string> {
 // `children`; „×” przy działającym filtrze czyści sekcję), pod nim `primary` zawsze widoczne. `forceOpen` — w części
 // rozwijanej działa filtr: sekcja otwarta i nie da się jej zwinąć. `disabledReason` — sekcja nie działa na tej karcie
 // / zakładce: wyszarzona, powód w dymku. Nagłówek ma stałą wysokość, więc zmiana filtra niczego nie przesuwa.
+// `pinned` — zawsze widoczne i zawsze czynne (także w wyszarzonej sekcji), nad resztą: nie filtr (Okres — „Oznacz dekady
+// kolorem”, które działa też w Chronologii Trenerów, gdzie filtr okresu nie działa).
 export function FilterPanelSection({
   id,
   title,
   summary,
   active = false,
   onClear,
+  pinned,
   primary,
   children,
   forceOpen = false,
@@ -201,6 +204,7 @@ export function FilterPanelSection({
   active?: boolean
   // Wyłącza wszystkie filtry sekcji („×” w nagłówku).
   onClear?: () => void
+  pinned?: ReactNode
   primary?: ReactNode
   children?: ReactNode
   forceOpen?: boolean
@@ -270,6 +274,7 @@ export function FilterPanelSection({
           </button>
         ) : null}
       </div>
+      {pinned ? <div className="mt-1.5">{pinned}</div> : null}
       {primary || open ? (
         <div inert={Boolean(disabledReason)} className={`mt-1.5 space-y-1.5 ${disabledReason ? 'opacity-45' : ''}`}>
           {primary}
@@ -317,6 +322,7 @@ export function MatchFiltersPanel({
   onChange,
   onVenueSelect,
   periodTitle = 'Okres',
+  periodPinned,
   opponentTitle = 'Rywal',
   extraSections,
   disabled,
@@ -327,6 +333,9 @@ export function MatchFiltersPanel({
   onChange: (patch: Partial<MatchFilterState>) => void
   onVenueSelect: (level: VenueLevel, id: string | null) => void
   periodTitle?: string
+  // Zawsze widoczna i czynna część sekcji Okres (karty osób: pole „Oznacz dekady kolorem”, KadraV2Decades.tsx) — nie
+  // filtr: nie zmienia podsumowania sekcji, działa także przy wyszarzonym okresie.
+  periodPinned?: ReactNode
   // Tytuł sekcji rywala: „Rywal” (perspektywa Polski), „Reprezentacja” (tryb Rywale — kraj pokazanych osób).
   opponentTitle?: string
   extraSections?: ReactNode
@@ -358,6 +367,7 @@ export function MatchFiltersPanel({
         onClear={() => onChange({ from: '', to: '' })}
         forceOpen={Boolean(state.from || state.to)}
         disabledReason={periodDisabled}
+        pinned={periodPinned}
       >
         <div className="flex items-center gap-1.5">
           <select aria-label="Rok od" value={state.from} onChange={(event) => onChange({ from: event.target.value })} className={FILTER_SELECT_CLASS}>

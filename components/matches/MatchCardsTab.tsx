@@ -46,6 +46,7 @@ import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '
 import { KvDivider, type KvStatsItem } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvExpandChevron, KvExpansionLink, kvGroupRowClass } from '@/components/kadra-v2/KadraV2Expand'
+import { KvDecadeLegend, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason } from '@/components/kadra-v2/KadraV2Decades'
 import {
   KV_ORDER_DATE,
   KV_TONE_CLASS,
@@ -91,6 +92,7 @@ import {
 } from '@/components/matches/matchTableParts'
 import { formatDate } from '@/lib/matches/display'
 import { CARDS_SINCE_NOTE, cardsCount, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
+import { decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import {
@@ -1456,6 +1458,8 @@ function groupCell(group: CardGroup, key: PhoneVariable): ReactNode {
 
 type CardsTabProps = {
   active: boolean
+  // „Oznacz dekady kolorem” włączone (stan z przeglądarki, `useKvDecades`) — działa tylko w widokach z „kiedy”.
+  decades: boolean
   state: CardsUi
   onChange: (patch: Partial<CardsUi>, push?: boolean) => void
   // Mecze z zakresu filtrów i szukaj (tryb Rozegrane) — liczą się te od 31 maja 1970 r. z przebiegiem.
@@ -1475,6 +1479,7 @@ type CardsTabProps = {
 
 export function useMatchCardsTab({
   active,
+  decades,
   state,
   onChange,
   matches,
@@ -1486,7 +1491,7 @@ export function useMatchCardsTab({
   matchHref,
   desktop,
   resetKey,
-}: CardsTabProps): { stats: CardStats; label: string; isDefault: boolean; content: ReactNode } {
+}: CardsTabProps): { stats: CardStats; label: string; isDefault: boolean; content: ReactNode; decadesReason: string | undefined; decadesMeaning: string } {
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
   // Rozwinięty mecz (kartki po kolei) — jeden naraz; klucz: miejsce na liście i numer meczu.
   const [openMatch, setOpenMatch] = useState<string | null>(null)
@@ -1528,6 +1533,22 @@ export function useMatchCardsTab({
   // inna strona); wyniki Z / R / P — `cshow=split`.
   const countPpm = view === 'count' && state.cshow !== 'split'
   const chartShow: CardsChartShow | null = chartShows ? chartShows.find((option) => option.key === state.cshow)?.key ?? chartShows[0].key : null
+  // „Oznacz dekady kolorem” (KadraV2Decades.tsx, zasada „kiedy” 2026-12-18): Wszystkie — dekada meczu, Wg lat — dekada
+  // roku (mecze w rozwinięciu — dekada meczu), Rekordy — dekada meczu z rekordem; widoki z wierszami bez „kiedy” i wykres
+  // — pole wyszarzone (powód w dymku), mecze w rozwinięciu też bez koloru.
+  const decadeLessRows = view === 'competition' ? 'rozgrywki'
+    : view === 'venue' ? 'Dom, Wyjazd i Neutralny'
+      : view === 'minutes' ? 'przedziały minut'
+        : view === 'subs' ? 'pierwszy skład i zmiennicy'
+          : view === 'count' ? 'liczby kartek w meczu'
+            : view === 'reds' ? (redView === 'overview' ? 'statystyki czerwonych kartek' : redView === 'points' ? 'osłabienie i przewaga' : 'wyniki przy kartce')
+              : null
+  const decadesReason = kvDecadesReason(presentation) ?? (decadeLessRows ? kvDecadesRowsReason(decadeLessRows) : undefined)
+  const decadesOn = decades && !decadesReason
+  const decadesMeaning = view === 'records'
+    ? 'dekada meczu z rekordem; w rozwinięciu — dekada każdego meczu'
+    : view === 'year' ? 'dekada roku wiersza; mecze w rozwinięciu — dekada meczu' : 'dekada, w której rozegrano mecz'
+  const decadeLegend = decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null
 
   // Wszystkie: mecze w kolejności sortowania (kartki: przy tej samej liczbie — wyżej mecze z czerwoną; potem data ▼).
   const listEntries = useMemo(() => {
@@ -2259,6 +2280,7 @@ export function useMatchCardsTab({
           onKeyDown={keyboardToggle(toggle)}
           className={`${ROW_BASE} cursor-pointer pl-1 ${nested ? 'md:pl-7' : 'md:pl-2'} ${kvGroupRowClass(isOpen)}`}
           style={grid.style}
+          {...kvDecadeAttr(decadesOn && !isOpen, decadeOfYear(match.year))}
         >
           <MatchLeadCells match={match} index={index} number={entry.number} expandable open={isOpen} />
           {cells}
@@ -2311,6 +2333,7 @@ export function useMatchCardsTab({
           className={`${empty ? `${ROW_BASE} pl-1 md:pl-2` : GROUP_ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
           style={style}
           data-group={group.key}
+          {...kvDecadeAttr(decadesOn && view === 'year' && !isOpen, decadeOfYear(Number(group.id)))}
         >
           <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap pl-1 text-[17px] font-bold tabular-nums">
             <span className="min-w-0 truncate" data-tooltip={group.title}>
@@ -2390,6 +2413,7 @@ export function useMatchCardsTab({
     return (
       <>
         {mobileSort()}
+        {decadeLegend}
         <MatchTable
           gridStyle={grid.style}
           minRem={grid.minRem}
@@ -2434,6 +2458,7 @@ export function useMatchCardsTab({
             className={`${ROW_BASE} pl-1 md:pl-2 ${holder ? 'cursor-pointer' : ''} ${kvGroupRowClass(isOpen)}`}
             style={RECORD_GRID}
             data-group={key}
+            {...kvDecadeAttr(decadesOn && !isOpen, match ? decadeOfYear(match.year) : null)}
           >
             <span className="min-w-0 pl-1 leading-tight">
               <span className="flex min-w-0 items-center gap-1.5">
@@ -2466,7 +2491,12 @@ export function useMatchCardsTab({
         </Fragment>
       )
     })
-    return <MatchTable gridStyle={RECORD_GRID} minRem={RECORD_MIN_REM} header={header} rows={rows} />
+    return (
+      <>
+        {decadeLegend}
+        <MatchTable gridStyle={RECORD_GRID} minRem={RECORD_MIN_REM} header={header} rows={rows} />
+      </>
+    )
   }
 
   function renderGroups() {
@@ -2480,6 +2510,7 @@ export function useMatchCardsTab({
       return (
         <>
           {mobileSort()}
+          {decadeLegend}
           <MatchTable gridStyle={PERIOD_GRID} minRem={PERIOD_MIN_REM} header={groupHeader(first, sections, 'matches')} rows={groups.map((group) => renderGroup(group, PERIOD_GRID, sections, 'matches', { kind: 'period' }))} />
         </>
       )
@@ -2798,6 +2829,8 @@ export function useMatchCardsTab({
     stats,
     label,
     isDefault: view === 'none' && presentation === 'table',
+    decadesReason,
+    decadesMeaning,
     content: active ? (
       <>
         {viewBar}
