@@ -39,10 +39,10 @@ const TITLES: Record<GoalsChartAxis, Partial<Record<GoalsChartShow, string>>> = 
     conceded: 'Gole stracone w przedziałach minut',
     diff: 'Różnica bramek w przedziałach minut',
   },
-  year: { perMatch: 'Gole Polski i rywali na mecz — w roku', total: 'Średnia goli w meczu (obie drużyny) — w roku', diffPerMatch: 'Różnica bramek na mecz — w roku' },
-  decade: { perMatch: 'Gole Polski i rywali na mecz — w dekadzie', total: 'Średnia goli w meczu (obie drużyny) — w dekadzie', diffPerMatch: 'Różnica bramek na mecz — w dekadzie' },
-  competition: { perMatch: 'Gole Polski i rywali na mecz — wg rozgrywek', total: 'Średnia goli w meczu (obie drużyny) — wg rozgrywek', diffPerMatch: 'Różnica bramek na mecz — wg rozgrywek' },
-  venue: { perMatch: 'Gole Polski i rywali na mecz — dom / wyjazd', total: 'Średnia goli w meczu (obie drużyny) — dom / wyjazd', diffPerMatch: 'Różnica bramek na mecz — dom / wyjazd' },
+  year: { perMatch: 'Gole Polski i rywali na mecz — w roku', total: 'Średnia goli w meczu (obie drużyny) — w roku', diffPerMatch: 'Średnia różnica bramek na mecz — w roku' },
+  decade: { perMatch: 'Gole Polski i rywali na mecz — w dekadzie', total: 'Średnia goli w meczu (obie drużyny) — w dekadzie', diffPerMatch: 'Średnia różnica bramek na mecz — w dekadzie' },
+  competition: { perMatch: 'Gole Polski i rywali na mecz — wg rozgrywek', total: 'Średnia goli w meczu (obie drużyny) — wg rozgrywek', diffPerMatch: 'Średnia różnica bramek na mecz — wg rozgrywek' },
+  venue: { perMatch: 'Gole Polski i rywali na mecz — dom / wyjazd', total: 'Średnia goli w meczu (obie drużyny) — dom / wyjazd', diffPerMatch: 'Średnia różnica bramek na mecz — dom / wyjazd' },
 }
 // Słowa osi: dymek („Kliknij, aby zobaczyć mecze z tego roku”), telefon („Dotknij roku”), opis dla czytnika.
 const WORDS: Record<GoalsChartAxis, { what: string; touch: string; axis: string; next: string }> = {

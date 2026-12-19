@@ -16,8 +16,15 @@ python scripts/import_matches/stage1_poland_matches_plwiki.py --from-year 1981 -
 ```
 
 Inne nazwy miast niz na Wikipedii: `CITY_ALIASES` w skrypcie (np. „La Coruna” -> „A Coruna”, „Kolkata” -> „Kalkuta”).
+Miasto jest przyjmowane tylko wtedy, gdy w dniu meczu lezalo w oczekiwanym kraju (okresy z `tbl_City_Country_Periods`,
+bez okresow — obecny kraj miasta); jedyne miasto o tej nazwie w innym kraju idzie do review (od 2026-12-19).
+Nieznany skrot rozgrywek w uwagach tez idzie do review, zamiast stac sie meczem towarzyskim.
+„IO” / „eIO” (turniej olimpijski / eliminacje, tylko mecze „NF”) -> rozgrywki „Igrzyska Olimpijskie”, etapy turnieju wg daty
+w `FINALS_LEVELS` (od 2026-12-19; na stronie bez wlasnych statystyk — `.github/copilot-instructions.md`, sekcja 23).
 Etapy finalow MS / ME: `FINALS_LEVELS` (data -> nazwa etapu); finaly bez wpisu trafiaja do review.
-Zrobione: 1991–2000 (2026-10-24), 1981–1990 (2026-11-30).
+Zrobione: 1991–2000 (2026-10-24), 1981–1990 (2026-11-30), 1971–1980 (2026-12-19, 126 meczow, w tym 12 IO).
+Uwaga: pl.wikipedia ma pojedyncze bledne daty (np. Polska – Izrael 1998: 05.08 zamiast 18.08, Kostaryka – Polska 1989:
+08.02 zamiast 07.02); przy watpliwosciach porownac z RSSSF (rsssf.org/tablesp/pol-intres-new.html).
 
 ## Starszy pipeline (angielska Wikipedia, zapis przez REST — nie uzywac do zapisu w produkcji)
 

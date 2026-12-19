@@ -6,40 +6,11 @@ import GlossyDisclosureCircle from '@/components/admin/GlossyDisclosureCircle'
 import CountryFlag from '@/components/CountryFlag'
 import PitchIcon from '@/components/icons/PitchIcon'
 import type { AdminCoachMatch, AdminCoachYearStats } from '@/lib/db/matches'
+import { getCompetitionDisplay, getCompetitionLevelTooltip } from '@/lib/matches/display'
 
 function formatDate(dateStr: string) {
   const [year, month, day] = dateStr.split('-')
   return `${day}.${month}.${year}`
-}
-
-function getCompetitionDisplay(name: string): { label: string; fullName: string; isCompact: boolean } {
-  const normalized = name.trim()
-
-  if (normalized === 'Mistrzostwa Świata') {
-    return { label: 'MŚ', fullName: normalized, isCompact: false }
-  }
-  if (normalized === 'Mistrzostwa Europy') {
-    return { label: 'ME', fullName: normalized, isCompact: false }
-  }
-  if (normalized === 'Liga Narodów') {
-    return { label: 'LN', fullName: normalized, isCompact: false }
-  }
-  if (normalized === 'Nieoficjalny') {
-    return { label: 'NO', fullName: normalized, isCompact: false }
-  }
-  if (normalized === 'Towarzyski') {
-    return { label: normalized, fullName: normalized, isCompact: false }
-  }
-
-  return { label: normalized, fullName: normalized, isCompact: false }
-}
-
-function getCompetitionLevelTooltip(competitionName: string, matchLevelName: string | null): string {
-  if (!matchLevelName || competitionName === 'Towarzyski' || competitionName === 'Nieoficjalny') {
-    return competitionName
-  }
-
-  return `${competitionName} - ${matchLevelName}`
 }
 
 function getTeamFifaCodeLabel(teamName: string, fifaCode: string | null): string {

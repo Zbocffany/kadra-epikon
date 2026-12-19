@@ -1872,3 +1872,27 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Sprawdzone w Edge (komputer 1440 px, telefon 390 px, oba motywy): 34 widoki — stan pola, powód w dymku, wiersze
   z dekadą, legenda; otwarty rok bez koloru, mecze w nim z dekadą; Strzelcy i Trenerzy okresu z dekadą kariery; bez
   przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest (294) czyste.
+
+## [2026-12-18] Mecze → Wykres → Zwycięstwa / porażki: sama różnica
+
+- Prośba użytkownika (zrzut Wg lat): osie bez zmian, ale bez remisów — słupek = zwycięstwa minus porażki od osi zera:
+  więcej zwycięstw — zielony w górę, więcej porażek — czerwony w dół. Po równo (z meczami) — krótka szara kreska na
+  osi, żeby odróżnić od roku bez meczów. Podpis różnicy („+3” / „-2”) nad / pod słupkiem, gdy się mieści; skala ta sama
+  w obie strony (największa różnica). Legenda: więcej zwycięstw / więcej porażek; dymek — różnica, Z / R / P, bramki,
+  Pkt/mecz. Ten sam tryb w Wg dekad, Wg miesięcy i Wg dni tygodnia.
+- Sprawdzone w Edge (komputer 1500 px, oba motywy; telefon 390 px — Wg dekad): słupki, kreski przy zerze, podpisy,
+  dymek; bez przewijania w bok, bez błędów w konsoli. tsc, eslint czyste.
+
+## [2026-12-19] Igrzyska Olimpijskie: mecze o stawkę bez własnych statystyk
+
+- Przed importem 1971–1980 (12 meczów IO / eIO z „NF”). Decyzja użytkownika: nowe rozgrywki „Igrzyska Olimpijskie”,
+  liczone do „O stawkę”, ale bez statystyk samego IO, bo dane IO są z zasady niepełne (część meczów PZPN uznaje za
+  nieoficjalne). Zasady — copilot-instructions, sekcja 23.
+- Filtr „Etap”: inne rozgrywki (IO) odpadają jak towarzyskie i Liga Narodów; przyciski Turniej / Eliminacje / Baraże
+  dostały dymki („Turnieje finałowe MŚ i ME (bez turniejów olimpijskich)” …), dymek „O stawkę” wymienia turnieje
+  olimpijskie. Wg rozgrywek → „MŚ i ME osobno”: jeden wiersz „Inne rozgrywki” zamiast wiersza z nazwą rozgrywek.
+  Listy meczów: skrót „IO” (jak MŚ / ME / LN); stare sekcje admina (mecze osoby / trenera wg lat) korzystają teraz ze
+  wspólnych `getCompetitionDisplay` / `getCompetitionLevelTooltip` zamiast własnych kopii.
+- Import: skróty IO / eIO i etapy IO 1972 i 1976 wg daty; miasto przyjmowane tylko, gdy w dniu meczu leżało
+  w oczekiwanym kraju (wyłapało Mendozę w USA i Santa Cruz w Chile zamiast Argentyny / Boliwii).
+- tsc, eslint, vitest (filtry) czyste.

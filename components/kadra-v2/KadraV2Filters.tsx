@@ -395,7 +395,7 @@ export function MatchFiltersPanel({
           <div className="flex gap-1">
             <FilterChip
               grow
-              title="Mecze o stawkę — wszystkie poza towarzyskimi (także rozgrywki bez osobnego przycisku)"
+              title="Mecze o stawkę — wszystkie poza towarzyskimi (także turnieje olimpijskie, bez osobnego przycisku)"
               active={competitiveGroupState(state.comp) === 'all'}
               partial={competitiveGroupState(state.comp) === 'partial'}
               onClick={() => onChange({ comp: toggleCompetitiveGroup(state.comp) })}
@@ -431,7 +431,7 @@ export function MatchFiltersPanel({
           <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Etap</span>
           <div className="flex gap-1">
             {STAGE_OPTIONS.map((stage) => (
-              <FilterChip key={stage.key} grow active={state.stage.includes(stage.key)} onClick={() => onChange({ stage: toggleIn(state.stage, stage.key) })}>
+              <FilterChip key={stage.key} grow title={stage.title} active={state.stage.includes(stage.key)} onClick={() => onChange({ stage: toggleIn(state.stage, stage.key) })}>
                 {stage.label}
               </FilterChip>
             ))}

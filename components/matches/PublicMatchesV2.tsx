@@ -124,7 +124,7 @@ import {
   type KvTone,
 } from '@/components/kadra-v2/KadraV2Table'
 import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
-import { formatDate, formatInitialsAndSurname } from '@/lib/matches/display'
+import { formatDate, formatInitialsAndSurname, getCompetitionDisplay } from '@/lib/matches/display'
 import { anyCardMatch } from '@/lib/public/cards'
 import { careerDecades, decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
@@ -708,8 +708,9 @@ type MatchGroup = {
 
 // Wg rozgrywek → „MŚ i ME osobno” (dawny jedyny układ, decyzja użytkownika 2026-12-09): MŚ i ME w fazach nazwanych jak
 // w filtrze „Etap” (turniej / eliminacje / baraże), Liga Narodów (od 2026-12-14 baraże Ligi osobnym wierszem, gdy są)
-// i Towarzyskie, inne rozgrywki (dojdą ze starszymi meczami) — wiersz z nazwą, wszystkie fazy razem, przed towarzyskimi
-// (jak w „MŚ i ME razem”), alfabetycznie. Bez podziału na edycje (turnieje — osobno).
+// i Towarzyskie, inne rozgrywki (turnieje olimpijskie z dawnych lat) — jeden wiersz „Inne rozgrywki” bez nazwy rozgrywek,
+// wszystkie fazy razem, przed towarzyskimi (jak w „MŚ i ME razem”; od 2026-12-19 — IO bez własnych statystyk, bo PZPN
+// część meczów IO uznaje za nieoficjalne). Bez podziału na edycje (turnieje — osobno).
 const STAGE_NAMES: Record<StageKey, { short: string; full: string; order: number }> = {
   TOURNAMENT: { short: 'turniej', full: 'turniej finałowy', order: 0 },
   QUALIFIERS: { short: 'eliminacje', full: 'eliminacje', order: 1 },
@@ -762,8 +763,7 @@ function separateSlot(match: PublicMatch): GroupSlot {
       : { id: key, label: 'Liga Narodów', fullName: 'Liga Narodów UEFA (bez baraży)', order: 6 }
   }
   if (key === 'FRIENDLY') return { id: key, label: 'Towarzyskie', fullName: 'Mecze towarzyskie', order: 9 }
-  const name = match.competitionName || 'Inne rozgrywki'
-  return { id: `other-${name}`, label: name, fullName: `${name} — wszystkie fazy`, order: 8 }
+  return { id: 'other', label: COMPETITION_KINDS.other.label, fullName: COMPETITION_KINDS.other.full, order: 8 }
 }
 
 // Fazy turniejów finałowych MŚ i ME (nazwy z bazy) — od fazy grupowej do finału; nieznana nazwa — za nimi, alfabetycznie.
@@ -2164,7 +2164,7 @@ const GOAL_CHART_SHOW_OPTIONS: Record<GoalChartShow, { label: string; title: str
   // Nazwy Wg lat / Wg dekad — decyzja użytkownika 2026-12-16.
   perMatch: { label: 'PL/rywal na mecz', title: 'Dwie linie: gole Polski i gole rywali na mecz w roku / dekadzie (bramki ÷ mecze, bez walkowerów)' },
   total: { label: 'Średnia goli', title: 'Słupki: średnia goli w meczu — obu drużyn razem (bramki zdobyte i stracone ÷ mecze); przerywana linia — średnia całej listy' },
-  diffPerMatch: { label: '+/− na mecz', title: 'Słupki od osi zera: różnica bramek na mecz w roku / dekadzie — dodatnia w górę (zielony), ujemna w dół (czerwony)' },
+  diffPerMatch: { label: 'Śr. +/− na mecz', title: 'Słupki od osi zera: średnia różnica bramek na mecz w roku / dekadzie — dodatnia w górę (zielony), ujemna w dół (czerwony)' },
   distribution: { label: 'Gole w meczu', title: 'Słupki: w ilu meczach Polska strzeliła 0, 1, 2… goli (w górę) i w ilu tyle goli strzelili rywale (w dół); kliknięcie zera — Bez gola albo Czyste konta' },
   kinds: { label: 'Rodzaje goli', title: 'Dwa koła (wszystkie mecze z filtrów): gole Polski i gole rywali — z gry, z rzutu karnego, samobójcze przeciwnika; kliknięcie karnych albo samobójczych — te mecze w tabeli' },
 }
@@ -2244,7 +2244,7 @@ function matchesChartShowOptions(grouping: MatchesChartGrouping): ReadonlyArray<
   const ppmForm = grouping === 'year' || grouping === 'decade' ? 'przerywana linia' : 'słupki, przerywana linia'
   return [
     { key: 'balance', label: 'Bilans', title: `Słupek = mecze ${bar}, podzielony na zwycięstwa, remisy i porażki (karne = remis; bez walkowerów)` },
-    { key: 'updown', label: 'Zwycięstwa / porażki', title: `Słupek od osi na środku: zwycięstwa ${bar} w górę, porażki w dół, remisy szare na środku osi (po połowie w obie strony; karne = remis)` },
+    { key: 'updown', label: 'Zwycięstwa / porażki', title: `Słupek = zwycięstwa minus porażki ${bar}: więcej zwycięstw — zielony w górę, więcej porażek — czerwony w dół, po równo — kreska na osi (remisy pominięte; karne = remis)` },
     { key: 'ppm', label: 'Pkt/mecz', title: `Punkty Polski na mecz ${bar} (3 za zwycięstwo, 1 za remis; karne = remis); ${ppmForm} — średnia całej listy` },
     { key: 'competitions', label: 'Rozgrywki', title: `Słupek = mecze ${bar}, podzielony na turnieje finałowe MŚ / ME, eliminacje, baraże (MŚ, ME, Liga Narodów), Ligę Narodów, inne rozgrywki i towarzyskie — jak Wg rozgrywek → „MŚ i ME razem”` },
   ]
@@ -2358,7 +2358,7 @@ const MATCH_MAP_TEXTS: Record<MatchMapShow, { title: string; listTitle: string; 
 }
 
 // Rozgrywki meczu w liście kraju na mapie — krótko (kolumna ~7 rem): MŚ / ME (turniej), eliminacje, baraże, Liga Narodów,
-// towarzyski; inne — nazwa.
+// towarzyski; inne — skrót (IO) albo nazwa.
 function competitionShortOf(match: PublicMatch): string {
   const key = match.competitionKey
   if (key === 'WORLD_CUP' || key === 'EURO') {
@@ -2367,7 +2367,7 @@ function competitionShortOf(match: PublicMatch): string {
   }
   if (key === 'NATIONS_LEAGUE') return match.stageKey === 'PLAYOFFS' ? 'baraże LN' : 'Liga Narodów'
   if (key === 'FRIENDLY') return 'towarzyski'
-  return match.competitionName || 'inne'
+  return match.competitionName ? getCompetitionDisplay(match.competitionName).label : 'inne'
 }
 
 // Miasta kraju w dymku kafelka „Miasta” (szczegóły kraju na mapie Meczów): od największej liczby meczów, najwyżej 10.

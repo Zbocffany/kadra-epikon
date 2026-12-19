@@ -78,6 +78,11 @@ describe('filtr rozgrywek: O stawkę / Towarzyskie', () => {
     expect(isCompetitionSelected(['COMPETITIVE'], 'FRIENDLY')).toBe(false)
   })
 
+  it('filtr etapu: tylko MŚ i ME — towarzyskie, LN i inne rozgrywki (IO) odpadają', () => {
+    const allowed = allowedMatches(matches, { ...EMPTY_MATCH_FILTERS, stage: ['TOURNAMENT'] }, 'poland')
+    expect(matches.filter((m) => allowed[m.idx] === 1).map((m) => m.id)).toEqual(['wc', 'eu'])
+  })
+
   it('adres: stare comp=MŚ,ME,LN to cała grupa; zapis i odczyt w postaci kanonicznej', () => {
     expect(readMatchFilters(new URLSearchParams('comp=WORLD_CUP,EURO,NATIONS_LEAGUE')).comp).toEqual(['COMPETITIVE'])
     expect(readMatchFilters(new URLSearchParams('comp=FRIENDLY,EURO,BOGUS')).comp).toEqual(['EURO', 'FRIENDLY'])

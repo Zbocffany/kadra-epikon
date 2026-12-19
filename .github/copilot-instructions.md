@@ -305,7 +305,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   raz na mecz) + panel `MatchFiltersPanel` w `components/kadra-v2/KadraV2Filters.tsx`.
 - Rozgrywki mają dwa poziomy: „O stawkę” (`comp=COMPETITIVE` — wszystko poza towarzyskimi, także rozgrywki bez
   własnego przycisku) z zawężeniem MŚ / ME / LN oraz „Towarzyskie”. Nowe rozgrywki nie potrzebują przycisku, żeby
-  trafić do „O stawkę”; przycisk w drugim rzędzie to tylko zawężenie (`COMPETITIVE_OPTIONS`).
+  trafić do „O stawkę”; przycisk w drugim rzędzie to tylko zawężenie (`COMPETITIVE_OPTIONS`). Turnieje olimpijskie
+  celowo bez przycisku, a filtr „Etap” dotyczy tylko MŚ i ME (sekcja 23).
 - „Konfederacja rywala” (`conf=UEFA,CAF`, sekcja w grupie z „Reprezentacja”): konfederacja rywala Polski z dnia meczu
   (katalog od formatu 3). Mecze z okresów „poza konfederacjami” nie pasują do żadnego przycisku. Ta sama definicja
   co widok „Wg konfederacji” na karcie Kraje.
@@ -903,8 +904,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     eliminacje · baraże · Liga Narodów · inne rozgrywki · towarzyskie — np. porównanie turniejów z eliminacjami
     niezależnie od MŚ / ME; baraże osobno, także baraże Ligi Narodów; kategorie `components/matches/competitionKinds.ts`,
     wspólne z kołem i słupkami „Rozgrywki” wykresu lat) · **MŚ i ME osobno** (dawny jedyny układ: MŚ i ME w fazach
-    turniej / eliminacje / baraże jak filtr „Etap”, Liga Narodów, jej baraże osobnym wierszem, inne rozgrywki z nazwą
-    — wszystkie fazy razem, alfabetycznie — przed towarzyskimi) · **O stawkę / towarzyskie** (dwa wiersze; o stawkę =
+    turniej / eliminacje / baraże jak filtr „Etap”, Liga Narodów, jej baraże osobnym wierszem, jeden wiersz „Inne
+    rozgrywki” bez nazwy rozgrywek — od 2026-12-19, sekcja 23 — przed towarzyskimi) · **O stawkę / towarzyskie** (dwa wiersze; o stawkę =
     wszystko poza towarzyskimi, jak ramka) · **Fazy turniejów** (tylko turnieje finałowe MŚ i ME według fazy z bazy:
     faza grupowa, 2. faza grupowa, 1/16, 1/8, ćwierćfinał, półfinał, mecz o 3. miejsce, finał; pozostałe mecze poza
     podziałem). Kolumny jak Wg lat (Bilans · Bramki · Pkt/mecz), w dymku nazwy pełna nazwa i lata meczów grupy.
@@ -955,8 +956,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   * Mecze → Wg lat / Wg dekad → Wykres (2026-12-10, `components/matches/MatchesChart.tsx`, decyzje użytkownika): Wg lat
     tylko na komputerze (jak Frekwencja), Wg dekad także na telefonie. Druga belka „Na wykresie” (`cshow`, w adresie tylko
     poza Bilansem): Bilans (na start; słupek = mecze, odcinki Z / R / P od dołu jak u Trenerów) · Zwycięstwa / porażki
-    (2026-12-15, prośba użytkownika, `cshow=updown`: oś zera na środku, zwycięstwa w górę, porażki w dół, remisy szare
-    na środku osi po połowie w obie strony — decyzja „na środku osi”; podpisy Z nad, P pod słupkiem) · Pkt/mecz (linia
+    (2026-12-15, prośba użytkownika, `cshow=updown`; od 2026-12-18 sama różnica — decyzja użytkownika: słupek =
+    zwycięstwa minus porażki od osi zera na środku, więcej zwycięstw — zielony w górę, więcej porażek — czerwony w dół,
+    remisy pominięte, po równo — krótka kreska na osi; podpis „+3” nad / „-2” pod słupkiem; skala ta sama w górę i w dół;
+    legenda „więcej zwycięstw / więcej porażek”, w dymku Z / R / P i bramki) · Pkt/mecz (linia
     z kropkami na skali 0–3 — zmiana w czasie; przerywana średnia całej listy = punkty ÷ mecze; lata bez meczów — przerwa
     w linii; małe próby bez ukrywania) · Rozgrywki (słupek = mecze, odcinki: turnieje finałowe MŚ / ME, eliminacje,
     baraże — od 2026-12-14 osobno, jak tabela Wg rozgrywek → „MŚ i ME razem” — Liga Narodów, inne, towarzyskie; kolory
@@ -1085,7 +1088,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     2026-12-16) — **PL/rywal na mecz** (`perMatch`; dwie linie: kółka — gole Polski, kwadraty — rywali, podpisy na końcu)
     · **Średnia goli** (`total`; słupki goli obu drużyn na mecz w ciepłej szarości `--kv-chart-all` — ani zdobyte, ani
     stracone; przerywana średnia całej listy, bramki ÷ mecze, podpis „średnio” z prawej; podpisy słupków z obwódką tła
-    nad linią) · **+/− na mecz** (`diffPerMatch`; różnica bramek na mecz — dodatnia w górę zielona, ujemna w dół czerwona,
+    nad linią) · **Śr. +/− na mecz** (`diffPerMatch`; przycisk ze skrótem „Śr.”, tytuł wykresu „Średnia różnica bramek na mecz — …” — decyzja użytkownika 2026-12-18; różnica bramek na mecz — dodatnia w górę zielona, ujemna w dół czerwona,
     oś jak w Różnicy, podziałka ułamkowa — zwykle co 0,5; zastąpiła słupki liczb goli zdobytych w górę i straconych
     w dół). Lata bez meczów — przerwa w linii. Dymek: Wg minut — liczby, udział, w ilu meczach, doliczony czas; lata /
     dekady — na początku duża liczba wybranego wykresu (uwaga użytkownika 2026-12-16: na +/− na mecz najważniejsza jest
@@ -1658,3 +1661,23 @@ Osoba ma kilka „krajów”; każde miejsce odpowiada na jedno z trzech pytań 
   (15 — wejścia z ławki w tej samej minucie); 100. Czachowski, 400. Wszołek, 499. Wójcik i Żukowski (46'), ostatni
   510. Poręba; w Debiutach zmieniło się 215 z 510 numerów. Bez minut (przed 090): 298 numerów. Trenerzy Polski: 25
   (Blaut 4., Ćmikiewicz 7., Pawlak 10. — 10. trener Polski, Urban 25.).
+
+## 23) Igrzyska Olimpijskie — rozgrywki bez własnych statystyk (decyzja użytkownika 2026-12-19)
+
+- Dane IO nigdy nie będą pełne: PZPN część meczów turniejów olimpijskich i ich eliminacji uznaje za oficjalne, część
+  nie. Lista meczów z pl.wikipedia: „NF” (uznane przez PZPN, nie przez FIFA) wchodzi, „N” — nie (np. IO 1972
+  Kolumbia am., półfinał IO 1976 z Brazylią am.). Klasyfikacji PZPN nie poprawiamy, bo nic by się nie zgadzało.
+- Baza: rozgrywki „Igrzyska Olimpijskie” (`tbl_Competitions`), etapy jak w turniejach finałowych (Eliminacje, Faza
+  grupowa, 2. faza grupowa, Ćwierćfinał, Finał…). Import: skróty „IO” / „eIO” w `stage1_poland_matches_plwiki.py`,
+  etapy turnieju wg daty w `FINALS_LEVELS`.
+- Na stronie IO to klucz `OTHER` (`lib/public/matches/competition.ts`): mecz o stawkę we wszystkich liczbach
+  (bilanse, występy, gole, „O stawkę”, mecze o stawkę u trenerów), ale bez statystyk samego IO — żeby nikt nie
+  odczytał np. „najlepszego strzelca IO” z niepełnych danych:
+  * filtr Rozgrywki — bez przycisku IO (wchodzi tylko w „O stawkę”); filtr „Etap” — tylko MŚ i ME (towarzyskie,
+    Liga Narodów i IO przy aktywnym etapie odpadają, `makeMatchPredicate`; dymki przycisków to mówią);
+  * Wg rozgrywek — jeden wiersz „Inne rozgrywki” bez nazwy rozgrywek, w „MŚ i ME razem” i w „MŚ i ME osobno” (wiersze
+    sumują się do wszystkich meczów); „Fazy turniejów” — tylko MŚ i ME; słupki „Rozgrywki” wykresów — „inne”;
+  * lista meczów, karta meczu, rozwinięcia — prawda o meczu: skrót „IO” z etapem („IO / Finał”, w dymku pełna nazwa;
+    `getCompetitionDisplay` w `lib/matches/display.ts`), lista kraju na mapie — „IO”.
+- Inne rozgrywki spoza MŚ / ME / LN (gdyby doszły) — domyślnie tak samo; własny przycisk albo statystyki — tylko po
+  decyzji użytkownika.

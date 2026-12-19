@@ -63,10 +63,11 @@ export const COMPETITIVE_OPTIONS: Array<{ key: CompetitiveCompetitionKey; label:
 ]
 const COMPETITIVE_KEYS: readonly CompetitiveCompetitionKey[] = COMPETITIVE_OPTIONS.map((option) => option.key)
 const COMPETITION_FILTER_KEYS: readonly FilterCompetitionKey[] = ['COMPETITIVE', ...COMPETITIVE_KEYS, 'FRIENDLY']
-export const STAGE_OPTIONS: Array<{ key: StageKey; label: string }> = [
-  { key: 'TOURNAMENT', label: 'Turniej' },
-  { key: 'QUALIFIERS', label: 'Eliminacje' },
-  { key: 'PLAYOFFS', label: 'Baraże' },
+// Etap = tylko MŚ i ME (towarzyskie, Liga Narodów i turnieje olimpijskie odpadają — makeMatchPredicate).
+export const STAGE_OPTIONS: Array<{ key: StageKey; label: string; title: string }> = [
+  { key: 'TOURNAMENT', label: 'Turniej', title: 'Turnieje finałowe MŚ i ME (bez turniejów olimpijskich)' },
+  { key: 'QUALIFIERS', label: 'Eliminacje', title: 'Eliminacje MŚ i ME (bez baraży i eliminacji olimpijskich)' },
+  { key: 'PLAYOFFS', label: 'Baraże', title: 'Baraże MŚ i ME' },
 ]
 export const VENUE_OPTIONS: Array<{ key: VenueType; label: string }> = [
   { key: 'HOME', label: 'Dom' },
@@ -243,8 +244,10 @@ export function makeMatchPredicate(state: MatchFilterState, perspective: Perspec
       if (!allowed) return false
     }
     if (stageSet.size > 0) {
-      // Towarzyskie i LN nie mają etapów — przy aktywnym filtrze etapu odpadają.
-      const phaseless = match.competitionKey === 'FRIENDLY' || match.competitionKey === 'NATIONS_LEAGUE'
+      // Towarzyskie, LN i inne rozgrywki (turnieje olimpijskie) nie mają etapów — przy aktywnym filtrze etapu odpadają.
+      // „Turniej” / „Eliminacje” = tylko MŚ i ME: IO z niepełnymi danymi (część meczów PZPN uznaje za nieoficjalne) nie
+      // wchodzi do turniejów ani eliminacji (decyzja użytkownika 2026-12-19).
+      const phaseless = match.competitionKey === 'FRIENDLY' || match.competitionKey === 'NATIONS_LEAGUE' || match.competitionKey === 'OTHER'
       if (phaseless || !stageSet.has(match.stageKey)) return false
     }
     if (fromYear !== null && match.year < fromYear) return false

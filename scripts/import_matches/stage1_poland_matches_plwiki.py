@@ -6,7 +6,17 @@ Rules:
   PZPN) are imported as friendlies,
 - no new cities/teams/competitions/levels are created; unresolved rows go to review,
 - scores are NOT written: tbl_Matches goal columns are derived from tbl_Match_Events by trigger,
-- World Cup / Euro finals get the stage (level) from FINALS_LEVELS by date; a finals match without it goes to review.
+- World Cup / Euro finals get the stage (level) from FINALS_LEVELS by date; a finals match without it goes to review,
+- an unknown competition code at the start of the notes goes to review instead of silently becoming a friendly (user
+  decision 2026-12-19, before the 1971–1980 import),
+- "IO" / "eIO" (Olympic tournament / qualifiers, official per PZPN only when "NF") -> competition "Igrzyska Olimpijskie":
+  counted as competitive, but with no statistics of its own on the site (user decision 2026-12-19; docs: section
+  „Igrzyska Olimpijskie” in .github/copilot-instructions.md); tournament stages by date in FINALS_LEVELS,
+- a numbered match abandoned / re-scored by a ruling ("przerwany", "zweryfikowany") goes to review unless it is listed
+  in REVIEWED_MATCHES (since 2026-12-19); real walkovers have no number ("–") and are imported as WALKOVER,
+- a city is accepted only when it lay in the expected country on the match date (tbl_City_Country_Periods, or the
+  current country of a city without periods); a lone city of that name in another country goes to review (since
+  2026-12-19: before, a lone "Mendoza" in the USA would have been taken for Mendoza in Argentina).
 
 The script never writes to the database (since 2026-11-30). It reads a read-only snapshot and writes an SQL file
 that the user runs in Supabase:
@@ -45,14 +55,20 @@ SOURCE_URL = 'https://pl.wikipedia.org/wiki/Lista_mecz%C3%B3w_reprezentacji_Pols
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; research-script/1.0)'}
 
 # Wikipedia team label -> tbl_Countries.name (only where they differ).
-TEAM_ALIASES: dict[str, str] = {}
+TEAM_ALIASES: dict[str, str] = {
+    'Stany Zjednoczone': 'USA',
+}
 
-# Wikipedia city label -> tbl_Cities.city_name (only where they differ).
-CITY_ALIASES: dict[str, str] = {
+# Wikipedia city label -> tbl_Cities.city_name (only where they differ); several names when the label means different
+# cities (the country on the match date picks one). The Wikipedia label itself is looked up too.
+CITY_ALIASES: dict[str, str | tuple[str, ...]] = {
     'Pietarsaari': 'Jakobstad',
     'Derynia': 'Derinia',
     'La Coruna': 'A Coruna',
     'Kolkata': 'Kalkuta',
+    'Reykjavik': 'Rejkiawik',
+    'Borovo Naselje': 'Vukovar',
+    'Santa Cruz': ('Santa Cruz de la Sierra', 'Santa Cruz de Tenerife'),
 }
 
 COMPETITION_CODES: dict[str, tuple[str, str | None]] = {
@@ -60,11 +76,51 @@ COMPETITION_CODES: dict[str, tuple[str, str | None]] = {
     'eME': ('Mistrzostwa Europy', 'Eliminacje'),
     'MŚ': ('Mistrzostwa Świata', None),
     'ME': ('Mistrzostwa Europy', None),
+    'eIO': ('Igrzyska Olimpijskie', 'Eliminacje'),
+    'IO': ('Igrzyska Olimpijskie', None),
 }
 NON_COMPETITION_CODES = {'NF', 'OF'}
+# A token in the notes that looks like a competition code (short, upper-case, optional lower-case prefix such as "e" =
+# qualifiers): "IO", "eIO", "MŚ". Scorer names contain spaces / lower-case letters, so they never match.
+CODE_LIKE = re.compile(r'^[a-z]?[A-ZĄĆĘŁŃÓŚŹŻ]{2,5}$')
 
-# Stage of World Cup / Euro finals matches (tbl_Match_Levels.name) by match date.
+# Matches checked by hand that would otherwise go to review: date -> why the row is imported as it is.
+REVIEWED_MATCHES: dict[str, str] = {
+    # Malta – Polska (eMŚ): przerwany w 78. min przy 0:2, zweryfikowany jako 0:2 wo.; na liście PZPN z numerem (Lp. 363),
+    # więc mecz rozegrany (REGULAR_TIME, wynik 0:2 z goli Smolarka i Lipki), nie walkower.
+    '1980-12-07': 'rozegrany, wynik z boiska = wynik weryfikacji 0:2',
+}
+RULING_NOTE = re.compile(r'przerwan|zweryfikow', re.IGNORECASE)
+
+# Stage of World Cup / Euro / Olympic tournament matches (tbl_Match_Levels.name) by match date.
 FINALS_LEVELS: dict[str, str] = {
+    # IO 1972 (Monachium); 28.08 Kolumbia am. — „N”, pominięty
+    '1972-08-30': 'Faza grupowa',
+    '1972-09-01': 'Faza grupowa',
+    '1972-09-03': '2. faza grupowa',
+    '1972-09-05': '2. faza grupowa',
+    '1972-09-08': '2. faza grupowa',
+    '1972-09-10': 'Finał',
+    # MŚ 1974 (RFN)
+    '1974-06-15': 'Faza grupowa',
+    '1974-06-19': 'Faza grupowa',
+    '1974-06-23': 'Faza grupowa',
+    '1974-06-26': '2. faza grupowa',
+    '1974-06-30': '2. faza grupowa',
+    '1974-07-03': '2. faza grupowa',
+    '1974-07-06': 'Mecz o 3. miejsce',
+    # IO 1976 (Montreal); 27.07 półfinał z Brazylią am. — „N”, pominięty
+    '1976-07-18': 'Faza grupowa',
+    '1976-07-22': 'Faza grupowa',
+    '1976-07-25': 'Ćwierćfinał',
+    '1976-07-31': 'Finał',
+    # MŚ 1978 (Argentyna)
+    '1978-06-01': 'Faza grupowa',
+    '1978-06-06': 'Faza grupowa',
+    '1978-06-10': 'Faza grupowa',
+    '1978-06-14': '2. faza grupowa',
+    '1978-06-18': '2. faza grupowa',
+    '1978-06-21': '2. faza grupowa',
     # MŚ 1982 (Hiszpania)
     '1982-06-14': 'Faza grupowa',
     '1982-06-19': 'Faza grupowa',
@@ -146,19 +202,23 @@ def parse_place(place_raw: str) -> tuple[str, str | None, bool]:
     return text, country, neutral
 
 
-def parse_competition(notes_raw: str) -> tuple[str, str | None, list[str]]:
+def parse_competition(notes_raw: str) -> tuple[str, str | None, list[str], list[str]]:
+    """Competition, level, known codes and unknown code-like tokens (the last ones send the row to review)."""
     tokens = [token.strip() for token in notes_raw.split(',')]
-    codes = []
+    codes: list[str] = []
+    unknown: list[str] = []
     for token in tokens:
         if token in COMPETITION_CODES or token in NON_COMPETITION_CODES:
             codes.append(token)
+        elif CODE_LIKE.match(token):
+            unknown.append(token)
         else:
             break
     for code in codes:
         if code in COMPETITION_CODES:
             name, level = COMPETITION_CODES[code]
-            return name, level, codes
-    return 'Towarzyski', None, codes
+            return name, level, codes, unknown
+    return 'Towarzyski', None, codes, unknown
 
 
 def parse_result_type(score_raw: str, notes_raw: str) -> str:
@@ -184,6 +244,9 @@ def build_snapshot(data: dict[str, Any]) -> dict[str, Any]:
     competitions = data.get('competitions') or []
     levels = data.get('levels') or []
     matches = data.get('matches') or []
+    city_periods: dict[str, list[dict[str, Any]]] = {}
+    for period in data.get('city_periods') or []:
+        city_periods.setdefault(period['city_id'], []).append(period)
 
     country_by_canon = {canonicalize(c['name']): c for c in countries if c.get('name')}
     team_by_country = {t['country_id']: t for t in teams if t.get('club_id') is None and t.get('country_id')}
@@ -196,6 +259,8 @@ def build_snapshot(data: dict[str, Any]) -> dict[str, Any]:
         'country_by_canon': country_by_canon,
         'team_by_country': team_by_country,
         'cities_by_canon': cities_by_canon,
+        'city_periods': city_periods,
+        'has_city_periods': 'city_periods' in data,
         'competition_by_name': {c['name']: c['id'] for c in competitions},
         'level_by_name': {l['name']: l['id'] for l in levels},
         'existing': {(m['match_date'], m['home_team_id'], m['away_team_id']): m['id'] for m in matches},
@@ -212,16 +277,32 @@ def resolve_team(raw: str, snap: dict[str, Any]) -> tuple[str | None, str | None
     return (team['id'] if team else None), country['id']
 
 
-def resolve_city(city_raw: str, expected_country_id: str | None, snap: dict[str, Any]) -> tuple[str | None, str]:
-    candidates = snap['cities_by_canon'].get(canonicalize(CITY_ALIASES.get(city_raw, city_raw)), [])
+def city_country_on(city: dict[str, Any], match_date: str | None, snap: dict[str, Any]) -> str | None:
+    """Country the city lay in on the match date: its dated period, otherwise its current country."""
+    if match_date:
+        for period in snap['city_periods'].get(city['id'], []):
+            if (period.get('valid_from') or '0000') <= match_date <= (period.get('valid_to') or '9999'):
+                return period['country_id']
+    return city.get('current_country_id')
+
+
+def resolve_city(city_raw: str, expected_country_id: str | None, match_date: str | None,
+                 snap: dict[str, Any]) -> tuple[str | None, str]:
+    alias = CITY_ALIASES.get(city_raw, ())
+    names = [city_raw, *((alias,) if isinstance(alias, str) else alias)]
+    candidates = list({c['id']: c for name in names for c in snap['cities_by_canon'].get(canonicalize(name), [])}.values())
     if not candidates:
         return None, 'BRAK_W_BAZIE'
-    if len(candidates) == 1:
-        return candidates[0]['id'], 'OK'
-    same_country = [c for c in candidates if expected_country_id and c.get('current_country_id') == expected_country_id]
+    if not expected_country_id:
+        if len(candidates) == 1:
+            return candidates[0]['id'], 'OK'
+        return None, f'NIEJEDNOZNACZNE({len(candidates)})'
+    same_country = [c for c in candidates if city_country_on(c, match_date, snap) == expected_country_id]
     if len(same_country) == 1:
         return same_country[0]['id'], 'OK'
-    return None, f'NIEJEDNOZNACZNE({len(candidates)})'
+    if not same_country:
+        return None, f'W_INNYM_KRAJU({len(candidates)})'
+    return None, f'NIEJEDNOZNACZNE({len(same_country)})'
 
 
 def normalize(rows: list[dict[str, Any]], snap: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
@@ -244,7 +325,9 @@ def normalize(rows: list[dict[str, Any]], snap: dict[str, Any]) -> tuple[list[di
         if not away_id:
             notes.append(f"Drużyna: {row['away_raw']}")
 
-        comp_name, level_name, codes = parse_competition(row['notes_raw'])
+        comp_name, level_name, codes, unknown_codes = parse_competition(row['notes_raw'])
+        if unknown_codes:
+            notes.append(f"Rozgrywki: nieznany skrót {', '.join(unknown_codes)}")
         competition_id = snap['competition_by_name'].get(comp_name)
         if comp_name != 'Towarzyski' and level_name is None:
             # Finals: stage by date (FINALS_LEVELS).
@@ -259,14 +342,19 @@ def normalize(rows: list[dict[str, Any]], snap: dict[str, Any]) -> tuple[list[di
 
         city_raw, venue_country_raw, neutral = parse_place(row['place_raw'])
         expected_country = None
-        if venue_country_raw:
-            venue_country = snap['country_by_canon'].get(canonicalize(venue_country_raw))
-            expected_country = venue_country['id'] if venue_country else None
+        venue_country = snap['country_by_canon'].get(canonicalize(venue_country_raw)) if venue_country_raw else None
+        if venue_country:
+            expected_country = venue_country['id']
         elif not neutral:
+            # No country in brackets, or a place detail such as "Borovo Naselje (Vukovar)": the host's country.
             expected_country = home_country
-        city_id, city_status = resolve_city(city_raw, expected_country, snap)
+        elif venue_country_raw:
+            notes.append(f'Kraj miejsca: {venue_country_raw}')
+        city_id, city_status = resolve_city(city_raw, expected_country, match_date, snap)
 
         result_type = parse_result_type(row['score_raw'], row['notes_raw'])
+        if RULING_NOTE.search(row['notes_raw']) and result_type != 'WALKOVER' and match_date not in REVIEWED_MATCHES:
+            notes.append('Mecz przerwany / zweryfikowany — sprawdzić ręcznie (REVIEWED_MATCHES)')
         if city_status != 'OK' and result_type != 'WALKOVER':
             notes.append(f'Miasto {city_status}: {city_raw}')
 
@@ -378,6 +466,8 @@ def main() -> int:
     save_csv(OUTPUT_DIR / f'{tag}_skipped_unofficial.csv', skipped)
 
     print(f"Baza (obraz): {snap['counts']}")
+    if not snap['has_city_periods']:
+        print('UWAGA: obraz bez okresów miast (stary plwiki_snapshot.sql) — kraj miasta wg obecnego kraju.')
     print(f'Wierszy w zakresie: {len(rows)} | oficjalnych: {len(ready) + len(review)} | pominięte N: {len(skipped)}')
     print(f'Gotowe: {len(ready)} | Do przejrzenia: {len(review)}')
 

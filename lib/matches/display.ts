@@ -12,6 +12,8 @@ export function getCompetitionDisplay(name: string): { label: string; fullName: 
   if (normalized === 'Mistrzostwa Świata') return { label: 'MŚ', fullName: normalized, isCompact: false }
   if (normalized === 'Mistrzostwa Europy') return { label: 'ME', fullName: normalized, isCompact: false }
   if (normalized === 'Liga Narodów') return { label: 'LN', fullName: normalized, isCompact: false }
+  // Turnieje olimpijskie (mecze uznane przez PZPN, bez statystyk osobno — patrz dokumentacja „Igrzyska Olimpijskie”).
+  if (normalized === 'Igrzyska Olimpijskie') return { label: 'IO', fullName: normalized, isCompact: false }
   if (normalized === 'Nieoficjalny') return { label: 'NO', fullName: normalized, isCompact: false }
 
   return { label: normalized, fullName: normalized, isCompact: false }
