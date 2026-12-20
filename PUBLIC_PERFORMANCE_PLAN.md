@@ -1896,3 +1896,40 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Import: skróty IO / eIO i etapy IO 1972 i 1976 wg daty; miasto przyjmowane tylko, gdy w dniu meczu leżało
   w oczekiwanym kraju (wyłapało Mendozę w USA i Santa Cruz w Chile zamiast Argentyny / Boliwii).
 - tsc, eslint, vitest (filtry) czyste.
+
+## [2026-12-20] Mecze → Gole → Wg lat / dekad: PL/rywal na mecz jako słupki nałożone
+
+- Propozycja testerów, decyzja użytkownika: zamiast dwóch linii — zielony słupek goli Polski na mecz, a na nim słupek
+  rywali tej samej szerokości, bladoczerwony i półprzezroczysty, z kreską 2 px w pełnym czerwonym na poziomie rywali
+  (idzie po zaokrągleniu rogów). Ta sama szerokość, bo przy całej historii słupki mają ok. 6 px — węższy słupek
+  rywali byłby niewidoczny. Bez osobnego znaku dla daltonistów — decyzja użytkownika.
+- Krycie w `--kv-chart-overlay-opacity` (ciemny 0,3, jasny 0,25): przy 0,45 część wspólna robiła się oliwkowa
+  i przeważała nad zielenią; wariant „czerwony pod zielonym” odrzucony — rywali prawie nie widać. Legenda w nagłówku
+  (Polska / rywale z próbką nałożenia, ta sama próbka w dymku) zamiast podpisów na końcu linii; lata bez meczów —
+  puste miejsce, mecze bez goli — kreska na osi. Wg rozgrywek / Dom / wyjazd bez zmian (pary słupków).
+- Sprawdzone w Edge (komputer 1440 px, oba motywy; telefon 390 px — Wg dekad): słupki, kreski, dymek 2022, pary
+  w Wg rozgrywek i Średnia goli bez zmian; bez przewijania w bok, bez błędów w konsoli. tsc, eslint czyste.
+
+## [2026-12-20] Mecze → Kartki → Wg lat: PL/rywal na mecz jako słupki nałożone
+
+- Prośba użytkownika — to samo co w Golach: zielony słupek kartek Polski na mecz, na nim słupek rywala tej samej
+  szerokości w szarości kart Kartki (`--kv-chart-draw`), półprzezroczysty, z kreską w pełnym kolorze na poziomie
+  rywala; legenda z próbką nałożenia zamiast nazw przy końcu linii. Tryb `CardsBarsChart` `lines` → `overlay`,
+  klucz belki `lines` → `perMatch` (domyślny, w adresie go nie ma — stare linki działają).
+- Krycie osobne dla szarości: `--kv-chart-overlay-gray-opacity` (ciemny 0,45, jasny 0,4). Przy kryciu czerwieni
+  (0,3 / 0,25) część wspólna wyglądała jak sam słupek Polski — szarość tylko przygasza zieleń; próby 0,3 / 0,45 / 0,6
+  na zbliżeniach, przy 0,6 cały wykres szarzał.
+- Sprawdzone w Edge (komputer 1440 px, oba motywy): słupki, kreski, dymek 2022 (Polska 2,00, rywale 1,92), Razem
+  na mecz i pary w Wg rozgrywek bez zmian; telefon — jak wcześniej sama tabela; bez przewijania w bok, bez błędów
+  w konsoli. tsc, eslint czyste.
+
+## [2026-12-20] Trenerzy — zakładka Chronologia → Kadencje
+
+- Zmiana użytkownika: nazwa mówi, co jest w wierszach (kadencja albo zastępstwo; trener z dwiema kadencjami — dwa
+  wiersze), a „Chronologia” opisywała tylko domyślną kolejność — po sortowaniu po Długości czy Meczach przestawała
+  pasować; krótsza na pasku zakładek w telefonie. W adresie dalej `tab=chronology` (jak `view=count` przy Liczbie
+  kartek), stary `view=tenure` też prowadzi do Kadencji. Dymek przycisku Wiek → Wykres → Długość kadencji: „jak wykres
+  w zakładce Kadencje”; komentarze w kodzie i copilot-instructions zaktualizowane. Dymka na samej zakładce brak —
+  zakładki kart V2 nie mają dymków nigdzie.
+- Sprawdzone w Edge (komputer 1440 px, telefon 390 px): zakładka aktywna z `tab=chronology` i `view=tenure`, tabela
+  i ramka bez zmian, bez przewijania w bok, bez błędów w konsoli. tsc, eslint czyste.

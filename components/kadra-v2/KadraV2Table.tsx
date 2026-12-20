@@ -16,7 +16,7 @@ import { formatNumber, pluralPl } from '@/lib/public/format'
 
 export type KvSortDir = 'asc' | 'desc'
 export type KvTone = 'win' | 'draw' | 'loss'
-// sortable: false = nagłówek bez sortowania (np. bilans kadencji w Chronologii).
+// sortable: false = nagłówek bez sortowania (np. bilans kadencji w zakładce Kadencje).
 // filters: czy wartości zależą od filtrów (druga linia dymka z opisem; brak = bez tej linii).
 export type KvColumn = { key: string; label: string; title: string; width: string; tone?: KvTone; sortable?: boolean; filters?: KvFilterDependence }
 
@@ -171,7 +171,7 @@ export function KvHeadGroup({
 // Liczba pozycji na liście w belce nagłówkowej — nad kolumną nazw, na każdej karcie i zakładce; rzeczownik mówi, czym
 // jest wiersz („358 sędziów”, „71 krajów”, „24 kadencje”, „412 występów”). Wymiary jak napisy kolumn w KvHeadGroup
 // (12 px, ta sama interlinia, dół belki), więc stoi z nimi w jednej linii — do 2026-12-08 miała 13 px i wypadała
-// ok. 2 px wyżej. `children` — dopisek za liczbą (np. „+ 1 zastępstwo” w Chronologii Trenerów).
+// ok. 2 px wyżej. `children` — dopisek za liczbą (np. „+ 1 zastępstwo” w zakładce Kadencje Trenerów).
 // className: belka o innym układzie (Debiuty: przyciski 13 px wyśrodkowane w wierszu siatki) podaje własne wymiary.
 export function KvHeadCount({
   count,

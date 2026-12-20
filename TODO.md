@@ -15,8 +15,8 @@ Zmiennicy i Liczba kartek z linią Pkt/mecz; wysłane 2026-12-17). 2026-12-17 po
 od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut i Wynik przy kartce — kronika; wysłane
 2026-12-17). Tego samego dnia **Piłkarze → Gole → Duety** (Kto komu · Razem, progi >1 / >3 gole — kronika; wysłane
 2026-12-17). Tego samego dnia **Oznacz dekady kolorem** na kartach osób (pole w sekcji Okres — kronika), 2026-12-18
-rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). Teraz Skład (punkt 1b); pary z bilansem i grupy zawodników (punkt 1c) — dopiero po zakończeniu
-karty Mecze.
+rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). Teraz Skład (punkt 1b); pary z bilansem i grupy zawodników (punkt 1c) oraz porządek w stadionach
+z nazwami historycznymi (punkt 1d) — dopiero po zakończeniu karty Mecze.
 
 ## Najbliżej
 
@@ -79,7 +79,7 @@ Decyzje użytkownika 2026-12-09.
   ok. 340 px („15.10.23”), węższy wynik albo bez flag przy wyniku. Ekrany 320 px to rzadkość (stary iPhone SE).
 - Przy okazji (drobniejsze): znaczniki turniejów pod osią wykresu lat („MŚ” przy 2018) — do rozważenia; Frekwencja —
   % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (najdłuższa: 65 znaków — dlatego nie
-  ma ich w drugiej linijce wiersza meczu).
+  ma ich w drugiej linijce wiersza meczu) — razem z punktem 1d.
 
 ### 1c. Piłkarze — pary i grupy zawodników: kto grał razem (pomysł użytkownika 2026-12-17; **po zakończeniu karty Mecze**)
 
@@ -99,6 +99,29 @@ gole 164:119, 27 czystych kont; Glik + Lewandowski + Krychowiak — 71 meczów, 
 - **Grupy 3+** — propozycja: filtr „Skład” na karcie Mecze (wybrani zawodnicy grali w meczu → zwykłe liczby karty);
   dane piłkarzy wczytywane na Meczach dopiero po użyciu filtra. Do decyzji: filtr, podbelka z listą trójek / czwórek
   od progu wspólnych meczów, czy oba.
+
+### 1d. Stadiony — porządek, migracja i nazwy historyczne (decyzja użytkownika 2026-12-20; **po zakończeniu karty Mecze**)
+
+Zasada dziś (2026-12-20): jeden obiekt = jeden wpis pod nazwą najnowszą; stadion rozebrany i zbudowany od nowa w tym
+samym miejscu = osobny wpis (Népstadion i Puskás Ferenc Stadion to jeden obiekt, Puskás Aréna — drugi; Råsunda
+i Strawberry Arena, Lansdowne Road i Aviva Stadium — osobne). Miasto meczu = miasto stadionu (Solna, nie Sztokholm).
+Poprawione 2026-12-20 (SQL w rozmowie, bez migracji): Budapeszt (mecze 1977–2003 z Puskás Areny na Puskas Ferenc
+Stadion), Solna (mecz 2003 na Råsundę, „Solna” → Strawberry Arena), Heysel scalony ze Stadionem Króla Baudouina I,
+duplikaty miast (São Paulo, Valletta, Widyń i inne) i klubu Sao Paulo FC.
+
+- **Migracja: nazwy historyczne stadionów** — okresy nazw jak u klubów (`tbl_Club_Name_Periods`, migracja 071); mecz
+  pokazuje nazwę z dnia meczu. Pierwsze przypadki: Népstadion (1953–2002) / Puskás Ferenc Stadion (2002–2016);
+  Heysel (do 1995) / Stadion Króla Baudouina I.
+- **Stary i nowy obiekt pod tą samą nazwą — nie rozdzielamy** (decyzja użytkownika 2026-12-20; część organizacji
+  liczy np. mecze na starym i nowym Wembley łącznie): Wembley, Estadio da Luz, Stadion Lokomotiw zostają jednym
+  wpisem. Do rozważenia przy migracji: w okresach informacja, który to obiekt (strona meczu: „stary Wembley”), bez
+  dzielenia statystyk. Przy okazji przejrzeć stadiony z jednym meczem.
+- **Nazwy do zmiany** (ten sam obiekt, nazwa nieaktualna): Stadio San Paolo → Stadio Diego Armando Maradona (2020),
+  Millennium Stadium → Principality Stadium (2016), Stadio Comunale (Turyn) → Stadio Olimpico Grande Torino; Morumbi —
+  nazwa sponsorska „MorumBIS” od 2024 (umowa na 3 lata — sprawdzić, czy przedłużona). Razem z punktem z 1b: długie
+  nazwy (najdłuższa 65 znaków).
+- **Mecze bez stadionu** (stan 2026-12-20): wśród VERIFIED tylko Rosja – Polska 2022 (walkower — w porządku). Mecze
+  PARTIAL to szkice z importu (zapisuje tylko miasto) — przy przeglądach pomijać, stadion dochodzi przy wprowadzaniu.
 
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 

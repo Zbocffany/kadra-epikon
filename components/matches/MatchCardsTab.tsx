@@ -145,11 +145,11 @@ type RedView = 'overview' | 'points' | 'state'
 // Polska w osłabieniu (mniej zawodników niż rywal) albo w przewadze.
 type RedSide = 'short' | 'adv'
 const RED_SIDES: readonly RedSide[] = ['short', 'adv']
-// Na wykresie: Wg lat — PL/rywal na mecz (linie) albo Razem na mecz (słupki); Zmiennicy — Pierwszy skład / zmiennicy
+// Na wykresie: Wg lat — PL/rywal na mecz (słupki nałożone) albo Razem na mecz (słupki); Zmiennicy — Pierwszy skład / zmiennicy
 // albo Po wejściu (Polska, rywale); Liczba kartek — wyniki (Z / R / P) albo linia Pkt/mecz według kartek Polaków;
 // Czerwone — Gole na 90 minut albo Wynik przy kartce.
-type CardsChartShow = 'lines' | 'total' | 'compare' | 'entry' | 'entryRival' | 'split' | 'ppm' | 'goals' | 'state'
-const CHART_SHOW_KEYS: readonly CardsChartShow[] = ['lines', 'total', 'compare', 'entry', 'entryRival', 'split', 'ppm', 'goals', 'state']
+type CardsChartShow = 'perMatch' | 'total' | 'compare' | 'entry' | 'entryRival' | 'split' | 'ppm' | 'goals' | 'state'
+const CHART_SHOW_KEYS: readonly CardsChartShow[] = ['perMatch', 'total', 'compare', 'entry', 'entryRival', 'split', 'ppm', 'goals', 'state']
 type SortDir = 'asc' | 'desc'
 // `date` — pierwsza kolumna widoku (data, rok, rozgrywki, miejsce, przedział minut, liczba kartek, stan meczu).
 type CardsSortKey =
@@ -177,7 +177,7 @@ export type CardsUi = {
 export const DEFAULT_CARDS_UI: CardsUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', side: 'poland', red: 'overview', cshow: null }
 
 const CHART_SHOWS: Partial<Record<CardsView, readonly CardsChartShow[]>> = {
-  year: ['lines', 'total'],
+  year: ['perMatch', 'total'],
   subs: ['compare', 'entry', 'entryRival'],
   count: ['ppm', 'split'],
   reds: ['goals', 'state'],
@@ -1151,7 +1151,7 @@ const RED_VIEW_OPTIONS: ReadonlyArray<{ key: RedView; label: string; title: stri
 ]
 const CHART_SHOW_OPTIONS: Record<'year' | 'subs' | 'reds', ReadonlyArray<{ key: CardsChartShow; label: string; title: string }>> = {
   year: [
-    { key: 'lines', label: 'PL/rywal na mecz', title: 'Kartki Polski i rywali na mecz w kolejnych latach — dwie linie' },
+    { key: 'perMatch', label: 'PL/rywal na mecz', title: 'Kartki Polski i rywali na mecz w kolejnych latach — zielony słupek Polski, na nim szary słupek rywali' },
     { key: 'total', label: 'Razem na mecz', title: 'Kartki obu drużyn na mecz w kolejnych latach — słupki i średnia' },
   ],
   subs: [
@@ -2027,7 +2027,7 @@ export function useMatchCardsTab({
         time: false,
       }
     }
-    const series: CardsChartSeries[] = [{ label: 'Polska', color: POLAND_COLOR, shape: 'circle' }, { label: 'Rywale', color: RIVAL_COLOR, shape: 'square' }]
+    const series: CardsChartSeries[] = [{ label: 'Polska', color: POLAND_COLOR }, { label: 'Rywale', color: RIVAL_COLOR }]
     if (view === 'minutes') {
       const slots: CardsChartSlot[] = [...groups]
         .sort((a, b) => (a.values.date ?? 0) - (b.values.date ?? 0))
@@ -2038,7 +2038,7 @@ export function useMatchCardsTab({
           b: group.values.rival ?? 0,
           lines: [`Polska: ${cardsText(group.values.poland ?? 0)}`, `Rywale: ${cardsText(group.values.rival ?? 0)}`],
         }))
-      return { kind: 'bars' as const, mode: 'pairs' as const, slots, series: series.map(({ label, color }) => ({ label, color })), decimals: 0, average: null, time: false }
+      return { kind: 'bars' as const, mode: 'pairs' as const, slots, series, decimals: 0, average: null, time: false }
     }
     if (view === 'year') {
       const byYear = new Map(groups.map((group) => [Number(group.id), group]))
@@ -2066,7 +2066,7 @@ export function useMatchCardsTab({
       }
       return {
         kind: 'bars' as const,
-        mode: total ? ('total' as const) : ('lines' as const),
+        mode: total ? ('total' as const) : ('overlay' as const),
         slots,
         series: total ? [{ label: 'Razem na mecz', color: POLAND_COLOR }] : series,
         decimals: 2,
@@ -2089,7 +2089,7 @@ export function useMatchCardsTab({
           `Rywale: ${formatPerMatch(group.values.pmRival ?? null)} na mecz (${cardsText(group.values.rival ?? 0)})`,
         ],
       }))
-    return { kind: 'bars' as const, mode: 'pairs' as const, slots, series: series.map(({ label, color }) => ({ label, color })), decimals: 2, average: null, time: false }
+    return { kind: 'bars' as const, mode: 'pairs' as const, slots, series, decimals: 2, average: null, time: false }
   }, [presentation, view, scope, groups, chartShow, totals, subsData, countPpm, strengthGroups])
 
   // -------------------------------------------------------------------------

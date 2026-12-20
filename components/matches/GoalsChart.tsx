@@ -4,9 +4,13 @@
 // - Wg minut: oś pozioma — przedziały minut (1–15 … 76–90+, dogrywka, gdy na liście są mecze z dogrywką); pasek „Na
 //   wykresie”: Strzelone (słupki gole Polski) · Stracone (słupki goli rywali; ta sama skala co Strzelone — przełączanie
 //   porównuje wielkości) · Różnica (słupki od osi zera: więcej zdobytych w górę, więcej straconych w dół);
-// - Wg lat (komputer) / Wg dekad: pasek „Na wykresie” (nazwy — decyzja użytkownika 2026-12-16): PL/rywal na mecz (dwie
-//   linie — gole Polski i rywali na mecz; lata bez meczów — przerwa w linii; kółka i kwadraty jako drugi znak obok
-//   koloru, nazwy linii przy ich końcu) · Średnia goli (prośba użytkownika — „średnia ogółem”: słupki goli obu drużyn na
+// - Wg lat (komputer) / Wg dekad: pasek „Na wykresie” (nazwy — decyzja użytkownika 2026-12-16): PL/rywal na mecz
+//   (słupki nałożone — propozycja testerów, decyzja użytkownika 2026-12-20; wcześniej dwie linie: zielony słupek goli
+//   Polski na mecz, na nim słupek goli rywali tej samej szerokości — półprzezroczysty, blady czerwony, z czerwoną kreską
+//   na górze. Część wspólna — zieleń przyciemniona czerwienią, czubek kolumny w kolorze tego, kto strzelał więcej;
+//   przyciemnienie od zera pokazuje, że słupek jest nałożony, nie dołożony. Ta sama szerokość, bo przy całej historii
+//   słupek ma ok. 6 px — węższy byłby nieczytelny. Lata bez meczów — puste miejsce; z meczami bez goli — kreska na osi.
+//   Bez osobnego znaku dla daltonistów — decyzja użytkownika) · Średnia goli (prośba użytkownika — „średnia ogółem”: słupki goli obu drużyn na
 //   mecz, ciepła szarość — ani zdobyte, ani stracone; przerywana linia — średnia całej listy, bramki ÷ mecze, nie średnia
 //   lat, jak Pkt/mecz w Meczach) · +/− na mecz (różnica bramek na mecz jak Różnica w minutach: dodatnia — zielony
 //   w górę, ujemna — czerwony w dół; zastąpiła słupki liczb goli w górę i w dół);
@@ -14,8 +18,8 @@
 //   kolejności (rozgrywki „MŚ i ME razem”; Dom, Wyjazd, Neutralny), te same trzy tryby; PL/rywal na mecz — zamiast linii
 //   (kategorie to nie czas) dwa słupki obok siebie: Polska z lewej, rywale z prawej, liczby nad słupkami (decyzja
 //   użytkownika po przeglądzie — wcześniej znaczniki połączone kreską).
-// Zielony — gole Polski, czerwony — stracone (jak u Trenerów); kolor wspiera położenie (nad / pod osią) albo kształt
-// znacznika, więc wykres czyta się też przy daltonizmie. Ta sama lista co tabela (filtry, szukaj), bez walkowerów.
+// Zielony — gole Polski, czerwony — stracone (jak u Trenerów); kolor wspiera położenie (nad / pod osią, lewy / prawy
+// słupek) — poza słupkami nałożonymi PL/rywal na mecz w latach i dekadach. Ta sama lista co tabela (filtry, szukaj), bez walkowerów.
 // Najechanie (telefon: dotknięcie) — liczby; kliknięcie (telefon: drugie dotknięcie) — tabela w tym samym widoku
 // z rozwiniętym wierszem (`onSelect`). Klawiatura: strzałki, Enter, Escape.
 
@@ -32,6 +36,10 @@ const SCORED = 'var(--kv-chart-win)'
 const CONCEDED = 'var(--kv-chart-loss)'
 // Gole obu drużyn — bez barwy (kolor „wszystkich” jak na wykresie frekwencji; kontrast z tłem sprawdzony walidatorem).
 const TOTAL = 'var(--kv-chart-all)'
+// Słupek rywali nałożony na słupek Polski: krycie wypełnienia zależy od motywu (globals.css; ciemny 0,3, jasny 0,25 —
+// przy większym część wspólna robi się oliwkowa i przeważa nad zielenią); poziom pokazuje kreska w pełnym kolorze.
+const OVERLAY_OPACITY = 'var(--kv-chart-overlay-opacity, 0.3)'
+const CAP = 2
 
 const TITLES: Record<GoalsChartAxis, Partial<Record<GoalsChartShow, string>>> = {
   minutes: {
@@ -55,8 +63,7 @@ const WORDS: Record<GoalsChartAxis, { what: string; touch: string; axis: string;
 
 const PAD_LEFT = 40
 const PAD_RIGHT = 10
-// Gole na mecz: miejsce z prawej na nazwy linii; Razem na mecz — na podpis średniej.
-const PAD_RIGHT_LINES = 76
+// Razem na mecz: miejsce z prawej na podpis średniej.
 const PAD_RIGHT_AVERAGE = 64
 // Miejsce nad najwyższym słupkiem na podpis liczby.
 const TOP_BAND = 22
@@ -116,6 +123,18 @@ function roundedBottom(x: number, y: number, w: number, h: number, r: number): s
   return `M${x},${y}V${y + h - rr}Q${x},${y + h} ${x + rr},${y + h}H${x + w - rr}Q${x + w},${y + h} ${x + w},${y + h - rr}V${y}Z`
 }
 
+// Kreska na górze słupka (grubość CAP, wewnątrz obrysu) — po zaokrągleniu narożników, gdy słupek je ma.
+function capPath(x: number, top: number, w: number, h: number, r: number): string {
+  const inset = CAP / 2
+  const rr = Math.max(0, Math.min(r, h, w / 2) - inset)
+  const left = x + inset
+  const right = x + w - inset
+  const yy = top + inset
+  return rr > 0
+    ? `M${left},${yy + rr}Q${left},${yy} ${left + rr},${yy}H${right - rr}Q${right},${yy} ${right},${yy + rr}`
+    : `M${x},${yy}H${x + w}`
+}
+
 function perMatch(data: GoalsChartData | null, key: 'scored' | 'conceded' | 'total' | 'diff'): number | null {
   if (!data || data.matches === 0) return null
   const goals = key === 'total' ? data.scored + data.conceded : key === 'diff' ? data.scored - data.conceded : data[key]
@@ -149,15 +168,17 @@ export default function GoalsChart({
 
   // Wiersze tabeli zamiast czasu (Wg rozgrywek, Dom / wyjazd).
   const categorical = axis === 'competition' || axis === 'venue'
-  const lines = show === 'perMatch'
+  // PL/rywal na mecz: lata / dekady — słupki nałożone, wiersze — para słupków.
+  const perMatchMode = show === 'perMatch'
+  const overlay = perMatchMode && !categorical
   const totalBars = show === 'total'
-  // Skala z ułamkami od zera (gole na mecz): linie i Średnia goli.
-  const ratio = lines || totalBars
+  // Skala z ułamkami od zera (gole na mecz): PL/rywal na mecz i Średnia goli.
+  const ratio = perMatchMode || totalBars
   // Słupki od osi zera w obie strony: Różnica (minuty) i +/− na mecz.
   const twoWay = show === 'diff' || show === 'diffPerMatch'
   const narrow = width < 640
   const plotH = narrow ? 210 : 270
-  const plotW = Math.max(width - PAD_LEFT - (lines && !categorical ? PAD_RIGHT_LINES : totalBars ? PAD_RIGHT_AVERAGE : PAD_RIGHT), 40)
+  const plotW = Math.max(width - PAD_LEFT - (totalBars ? PAD_RIGHT_AVERAGE : PAD_RIGHT), 40)
   const n = Math.max(slots.length, 1)
   const slotW = plotW / n
   const plotTop = TOP_BAND
@@ -217,40 +238,13 @@ export default function GoalsChart({
     ? slot.short ?? slot.label
     : slot.label
 
-  // Gole na mecz: linie z przerwami tam, gdzie nie ma meczów.
-  const linePath = (key: 'scored' | 'conceded') => slots.reduce((path, slot, index) => {
-    const value = perMatch(slot.data, key)
-    if (value === null) return path
-    const previous = index > 0 ? perMatch(slots[index - 1].data, key) : null
-    return `${path}${previous === null ? 'M' : 'L'}${xCenter(index).toFixed(1)},${y(value).toFixed(1)}`
-  }, '')
-  const markR = slotW >= 12 ? 4.5 : 3.5
   // Para słupków: telefon — prawie cała kolumna (podpisy „1,83” obok siebie się mieszczą), komputer — do 2 × 44 px.
   const pairBarW = Math.max(4, Math.min(MAX_PAIR_BAR, ((narrow ? 0.86 : 0.6) * slotW - PAIR_GAP) / 2))
   const pairLabels = valueLabels && pairBarW + PAIR_GAP >= 21
-  // Nazwy linii przy ostatnich punktach (rozsunięte, gdy się nakładają).
-  let lastIndex = -1
-  for (let index = slots.length - 1; index >= 0; index -= 1) {
-    if (slots[index].data?.matches) {
-      lastIndex = index
-      break
-    }
-  }
-  const endLabels = lines && !categorical && lastIndex >= 0 ? (() => {
-    let scoredY = y(perMatch(slots[lastIndex].data, 'scored') ?? 0)
-    let concededY = y(perMatch(slots[lastIndex].data, 'conceded') ?? 0)
-    if (Math.abs(scoredY - concededY) < 14) {
-      const middle = (scoredY + concededY) / 2
-      const up = scoredY <= concededY ? -7 : 7
-      scoredY = middle + up
-      concededY = middle - up
-    }
-    return { scoredY, concededY }
-  })() : null
 
   const legend = twoWay
     ? [{ label: 'Więcej zdobytych', color: SCORED }, { label: 'Więcej straconych', color: CONCEDED }]
-    : lines && categorical ? [{ label: 'Polska', color: SCORED }, { label: 'rywale', color: CONCEDED }] : null
+    : perMatchMode && categorical ? [{ label: 'Polska', color: SCORED }, { label: 'rywale', color: CONCEDED }] : null
 
   function indexAt(clientX: number, target: SVGSVGElement): number | null {
     const rect = target.getBoundingClientRect()
@@ -365,16 +359,32 @@ export default function GoalsChart({
     )
   }
 
-  // Gole na mecz: kółko — zdobyte, kwadrat — stracone (z obwódką w kolorze tła); wskazany okres — większe znaczniki.
-  function lineMarks(slot: GoalsChartSlot, index: number) {
+  // PL/rywal na mecz (lata / dekady): zielony słupek Polski, na nim półprzezroczysty słupek rywali tej samej szerokości
+  // i kreska w pełnym kolorze na jego wysokości (widać ją także wtedy, gdy rywale strzelali mniej i ich słupek chowa się
+  // w zielonym). Mecze bez goli obu drużyn — krótka szara kreska na osi (odróżnia je od okresu bez meczów).
+  function overlayBars(slot: GoalsChartSlot, index: number) {
     const scored = perMatch(slot.data, 'scored')
     const conceded = perMatch(slot.data, 'conceded')
     if (scored === null || conceded === null) return null
-    const r = active === index ? markR + 1.5 : markR
+    const x = xCenter(index) - barW / 2
+    if (scored <= 0 && conceded <= 0) {
+      return <rect key={slot.id} x={x} y={plotBottom - 2} width={barW} height={2} fill="var(--kv-text-subtle)" />
+    }
+    const shape = (value: number, style: { fill: string; fillOpacity?: string }) => {
+      const top = y(value)
+      const h = Math.max(1, plotBottom - top)
+      return rounded ? <path d={roundedTop(x, top, barW, h, 4)} style={style} /> : <rect x={x} y={top} width={barW} height={h} style={style} />
+    }
+    const rivalTop = y(conceded)
     return (
       <g key={slot.id}>
-        <rect x={xCenter(index) - r} y={y(conceded) - r} width={2 * r} height={2 * r} rx={1.5} fill={CONCEDED} stroke="var(--kv-row-bg)" strokeWidth={2} />
-        <circle cx={xCenter(index)} cy={y(scored)} r={r + 0.5} fill={SCORED} stroke="var(--kv-row-bg)" strokeWidth={2} />
+        {scored > 0 ? shape(scored, { fill: SCORED }) : null}
+        {conceded > 0 ? (
+          <>
+            {shape(conceded, { fill: CONCEDED, fillOpacity: OVERLAY_OPACITY })}
+            <path d={capPath(x, rivalTop, barW, Math.max(1, plotBottom - rivalTop), rounded ? 4 : 0)} fill="none" stroke={CONCEDED} strokeWidth={CAP} />
+          </>
+        ) : null}
       </g>
     )
   }
@@ -434,10 +444,10 @@ export default function GoalsChart({
               </span>
             ))}
           </span>
-        ) : lines ? (
+        ) : overlay ? (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]">
-            <span className="inline-flex items-center gap-1.5"><LineSwatch shape="circle" color={SCORED} />Polska</span>
-            <span className="inline-flex items-center gap-1.5"><LineSwatch shape="square" color={CONCEDED} />rywale</span>
+            <span className="inline-flex items-center gap-1.5"><Swatch color={SCORED} />Polska</span>
+            <span className="inline-flex items-center gap-1.5"><OverlaySwatch />rywale</span>
           </span>
         ) : null}
       </div>
@@ -471,20 +481,10 @@ export default function GoalsChart({
               </g>
             ))}
 
-            {lines && categorical ? (
+            {perMatchMode && categorical ? (
               slots.map((slot, index) => pairBars(slot, index))
-            ) : lines ? (
-              <>
-                <path d={linePath('conceded')} fill="none" stroke={CONCEDED} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-                <path d={linePath('scored')} fill="none" stroke={SCORED} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-                {slots.map((slot, index) => lineMarks(slot, index))}
-                {endLabels ? (
-                  <>
-                    <text x={PAD_LEFT + plotW + 8} y={endLabels.scoredY + 4} className="fill-[var(--kv-text-muted)] text-[11px] font-semibold">Polska</text>
-                    <text x={PAD_LEFT + plotW + 8} y={endLabels.concededY + 4} className="fill-[var(--kv-text-muted)] text-[11px] font-semibold">rywale</text>
-                  </>
-                ) : null}
-              </>
+            ) : overlay ? (
+              slots.map((slot, index) => overlayBars(slot, index))
             ) : totalBars ? (
               <>
                 {slots.map((slot, index) => totalBar(slot, index))}
@@ -543,11 +543,12 @@ export default function GoalsChart({
   )
 }
 
-function LineSwatch({ shape, color }: { shape: 'circle' | 'square'; color: string }) {
+// Znak rywali przy słupkach nałożonych: blade wypełnienie z kreską na górze, jak na wykresie.
+function OverlaySwatch() {
   return (
-    <svg aria-hidden width="18" height="10" viewBox="0 0 18 10" className="shrink-0">
-      <line x1="0" x2="18" y1="5" y2="5" stroke={color} strokeWidth="2" />
-      {shape === 'circle' ? <circle cx="9" cy="5" r="4" fill={color} /> : <rect x="5" y="1" width="8" height="8" rx="1.5" fill={color} />}
+    <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="shrink-0">
+      <path d={roundedTop(0, 0, 10, 10, 3)} style={{ fill: CONCEDED, fillOpacity: OVERLAY_OPACITY }} />
+      <path d={capPath(0, 0, 10, 10, 3)} fill="none" stroke={CONCEDED} strokeWidth={CAP} />
     </svg>
   )
 }
@@ -609,10 +610,10 @@ function SlotDetails({ slot, axis, show, totals, hint }: { slot: GoalsChartSlot;
   ) : show === 'total' ? (
     <span>średnia goli w meczu {lead(formatDecimal((data.scored + data.conceded) / games))}</span>
   ) : (
-    // Lata / dekady — znaczniki linii; wiersze (Wg rozgrywek, Dom / wyjazd) — kolory słupków.
+    // Znaki jak na wykresie: lata / dekady — słupek rywali nałożony (blady), wiersze — para słupków.
     <span className="flex flex-wrap items-center gap-x-3">
-      <span className="inline-flex items-center gap-1.5">{categorical ? <Swatch color={SCORED} /> : <LineSwatch shape="circle" color={SCORED} />}Polska {lead(formatDecimal(data.scored / games))}</span>
-      <span className="inline-flex items-center gap-1.5">{categorical ? <Swatch color={CONCEDED} /> : <LineSwatch shape="square" color={CONCEDED} />}rywale {lead(formatDecimal(data.conceded / games))}</span>
+      <span className="inline-flex items-center gap-1.5"><Swatch color={SCORED} />Polska {lead(formatDecimal(data.scored / games))}</span>
+      <span className="inline-flex items-center gap-1.5">{categorical ? <Swatch color={CONCEDED} /> : <OverlaySwatch />}rywale {lead(formatDecimal(data.conceded / games))}</span>
       <span>na mecz</span>
     </span>
   )

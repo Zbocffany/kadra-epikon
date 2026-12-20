@@ -183,7 +183,7 @@ function useOpenSections(): Set<string> {
 // rozwijanej działa filtr: sekcja otwarta i nie da się jej zwinąć. `disabledReason` — sekcja nie działa na tej karcie
 // / zakładce: wyszarzona, powód w dymku. Nagłówek ma stałą wysokość, więc zmiana filtra niczego nie przesuwa.
 // `pinned` — zawsze widoczne i zawsze czynne (także w wyszarzonej sekcji), nad resztą: nie filtr (Okres — „Oznacz dekady
-// kolorem”, które działa też w Chronologii Trenerów, gdzie filtr okresu nie działa).
+// kolorem”, które działa też w zakładce Kadencje Trenerów, gdzie filtr okresu nie działa).
 export function FilterPanelSection({
   id,
   title,

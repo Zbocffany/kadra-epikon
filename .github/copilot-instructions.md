@@ -161,7 +161,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     napisy kolumn (12 px, dół belki) — stoi z nimi w jednej linii (do 2026-12-08 13 px, ok. 2 px wyżej). Inna belka
     (Debiuty: przyciski 13 px wyśrodkowane w siatce) — liczba w tych samych wymiarach co napisy obok. Gdzie nad kolumną
     nazw stoi przycisk sortowania (Debiuty „Wg lat” / „Wg dekad”: „Liczba debiutantów”) — bez liczby. Bez innych
-    podsumowań w belce (do 2026-11-29 Piłkarze: „441 zawodników + 45 bez występu”); wyjątek — Chronologia Trenerów
+    podsumowań w belce (do 2026-11-29 Piłkarze: „441 zawodników + 45 bez występu”); wyjątek — Kadencje Trenerów
     „N kadencji + N zastępstw” (dwa rodzaje wierszy). Po zmianie w belce zmierz środek każdego napisu względem dołu
     belki (komputer i telefon) — mają być równe.
 - Zasada nadrzędna — intuicyjność przed minimalizmem: serwis jest dla kibica szukającego konkretnej statystyki.
@@ -186,7 +186,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   2,1–3,2), w zabarwionych wierszach i paskach legendy własne odcienie liczb, zielonego, czerwonego i szarego tekstu
   (kontrast przy najstarszej dekadzie) i własne przyciemnienie przy najechaniu. Wiersz dostaje atrybut `data-decade`
   (`kvDecadeAttr`). Włącznik: pole wyboru w sekcji Okres panelu filtrów (`MatchFiltersPanel periodPinned` →
-  `FilterPanelSection pinned` — zawsze widoczne i czynne, także gdy okres jest wyszarzony, np. Chronologia Trenerów)
+  `FilterPanelSection pinned` — zawsze widoczne i czynne, także gdy okres jest wyszarzony, np. Kadencje Trenerów)
   na kartach Piłkarze, Trenerzy, Sędziowie i Mecze; domyślnie wyłączone, stan w localStorage (`kv-decades`) dla całej
   strony, nie w adresie; nie filtr (nie liczy się do „Skasuj filtry”, nie zmienia podsumowania Okresu). Opis w dymku
   pola i legendy mówi, co znaczy kolor w tym widoku (`meaning`, osoby — `kvPersonDecades`). Gdy działa — legenda nad
@@ -403,7 +403,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Trener po obu stronach (zasada, nie wyjątek dla jednej osoby — dziś tylko Santos; liczone z danych: prowadził Polskę
   i rywala Polski): u Rywali mała flaga Polski na końcu komórki nazwiska (komputer: za okresem, telefon: za flagami
   reprezentacji; dymek „Trener reprezentacji Polski: lata”, na telefonie lata także w rozwinięciu — „Trener Polski”);
-  u Polski dopisek w dymku nazwiska „Przeciw Polsce: reprezentacje (lata)” (też Chronologia). Odwrotnej flagi u Polski
+  u Polski dopisek w dymku nazwiska „Przeciw Polsce: reprezentacje (lata)” (też Kadencje). Odwrotnej flagi u Polski
   nie ma: tam flaga przy nazwisku oznacza narodowość — myliłaby się. Znak oznacza „prowadził Polskę”, nie „Polak”.
 - Polak / zagraniczny: według krajów reprezentowanych (`tbl_Person_Countries` + reprezentacje z występów), nie kraju urodzenia.
 - Zakładka Wiek: jedna wartość „Wiek” + kolumna „Mecz” (rok, wynik z flagami) — ▲ wiek w pierwszym meczu (najmłodsi),
@@ -417,26 +417,26 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Okres przy nazwisku (Polska, zakładki z liczbami — Ogólne, Bramki, Zawodnicy, Kartki, Karne i ET; 2026-12-07): lata
   kadencji w nawiasie za flagą, mniejszą szarą czcionką (`periodsOfTenures` — własne kadencje, a gdy ich brak —
   zastępstwa; stykające się lata łączone, kilka po przecinku), dymek z datami; bez filtrów, jak numer. Telefon — na
-  początku linijki w rozwinięciu (nie kolumna). Chronologia — tak samo, okres danej kadencji (dawniej kolumna „Okres”);
+  początku linijki w rozwinięciu (nie kolumna). Kadencje — tak samo, okres danej kadencji (dawniej kolumna „Okres”);
   Wiek ma własne kolumny. Rywale (Ogólne, Bramki) — tak samo, lata pierwszego i ostatniego meczu przeciw Polsce (wg filtrów; dawniej kolumna „Okres”).
   „Wg reprezentacji” — lata meczów reprezentacji z Polską tak samo przy jej nazwie (do 2026-12-08 osobna komórka
   przesuwała liczby o kolumnę); kolumna Nr wiersza reprezentacji pusta, na telefonie — jej miejsce na liście; wygląd
   wiersza grupy — sekcja 18 („Wiersze grup”, `kvGroupRowClass`).
-- Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Chronologia · Bramki ·
+- Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Kadencje (do 2026-12-20 „Kadencje” — zmiana użytkownika: nazwa mówi, co jest w wierszach, a tabelę można sortować po Długości i Meczach; w adresie dalej `tab=chronology`) · Bramki ·
   Zawodnicy · Kartki · Karne i ET · Wiek; Rywale — Ogólne · Bramki · Wiek (bez kartek, karnych
   i zawodników rywali; Karne i ET usunięte 2026-12-08, decyzja użytkownika — po kilka serii i dogrywek; serie, dogrywki
   i karne rywali Polski mają trafić do karty Kraje → Rywale, TODO.md; stary `coachMode=rivals&tab=decide` → Ogólne). Pasek „Pokaż”: widok zmienia zestaw kolumn (Ogólne: Wszyscy · „Też piłkarz” — Rywale: Wszyscy · „Wg reprezentacji” · „Też piłkarz”, sekcja 18 „Dwie role”;
   Bramki: Bilans · Atak · Obrona · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Ulubieni · Kapitanowie · Debiuty; Kartki: Polska · Polska a rywal; Karne i ET (tylko Polska): Karne Polski · Karne rywala · Dogrywki i serie (2026-12-08: Seria karnych i Dogrywki
-  połączone — 4 serie i 3 dogrywki od 1987 r.; stary `view=shootout` → Dogrywki i serie); Chronologia: tylko
+  połączone — 4 serie i 3 dogrywki od 1987 r.; stary `view=shootout` → Dogrywki i serie); Kadencje: tylko
   „Wszystkie”), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni (tylko Ogólne), progi „>1” / „>5” (Rywale bez „>5”;
   Rywale → Wiek bez progów od 2026-12-08 — wiek to fakt, nie wskaźnik z małej próby; u Polski >5 w Wieku zostaje, odsiewa zastępstwa i epizody);
   Kartki bez „Po 1970” (2026-12-08, decyzja użytkownika): zakładka zawsze liczy tylko mecze od 31 maja 1970 r. (wcześniej
   kartek nie było, takie mecze tylko zaniżały średnie; trenerzy bez meczu od tego dnia znikają z zakładki) — informacja
-  w dymkach obu widoków, kolumny Mecze, liczby Trenerzy w ramce i pod wykresem; stary `since1970=1` w adresie pomijany. Chronologia bez przełączników; Rywale — bez Polaków / Zagranicznych (2026-12-02). Polacy /
+  w dymkach obu widoków, kolumny Mecze, liczby Trenerzy w ramce i pod wykresem; stary `since1970=1` w adresie pomijany. Kadencje bez przełączników; Rywale — bez Polaków / Zagranicznych (2026-12-02). Polacy /
   Zagraniczni tylko w Polska → Ogólne (2026-12-08, decyzja użytkownika; najpierw 2026-12-07 zniknęli z Zawodników):
   zagranicznych trenerów kilku, obie grupy porównuje wykres „Polacy a zagraniczni”; w innych zakładkach `nat` z adresu
   pomijany (wraca po powrocie do Ogólnych). Progi „>1” / „>5” zostają wszędzie (procenty u trenera z 1 meczem — 100%). Zmiana widoku = kolejność domyślna; przełączniki zostają (także przy „Wszyscy”, sekcja 18).
-  Stare adresy: `tab=debuts` → Zawodnicy / Debiuty, `view=polish|foreign` → przełącznik (`nat=pl|zag`), `view=tenure` → Chronologia.
+  Stare adresy: `tab=debuts` → Zawodnicy / Debiuty, `view=polish|foreign` → przełącznik (`nat=pl|zag`), `view=tenure` → Kadencje.
 - Kolumny: Ogólne — bilans + „% zw.” (zwycięstwa / mecze) obok Pkt/mecz; Bramki (2026-12-08: jeden szeroki
   widok „Wszyscy” — 9 kolumn — podzielony na trzy, wariant wybrany przez użytkownika): Bilans — Mecze · + · − · +/− ·
   Gole/mecz (obie drużyny, z wyniku); Atak — Mecze · + · Zdob./mecz · Bez gola; Obrona — Mecze · − · Strac./mecz ·
@@ -475,7 +475,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   W widokach Karne i ET lista tylko trenerów z co najmniej jednym zdarzeniem.
 - Trzy liczby: Ogólne Polski — Trenerzy · Polacy · Zagraniczni; Rywale → Ogólne — Trenerzy · Reprezentacje · Mecze (zamiast „Polacy”, 2026-12-03:
   bez zawężenia listy — mecze w zakresie filtrów jak karta Mecze, przy wyszukiwarce / progu — mecze trenerów z listy);
-  Chronologia — Kadencje · Zastępstwa · średnia długość; Bramki → Bilans — Trenerzy · Zdob./mecz · Strac./mecz (Atak — Trenerzy · Zdob./mecz · Bez gola %, Obrona — Trenerzy · Strac./mecz · Czyste konta %); Zawodnicy —
+  Kadencje — Kadencje · Zastępstwa · średnia długość; Bramki → Bilans — Trenerzy · Zdob./mecz · Strac./mecz (Atak — Trenerzy · Zdob./mecz · Bez gola %, Obrona — Trenerzy · Strac./mecz · Czyste konta %); Zawodnicy —
   Trenerzy · Zawodnicy · Rotacja składu (Ulubieni: Trenerzy · Zawodnicy · Ulubiony: % meczów — ważone meczami; Kapitanowie: Trenerzy · Kapitanowie · Z opaską gł. kap.; Debiuty: Trenerzy · Debiutanci · Gole w debiucie); Kartki → Polska — Trenerzy ·
   Kartki/mecz · Czerwone, → Polska a rywal — Trenerzy · Polska/mecz · Rywal/mecz; Karne Polski — Trenerzy · Karne · Skuteczność;
   Karne rywala — Trenerzy · Karne · Obronione; Dogrywki i serie — Trenerzy · Dogrywki · Serie (Z / R / P i wygrane /
@@ -483,9 +483,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   w Piłkarzach — nazwisko, data i rywal w dymku). Sumy z różnych meczów: każdy mecz raz (wspólne prowadzenie).
 - Telefon: Nr · nazwisko · Mecze (stała) · zmienna z „Według” (na start: Ogólne — Pkt/mecz, Bramki — +/− · + · − (Bilans · Atak · Obrona, jak sortowanie domyślne),
   Zawodnicy — Zawodnicy, Ulubieni — % meczów, Kapitanowie — Kapitanowie, Debiuty — Debiutanci, Kartki — Żółte / +/− (Polska / Polska a rywal), Karne Polski / Karne rywala / Dogrywki i serie — Karne / Karne / Dogrywki);
-  Wiek — Wiek (stała) · zmienna; Chronologia — Nr · nazwisko · Mecze · Długość (lata i dni, oba dni włącznie). Pozostałe liczby — linijka
+  Wiek — Wiek (stała) · zmienna; Kadencje — Nr · nazwisko · Mecze · Długość (lata i dni, oba dni włącznie). Pozostałe liczby — linijka
   nad meczami w rozwinięciu.
-- Chronologia (2026-12-07): Lp · Nr · trener (okres) · Długość · Bilans (M Z R P) · Debiut. Nr = numer trenera,
+- Kadencje (2026-12-07): Lp · Nr · trener (okres) · Długość · Bilans (M Z R P) · Debiut. Nr = numer trenera,
   zastępstwo — numer osoby i niebieskie „Z” w kolumnie Nr (bez drugiego znaczka przy nazwisku); sortowanie po Nr = chronologicznie od początku
   kadencji (w jednym roku bywało kilku trenerów), zastępstwo pod kadencją, w której było; sortowanie także po Długości
   i Meczach.
@@ -710,7 +710,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Mecze jako piłkarz). Rozwinięcie — mecze obu ról od najnowszego, znaczek P (minuty, gole) / T (wspólnie, w zastępstwie);
   sortowanie po kolumnie roli — najpierw mecze tej roli. Dane drugiej roli dopiero w tym widoku: Piłkarze — zbiór
   `coaches`, Trenerzy — `players-poland` / `players-rivals` (adres z widokiem — pobieranie od razu).
-  Znaczek w wierszu (wszystkie zakładki, także Debiuty i Chronologia): T przy piłkarzu, P przy trenerze — zawsze ostatni
+  Znaczek w wierszu (wszystkie zakładki, także Debiuty i Kadencje): T przy piłkarzu, P przy trenerze — zawsze ostatni
   (za flagami, okresem, flagą Polski i innymi znaczkami), przed strzałką; dymek — rola i kraj. Z ról osoby (rola
   z publicznych meczów + kraje reprezentowane / prowadzone), bez pobierania drugiego zbioru — sprawdzone: zgodne
   z wyliczeniem z meczów co do osoby. W samym widoku „Też trener” / „Też piłkarz” — bez znaczka (miałby go każdy).
@@ -1085,12 +1085,17 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Wykres (`GoalsChart`, belka „Na wykresie”, parametr `gcshow` tylko poza domyślnym): Wg minut — **Strzelone** ·
     **Stracone** (słupki, wspólna skala) · **Różnica** (w górę zielone, w dół czerwone; oś od najniższej do najwyższej
     wartości — bez pustej połowy, gdy wszystkie po jednej stronie zera); Wg lat / dekad (nazwy — decyzja użytkownika
-    2026-12-16) — **PL/rywal na mecz** (`perMatch`; dwie linie: kółka — gole Polski, kwadraty — rywali, podpisy na końcu)
-    · **Średnia goli** (`total`; słupki goli obu drużyn na mecz w ciepłej szarości `--kv-chart-all` — ani zdobyte, ani
+    2026-12-16) — **PL/rywal na mecz** (`perMatch`; słupki nałożone — propozycja testerów, decyzja użytkownika
+    2026-12-20, wcześniej dwie linie: zielony słupek Polski, na nim słupek rywali tej samej szerokości — bladoczerwony,
+    półprzezroczysty, krycie `--kv-chart-overlay-opacity` (ciemny 0,3, jasny 0,25 — przy 0,45 część wspólna robiła się
+    oliwkowa i przeważała nad zielenią), poziom rywali pokazuje kreska 2 px w pełnym czerwonym, idąca po zaokrągleniu
+    rogów; ta sama szerokość, bo przy całej historii słupki mają ok. 6 px i będą węższe; legenda w nagłówku zamiast
+    podpisów na końcu; bez osobnego znaku dla daltonistów — decyzja użytkownika; mecze bez goli obu stron — kreska
+    na osi) · **Średnia goli** (`total`; słupki goli obu drużyn na mecz w ciepłej szarości `--kv-chart-all` — ani zdobyte, ani
     stracone; przerywana średnia całej listy, bramki ÷ mecze, podpis „średnio” z prawej; podpisy słupków z obwódką tła
     nad linią) · **Śr. +/− na mecz** (`diffPerMatch`; przycisk ze skrótem „Śr.”, tytuł wykresu „Średnia różnica bramek na mecz — …” — decyzja użytkownika 2026-12-18; różnica bramek na mecz — dodatnia w górę zielona, ujemna w dół czerwona,
     oś jak w Różnicy, podziałka ułamkowa — zwykle co 0,5; zastąpiła słupki liczb goli zdobytych w górę i straconych
-    w dół). Lata bez meczów — przerwa w linii. Dymek: Wg minut — liczby, udział, w ilu meczach, doliczony czas; lata /
+    w dół). Lata bez meczów — puste miejsce. Dymek: Wg minut — liczby, udział, w ilu meczach, doliczony czas; lata /
     dekady — na początku duża liczba wybranego wykresu (uwaga użytkownika 2026-12-16: na +/− na mecz najważniejsza jest
     różnica), pod nią bramki „191–106 (+85)” i pozostałe liczby na mecz; kliknięcie (telefon — drugie
     dotknięcie) — tabela z rozwiniętym wierszem. Wg rozgrywek / Dom / wyjazd — te same trzy wykresy, ale kategorie
@@ -1147,7 +1152,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     zmian; `AFTER_ENTRY_BUCKETS`, minuty gry dzielone co pół minuty: 0–5,5, 5,5–10,5…, bo minuty meczu są pełne;
     przerywana linia „1. skład” — pierwszy skład tej drużyny; czas od wejścia bez doliczonego, chyba że wejście i kartka
     w tej samej minucie meczu: 90. i 90+4 → 4 min, `minutesAfterEntry`)) · **Wg lat** · **Wg rozgrywek** · **Dom / wyjazd** (Mecze · Bez kartki (Polski)
-    | Kartki na mecz: Polska · Rywal · Razem | Czerwone: Polska · Rywal; wykres lat — **PL/rywal na mecz** (linie) albo
+    | Kartki na mecz: Polska · Rywal · Razem | Czerwone: Polska · Rywal; wykres lat — **PL/rywal na mecz** (`cshow` domyślne, klucz `perMatch`;
+    słupki nałożone jak w Gole → Wg lat — prośba użytkownika 2026-12-20, wcześniej linie: zielony słupek Polski, na nim
+    szary słupek rywala, krycie `--kv-chart-overlay-gray-opacity` — ciemny 0,45, jasny 0,4, większe niż czerwieni, bo
+    szarość tylko przygasza zieleń i przy 0,3 część wspólna wyglądała jak sam słupek Polski; kreska w pełnej szarości
+    na poziomie rywala) albo
     **Razem na mecz** (słupki i średnia), na telefonie bez wykresu; rozgrywek i miejsca — pary słupków; filtr miejsca
     wyłączony w Dom / wyjazd) · **Liczba kartek** (do 2026-12-16 „Kartki w meczu” — zmiana użytkownika; `view=count`
     bez zmian; belka „Liczba kartek”: Polski / Rywala / Obu drużyn, `side`; wiersze 0, 1, 2… kartek z Mecze · % meczów
@@ -1352,8 +1361,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
       (`--kv-chart-win/draw/loss`: szary remis rozdziela zielony i czerwony — walidator: sąsiednie pary ΔE ≥ 9,7
       w obu motywach; gdy remisów brak — przerwa 2 px, stała kolejność, legenda), nad słupkiem liczba meczów;
       Pkt/mecz — skala 0–3, nad słupkiem liczba meczów (jeden mecz = 0 albo 3 pkt), średnia Polski (każdy mecz raz).
-      Do 2026-12-07 te dwa wykresy były w Chronologii (per kadencja) — przeniesione, bo w Ogólnych działają filtry.
-    - Chronologia (słupek = kadencja; zastępstwo węższe, przygaszone, „(Z)”; belka „Na wykresie”: Długość kadencji): długość w latach i dniach
+      Do 2026-12-07 te dwa wykresy były w Kadencjach (per kadencja) — przeniesione, bo w Ogólnych działają filtry.
+    - Kadencje (słupek = kadencja; zastępstwo węższe, przygaszone, „(Z)”; belka „Na wykresie”: Długość kadencji): długość w latach i dniach
       („4 l.” / „226 d.”), średnia bez zastępstw.
     - Kolejność warstw: słupki → średnie → liczby (obwódka liczb przerywa linię średniej).
     - Bramki → Bilans (Polska; trener z listy, filtry i przełączniki działają): słupki w dwie strony — strzelone na
@@ -1377,10 +1386,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     - Wiek (2026-12-08, tylko Polska; słupek = kadencja, chronologicznie — trener z dwiema kadencjami dwa razy),
       „Na wykresie”: Wiek — słupek od–do: wiek w pierwszym i ostatnim meczu kadencji (`range` w `CoachesBarsChart`; oś
       przybliżona do pełnych 5 lat — liczy się położenie, długość = lata kadencji, najkrótszy 6 px), średnia = wiek
-      w 1. meczu kadencji bez zastępstw; Długość kadencji — ten sam wykres co w Chronologii (powtórzenie celowe:
+      w 1. meczu kadencji bez zastępstw; Długość kadencji — ten sam wykres co w Kadencjach (powtórzenie celowe:
       oba pytania o trenerów w jednym miejscu). Kadencje w całości: filtry meczów i progi nie działają (wyszarzone
       „nie dotyczy”, przełączniki schowane), wyszukiwarka działa. Wspólne prowadzenie (dziś tylko 1921: Pozsonyi +
-      Szkolnikowski) — każdy trener osobno, jak w tabeli (każdemu cały mecz), w dymku „Wspólnie z: …” (też w Chronologii).
+      Szkolnikowski) — każdy trener osobno, jak w tabeli (każdemu cały mecz), w dymku „Wspólnie z: …” (też w Kadencjach).
       Bez daty urodzenia — brak słupka. Kliknięcie → wiersz trenera w tabeli.
     - Odrzucona tego samego dnia „Oś czasu kadencji” (kreska = mecz na osi lat) — użytkownik wolał słupki.
   * mapa (zasady dataviz): skala w klasach (`--kv-map-0..5`: 0 = neutralny, 1–5 = klasy, do 5 różnych wartości —
@@ -1515,10 +1524,58 @@ Osoba ma kilka „krajów”; każde miejsce odpowiada na jedno z trzech pytań 
   według poprzedniej zasady, chronologicznie, z latami w dymku; bez meczów — lista krajów osoby.
 - Lista `tbl_Person_Countries` trzyma kraje dzisiejsze (bez dat) — krajów historycznych nie trzeba dopisywać, wynikają
   z historii miasta urodzenia. Warunek: miasto urodzenia ma historię przynależności. `tbl_People.birth_country_id`
-  (dzisiejszy kraj miasta albo ręczny bez miasta) nie jest źródłem wyświetlania — tylko porównanie duplikatów.
+  (dzisiejszy kraj miasta albo ręczny bez miasta) przy znanym mieście nie jest źródłem wyświetlania — tylko
+  porównanie duplikatów. Bez miasta to on jest krajem urodzenia (092).
 - Nowa osoba w panelu (pole „Reprezentowany kraj” = lista krajów osoby): zawodnik — domyślnie kraj drużyny z meczu
   (skład i import z pliku); trener i sędzia — kraj urodzenia (trener nie reprezentuje prowadzonej drużyny:
   Urugwajczyk prowadzący Kostarykę to Urugwaj; dwa obywatelstwa — oba kraje). Import: `lib/matchImport/apply.ts`.
+
+### Historia przynależności miast — zasady (użytkownik, 2026-12-20)
+
+Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmiany, które zmieniają odpowiedź
+„gdzie się urodził”.
+
+1. **Punkt wyjścia: granice po I wojnie** (traktaty i plebiscyty, ok. 1922–1923), **cofnięte wstecz bez daty
+   początku**. Pierwszy okres miasta ma `valid_from` NULL. Imperiów sprzed 1918 nie zapisujemy: Kraków 1888 to Polska,
+   Wrocław 1888 i 1930 to Niemcy, Strasburg to zawsze Francja, Użhorod do 1944 to Czechosłowacja, Wilno do 1939 to Polska.
+2. **Kolonii, protektoratów i mandatów nie zapisujemy.** Ziemia zawsze należy do państwa, które tam powstało
+   (Bahrajn, Angola, Maroko, Cypr). Marokańczyk urodzony w 1950 to Maroko, nie Francja.
+3. **Późniejsze zmiany liczymy od faktycznego przejęcia, jeśli przetrwały wojnę.** Aneksje i okupacje cofnięte po
+   wojnie pomijamy: Rzesza, Węgry i Włochy w latach 1938–1945, Słowacja 1939–1945, Litwa w Wilnie 1939–1940.
+   Zmiany utrwalone zapisujemy:
+   - Polska → ZSRR od 1939-09-17;
+   - Zakarpacie: Czechosłowacja → ZSRR od 1944-10-27;
+   - Dobrudża Południowa: Rumunia → Bułgaria od 1940-09-07;
+   - dawne miasta niemieckie: Niemcy do 1944-12-31, Polska / ZSRR od 1945-01-01 (data uproszczona, jedna dla wszystkich).
+
+   Wojna, która trwa (Krym, Donbas), nie zmienia przynależności.
+4. **Rozpady i zjednoczenia zapisujemy normalnie**, z „dziś …”. Miasto w kraju powstałym z rozpadu (Czechy,
+   Słowacja, Ukraina, Rosja, Serbia, Chorwacja…) musi mieć historię. Bez niej osoba urodzona przed rozpadem dostaje
+   dzisiejszy kraj (Skuhravý „Czechy” zamiast „Czechosłowacja”). To samo dotyczy miast w dawnej RFN i NRD.
+
+- **Byty bez własnej państwowości w bazie pomijamy:** Wolne Miasto Gdańsk, Fiume, Saara 1947–1956 i Triest.
+  Gdańsk traktujemy jak Wrocław: Niemcy do 1944.
+- **Berlin.** „Berlin” w latach 1949–1990 to Berlin Wschodni (NRD). Osoby urodzone w Berlinie Zachodnim w tych
+  latach przypisujemy do osobnego miasta „Berlin Zachodni” (RFN 1949-05-23–1990-10-02). Kluby i stadiony zostają
+  przy „Berlinie”.
+- **Daty.** `valid_to` to ostatni dzień w starym kraju, bo portal liczy go włącznie (`birth_date <= valid_to`).
+  Następny okres zaczyna się dzień później, więc okresy nie dzielą dnia. Constraint `[)` przepuściłby wspólny
+  dzień, dlatego trzeba tego pilnować samemu.
+- **Pierwszy dzień nowego kraju** (tak jak w bazie):
+  - RFN 1949-05-23, NRD 1949-10-07, Niemcy (zjednoczone) 1990-10-03, Saara → RFN 1957-01-01;
+  - Czechy i Słowacja 1993-01-01;
+  - z ZSRR: Litwa 1990-03-11, Gruzja 1991-04-09, Estonia 1991-08-20, Łotwa 1991-08-21, Ukraina 1991-08-24,
+    Białoruś 1991-08-25, Mołdawia 1991-08-27, Uzbekistan 1991-08-31, Armenia 1991-09-21, Azerbejdżan 1991-10-18,
+    Kazachstan 1991-12-16, Rosja 1991-12-26;
+  - z Jugosławii: Chorwacja i Słowenia 1991-06-25, Macedonia Płn. 1991-09-08, BiH 1992-03-01;
+  - Serbia i Czarnogóra 2003-02-04, Serbia i Czarnogóra osobno 2006-06-03;
+  - z Włoch do Jugosławii: Primorska, Istria, Rijeka i Zadar 1947-09-15 (Ajdovščina, Tolmin, Nova Gorica, Pula);
+    dawna strefa B Triestu (Koper, Izola, Piran) 1954-10-26.
+- **Osoba bez miasta urodzenia** dostaje kraj z `birth_country_id` i nie jest liczona wstecz. Gdy miasto jest
+  znane — wpisać miasto. Gdy jest nieznane — wpisać ręcznie kraj z dnia urodzenia: Bielau (1958) to NRD, a nie
+  Niemcy. Tak samo są już zapisani Litwini i Łotysze bez miasta („ZSRR”).
+- Porządki według tych zasad (punkty 1–20) wykonano 2026-12-20 i sprawdzono zapytaniem kontrolnym: 90 miast
+  dostało historię, powstał Berlin Zachodni, usunięto dubel „Karsluhe”, a kraj urodzenia zmienił się u 27 osób.
 
 ## 20) Sędziowie (karta V2, migracje 067, 082, 084)
 

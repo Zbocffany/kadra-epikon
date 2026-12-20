@@ -5,8 +5,10 @@
 // - CardsBarsChart — trzy formy na jednej osi (lata, wiersze tabeli albo przedziały minut):
 //   · `pairs` — dwa słupki obok siebie w każdej kolumnie (Wg rozgrywek, Dom / wyjazd: kartki Polski i rywala na mecz;
 //     Wg minut: kartki Polski i rywala w przedziale);
-//   · `lines` — dwie linie w czasie (Wg lat: kartki Polski i rywala na mecz; lata bez meczów — przerwa w linii; kółka
-//     i kwadraty jako drugi znak obok koloru, nazwy linii przy ich końcu);
+//   · `overlay` — słupki nałożone (Wg lat: kartki Polski i rywala na mecz; 2026-12-20, jak Gole → Wg lat — decyzja
+//     użytkownika, wcześniej dwie linie): zielony słupek Polski, na nim słupek rywala tej samej szerokości —
+//     półprzezroczysta szarość z kreską w pełnym kolorze na poziomie rywala; lata bez meczów — puste miejsce, mecze bez
+//     kartek obu stron — kreska na osi;
 //   · `line` — jedna linia z kółkami i liczbami (Liczba kartek: punkty Polski na mecz według liczby kartek Polaków)
 //     i przerywana średnia;
 //   · `total` — słupki jednej liczby (Wg lat: kartki obu drużyn na mecz; Zmiennicy → Po wejściu: kartki zmienników na
@@ -17,8 +19,8 @@
 //   o tej nazwie, dziś Liczba kartek): w ilu meczach Polska dostała 0, 1, 2… kartek (słupki w górę) i w ilu tyle dostał
 //   rywal (słupki w dół); kliknięcie słupka — widok Liczba kartek z rozwiniętym wierszem.
 // Kolory jak u Trenerów (Kartki): Polska — zieleń wykresów (`--kv-chart-mark`), rywal — szarość (`--kv-chart-draw`);
-// wyjściowi — szarość, zmiennicy — zieleń. Kolor zawsze z drugim znakiem: położenie (lewy / prawy słupek, w górę /
-// w dół) albo kształt znacznika, i z legendą. Najechanie (telefon: dotknięcie) — liczby; kliknięcie (telefon: drugie
+// wyjściowi — szarość, zmiennicy — zieleń. Kolor z drugim znakiem: położenie (lewy / prawy słupek, w górę / w dół)
+// albo kreska na słupku nałożonym (bez osobnego znaku dla daltonistów — decyzja użytkownika 2026-12-20), i z legendą. Najechanie (telefon: dotknięcie) — liczby; kliknięcie (telefon: drugie
 // dotknięcie) — tabela (`onSelect`). Klawiatura: strzałki, Enter, Escape.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
@@ -27,19 +29,23 @@ import { formatNumber, pluralPl } from '@/lib/public/format'
 export const CARDS_POLAND_COLOR = 'var(--kv-chart-mark)'
 export const CARDS_RIVAL_COLOR = 'var(--kv-chart-draw)'
 
-export type CardsChartMode = 'pairs' | 'lines' | 'line' | 'total'
+export type CardsChartMode = 'pairs' | 'overlay' | 'line' | 'total'
 // Kolumna osi: `a` / `b` — wartości dwóch serii (forma `total` — tylko `a`); null — brak danych (rok bez meczów,
 // przedział bez minut gry). `lines` — linijki dymka pod nazwą kolumny.
 // `note` / `noteShort` — druga linijka pod osią (np. liczba meczów punktu: „164 mecze” / „164”), żeby było widać,
 // na ilu meczach stoi wartość. `selectable: false` — kolumna bez tabeli do otwarcia (np. „11 na 11” przy Czerwonych):
 // dymek bez „Kliknij…”, kliknięcie nic nie robi.
 export type CardsChartSlot = { id: string; label: string; short?: string; note?: string; noteShort?: string; a: number | null; b: number | null; lines: string[]; selectable?: boolean }
-export type CardsChartSeries = { label: string; color: string; shape?: 'circle' | 'square' }
+export type CardsChartSeries = { label: string; color: string }
 
 const PAD_LEFT = 40
 const PAD_RIGHT = 10
-const PAD_RIGHT_LINES = 76
 const PAD_RIGHT_AVERAGE = 64
+// Słupek rywala nałożony na słupek Polski: krycie szarości zależy od motywu (globals.css; ciemny 0,45, jasny 0,4 —
+// większe niż czerwieni w GoalsChart, bo szarość tylko przygasza zieleń i przy 0,3 część wspólna wyglądała jak sam
+// słupek Polski); poziom pokazuje kreska w pełnym kolorze.
+const OVERLAY_OPACITY = 'var(--kv-chart-overlay-gray-opacity, 0.45)'
+const CAP = 2
 const TOP_BAND = 22
 const AXIS_BAND = 24
 const NOTE_BAND = 14
@@ -86,24 +92,38 @@ function roundedBottom(x: number, y: number, w: number, h: number, r: number): s
   return `M${x},${y}V${y + h - rr}Q${x},${y + h} ${x + rr},${y + h}H${x + w - rr}Q${x + w},${y + h} ${x + w},${y + h - rr}V${y}Z`
 }
 
+// Kreska na górze słupka nałożonego — po zaokrągleniu rogów, wcięta o pół grubości, żeby nie wychodziła poza słupek.
+function capPath(x: number, top: number, w: number, h: number, r: number): string {
+  const inset = CAP / 2
+  const rr = Math.max(0, Math.min(r, h, w / 2) - inset)
+  const left = x + inset
+  const right = x + w - inset
+  const yy = top + inset
+  return rr > 0
+    ? `M${left},${yy + rr}Q${left},${yy} ${left + rr},${yy}H${right - rr}Q${right},${yy} ${right},${yy + rr}`
+    : `M${x},${yy}H${x + w}`
+}
+
 function Swatch({ series }: { series: CardsChartSeries }) {
-  if (series.shape) {
-    return (
-      <svg aria-hidden width="18" height="10" viewBox="0 0 18 10" className="shrink-0">
-        <line x1="0" x2="18" y1="5" y2="5" stroke={series.color} strokeWidth="2" />
-        {series.shape === 'circle' ? <circle cx="9" cy="5" r="4" fill={series.color} /> : <rect x="5" y="1" width="8" height="8" rx="1.5" fill={series.color} />}
-      </svg>
-    )
-  }
   return <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: series.color }} />
 }
 
-function Legend({ series }: { series: readonly CardsChartSeries[] }) {
+function OverlaySwatch({ color }: { color: string }) {
+  return (
+    <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="shrink-0">
+      <path d={roundedTop(0, 0, 10, 10, 3)} style={{ fill: color, fillOpacity: OVERLAY_OPACITY }} />
+      <path d={capPath(0, 0, 10, 10, 3)} fill="none" stroke={color} strokeWidth={CAP} />
+    </svg>
+  )
+}
+
+// `overlay` — druga seria to słupek nałożony (próbka: półprzezroczysty z kreską).
+function Legend({ series, overlay = false }: { series: readonly CardsChartSeries[]; overlay?: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]">
-      {series.map((item) => (
+      {series.map((item, index) => (
         <span key={item.label} className="inline-flex items-center gap-1.5">
-          <Swatch series={item} />
+          {overlay && index === 1 ? <OverlaySwatch color={item.color} /> : <Swatch series={item} />}
           {item.label}
         </span>
       ))}
@@ -137,7 +157,7 @@ export function CardsBarsChart({
   // Formy `total` i `line`: średnia całej listy albo inna liczba odniesienia (przerywana linia) i jej podpis.
   average?: number | null
   averageLabel?: string
-  // Oś czasu (lata) — podpisy co kilka lat, linie z przerwami.
+  // Oś czasu (lata) — podpisy co kilka lat.
   time?: boolean
   // Telefon: „Dotknij {roku}”.
   touchWord: string
@@ -150,12 +170,12 @@ export function CardsBarsChart({
   const [active, setActive] = useState<number | null>(null)
   const [touch, setTouch] = useState(false)
 
-  const lines = mode === 'lines'
+  const overlay = mode === 'overlay'
   const total = mode === 'total'
   const single = mode === 'line'
   const narrow = width < 640
   const plotH = narrow ? 210 : 270
-  const plotW = Math.max(width - PAD_LEFT - (lines ? PAD_RIGHT_LINES : (total || single) && average !== null ? PAD_RIGHT_AVERAGE : PAD_RIGHT), 40)
+  const plotW = Math.max(width - PAD_LEFT - ((total || single) && average !== null ? PAD_RIGHT_AVERAGE : PAD_RIGHT), 40)
   const n = Math.max(slots.length, 1)
   const slotW = plotW / n
   const plotTop = TOP_BAND
@@ -189,24 +209,6 @@ export function CardsBarsChart({
     return `${path}${previous === null ? 'M' : 'L'}${xCenter(index).toFixed(1)},${y(value).toFixed(1)}`
   }, '')
   const markR = slotW >= 12 ? 4.5 : 3.5
-  let lastIndex = -1
-  for (let index = slots.length - 1; index >= 0; index -= 1) {
-    if (slots[index].a !== null && slots[index].b !== null) {
-      lastIndex = index
-      break
-    }
-  }
-  const endLabels = lines && lastIndex >= 0 ? (() => {
-    let aY = y(slots[lastIndex].a ?? 0)
-    let bY = y(slots[lastIndex].b ?? 0)
-    if (Math.abs(aY - bY) < 14) {
-      const middle = (aY + bY) / 2
-      const up = aY <= bY ? -7 : 7
-      aY = middle + up
-      bY = middle - up
-    }
-    return { aY, bY }
-  })() : null
 
   function indexAt(clientX: number, target: SVGSVGElement): number | null {
     const rect = target.getBoundingClientRect()
@@ -252,6 +254,33 @@ export function CardsBarsChart({
     const h = Math.max(1, plotBottom - top)
     return w >= 8 ? <path d={roundedTop(x, top, w, h, 4)} fill={fill} /> : <rect x={x} y={top} width={w} height={h} fill={fill} />
   }
+  // Słupek Polski, na nim półprzezroczysty słupek rywala tej samej szerokości z kreską na jego poziomie; bez kartek
+  // obu stron — kreska na osi (odróżnia od roku bez meczów).
+  const overlayBars = (slot: CardsChartSlot, index: number) => {
+    if (slot.a === null || slot.b === null) return null
+    const x = xCenter(index) - barW / 2
+    if (slot.a <= 0 && slot.b <= 0) {
+      return <rect key={slot.id} x={x} y={plotBottom - 2} width={barW} height={2} fill="var(--kv-text-subtle)" />
+    }
+    const r = barW >= 8 ? 4 : 0
+    const shape = (value: number, style: { fill: string; fillOpacity?: string }) => {
+      const top = y(value)
+      const h = Math.max(1, plotBottom - top)
+      return r ? <path d={roundedTop(x, top, barW, h, r)} style={style} /> : <rect x={x} y={top} width={barW} height={h} style={style} />
+    }
+    const rivalTop = y(slot.b)
+    return (
+      <g key={slot.id}>
+        {slot.a > 0 ? shape(slot.a, { fill: series[0].color }) : null}
+        {slot.b > 0 ? (
+          <>
+            {shape(slot.b, { fill: series[1].color, fillOpacity: OVERLAY_OPACITY })}
+            <path d={capPath(x, rivalTop, barW, Math.max(1, plotBottom - rivalTop), r)} fill="none" stroke={series[1].color} strokeWidth={CAP} />
+          </>
+        ) : null}
+      </g>
+    )
+  }
 
   const averageLine = average !== null ? (
     <g>
@@ -274,7 +303,7 @@ export function CardsBarsChart({
     <div className={FRAME_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
-        {total || single ? null : <Legend series={series} />}
+        {total || single ? null : <Legend series={series} overlay={overlay} />}
       </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         {slots.length > 0 && filled ? (
@@ -303,27 +332,8 @@ export function CardsBarsChart({
               </g>
             ))}
 
-            {lines ? (
-              <>
-                <path d={linePath('b')} fill="none" stroke={series[1].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-                <path d={linePath('a')} fill="none" stroke={series[0].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-                {slots.map((slot, index) => {
-                  if (slot.a === null || slot.b === null) return null
-                  const r = active === index ? markR + 1.5 : markR
-                  return (
-                    <g key={slot.id}>
-                      <rect x={xCenter(index) - r} y={y(slot.b) - r} width={2 * r} height={2 * r} rx={1.5} fill={series[1].color} stroke="var(--kv-row-bg)" strokeWidth={2} />
-                      <circle cx={xCenter(index)} cy={y(slot.a)} r={r + 0.5} fill={series[0].color} stroke="var(--kv-row-bg)" strokeWidth={2} />
-                    </g>
-                  )
-                })}
-                {endLabels ? (
-                  <>
-                    <text x={PAD_LEFT + plotW + 8} y={endLabels.aY + 4} className="fill-[var(--kv-text-muted)] text-[11px] font-semibold">{series[0].label}</text>
-                    <text x={PAD_LEFT + plotW + 8} y={endLabels.bY + 4} className="fill-[var(--kv-text-muted)] text-[11px] font-semibold">{series[1].label}</text>
-                  </>
-                ) : null}
-              </>
+            {overlay ? (
+              slots.map(overlayBars)
             ) : single ? (
               <>
                 {averageLine}

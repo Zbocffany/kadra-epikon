@@ -371,6 +371,13 @@ html.theme-dark .public-theme .table-data-row:hover {
   --kv-chart-win-ink: #ffffff;
   --kv-chart-draw-ink: #ffffff;
   --kv-chart-loss-ink: #ffffff;
+  /* słupek rywali nałożony na słupek Polski (Mecze → Gole → PL/rywal na mecz, lata / dekady): krycie czerwieni —
+     część wspólna zostaje zielonkawa (przy 0,45 robiła się oliwkowa i przeważała nad zielenią — próby 2026-12-20),
+     nadwyżka rywali — przygaszona czerwień; poziom rywali pokazuje kreska w pełnym kolorze */
+  --kv-chart-overlay-opacity: 0.3;
+  /* to samo z szarością rywala (Mecze → Kartki → Wg lat): szarość tylko przygasza zieleń, więc przy 0,3 część wspólna
+     wyglądała jak sam słupek Polski — krycie większe, żeby nadwyżka Polski odcinała się jasną zielenią */
+  --kv-chart-overlay-gray-opacity: 0.45;
   /* frekwencja (Mecze → Frekwencja → Wykres): słupki średniej — kolor = wybrane miejsce (jedna seria naraz): Dom,
      Wyjazd / neutralny, mecze z różnych miejsc (ciepła szarość — celowo bez barwy; walidator: odróżnialna od niebieskiego
      i kontrast z tłem --kv-row-bg w obu motywach) */
@@ -483,6 +490,9 @@ html.theme-light .kadra-v2 {
   --kv-chart-win-ink: #ffffff;
   --kv-chart-draw-ink: #111827;
   --kv-chart-loss-ink: #111827;
+  /* jasny motyw: krycie mniejsze — ciemna zieleń z czerwienią szybko brązowieje; nadwyżka rywali — blady róż */
+  --kv-chart-overlay-opacity: 0.25;
+  --kv-chart-overlay-gray-opacity: 0.4;
   --kv-chart-home: #16a34a;
   --kv-chart-away: #0284c7;
   --kv-chart-all: #78716c;

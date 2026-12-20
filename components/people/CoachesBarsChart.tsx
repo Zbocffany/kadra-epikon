@@ -2,7 +2,7 @@
 
 // Wykres słupkowy Trenerów (forma „Wykres”, tylko komputer) — ładowany dopiero po wybraniu formy. Oś pozioma: kolejni
 // trenerzy (kadencje) chronologicznie, od najstarszych z lewej — niezależnie od sortowania tabeli.
-// - Chronologia: „Mecze” — słupek bilansu Z / R / P (od dołu; szary remis rozdziela zielony i czerwony — czytelne też
+// - Kadencje: „Mecze” — słupek bilansu Z / R / P (od dołu; szary remis rozdziela zielony i czerwony — czytelne też
 //   przy daltonizmie, do tego przerwa 2 px i legenda), „Pkt/mecz” — skala 0–3, nad słupkiem liczba meczów (jeden mecz
 //   daje 0 albo 3 pkt — widać, że to jeden mecz), „Długość” — lata i dni. Zastępstwa — węższe, przygaszone słupki.
 // - Bramki: słupki w dwie strony od wspólnej osi — strzelone na mecz w górę (zielone), stracone w dół (czerwone);
