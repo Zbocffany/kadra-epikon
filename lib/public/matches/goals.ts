@@ -159,10 +159,11 @@ export function goalKinds(flows: Iterable<MatchFlow>): { poland: GoalKindCount; 
 // minuta ze znakiem minus), `text` — wartość w tabeli, `detail` — dopisek (strzelec, wynik do przerwy…); null — mecz
 // nie ma tej wartości (np. Najwyższe zwycięstwo — mecz bez zwycięstwa).
 export type RecordKey =
-  | 'win' | 'loss' | 'draw' | 'total' | 'scored' | 'conceded' | 'halftime' | 'scorers' | 'topScorer' | 'penalties'
-  | 'fastestFor' | 'fastestAgainst' | 'latestFor' | 'latestAgainst'
+  | 'win' | 'loss' | 'draw' | 'bestHalf' | 'worstHalf' | 'total' | 'scored' | 'conceded' | 'halftime' | 'scorers'
+  | 'topScorer' | 'penalties' | 'fastestFor' | 'fastestAgainst' | 'latestFor' | 'latestAgainst'
 export type RecordMatch = { scored: number | null; conceded: number | null; flow: MatchFlow | null }
-export type RecordValue = { value: number; text: string; detail: string | null }
+// `score` — wynik do ramki wyniku (gole Polski, rywala), gdy wartością jest wynik części meczu (połowa).
+export type RecordValue = { value: number; text: string; detail: string | null; score?: [number, number] }
 
 const minuteKey = (goal: FlowGoal) => (goal.minute ?? 0) * 100 + goal.extra
 
@@ -193,6 +194,44 @@ function polishScorers(flow: MatchFlow): { name: string; goals: number }[] {
   return [...byId.values()]
 }
 
+// Wynik obu połów meczu [gole Polski, gole rywala] (Najlepsza / najgorsza połowa, 2026-12-21): 1. połowa — wynik do
+// przerwy; 2. połowa — wynik meczu minus do przerwy, a po dogrywce — gole z minut 46–90 (tylko pełny przebieg z minutami).
+// Doliczony czas — w swojej połowie, dogrywka się nie liczy. null — połowy nie da się policzyć.
+type HalfScore = [number, number]
+function halfScores(item: RecordMatch): [HalfScore | null, HalfScore | null] {
+  const { scored, conceded, flow } = item
+  if (!flow || flow.htFor === null || flow.htAgainst === null) return [null, null]
+  const first: HalfScore = [flow.htFor, flow.htAgainst]
+  let second: HalfScore | null = null
+  if (flow.length <= 90) {
+    if (scored !== null && conceded !== null && scored >= first[0] && conceded >= first[1]) second = [scored - first[0], conceded - first[1]]
+  } else if (flow.complete && flow.goals.every((goal) => goal.minute !== null)) {
+    const inSecond = flow.goals.filter((goal) => goal.minute !== null && goal.minute > 45 && goal.minute <= 90)
+    second = [inSecond.filter((goal) => goal.polish).length, inSecond.filter((goal) => !goal.polish).length]
+  }
+  return [first, second]
+}
+
+// Najlepsza (`best`) albo najgorsza połowa meczu: wygrana / przegrana połowa z największą różnicą (przy tej samej —
+// więcej goli Polski / rywala). Obie połowy z tą samą wartością — „1. i 2. połowa”.
+function halfRecord(item: RecordMatch, best: boolean): RecordValue | null {
+  let top: { value: number; score: HalfScore; halves: number[] } | null = null
+  const halves = halfScores(item)
+  for (let index = 0; index < halves.length; index += 1) {
+    const score = halves[index]
+    if (!score) continue
+    const margin = best ? score[0] - score[1] : score[1] - score[0]
+    if (margin <= 0) continue
+    const value = margin * 100 + (best ? score[0] : score[1])
+    if (!top || value > top.value) top = { value, score, halves: [index + 1] }
+    else if (value === top.value) top.halves.push(index + 1)
+  }
+  if (!top) return null
+  const { value, score } = top
+  const match = item.scored !== null && item.conceded !== null ? `, mecz ${item.scored}:${item.conceded}` : ''
+  return { value, text: `${score[0]}:${score[1]}`, score: [score[0], score[1]], detail: `${top.halves.map((half) => `${half}.`).join(' i ')} połowa${match}` }
+}
+
 export function recordValue(key: RecordKey, item: RecordMatch): RecordValue | null {
   const { scored, conceded, flow } = item
   const score = scored !== null && conceded !== null ? `${scored}:${conceded}` : ''
@@ -209,6 +248,9 @@ export function recordValue(key: RecordKey, item: RecordMatch): RecordValue | nu
       return scored ? { value: scored, text: String(scored), detail: score } : null
     case 'conceded':
       return conceded ? { value: conceded, text: String(conceded), detail: score } : null
+    case 'bestHalf':
+    case 'worstHalf':
+      return halfRecord(item, key === 'bestHalf')
   }
   if (!flow) return null
   switch (key) {

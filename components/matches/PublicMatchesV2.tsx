@@ -1619,6 +1619,8 @@ const RECORD_DEFS: readonly RecordDef[] = [
   { key: 'win', label: 'Najwyższe zwycięstwo', title: 'Największa różnica bramek na korzyść Polski (przy tej samej — więcej goli Polski)', score: true },
   { key: 'loss', label: 'Najwyższa porażka', title: 'Największa różnica bramek na korzyść rywala (przy tej samej — więcej goli rywala)', score: true },
   { key: 'draw', label: 'Najwyższy remis', title: 'Remis z największą liczbą goli (bez 0:0; po dogrywce — wynik po 120 minutach, karne = remis)', score: true },
+  { key: 'bestHalf', label: 'Najlepsza połowa', title: 'Połowa meczu z największą różnicą bramek na korzyść Polski (przy tej samej — więcej goli Polski); doliczony czas w swojej połowie, bez dogrywki' },
+  { key: 'worstHalf', label: 'Najgorsza połowa', title: 'Połowa meczu z największą różnicą bramek na korzyść rywala (przy tej samej — więcej goli rywala); doliczony czas w swojej połowie, bez dogrywki' },
   { key: 'total', label: 'Najwięcej goli w meczu', title: 'Gole obu drużyn w meczu (bez serii rzutów karnych)' },
   { key: 'scored', label: 'Najwięcej goli Polski', title: 'Gole Polski w meczu (także samobójcze rywala)' },
   { key: 'conceded', label: 'Najwięcej straconych goli', title: 'Gole rywala w meczu (także samobójcze Polaków)' },
@@ -2124,7 +2126,7 @@ const MATCH_VIEW_LABELS: Record<View, string> = {
 // listy meczów pod jednym przyciskiem — wybór w belce pod spodem).
 const GOAL_VIEW_OPTIONS: ReadonlyArray<{ key: View; label: string; title?: string }> = [
   { key: 'none', label: 'Wszystkie', title: 'Każdy mecz: strzelcy Polski, bramki i gole w meczu. Wiersz rozwija się — gol po golu z asystami i niewykorzystanymi karnymi' },
-  { key: 'records', label: 'Rekordy', title: 'Rekordy meczów z listy: najwyższe zwycięstwo i porażka, najwięcej goli i strzelców, najszybszy i najpóźniejszy gol…; rozwinięcie — mecze najbliżej rekordu' },
+  { key: 'records', label: 'Rekordy', title: 'Rekordy meczów z listy: najwyższe zwycięstwo i porażka, najlepsza i najgorsza połowa, najwięcej goli i strzelców, najszybszy i najpóźniejszy gol…; rozwinięcie — mecze najbliżej rekordu' },
   { key: 'minutes', label: 'Wg minut', title: 'Gole zdobyte i stracone w przedziałach po 15 minut albo w połowach (wybór w pasku „W tabeli”; doliczony czas — w swojej połowie, dogrywka osobno)' },
   { key: 'year', label: 'Wg lat', title: 'Gole, gole na mecz, czyste konta i mecze bez gola w każdym roku' },
   { key: 'decade', label: 'Wg dekad', title: 'Gole, gole na mecz, czyste konta i mecze bez gola w każdej dekadzie' },
@@ -4293,10 +4295,12 @@ export default function PublicMatchesV2({
       : undefined
     const match = holder?.entry.match ?? null
     const rival = match ? teamNameFor(match, 'opponent') ?? `${match.homeTeamName} – ${match.awayTeamName}` : null
+    // Wynik w ramce: wynik meczu (zwycięstwo, porażka, remis) albo połowy (Najlepsza / najgorsza połowa).
+    const score = holder?.record.score ?? (def.score && holder && holder.entry.scored !== null && holder.entry.conceded !== null ? [holder.entry.scored, holder.entry.conceded] : null)
     const value = !holder
       ? <span className="text-[var(--kv-text-subtle)]">–</span>
-      : def.score && holder.entry.scored !== null && holder.entry.conceded !== null
-        ? <ScoreLabel label={holder.record.text} scored={holder.entry.scored} conceded={holder.entry.conceded} />
+      : score
+        ? <ScoreLabel label={holder.record.text} scored={score[0]} conceded={score[1]} />
         : <span className="text-[18px] font-bold tabular-nums">{holder.record.text}</span>
     return (
       <Fragment key={key}>

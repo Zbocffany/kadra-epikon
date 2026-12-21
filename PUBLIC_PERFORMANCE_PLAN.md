@@ -1951,3 +1951,28 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Sprawdzone w Edge (komputer 1440 px, oba motywy; telefon 390 px), z miastami podstawionymi z zapytania 097: wiersze,
   ramka 4 · 7 · 2, rozwinięcie, „Urodzony Opole” na telefonie, długa nazwa w dwóch linijkach, `view=bornPoland`
   w trybie Polska → Wszyscy; bez przewijania w bok, bez błędów w konsoli. tsc, eslint, testy czyste.
+
+## [2026-12-21] Mecze → Gole → Rekordy: Najlepsza / Najgorsza połowa
+
+- Uwaga testerów: w Wg minut → Połowy dało się tylko sortować mecze w jednej połowie. Dwa rekordy pod Najwyższym
+  remisem (decyzja użytkownika — bez nowego widoku i bez dodatku Wygrane / Remisy / Przegrane połowy): wygrana /
+  przegrana połowa z największą różnicą; 1. połowa = wynik do przerwy, 2. = wynik meczu minus do przerwy (po dogrywce —
+  gole z minut 46–90), dogrywka się nie liczy. Mecz raz, z lepszą / gorszą połową; wynik połowy w ramce wyniku.
+- Dziś: 6:0 — 2. połowa z Gibraltarem 2014 (+1 San Marino 2009); 0:5 — 2. połowa z Belgią 2022. Wszystkie 573 mecze
+  mają wynik do przerwy i minuty goli. Bez nowych danych (`recordValue` w `goals.ts`).
+- Sprawdzone w Edge (komputer 1440 px, oba motywy; telefon 390 px): wiersze, rozwinięcie (10 meczów), dymek, filtr
+  „niemcy”; bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest (301) czyste.
+
+## [2026-12-21] Piłkarze → Gole → „2+ w meczu” → Mecze: Minuty do N. gola
+
+- Uwaga testerów: „najszybszy hat-trick, najszybsze 2 gole” — dwa odczytania (rozpiętość od 1. gola / minuta od wejścia
+  na boisko); decyzja użytkownika: obie kolumny w liście meczów „2+ w meczu”, bez nowego przycisku na pełnym pasku Goli.
+  N z progu (2+ / 3+ / 4+ / Klasyczne). Dziś: hat-trick od 1. gola — Kryszałowicz 3 min (Wyspy Owcze 2004),
+  Lewandowski 4 (Gruzja 2015), Smolarek 10; od wejścia — Iwan 32. minuta (Kolumbia 1980), Grosicki 38., Kryszałowicz 41.;
+  2 gole — 1 minuta u pięciu zawodników (Kupcewicz, Kryszałowicz, Smolarek, Lewandowski; z rywali Šesták).
+- Dane: zbiór `match-summary` (~330 KB bez kompresji) pobierany dopiero w tym układzie — jak w Duetach
+  (`onSummariesNeeded`; adres z `view=goals2` bez `mg=player` — od razu); do wczytania w komórkach „…”, reszta tabeli
+  od razu. Bez migracji. Liczenie: `lib/public/players/goalSpeed.ts` (testy obok).
+- Sprawdzone w Edge (komputer 1440 px, oba motywy; telefon 390 px): kolejność po obu kolumnach przy 2+ i 3+, „Z ławki”
+  (Buksa 49. minuta), Rywale (tylko Od 1. gola: Wasiluk 16, Lineker 28), Asysty bez grupy; dymki; bez przewijania
+  w bok, bez błędów w konsoli. tsc, eslint, vitest czyste.

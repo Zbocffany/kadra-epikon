@@ -209,7 +209,7 @@ potem przy przebudowie kolejnych kart.
 
 ## Stałe czynności
 
-- **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-14, następny ok. 2026-12-21.
+- **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-21, następny ok. 2026-12-28.
   Kopie poza repozytorium: `C:\Vasco\Life\Kadra\backups`.
 - **Rozmiar zbiorów** przy dopisywaniu meczów: ostrzeżenia `[public-data]` w logu serwera (1,5 MB / 3,5 MB).
 - **Historia miast przy imporcie starszych meczów** (zasady — copilot-instructions sekcja 19): nowe miasto w kraju

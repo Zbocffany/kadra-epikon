@@ -240,7 +240,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   pierwszy gol, najwyższe prowadzenie / strata, odwrócone, roztrwonione, gol w końcówce od 85. minuty) liczy
   `lib/public/matches/results.ts` (testy obok), przedziały minut, strzelców i karne — `lib/public/matches/goals.ts`.
   Poza `PAGE_DATASETS`; Mecze → Wyniki, Gole i Kartki wczytują go z katalogiem tej samej wersji, Piłkarze → Gole →
-  „Duety” — sam zbiór (katalog Polski już jest). Format 3 (migracja 095,
+  „Duety” i „2+ w meczu” → Gole → Mecze (Minuty do N. gola, też Rywale) — sam zbiór (katalog już jest). Format 3 (migracja 095,
   2026-12-16 — Mecze → Kartki; najpierw migracja, potem kod: `server.ts` odrzuca odpowiedź bez nowych pól, komunikat
   „nałóż migrację 095”): na końcu krotek goli i niewykorzystanych karnych kolejność zdarzenia (`event_order`, 0 = brak —
   gol i czerwona w tej samej minucie), słownik `countries` `[nazwa, kod FIFA]` i w krotce meczu dalej: kartki
@@ -807,6 +807,16 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   z progiem — liczą się tylko mecze po wejściu z ławki (dziś 6 meczów z 2+ golami); poza widokiem i przy zmianie
   zakładki — wyłączone.
   W rozwinięciu i liście meczów minuty ze strzałką wejścia (`MinutesMark`).
+  Gole → Mecze — grupa **„Minuty do N. gola”** (2026-12-21, uwaga testerów „najszybszy hat-trick, najszybsze 2 gole”;
+  decyzja użytkownika — oba odczytania naraz, bez nowego przycisku, bo pasek Goli jest pełny): N = próg (2+ → 2,
+  3+ i Klasyczne → 3, 4+ → 4). **Od 1. gola** — minuty od pierwszego do N-tego gola najszybszej serii N kolejnych goli
+  (przy 4 golach i 3+ — najszybsza trójka); **Od wejścia** — minuta gry przy N-tym golu (1. skład od początku meczu,
+  z ławki od wejścia: wejście w 60. i gol w 60. = 1. minuta; tylko Polska — u Rywali nie ma minut wejść). Zegar
+  (`lib/public/players/goalSpeed`, testy obok): doliczony czas się liczy (90+3 = 93 — inaczej hat-trick Lewandowskiego
+  z Gruzją w 4 minuty wychodził w 1), przez przerwę doliczony czas poprzedniej części ginie (44' i 46' = 2 minuty) —
+  inaczej niż minuty gry z 088 (Najszybsi), które doliczony czas pomijają. Minuty z `match-summary` (pobierany dopiero
+  w tym układzie, w komórkach „…”), wejścia z `subOn` (090). Na start ▲ (najszybsi), przy równych — więcej goli, potem
+  nowszy mecz; dymek — minuty goli, seria / wejście. Asysty i Punkty — bez tej grupy. Telefon — w „Według”.
   Gole → „Z ławki” (`view=subgoals`, 2026-12-09, tylko Polska — u Rywali składy bywają niepełne; decyzja użytkownika):
   zawodnicy z co najmniej jednym wejściem z ławki. Kolumny: Z ławki — Wejścia · Gole | Wszystkie gole — Gole · % z ławki
   (część goli zawodnika). Bez „Gol/min z ławki” — był, użytkownik usunął go jako niepotrzebny, a nawet mylący; nie wracać.
@@ -1057,8 +1067,12 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     `match-summary`, jak Wyniki („Wczytywanie goli meczów…”). Pokaż: **Wszystkie** (Strzelcy Polski — nazwiska
     w kolejności pierwszego gola, „Lewandowski 2, sam.”, pseudonim przed nazwiskiem, pełna lista z minutami w dymku ·
     Bramki + − Razem; na start data, „Według” na telefonie: Razem) · **Rekordy** (2026-12-16, pomysły 1–5 przyjęte przez
-    użytkownika: 14 rekordów meczu liczonych z bieżącej listy — Najwyższe zwycięstwo / porażka / remis (bez 0:0),
-    Najwięcej goli w meczu / Polski / straconych / do przerwy, Najwięcej strzelców, Najwięcej goli jednego Polaka,
+    użytkownika: 16 rekordów meczu liczonych z bieżącej listy — Najwyższe zwycięstwo / porażka / remis (bez 0:0),
+    Najlepsza / Najgorsza połowa (2026-12-21, uwaga testerów — w Wg minut → Połowy dało się tylko sortować mecze w jednej
+    połowie: wygrana / przegrana połowa z największą różnicą, przy tej samej — więcej goli Polski / rywala; 1. połowa =
+    wynik do przerwy, 2. = wynik meczu minus do przerwy, po dogrywce — gole z minut 46–90; dogrywka się nie liczy; mecz
+    raz, z lepszą / gorszą połową, dopisek „2. połowa, mecz 7:0”, obie równe — „1. i 2. połowa”; wynik połowy w ramce
+    jak wynik meczu — `RecordValue.score`), Najwięcej goli w meczu / Polski / straconych / do przerwy, Najwięcej strzelców, Najwięcej goli jednego Polaka,
     Najwięcej karnych (wszystkie; „wykorzystane X z Y” w dopisku), Najszybszy / Najszybciej stracony / Najpóźniejszy /
     Najpóźniej stracony gol; kolumny Rekord · Wartość · Mecz (data, mecz, dopisek — strzelcy skróconym imieniem
     „R. Lewandowski”, bo nazwiska się powtarzają; „+N” = tyle meczów ma tę samą wartość, lista w dymku); przy tej samej

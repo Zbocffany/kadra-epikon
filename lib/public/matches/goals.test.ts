@@ -98,4 +98,21 @@ describe('recordValue', () => {
     expect(recordValue('fastestAgainst', item)?.detail).toBe('Pelé')
     expect(recordValue('halftime', { scored: 0, conceded: 0, flow: flowOf(0, 0, []) })).toBeNull()
   })
+
+  it('połowy: najlepsza i najgorsza połowa meczu (2. połowa = wynik minus do przerwy, dogrywka się nie liczy)', () => {
+    // 1. połowa 1:2, 2. połowa 3:0 (doliczony czas w swojej połowie).
+    const flow = flowOf(4, 2, [g(10, 1, 0), g(20, 2, 2), g(40, 2, 2), g(50, 1, 0), g(70, 1, 1), g(90, 1, 1, 0, 3)])
+    const item = { scored: 4, conceded: 2, flow }
+    expect(recordValue('bestHalf', item)).toEqual({ value: 303, text: '3:0', score: [3, 0], detail: '2. połowa, mecz 4:2' })
+    expect(recordValue('worstHalf', item)).toEqual({ value: 102, text: '1:2', score: [1, 2], detail: '1. połowa, mecz 4:2' })
+    // Obie połowy po 2:0 — jedna wartość, obie w dopisku; bez przegranej połowy — brak najgorszej.
+    const even = { scored: 4, conceded: 0, flow: flowOf(4, 0, [g(5, 1, 0), g(30, 1, 0), g(60, 1, 1), g(80, 1, 1)]) }
+    expect(recordValue('bestHalf', even)).toEqual({ value: 202, text: '2:0', score: [2, 0], detail: '1. i 2. połowa, mecz 4:0' })
+    expect(recordValue('worstHalf', even)).toBeNull()
+    expect(recordValue('bestHalf', { scored: 0, conceded: 0, flow: flowOf(0, 0, []) })).toBeNull()
+    // Dogrywka: 2. połowa z minut 46–90, gol w 105. minucie poza połowami.
+    const extra = { scored: 2, conceded: 1, flow: { ...flowOf(2, 1, [g(30, 2, 2), g(75, 1, 0), g(105, 1, 1)]), length: 120 } }
+    expect(recordValue('bestHalf', extra)).toEqual({ value: 101, text: '1:0', score: [1, 0], detail: '2. połowa, mecz 2:1' })
+    expect(recordValue('worstHalf', extra)).toEqual({ value: 101, text: '0:1', score: [0, 1], detail: '1. połowa, mecz 2:1' })
+  })
 })

@@ -18,7 +18,8 @@ const RIVALS_DATASETS = ['match-catalog', 'players-rivals'] as const
 const BIRTH_DATASETS = ['player-birthplaces'] as const
 // Trenerzy — dopiero po wybraniu widoku Ogólne → „Też trener” (mecze jako trener).
 const COACH_DATASETS = ['match-catalog', 'coaches'] as const
-// Przebieg meczów (strzelec i asystent przy golach) — dopiero po wybraniu widoku Gole → „Duety” (Polska).
+// Przebieg meczów (strzelec, asystent i minuta goli) — dopiero po wybraniu widoku Gole → „Duety” (Polska) albo
+// „2+ w meczu” → Gole → Mecze (Minuty do N. gola).
 const SUMMARY_DATASETS = ['match-summary'] as const
 
 function statusOf(data: unknown, error: string | null): PlayersDataStatus {
@@ -39,9 +40,11 @@ export default function PublicPlayersTable({ version, initialSearch }: { version
     const params = new URLSearchParams(initialSearch ?? '')
     return (params.get('tab') ?? 'general') === 'general' && params.get('view') === 'alsoCoach'
   })
+  // Adres z Duetami albo z „2+ w meczu” → Gole → Mecze (Minuty do N. gola) — pobieranie od razu.
   const [summariesRequested, setSummariesRequested] = useState(() => {
     const params = new URLSearchParams(initialSearch ?? '')
-    return initialMode === 'poland' && params.get('tab') === 'goals' && params.get('view') === 'duets'
+    if (params.get('tab') !== 'goals') return false
+    return (initialMode === 'poland' && params.get('view') === 'duets') || (params.get('view') === 'goals2' && params.get('mg') !== 'player')
   })
 
   const poland = usePublicDatasets(POLAND_DATASETS, version)

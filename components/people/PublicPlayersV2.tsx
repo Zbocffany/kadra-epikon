@@ -43,6 +43,7 @@ import { careerDecade, careerDecades, decadeOfYear } from '@/lib/public/decades'
 import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
 import { birthPlaceLabel, isBornInPoland } from '@/lib/public/players/bornInPoland'
+import { goalSpeed, playerGoalClocks, type GoalSpeed } from '@/lib/public/players/goalSpeed'
 import { rowsOfMode, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
 import { alsoCoachCountries, alsoCoachTooltip, dualTally, type DualTally } from '@/lib/public/dualRoles'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KV_TONE_CLASS, KvBadge, kvGridStyle, KvHeadCount, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels, type KvTone } from '@/components/kadra-v2/KadraV2Table'
@@ -202,6 +203,11 @@ type StatKey =
   // Widoki „2+” w Golach (Gole 2+, Asysty 2+, Punkty 2+), układ „Wg piłkarzy”: mecze z co najmniej 2 golami / asystami /
   // punktami (miara widoku) — 2+, 3+, 4+ (progi narastające); klasyczne hat-tricki (tylko gole, migracja 085).
   | MultiStatKey
+  // Widok „2+” Gole, układ „Wg meczów” (2026-12-21): szybkość goli w meczu (`lib/public/players/goalSpeed`) — minuty od
+  // 1. do N-tego gola (najszybsza seria) i minuta gry przy N-tym golu (tylko Polska); N = próg (2+, 3+, 4+). Wartości
+  // z wiersza meczu (`MultiItem.speed`), w statystykach zawodnika zawsze null.
+  | 'mSpan'
+  | 'mEntry'
   // Najszybciej (Gole, Polska, 2026-12-14): do N-tego gola (10 / 20 / 30 / 50 — drugi pasek) — występy, minuty gry,
   // mecz z N-tym golem (dzień; bez sortowania) i wiek w nim (dni). Liczone tylko w tym widoku (`fastestToGoals`).
   | FastestStatKey
@@ -218,8 +224,8 @@ type FastestStatKey = 'fgMatches' | 'fgMinutes' | 'fgMatch' | 'fgAge'
 const FASTEST_STAT_KEYS: readonly FastestStatKey[] = ['fgMatches', 'fgMinutes', 'fgMatch', 'fgAge']
 type DuetStatKey = 'dMatches' | 'dGoals' | 'dGoalShare' | 'dAssistShare' | 'pMatches' | 'pGoals' | 'pShare' | 'pPerMatch'
 const DUET_STAT_KEYS: readonly DuetStatKey[] = ['dMatches', 'dGoals', 'dGoalShare', 'dAssistShare', 'pMatches', 'pGoals', 'pShare', 'pPerMatch']
-type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'teamMatches' | 'teamShare' | 'age' | 'ageMatch' | 'birthPlace' | 'youngestPct' | 'oldestPct' | 'coachPpm' | 'dualPpm' | ComebackKey | FastestStatKey | DuetStatKey
-const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'birthPlace', 'youngestPct', 'oldestPct', 'coachPpm', 'dualPpm', ...COMEBACK_KEYS, ...FASTEST_STAT_KEYS, ...DUET_STAT_KEYS]
+type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'teamMatches' | 'teamShare' | 'age' | 'ageMatch' | 'birthPlace' | 'mSpan' | 'mEntry' | 'youngestPct' | 'oldestPct' | 'coachPpm' | 'dualPpm' | ComebackKey | FastestStatKey | DuetStatKey
+const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'birthPlace', 'mSpan', 'mEntry', 'youngestPct', 'oldestPct', 'coachPpm', 'dualPpm', ...COMEBACK_KEYS, ...FASTEST_STAT_KEYS, ...DUET_STAT_KEYS]
 // firstDay / lastDay — pierwszy i ostatni zagrany mecz (dzień od 1970-01-01; okres, rozpiętość) — liczby, jak reszta (mapa).
 // goalMatches — zagrane mecze z co najmniej jednym golem (licznik „% z golem”, do dymku).
 // (Powroty — lista przerw w PlayerEntry.comebacks; tu tylko liczby, jak reszta — mapa liczy na statystykach.)
@@ -455,6 +461,8 @@ function inMultiBucket(value: number, row: PlayerRow, bucket: MultiBucket): bool
   }
 }
 const MULTI_BUCKET_PARAM: Record<Exclude<MultiBucket, 'all'>, string> = { three: '3', four: '4', classic: 'classic' }
+// Szybkość goli (Gole, Wg meczów): do którego gola według progu.
+const MULTI_BUCKET_NTH: Record<MultiBucket, number> = { all: 2, three: 3, four: 4, classic: 3 }
 const MULTI_BUCKETS = Object.keys(MULTI_BUCKET_PARAM) as Array<Exclude<MultiBucket, 'all'>>
 // Wg piłkarzy: kolumna według przycisku liczby — lista tylko zawodników z takim meczem, kolejność według niej.
 const MULTI_BUCKET_SORT: Record<MultiBucket, MultiStatKey> = { all: 'mMatches', three: 'm3', four: 'm4', classic: 'mClassic' }
@@ -521,6 +529,7 @@ const STAT_KEYS: readonly StatKey[] = [
   'youngest', 'youngestPct', 'oldest', 'oldestPct', 'coachMatches', 'coachPpm', 'dualMatches', 'dualPpm',
   ...COMEBACK_KEYS,
   ...MULTI_STAT_KEYS,
+  'mSpan', 'mEntry',
   ...FASTEST_STAT_KEYS,
   ...DUET_STAT_KEYS,
 ]
@@ -1168,6 +1177,38 @@ const GOAL_OWN_GROUPS: StatGroup[] = [
 // Widoki „2+” — Wg meczów: liczba z meczu, mecz (bez sortowania) i wiek w dniu meczu (jak Wiek); Punkty: też G i A.
 const MULTI_COL_MATCH: StatColumn = { key: 'ageMatch', label: 'Mecz', title: 'Mecz (data, wynik)', icon: null, width: 14, sortable: false }
 const MULTI_COL_AGE: StatColumn = { key: 'age', label: 'Wiek', title: 'Wiek w dniu meczu (lata i dni)', icon: null, width: 8.5, pokaz: 'Wiek (w dniu meczu)' }
+// Gole — grupa „Minuty do N. gola” (2026-12-21, uwaga testerów „najszybszy hat-trick, najszybsze 2 gole”, oba
+// odczytania naraz): Od 1. gola (najszybsza seria N goli) · Od wejścia (minuta gry przy N-tym golu; tylko Polska —
+// u Rywali nie ma minut wejścia z ławki). N = próg (2+ → 2, 3+ i Klasyczne → 3, 4+ → 4). Na start ▲ (najszybsi).
+function multiSpeedGroup(nth: number, poland: boolean): StatGroup {
+  return {
+    label: `Minuty do ${nth}. gola`,
+    columns: [
+      {
+        key: 'mSpan',
+        label: 'Od 1. gola',
+        title: `Ile minut od 1. do ${nth}. gola zawodnika w meczu — najszybsza seria ${nth} kolejnych goli (przy większej liczbie goli). Doliczony czas się liczy (90+3 = 93. minuta); gole przez przerwę — bez doliczonego czasu 1. połowy. Kolejność: ▲ od najszybszych`,
+        icon: null,
+        width: 6.5,
+        short: 'Od 1. gola',
+        summary: `Od 1. do ${nth}. gola`,
+        pokaz: `Od 1. gola (minuty do ${nth}. gola)`,
+      },
+      ...(poland
+        ? [{
+            key: 'mEntry' as const,
+            label: 'Od wejścia',
+            title: `W której minucie swojej gry zawodnik strzelił ${nth}. gola w meczu: z 1. składu — od początku meczu, z ławki — od wejścia na boisko (wejście w 60. i gol w 60. = 1. minuta). Doliczony czas się liczy. Kolejność: ▲ od najszybszych`,
+            icon: null,
+            width: 6.5,
+            short: 'Od wejścia',
+            summary: `${nth}. gol w minucie gry`,
+            pokaz: `Od wejścia (minuta gry przy ${nth}. golu)`,
+          }]
+        : []),
+    ],
+  }
+}
 const MULTI_MATCH_GROUPS: Record<MultiView, StatGroup[]> = {
   // Gole — szersza kolumna: obok liczby znaczek klasycznego hat-tricka.
   goals2: [{ label: '', columns: [{ key: 'goals', label: 'Gole', title: 'Gole w meczu (także z karnych; bez samobójczych)', icon: <GoalIcon className={ICON} />, width: 6.5, pokaz: 'Gole (w meczu)' }, MULTI_COL_MATCH, MULTI_COL_AGE] }],
@@ -1524,7 +1565,7 @@ const MOBILE_WIDE_COL_REM = 4.75
 const FREQUENCY_ORDER: KvOrderLabels = { desc: 'najrzadziej', asc: 'najczęściej' }
 // Bramkarze: Pusz./min — więcej minut = rzadziej (malejąco „najrzadziej”, najlepsi na górze); Pusz./mecz — rosnąco.
 // Najszybciej: mniej meczów / minut = szybciej — rosnąco to „najszybciej”; wiek — od najmłodszego.
-const FIRST_DIR: Partial<Record<StatKey, SortDir>> = { minutesPerYellow: 'asc', minutesPerGoal: 'asc', gkConcededPerMatch: 'asc', age: 'asc', fgMatches: 'asc', fgMinutes: 'asc', fgAge: 'asc' }
+const FIRST_DIR: Partial<Record<StatKey, SortDir>> = { minutesPerYellow: 'asc', minutesPerGoal: 'asc', gkConcededPerMatch: 'asc', age: 'asc', fgMatches: 'asc', fgMinutes: 'asc', fgAge: 'asc', mSpan: 'asc', mEntry: 'asc' }
 const FASTEST_ORDER: KvOrderLabels = { desc: 'najwolniej', asc: 'najszybciej' }
 
 // Mapa: średnie i procenty województwa liczone z sum (licznik, mianownik, podstawa w dymku) — jak w `computeStats`,
@@ -1736,6 +1777,8 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   m3: 'Mecze z 3+',
   m4: 'Mecze z 4+',
   mClassic: 'Klasyczne hat-tricki',
+  mSpan: 'Od 1. gola (minuty)',
+  mEntry: 'Od wejścia (minuta gry)',
 }
 
 // ---------------------------------------------------------------------------
@@ -2234,6 +2277,8 @@ type MultiItem = {
   row: PlayerRow
   value: number
   ageDays: number | null
+  // Gole → Wg meczów: szybkość goli (null — poza tym widokiem, przed wczytaniem przebiegu albo bez minut goli).
+  speed: GoalSpeed | null
 }
 
 type DebutGroup = {
@@ -2536,9 +2581,12 @@ export default function PublicPlayersV2({
   const duetsView = ui.mode === 'poland' && ui.tab === 'goals' && ui.listView === 'duets'
   const pairView = duetsView && ui.dview === 'pair'
   const duetMin: DuetMin = duetsView ? ui.dmin : 'all'
+  // „2+ w meczu” → Gole → Mecze: szybkość goli (Minuty do N. gola) — z przebiegu meczów (pobieranego dopiero tutaj).
+  const speedView = multiView === 'goals2' && multiMatchList
+  const speedNth = MULTI_BUCKET_NTH[multiBucket]
   useEffect(() => {
-    if (duetsView) onSummariesNeeded?.()
-  }, [duetsView, onSummariesNeeded])
+    if (duetsView || speedView) onSummariesNeeded?.()
+  }, [duetsView, speedView, onSummariesNeeded])
   const goalKeepers: Keepers = ui.mode === 'poland' && ui.tab === 'goals' && !multiView && !fastestView && !duetsView ? ui.keepers : 'all'
   // Bramkarze: liczą się tylko występy w bramce.
   const keepersTab = ui.tab === 'keepers'
@@ -2938,7 +2986,9 @@ export default function PublicPlayersV2({
   // Widoki „2+”: kolumny według układu; Wg meczów — kolumna stała = liczba z meczu (na telefonie: liczba i rok meczu),
   // Wg piłkarzy — Mecze z 2+, kolejność według przycisku liczby.
   const groups = multiView
-    ? (multiMatchList ? MULTI_MATCH_GROUPS[multiView] : MULTI_PLAYER_GROUPS[multiView])
+    ? (multiMatchList
+        ? (speedView ? [...MULTI_MATCH_GROUPS[multiView], multiSpeedGroup(speedNth, ui.mode === 'poland')] : MULTI_MATCH_GROUPS[multiView])
+        : MULTI_PLAYER_GROUPS[multiView])
     : fastestView
       ? FASTEST_GROUPS[fastestTarget]
       : pairView
@@ -3166,11 +3216,13 @@ export default function PublicPlayersV2({
       for (const row of entry.filteredRows) {
         const value = measure(row)
         if (!inMultiBucket(value, row, multiBucket)) continue
-        items.push({ entry, row, value, ageDays: birth === null ? null : dayOf(row.match.date) - birth })
+        const summary = speedView ? summaries?.get(row.match.idx) : undefined
+        const speed = summary ? goalSpeed(playerGoalClocks(summary, entry.player.id), speedNth, row.isStarting, row.subOn) : null
+        items.push({ entry, row, value, ageDays: birth === null ? null : dayOf(row.match.date) - birth, speed })
       }
     }
     return items
-  }, [ranking, multiView, multiBucket, multiSub])
+  }, [ranking, multiView, multiBucket, multiSub, speedView, speedNth, summaries])
   // Wg meczów: według sortowanej kolumny (wiek bez daty urodzenia — na końcu), przy równych — większa liczba z meczu,
   // potem od najnowszego meczu.
   const sortedMultiItems = useMemo<MultiItem[]>(() => {
@@ -3179,7 +3231,11 @@ export default function PublicPlayersV2({
     const valueOf = (item: MultiItem): number | null =>
       sortKey === 'age'
         ? item.ageDays
-        : sortKey === 'goals' ? item.row.goals : sortKey === 'assists' ? item.row.assists : item.row.goals + item.row.assists
+        : sortKey === 'mSpan'
+          ? item.speed?.span ?? null
+          : sortKey === 'mEntry'
+            ? item.speed?.fromEntry ?? null
+            : sortKey === 'goals' ? item.row.goals : sortKey === 'assists' ? item.row.assists : item.row.goals + item.row.assists
     return [...multiItems].sort((a, b) => {
       const va = valueOf(a)
       const vb = valueOf(b)
@@ -4090,7 +4146,7 @@ export default function PublicPlayersV2({
   const mobileColRem = alsoCoachView || mobileKeys.some((key) => MOBILE_WIDE_KEYS.includes(key)) ? MOBILE_WIDE_COL_REM : MOBILE_COL_REM
   // Wiek i widoki „2+” (Wg meczów): na telefonie kolumny różnej szerokości (wiek w latach i dniach, rok meczu).
   // Najszybciej: wiek przy N-tym golu tak samo szeroki.
-  const mobileWidths: Partial<Record<StatKey, number>> | null = ageTab || multiMatchList ? { age: 6.25, ageMatch: 3.5 } : fastestView ? { fgAge: 6.25 } : null
+  const mobileWidths: Partial<Record<StatKey, number>> | null = ageTab || multiMatchList ? { age: 6.25, ageMatch: 3.5, mSpan: 4.75, mEntry: 4.75 } : fastestView ? { fgAge: 6.25 } : null
   const mobileTotalRem = mobileWidths ? mobileColumns.reduce((sum, column) => sum + (mobileWidths[column.key] ?? MOBILE_COL_REM), 0) : mobileColumns.length * mobileColRem
   const gridStyle = kvGridStyle(gridTemplate, `1.75rem minmax(0,1fr) ${mobileTotalRem}rem`)
   // Mecz, którego dotyczy Wiek: ▲ — pierwszy taki mecz w zakresie filtrów, ▼ — ostatni.
@@ -4533,6 +4589,26 @@ export default function PublicPlayersV2({
 
   // Widoki „2+”, Wg meczów: liczba z meczu (dymek: z karnego, klasyczny hat-trick; Punkty — gole i asysty), mecz
   // i wiek w dniu meczu.
+  // Minuty do N. gola: liczba, w dymku minuty goli (seria / N-ty gol i wejście z ławki).
+  const speedCell = (item: MultiItem, key: 'mSpan' | 'mEntry'): ReactNode => {
+    const { speed } = item
+    if (!summaries) return summariesStatus === 'error' ? '–' : '…'
+    if (!speed) return <span data-tooltip="Brak minut goli w danych meczu">–</span>
+    const nth = speed.nth
+    const all = `Gole: ${speed.goals.map(formatGoalMinute).join(', ')}`
+    if (key === 'mSpan') {
+      const series = speed.goals.slice(speed.spanStart, speed.spanStart + nth)
+      const range = `${formatGoalMinute(series[0])}–${formatGoalMinute(series[nth - 1])}`
+      const time = speed.span === 0 ? 'w tej samej minucie' : `w ${speed.span} ${pluralPl(speed.span, 'minutę', 'minuty', 'minut')}`
+      const label = speed.goals.length > nth ? `Najszybsze ${nth} gole` : `${nth} gole`
+      return <span data-tooltip={`${all}\n${label}: ${range} — ${time}`}>{speed.span}</span>
+    }
+    const target = formatGoalMinute(speed.goals[nth - 1])
+    if (speed.fromEntry === null) return <span data-tooltip={`${all}\nNie wiadomo, kiedy wszedł na boisko`}>–</span>
+    const start = speed.subOn ? `Wszedł z ławki w ${formatGoalMinute(speed.subOn)}` : 'Grał od początku meczu'
+    return <span data-tooltip={`${all}\n${start}\n${nth}. gol (${target}) — ${speed.fromEntry}. minuta jego gry`}>{speed.fromEntry}</span>
+  }
+
   const multiCellText = (item: MultiItem, key: StatKey, compact = false): ReactNode => {
     const { row } = item
     if (key === 'age') {
@@ -4548,6 +4624,7 @@ export default function PublicPlayersV2({
         </span>
       )
     }
+    if (key === 'mSpan' || key === 'mEntry') return speedCell(item, key)
     const value = key === 'goals' ? row.goals : key === 'assists' ? row.assists : row.goals + row.assists
     const tooltip = key === 'goals'
       ? `Gole: ${row.goals}${row.penGoals > 0 ? `, w tym z karnego: ${row.penGoals}` : ''}${row.classicHatTrick ? '\nKlasyczny hat-trick' : ''}`
