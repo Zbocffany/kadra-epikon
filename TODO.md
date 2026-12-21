@@ -144,6 +144,11 @@ potem przy przebudowie kolejnych kart.
 
 ## Później
 
+- **Znacznik „Aktywna osoba” u reprezentantów — przejrzeć** (2026-12-21; od niego zależą Debiuty i pożegnania → Pożegnania
+  i filtr Status „Tylko aktywni”). 122 zawodników oznaczonych jako aktywni, z tego 72 bez meczu w kadrze od ponad
+  2 lat — m.in. Wacław Kuchar (jedyny mecz 1921), Bartosz Karwan (2005), Jacek Kiełb (2010), Wojciech Szczęsny
+  (2024). W Pożegnaniach znacznik działa jako „może jeszcze zagrać w kadrze” (do potwierdzenia przy przeglądzie);
+  po zakończeniu gry w reprezentacji — odznaczyć w adminie. Dziś żaden z tych 72 nie strzelił gola w ostatnim meczu (lista „Z golem” bez zmian).
 - **Formy prezentacji** (mechanizm i wzór: Piłkarze, sekcja 18): mapa świata w Krajach — razem z przebudową Krajów
   (strony Polska i Statystyki usunięte 2026-12-14; ich mapy są w Piłkarzach i Meczach); animacja „wyścig” rankingu
   występów / goli;

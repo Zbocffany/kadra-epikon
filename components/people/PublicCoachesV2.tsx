@@ -27,6 +27,7 @@ import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import { kvPresentationLabel, KvPresentationSwitch, useKvDesktop, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import type { BarDatum, BarsAverage, BarsAxis } from '@/components/people/CoachesBarsChart'
 import CoachesVersusChart, { type VersusGroup, type VersusValue } from '@/components/people/CoachesVersusChart'
+import type { CoachDebutItem } from '@/components/people/CoachDebutsChart'
 import CountryFlag from '@/components/CountryFlag'
 import ClockIcon from '@/components/icons/ClockIcon'
 import { CalendarIcon, PeopleIcon, PersonIcon, PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
@@ -53,7 +54,7 @@ import {
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, kvPersonDecades, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
 import { careerDecades } from '@/lib/public/decades'
-import { formatDate } from '@/lib/matches/display'
+import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import {
   allowedMatches,
   buildMatchFilterOptions,
@@ -100,7 +101,8 @@ type SortDir = 'asc' | 'desc'
 // Bramki — „Bilans” / „Atak” / „Obrona” / „Strzelcy” (Polska); Zawodnicy — „Wszyscy” / „Ulubieni” / „Kapitanowie” /
 // „Debiuty”; Kartki — „Polska” / „Polska a rywal”; Karne i ET — „Karne Polski” / „Karne rywala” / „Dogrywki i serie”.
 // Ogólne → „Też piłkarz” (Polska i Rywale, 2026-12-14): trenerzy, którzy byli też piłkarzami po tej samej stronie.
-type View = 'all' | 'byteam' | 'alsoPlayer' | 'balance' | 'attack' | 'defense' | 'scorers' | 'favorites' | 'captains' | 'debuts' | 'own' | 'rival' | 'penalties' | 'against' | 'extratime'
+// Kadencje → „Pierwszy mecz” (2026-12-21, uwaga testerów): pierwszy mecz każdego trenera na ławce Polski.
+type View = 'all' | 'firstMatch' | 'byteam' | 'alsoPlayer' | 'balance' | 'attack' | 'defense' | 'scorers' | 'favorites' | 'captains' | 'debuts' | 'own' | 'rival' | 'penalties' | 'against' | 'extratime'
 // Przełączniki (łączą się z każdym widokiem): Polacy / Zagraniczni (kraj reprezentowany trenera; tylko Polska → Ogólne),
 // próg meczów „>1” / „>5” (tylko Polska).
 type Nationality = 'all' | 'polish' | 'foreign'
@@ -109,6 +111,9 @@ type MinApps = 'all' | 'gt1' | 'gt5'
 type SortKey =
   | 'number' | 'matches' | 'wins' | 'draws' | 'losses' | 'scored' | 'conceded' | 'diff' | 'ppm' | 'winPct'
   | 'start' | 'days'
+  // Pierwszy mecz: rozgrywki (o stawkę / towarzyski); bramki pierwszego meczu — scored / conceded / diff, cały bilans
+  // w kadrze — matches / ppm.
+  | 'fmComp'
   | 'birth' | 'age' | 'span'
   | 'debutants' | 'debutGoals' | 'debutsPerMatch'
   | 'scoredPm' | 'concededPm' | 'totalPm' | 'cleanSheets' | 'noGoal'
@@ -124,7 +129,7 @@ type SortKey =
   | 'pMatches' | 'pGoals' | 'pPpm' | 'dMatches' | 'dPpm'
 
 const SORT_KEYS: readonly SortKey[] = [
-  'number', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm', 'winPct', 'start', 'days', 'birth', 'age', 'span',
+  'number', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm', 'winPct', 'start', 'days', 'fmComp', 'birth', 'age', 'span',
   'debutants', 'debutGoals', 'debutsPerMatch', 'scoredPm', 'concededPm', 'totalPm', 'cleanSheets', 'noGoal', 'scorerCount', 'topGoals', 'topShare', 'players', 'changesPm', 'lineupAge', 'captains', 'captainShare',
   'favApps', 'favShare', 'yellow', 'red', 'cardsPm', 'noCard', 'cards', 'rivalCards', 'cardsDiff', 'rivalRed', 'penTaken', 'penGoals', 'penSaved', 'penMissed', 'penRate', 'rpenTaken', 'rpenGoals', 'rpenSaved', 'rpenMissed', 'rpenRate', 'shootouts', 'soWon', 'soLost',
   'extraTime', 'etWins', 'etDraws', 'etLosses', 'pMatches', 'pGoals', 'pPpm', 'dMatches', 'dPpm',
@@ -134,6 +139,8 @@ const SORT_KEYS: readonly SortKey[] = [
 type SortSpec = { readonly keys: readonly SortKey[]; readonly key: SortKey; readonly dir: SortDir }
 
 const CHRONOLOGY_SORT: SortSpec = { keys: ['start', 'days', 'matches'], key: 'start', dir: 'desc' }
+// Pierwszy mecz: na start od aktualnego trenera (jak Nr w Ogólnych); bramki — pierwszego meczu, Mecze i Pkt/mecz — w kadrze.
+const FIRST_MATCH_SORT: SortSpec = { keys: ['number', 'fmComp', 'scored', 'conceded', 'diff', 'matches', 'ppm'], key: 'number', dir: 'desc' }
 
 // Pierwsze kliknięcie: wiek od najmłodszego, reszta od największej wartości.
 function firstDirOf(key: SortKey): SortDir {
@@ -147,7 +154,12 @@ function firstDirOf(key: SortKey): SortDir {
 
 // Widoki zakładki (pierwszy = na start).
 function viewOptionsOf(mode: Mode, tab: Tab): Array<{ key: View; label: string; title?: string }> {
-  if (tab === 'chronology') return [{ key: 'all', label: 'Wszystkie' }]
+  if (tab === 'chronology') {
+    return [
+      { key: 'all', label: 'Wszystkie', title: 'Kadencje i zastępstwa trenerów Polski: długość, bilans i pierwszy mecz kadencji' },
+      { key: 'firstMatch', label: 'Pierwszy mecz', title: 'Pierwszy mecz każdego trenera na ławce Polski (także w zastępstwie): wynik, rozgrywki — o stawkę czy towarzyski — i cały bilans w kadrze; wykres — jak kończyły się pierwsze mecze' },
+    ]
+  }
   // Też piłkarz (2026-12-14) — po prawej, jak „Też trener” w Piłkarzach.
   const alsoPlayer = {
     key: 'alsoPlayer' as const,
@@ -247,7 +259,7 @@ type ChartShow = 'matches' | 'ppm' | 'versus' | 'changes' | 'age' | 'coachAge' |
 const CHART_SHOWS: readonly ChartShow[] = ['matches', 'ppm', 'versus', 'changes', 'age', 'coachAge', 'tenure']
 
 const TABS: readonly Tab[] = ['general', 'chronology', 'goals', 'squad', 'cards', 'decide', 'age']
-const VIEWS: readonly View[] = ['all', 'byteam', 'alsoPlayer', 'balance', 'attack', 'defense', 'scorers', 'favorites', 'captains', 'debuts', 'own', 'rival', 'penalties', 'against', 'extratime']
+const VIEWS: readonly View[] = ['all', 'firstMatch', 'byteam', 'alsoPlayer', 'balance', 'attack', 'defense', 'scorers', 'favorites', 'captains', 'debuts', 'own', 'rival', 'penalties', 'against', 'extratime']
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
@@ -569,7 +581,7 @@ function groupsOf(tab: Tab, view: View, mode: Mode): StatGroup[] {
 
 // Sortowanie zakładki: numer trenera, kolumny i stan domyślny.
 function sortSpecOf(mode: Mode, tab: Tab, view: View): SortSpec {
-  if (tab === 'chronology') return CHRONOLOGY_SORT
+  if (tab === 'chronology') return view === 'firstMatch' ? FIRST_MATCH_SORT : CHRONOLOGY_SORT
   if (tab === 'age') return mode === 'poland' ? { keys: ['number', 'birth', 'age'], key: 'age', dir: 'asc' } : { keys: ['number', 'age', 'matches', 'span'], key: 'age', dir: 'asc' }
   const columns = groupsOf(tab, view, mode).flatMap((group) => group.columns.filter((column) => column.sortable !== false).map((column) => column.key))
   const keys: SortKey[] = ['number', ...columns]
@@ -603,6 +615,24 @@ const TENURE_COLUMNS: CoachColumn[] = [
   { ...COL.losses, width: '2.25rem', sortable: false, filters: 'ignored' },
 ]
 
+// Kadencje → Pierwszy mecz: bramki pierwszego meczu (Polska pierwsza) i cały bilans trenera w kadrze — bez filtrów.
+const FIRST_MATCH_GOAL_COLUMNS: CoachColumn[] = [
+  { ...COL.scored, title: 'Bramki Polski w pierwszym meczu trenera', filters: 'ignored' },
+  { ...COL.conceded, title: 'Bramki rywala w pierwszym meczu trenera', filters: 'ignored' },
+  { ...COL.diff, title: 'Różnica bramek w pierwszym meczu — ▼ od najlepszego debiutu (przy tej samej — więcej strzelonych)', filters: 'ignored' },
+]
+const FIRST_MATCH_TOTAL_COLUMNS: CoachColumn[] = [
+  { ...COL.matches, title: 'Wszystkie mecze trenera na ławce Polski (także w zastępstwie), bez filtrów', width: '3.5rem', filters: 'ignored' },
+  { ...COL.ppm, title: 'Punkty na mecz we wszystkich meczach trenera w kadrze (3 za zwycięstwo, 1 za remis; karne = remis), bez filtrów', width: '4.75rem', filters: 'ignored' },
+]
+const FIRST_MATCH_COMP_COLUMN: CoachColumn = {
+  key: 'fmComp',
+  label: 'Rozgrywki',
+  title: 'Rozgrywki pierwszego meczu — ▼ najpierw mecze o stawkę (eliminacje, turnieje, Liga Narodów, baraże), ▲ najpierw towarzyskie',
+  width: '8rem',
+  filters: 'ignored',
+}
+
 // Telefon: „Według” — pełne nazwy (zaczynają się od napisu z nagłówka) i opis kolejności słowami.
 const POKAZ_LABELS: Record<SortKey, string> = {
   number: 'Nr (kolejność trenerów)',
@@ -617,6 +647,7 @@ const POKAZ_LABELS: Record<SortKey, string> = {
   winPct: '% zw. (procent zwycięstw)',
   start: 'Nr (kolejność kadencji)',
   days: 'Długość kadencji',
+  fmComp: 'Rozgrywki (pierwszego meczu)',
   birth: 'Urodzony (data urodzenia)',
   age: 'Wiek',
   span: 'Rozpiętość',
@@ -685,6 +716,7 @@ const ORDER_LABELS: Partial<Record<SortKey, KvOrderLabels>> = {
   number: { desc: 'od aktualnego', asc: 'od pierwszego' },
   start: { desc: 'od aktualnej', asc: 'od pierwszej' },
   days: { desc: 'najdłuższe', asc: 'najkrótsze' },
+  fmComp: { desc: 'najpierw o stawkę', asc: 'najpierw towarzyskie' },
   age: KV_ORDER_AGE,
   birth: { desc: 'najmłodsi', asc: 'najstarsi' },
   span: { desc: 'najdłuższa', asc: 'najkrótsza' },
@@ -1232,6 +1264,29 @@ function debutGoals(entry: CoachEntry): number {
 }
 
 type TenureEntry = CoachTenure & { stats: CoachStats }
+// Kadencje → Pierwszy mecz: trener i jego pierwszy mecz na ławce Polski (także w zastępstwie — jak numer trenera; powrót
+// na drugą kadencję to nie debiut); `total` — wszystkie jego mecze w kadrze, bez filtrów.
+type FirstMatchEntry = {
+  key: string
+  coach: PublicCoach
+  row: CoachRow
+  number: number | null
+  stake: boolean
+  total: CoachStats
+  substituteFor: CoachPartner | null
+}
+
+function firstMatchValue(entry: FirstMatchEntry, key: SortKey): number | null {
+  switch (key) {
+    case 'fmComp': return entry.stake ? 1 : 0
+    case 'scored': return entry.row.goalsFor
+    case 'conceded': return entry.row.goalsAgainst
+    case 'diff': return entry.row.goalsFor - entry.row.goalsAgainst
+    case 'matches': return entry.total.matches
+    case 'ppm': return entry.total.pointsPerMatch
+    default: return entry.number
+  }
+}
 
 // Rywale → „Wg reprezentacji”: belka reprezentacji (bilans z jej meczów — każdy mecz raz, także przy dwóch trenerach)
 // i trenerzy, którzy ją prowadzili przeciw Polsce.
@@ -1530,6 +1585,16 @@ const CoachesBarsChart = dynamic(() => import('@/components/people/CoachesBarsCh
 })
 const GENERAL_CHART_TITLE = 'trenerzy chronologicznie: bilans Z / R / P, punkty na mecz albo Polacy a zagraniczni (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const CHRONOLOGY_CHART_TITLE = 'długość kadencji: słupek = kadencja, w latach i dniach (chronologicznie)'
+const FIRST_MATCH_CHART_TITLE = 'wynik pierwszego meczu trenerów — o stawkę i towarzyskie (długość słupka = liczba trenerów), pod spodem lista trenerów'
+// Kadencje → Pierwszy mecz → Wykres — kod pobierany dopiero po wybraniu formy.
+const CoachDebutsChart = dynamic(() => import('@/components/people/CoachDebutsChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[14rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie wykresu…
+    </div>
+  ),
+})
 const SQUAD_CHART_TITLE = 'rotacja składu (zmiany w 1. składzie z meczu na mecz) albo średni wiek 1. składu — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const SQUAD_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
   { key: 'changes', label: 'Rotacja składu', title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja)' },
@@ -1635,8 +1700,10 @@ export default function PublicCoachesV2({
   const isDesktop = useKvDesktop()
   const generalChart = isPoland && activeTab === 'general' && view === 'all' && (isDesktop || ui.nat === 'all')
   const barsView = isPoland && (activeTab === 'chronology' || (activeTab === 'goals' && view === 'balance') || (activeTab === 'squad' && view === 'all') || (activeTab === 'cards' && view === 'rival') || activeTab === 'age')
+  // Kadencje → Pierwszy mecz: wykres także na telefonie (poziome słupki i lista pod spodem).
+  const firstMatchView = isPoland && activeTab === 'chronology' && view === 'firstMatch'
   const chartView = generalChart || barsView
-  const presentation: KvPresentation = ui.as === 'chart' && (generalChart || (barsView && isDesktop)) ? 'chart' : 'table'
+  const presentation: KvPresentation = ui.as === 'chart' && (generalChart || firstMatchView || (barsView && isDesktop)) ? 'chart' : 'table'
   const requestedGeneralShow: ChartShow = ui.cshow === 'ppm' || ui.cshow === 'versus' ? ui.cshow : 'matches'
   const generalShow: ChartShow = !isDesktop ? 'versus' : requestedGeneralShow === 'versus' && ui.nat !== 'all' ? 'matches' : requestedGeneralShow
   const squadShow: ChartShow = ui.cshow === 'age' ? 'age' : 'changes'
@@ -1647,6 +1714,8 @@ export default function PublicCoachesV2({
   // miarą — jeden zapalony przycisk z jej nazwą (Kadencje, Bramki → Bilans, Kartki → Rywal).
   const singleChartBar: { label: string; title: string } | null = presentation !== 'chart'
     ? null
+    : firstMatchView
+      ? { label: 'Wynik pierwszego meczu', title: 'Jak kończyły się pierwsze mecze trenerów: o stawkę i towarzyskie — długość słupka to liczba trenerów; pod wykresem lista trenerów' }
     : activeTab === 'chronology'
       ? { label: 'Długość kadencji', title: 'Długość kadencji w latach i dniach — kadencje od najstarszej' }
       : activeTab === 'goals'
@@ -2092,6 +2161,53 @@ export default function PublicCoachesV2({
       || b.first.match.date.localeCompare(a.first.match.date)
     )
   }, [activeTab, tenures, query, sortKey, sortDir])
+
+  // --- Kadencje → Pierwszy mecz (Polska, bez filtrów meczów; działa wyszukiwarka) ---
+
+  const firstMatchEntries = useMemo<FirstMatchEntry[]>(() => {
+    if (!firstMatchView) return []
+    const firstByCoach = new Map<string, CoachTenure>()
+    for (const tenure of tenures) {
+      const current = firstByCoach.get(tenure.coach.id)
+      if (!current || compareRowsChronologically(tenure.first, current.first) < 0) firstByCoach.set(tenure.coach.id, tenure)
+    }
+    const list: FirstMatchEntry[] = [...firstByCoach.values()]
+      .filter((tenure) => matchesQuery(tenure.coach, query))
+      .map((tenure) => ({
+        key: tenure.coach.id,
+        coach: tenure.coach,
+        row: tenure.first,
+        number: numbers.get(tenure.coach.id) ?? null,
+        stake: tenure.first.match.competitionKey !== 'FRIENDLY',
+        total: coachStats(rowsOfMode(tenure.coach, 'poland')),
+        substituteFor: tenure.substitute ? tenure.substituteFor : null,
+      }))
+    // Przy równych: więcej strzelonych (Bramki), potem nowszy trener.
+    return list.sort((a, b) =>
+      compareNullable(firstMatchValue(a, sortKey), firstMatchValue(b, sortKey), sortDir)
+      || (sortKey === 'diff' || sortKey === 'conceded' ? b.row.goalsFor - a.row.goalsFor : 0)
+      || b.row.match.date.localeCompare(a.row.match.date)
+      || POLISH_COLLATOR.compare(displayName(a.coach), displayName(b.coach))
+    )
+  }, [firstMatchView, tenures, numbers, query, sortKey, sortDir])
+  // Ramka: bilans pierwszych meczów i dla porównania — wszystkie mecze Polski (każdy raz, bez walkowerów).
+  const firstMatchStats = useMemo(() => {
+    if (!firstMatchView) return null
+    const tallyOf = (list: readonly FirstMatchEntry[]) => ({
+      count: list.length,
+      wins: list.filter((entry) => entry.row.outcome === 'W').length,
+      draws: list.filter((entry) => entry.row.outcome === 'D').length,
+      losses: list.filter((entry) => entry.row.outcome === 'L').length,
+    })
+    // Jak nagłówek karty Mecze: rozegrane mecze liczone do statystyk, bez walkowerów (karne = remis).
+    const poland = polandGlobalStats(catalog)
+    return {
+      all: tallyOf(firstMatchEntries),
+      stake: tallyOf(firstMatchEntries.filter((entry) => entry.stake)),
+      friendly: tallyOf(firstMatchEntries.filter((entry) => !entry.stake)),
+      polandWinPct: poland.totalMatches > 0 ? poland.wins / poland.totalMatches : null,
+    }
+  }, [firstMatchView, firstMatchEntries, catalog])
 
   const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0)
 
@@ -3153,6 +3269,192 @@ export default function PublicCoachesV2({
     )
   }
 
+  // Kadencje → Pierwszy mecz: trener i jego pierwszy mecz na ławce Polski (także w zastępstwie); bramki tego meczu
+  // i cały bilans w kadrze (bez filtrów). Nr — numer trenera, „Z” — debiut w zastępstwie.
+  function firstMatchCompetition(match: PublicMatch): { label: string; title: string } {
+    const competition = getCompetitionDisplay(match.competitionName)
+    return {
+      label: `${competition.label}${shouldShowMatchLevel(match.competitionName, match.levelName) ? ` / ${match.levelName}` : ''}`,
+      title: getCompetitionLevelTooltip(match.competitionName, match.levelName),
+    }
+  }
+
+  function renderFirstMatchNumber(entry: FirstMatchEntry) {
+    const numberNode = entry.number !== null
+      ? <span className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]" data-tooltip-info={NUMBER_TITLE.poland}>{entry.number}</span>
+      : null
+    if (!entry.row.isSubstitute) return <span className="text-center">{numberNode}</span>
+    return (
+      <span className="flex items-baseline justify-center gap-1">
+        {numberNode}
+        <span className="text-[13px] font-black text-sky-400" data-tooltip={`Pierwszy mecz w zastępstwie${entry.substituteFor ? ` za: ${entry.substituteFor.name}` : ''}`}>
+          Z
+        </span>
+      </span>
+    )
+  }
+
+  // Bramki pierwszego meczu: + i − z perspektywy Polski, +/− z kolorem.
+  function firstMatchGoalCell(entry: FirstMatchEntry, key: SortKey): ReactNode {
+    if (key === 'scored') return entry.row.goalsFor
+    if (key === 'conceded') return entry.row.goalsAgainst
+    return <KvDiffValue value={entry.row.goalsFor - entry.row.goalsAgainst} />
+  }
+
+  function renderFirstMatches() {
+    if (firstMatchEntries.length === 0) return <KvPanelMessage>Brak trenerów pasujących do wyszukiwania.</KvPanelMessage>
+    // Lp | Nr | Trener (okres) | Mecz | Rozgrywki | Bramki | W kadrze; telefon: Nr | Trener | Wynik | zmienna kolumna.
+    const desktop = `2.25rem 2.75rem minmax(11rem,1fr) 13.5rem ${FIRST_MATCH_COMP_COLUMN.width} ${groupWidth(FIRST_MATCH_GOAL_COLUMNS)} ${groupWidth(FIRST_MATCH_TOTAL_COLUMNS)}`
+    const gridStyle = kvGridStyle(desktop, `2rem minmax(0,1fr) 3.5rem ${MOBILE_COL}`)
+    const visible = firstMatchEntries.slice(0, visibleCount)
+    const numberColumn: KvHeadColumn = { key: 'number', label: 'Nr', title: 'Numer trenera (kolejność pierwszego meczu na ławce Polski, także w zastępstwie); Z — pierwszy mecz w zastępstwie', filters: 'ignored' }
+    // Telefon: zmienna kolumna — sortowana statystyka (domyślnie Pkt/mecz w kadrze).
+    const mobileKey: SortKey = sortKey === 'number' || sortKey === 'fmComp' ? 'ppm' : sortKey
+    const mobileColumn = [...FIRST_MATCH_GOAL_COLUMNS, ...FIRST_MATCH_TOTAL_COLUMNS].find((column) => column.key === mobileKey) ?? FIRST_MATCH_TOTAL_COLUMNS[1]
+    const mobileValue = (entry: FirstMatchEntry): ReactNode => {
+      if (mobileKey === 'matches') return entry.total.matches
+      if (mobileKey === 'ppm') return formatPointsPerMatch(entry.total.pointsPerMatch)
+      return firstMatchGoalCell(entry, mobileKey)
+    }
+    const header = (
+      <>
+        <span className="max-md:hidden" />
+        <KvHeadGroup columns={[numberColumn]} activeKey={sortKey} dir={sortDir} onSort={headSort} />
+        <KvHeadCount count={firstMatchEntries.length} words={COACH_WORDS} />
+        <span className="self-end pb-0.5 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip-info="Pierwszy mecz trenera na ławce Polski (także w zastępstwie) — data i wynik">Mecz</span>
+        <KvHeadGroup columns={[FIRST_MATCH_COMP_COLUMN]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup label="Bramki" columns={FIRST_MATCH_GOAL_COLUMNS} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup label="W kadrze" columns={FIRST_MATCH_TOTAL_COLUMNS} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <span className="self-end pb-0.5 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] md:hidden" data-tooltip-info="Wynik pierwszego meczu">Mecz</span>
+        <KvHeadGroup columns={[{ ...mobileColumn, width: MOBILE_COL }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="md:hidden" sortHint />
+      </>
+    )
+    const rows = visible.map((entry, index) => {
+      const key = `f:${entry.key}`
+      const open = expandedKey === key
+      const { row, total } = entry
+      const competition = firstMatchCompetition(row.match)
+      // Bez lat kadencji przy nazwisku — tabela jest szeroka, nazwiska mają zostać czytelne (początek widać w kolumnie
+      // Mecz, długość w Mecze); lata — w rozwinięciu. Telefon: tam też data, rozgrywki i bilans w kadrze.
+      const summary: Array<[string, ReactNode]> = [
+        ['Okres', periods.get(entry.coach.id)?.text ?? '–'],
+        ['1. mecz', formatDate(row.match.date)],
+        ['Rozgrywki', competition.label],
+        ['W kadrze', `${formatNumber(total.matches)} ${pluralPl(total.matches, 'mecz', 'mecze', 'meczów')}`],
+        ['Z', <span key="w" className="text-[var(--kv-win)]">{total.wins}</span>],
+        ['R', total.draws],
+        ['P', <span key="l" className="text-[var(--kv-loss)]">{total.losses}</span>],
+        ['Pkt/mecz', formatPointsPerMatch(total.pointsPerMatch)],
+      ]
+      return (
+        <Fragment key={key}>
+          <div {...expandableRowProps(key)} data-first-match-row={entry.key} className={ROW_CLASS} style={gridStyle} {...kvDecadeAttr(decadesOn, coachDecades.get(entry.coach.id))}>
+            <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden">{index + 1}</span>
+            {renderFirstMatchNumber(entry)}
+            <CoachName coach={entry.coach} short={shortName(entry.coach)} basePath={basePath} flags={representedFlags(entry.coach)} open={open} note={bothSides.get(entry.coach.id)?.against ?? null} badge={<AlsoPlayerBadge coach={entry.coach} mode="poland" />} />
+            <span className="flex items-center justify-between gap-2 max-md:hidden">
+              <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(row.match.date)}</span>
+              <MatchScore row={row} />
+            </span>
+            <span
+              className={`truncate text-center text-[14px] max-md:hidden ${sortKey === 'fmComp' ? 'font-bold' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+              data-tooltip={competition.title}
+            >
+              {competition.label}
+            </span>
+            <span className="flex max-md:hidden">
+              {FIRST_MATCH_GOAL_COLUMNS.map((column, columnIndex) => (
+                <Fragment key={column.key}>
+                  {columnIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                  <span
+                    className={`shrink-0 text-center text-[16px] tabular-nums ${sortKey === column.key ? 'font-bold' : 'font-semibold'} ${column.tone ? KV_TONE_CLASS[column.tone] : 'text-[var(--kv-text-muted)]'}`}
+                    style={{ width: column.width }}
+                  >
+                    {firstMatchGoalCell(entry, column.key)}
+                  </span>
+                </Fragment>
+              ))}
+            </span>
+            <span className="flex max-md:hidden">
+              {FIRST_MATCH_TOTAL_COLUMNS.map((column, columnIndex) => (
+                <Fragment key={column.key}>
+                  {columnIndex > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                  <span
+                    className={`shrink-0 text-center text-[16px] tabular-nums ${sortKey === column.key ? 'font-bold' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+                    style={{ width: column.width }}
+                  >
+                    {column.key === 'matches' ? total.matches : formatPointsPerMatch(total.pointsPerMatch)}
+                  </span>
+                </Fragment>
+              ))}
+            </span>
+            <span className="flex justify-center md:hidden"><MatchScore row={row} /></span>
+            <span className={`shrink-0 text-center text-[15px] tabular-nums md:hidden ${sortKey === mobileKey ? 'font-bold' : 'font-semibold'}`} style={{ width: MOBILE_COL }}>
+              {mobileValue(entry)}
+            </span>
+          </div>
+          {open ? renderFirstMatchExpansion(entry, summary) : null}
+        </Fragment>
+      )
+    })
+    return (
+      <>
+        {mobileSort(FIRST_MATCH_SORT.keys.map((key) => ({ key, label: POKAZ_LABELS[key], order: ORDER_LABELS[key] })))}
+        {renderTable(gridStyle, 61, header, rows, firstMatchEntries.length - visible.length)}
+      </>
+    )
+  }
+
+  // Rozwinięcie: wszystkie mecze trenera w kadrze od pierwszego (chronologicznie, bez porządku sortowania tabeli —
+  // kolumny Bramki dotyczą tylko pierwszego meczu).
+  function renderFirstMatchExpansion(entry: FirstMatchEntry, summary: ReadonlyArray<[string, ReactNode]>) {
+    const rows = [...rowsOfMode(entry.coach, 'poland')].sort(compareRowsChronologically)
+    return (
+      <KvExpansion
+        items={rows}
+        itemKey={(row) => row.match.id}
+        renderItem={(row) => <KvMatchLine match={row.match} score={<MatchScore row={row} />} cell={matchCell(row, entry.coach)} />}
+        summary={summaryLine(summary)}
+        footer={<KvExpansionLink href={`${basePath}/${entry.coach.id}`}>Strona trenera</KvExpansionLink>}
+      />
+    )
+  }
+
+  // Kadencje → Pierwszy mecz → Wykres: dwa słupki (o stawkę, towarzyskie) w liczbie trenerów, podzielone na Z/R/P;
+  // pod wykresem — lista trenerów z pełnym bilansem w kadrze (kliknięcie słupka albo odcinka zawęża listę).
+  function renderFirstMatchChart() {
+    if (firstMatchEntries.length === 0) return <KvPanelMessage>Brak trenerów pasujących do wyszukiwania.</KvPanelMessage>
+    // Pierwszy mecz bez wyniku (nie zdarza się w rozegranych meczach) — poza wykresem.
+    const items: CoachDebutItem[] = firstMatchEntries.flatMap((entry) => {
+      const { outcome } = entry.row
+      if (outcome === null) return []
+      const competition = firstMatchCompetition(entry.row.match)
+      return [{
+        id: entry.coach.id,
+        name: displayName(entry.coach),
+        number: entry.number,
+        substitute: entry.row.isSubstitute,
+        group: entry.stake ? 'stake' : 'friendly',
+        outcome,
+        date: entry.row.match.date,
+        rival: entry.row.match.polandSide === 1 ? entry.row.match.awayTeamName : entry.row.match.homeTeamName,
+        scoreText: `${entry.row.goalsFor}:${entry.row.goalsAgainst}`,
+        score: <MatchScore row={entry.row} />,
+        competition: competition.label,
+        competitionTitle: competition.title,
+        record: {
+          matches: entry.total.matches,
+          wins: entry.total.wins,
+          draws: entry.total.draws,
+          losses: entry.total.losses,
+          ppm: formatPointsPerMatch(entry.total.pointsPerMatch),
+        },
+        href: `${basePath}/${entry.coach.id}`,
+      }]
+    })
+    return <CoachDebutsChart items={items} />
+  }
+
   // Kadencje → Wykres (tylko komputer): długość kadencji w latach i dniach — słupek = kadencja, od najstarszej
   // z lewej (niezależnie od sortowania tabeli); przerywana linia — średnia bez zastępstw (jak ramka „Średnio”).
   // Także Wiek → Długość kadencji (lista i kliknięcie — z Wieku). Wspólne prowadzenie — każdy trener osobno, w dymku
@@ -3731,6 +4033,26 @@ export default function PublicCoachesV2({
           { value: formatNumber(debutTotals.debutants), label: 'Debiutanci', title: 'Zawodnicy, którzy zadebiutowali w meczach trenerów z listy (każdy raz, także przy wspólnym prowadzeniu)', filters: 'applied' },
           { value: formatNumber(debutTotals.goals), label: 'Gole w debiucie', title: 'Gole debiutantów w meczu debiutu', filters: 'applied' },
         ]
+    : firstMatchStats
+      ? (() => {
+          const { all, stake, friendly, polandWinPct } = firstMatchStats
+          const pct = (value: number, total: number) => (total > 0 ? `${Math.round((value / total) * 100)}%` : '–')
+          return [
+            { value: formatNumber(all.count), label: 'Trenerzy', title: 'Trenerzy Polski na liście — każdy raz, z pierwszym meczem na ławce Polski (także w zastępstwie)', filters: 'ignored' as const },
+            {
+              value: `${all.wins}-${all.draws}-${all.losses}`,
+              label: 'W 1. meczu',
+              title: `Bilans pierwszych meczów trenerów z listy: zwycięstwa ${all.wins}, remisy ${all.draws}, porażki ${all.losses} — ${pct(all.wins, all.count)} zwycięstw${polandWinPct === null ? '' : ` (we wszystkich meczach Polski ${Math.round(polandWinPct * 100)}%)`}`,
+              filters: 'ignored' as const,
+            },
+            {
+              value: formatNumber(stake.count),
+              label: 'O stawkę',
+              title: `Trenerzy, których pierwszy mecz był o stawkę: ${stake.count} z ${all.count} — bilans ${stake.wins}-${stake.draws}-${stake.losses}; towarzyski: ${friendly.count} — bilans ${friendly.wins}-${friendly.draws}-${friendly.losses}`,
+              filters: 'ignored' as const,
+            },
+          ]
+        })()
     : activeTab === 'chronology'
       ? [
           { value: formatNumber(chronologyStats.own), label: 'Kadencje', title: 'Kadencje trenerów Polski na liście (bez zastępstw)', filters: 'ignored' },
@@ -3935,6 +4257,8 @@ export default function PublicCoachesV2({
             options={[
               activeTab === 'general'
                 ? { key: 'chart', title: GENERAL_CHART_TITLE }
+                : firstMatchView
+                  ? { key: 'chart', title: FIRST_MATCH_CHART_TITLE }
                 : { key: 'chart', desktopOnly: true, title: activeTab === 'chronology' ? CHRONOLOGY_CHART_TITLE : activeTab === 'squad' ? SQUAD_CHART_TITLE : activeTab === 'cards' ? CARDS_CHART_TITLE : activeTab === 'age' ? AGE_CHART_TITLE : GOALS_CHART_TITLE },
             ]}
             onChange={(next) => update(next === 'chart' ? { as: 'chart', cshow: 'matches' } : { as: 'table' })}
@@ -3985,6 +4309,8 @@ export default function PublicCoachesV2({
       ) : null}
       {!data ? (
         <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie trenerów…'}</KvPanelMessage>
+      ) : firstMatchView ? (
+        presentation === 'chart' ? renderFirstMatchChart() : renderFirstMatches()
       ) : activeTab === 'chronology' ? (
         presentation === 'chart' ? renderChronologyChart() : renderChronology()
       ) : activeTab === 'age' ? (

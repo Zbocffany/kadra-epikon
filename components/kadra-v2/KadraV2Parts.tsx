@@ -69,6 +69,10 @@ export type KvTab<K extends string> = {
   icon: (className: string) => ReactNode
   // Ikony rastrowe/kolorowe (np. piłka, kartka) nie dostają koloru tekstu.
   keepIconColors?: boolean
+  // Długa nazwa w dwóch linijkach, mniejszą czcionką (13 px, ciasno — wysokość paska zakładek bez zmian); `label` —
+  // pełna nazwa (pasek karty, czytniki ekranu). Wyjątek, nie wzór: dziś tylko Piłkarze → „Debiuty i pożegnania”
+  // (decyzja użytkownika 2026-12-21 — w jednej linijce ostatnia zakładka chowała się pod „+1”).
+  lines?: readonly [string, string]
 }
 
 const TAB_CLASS = 'kv-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-0 px-3 py-3 text-[17px] font-semibold transition-colors sm:px-5'
@@ -137,7 +141,12 @@ export function KvTabs<K extends string>({
     return (
       <>
         {tab.icon(`h-6 w-6 ${iconColor}`)}
-        {tab.label}
+        {tab.lines ? (
+          <span className="flex flex-col text-left text-[13px] leading-[13px]">
+            <span>{tab.lines[0]}</span>
+            <span>{tab.lines[1]}</span>
+          </span>
+        ) : tab.label}
       </>
     )
   }

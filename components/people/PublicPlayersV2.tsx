@@ -247,6 +247,8 @@ type UiState = MatchFilterState & {
   dsort: DebutSortKey | null
   ddir: SortDir
   dgroup: DebutGrouping
+  // Debiuty i pożegnania → Pożegnania: pole „Z golem” — tylko zawodnicy z golem w ostatnim meczu w kadrze.
+  dgoal: boolean
   // Widok listy (zakładki z rankingiem; progi „>1” / „>5” — przełącznik minApps). Tylko w Występach: „1. skład”,
   // „Ławka”, „Kapitan” (własne kolumny); „>0” = co najmniej jeden występ, „0” = bez występu, ale w kadrze
   // meczowej (na ławce); tylko w Kartkach: „Bez żółtej” = co najmniej jeden występ i żadnej żółtej kartki.
@@ -511,7 +513,9 @@ const MULTI_MEASURE_BAR: ReadonlyArray<{ key: MultiView; label: string; title: s
 // Do 2026-12-08 był przełącznik „Po 1970”; bez niego stare mecze zaniżały średnie, a „Bez żółtej” obejmowało wszystkich
 // zawodników sprzed 1970 r. (decyzja użytkownika). Stary `since1970=1` w adresie pomijany.
 
-type DebutGrouping = 'none' | 'year' | 'decade' | 'match'
+// 'last' — Pożegnania (2026-12-21, uwaga testerów „gole w ostatnim meczu”): ta sama lista co Debiuty, ale z ostatnim
+// meczem w kadrze zawodników, którzy zakończyli grę w reprezentacji (znacznik „Aktywna osoba” w bazie odznaczony).
+type DebutGrouping = 'none' | 'year' | 'decade' | 'match' | 'last'
 
 type DebutSortKey = 'number' | 'year' | 'count' | 'age' | 'goals' | 'cards'
 const DEBUT_SORT_KEYS: readonly DebutSortKey[] = ['number', 'year', 'count', 'age', 'goals', 'cards']
@@ -578,7 +582,8 @@ function parseUiState(search: string): UiState {
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     dsort: parseList(params.get('dsort'), DEBUT_SORT_KEYS)[0] ?? null,
     ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
-    dgroup: (['year', 'decade', 'match'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
+    dgroup: (['year', 'decade', 'match', 'last'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
+    dgoal: params.get('dgoal') === '1',
     listView: legacyAge && rawView === 'age' ? 'all' : LIST_VIEWS.find((view) => view === rawView) ?? 'all',
     keepers: params.get('gk') === 'outfield' ? 'outfield' : params.get('gk') === 'only' ? 'only' : 'all',
     // Dawne adresy `view=multi` / `view=over5` (gdy „>1” / „>5” były widokami).
@@ -616,6 +621,7 @@ function buildSearch(state: UiState): string {
   if (state.dsort) params.set('dsort', state.dsort)
   if (state.dsort && state.ddir === 'asc') params.set('ddir', 'asc')
   if (state.mode === 'poland' && state.dgroup !== 'none') params.set('dgroup', state.dgroup)
+  if (state.mode === 'poland' && state.dgroup === 'last' && state.dgoal) params.set('dgoal', '1')
   if (state.listView !== 'all') params.set('view', state.listView)
   if (state.keepers !== 'all') params.set('gk', state.keepers)
   if (state.minApps !== 'all') params.set('min', state.minApps === 'gt5' ? '5' : state.minApps === 'gt1' ? '1' : '0')
@@ -2354,7 +2360,42 @@ function viewLabel(view: ListView, tab: Tab): string {
   return tab === 'penalties' ? 'W meczu' : tab === 'keepers' ? 'Ogólne' : tab === 'cards' ? 'Ukarani' : 'Wszyscy'
 }
 const KEEPERS_LABELS: Record<Keepers, string> = { all: '', outfield: 'W polu', only: 'W bramce' }
-const DEBUT_VIEW_LABELS: Record<DebutGrouping, string> = { none: 'Wszyscy', year: 'Wg lat', decade: 'Wg dekad', match: 'Wg meczu' }
+// Zakładka „Debiuty i pożegnania” (2026-12-21): „Wszyscy” → „Debiuty”, „Ostatni mecz” → „Pożegnania” — wiadomo, którego
+// końca kariery dotyczy lista; Wg lat / Wg dekad / Wg meczu — debiuty.
+const DEBUT_VIEW_LABELS: Record<DebutGrouping, string> = { none: 'Debiuty', year: 'Wg lat', decade: 'Wg dekad', match: 'Wg meczu', last: 'Pożegnania' }
+// Napisy listy zawodników: debiut (Debiuty) albo ostatni mecz w kadrze (Pożegnania).
+const CAREER_END_TEXT = {
+  debut: {
+    date: 'Data debiutu',
+    dateSort: 'Data debiutu',
+    age: 'Wiek w dniu debiutu',
+    goals: 'Gole w debiucie',
+    goalsHead: 'Gole w debiucie',
+    goalsMatch: 'Gole w meczu debiutu',
+    cards: 'Kartki w debiucie',
+    cardsHead: 'Kartki w debiucie',
+    cardsMatch: 'Kartki w meczu debiutu',
+    coach: 'Trener przy debiucie',
+    match: 'Mecz debiutu',
+    period: 'Okres (rok debiutu)',
+  },
+  last: {
+    date: 'Ostatni mecz',
+    dateSort: 'Data ostatniego meczu',
+    age: 'Wiek w ostatnim meczu',
+    goals: 'Gole w ostatnim meczu',
+    // Nagłówek kolumny (komputer) — krócej: kolumna 4 rem, „w ostatnim meczu” łamało się na 3 linijki i wychodziło
+    // ponad belkę; o który mecz chodzi, mówi nagłówek „Ostatni mecz” i dymek.
+    goalsHead: 'Gole w meczu',
+    goalsMatch: 'Gole w ostatnim meczu w kadrze',
+    cards: 'Kartki w ostatnim meczu',
+    cardsHead: 'Kartki w meczu',
+    cardsMatch: 'Kartki w ostatnim meczu w kadrze',
+    coach: 'Trener w ostatnim meczu',
+    match: 'Ostatni mecz w kadrze',
+    period: 'Okres (rok ostatniego meczu)',
+  },
+} as const
 
 // Wykres Debiutów — kod pobierany dopiero po wybraniu formy „Wykres” (tabela nie robi się cięższa).
 const DebutsChart = dynamic(() => import('@/components/people/DebutsChart'), {
@@ -2554,14 +2595,18 @@ export default function PublicPlayersV2({
     update(cascadeVenueSelection(modeMatches, level, id))
   }
 
+  // Pożegnania: lista z definicji tylko nieaktywnych — filtr Status nie dotyczy (wyszarzony).
+  const lastMatchView = ui.mode === 'poland' && ui.tab === 'debuts' && ui.dgroup === 'last'
+  const statusApplies = ui.status === 'active' && !lastMatchView
+
   const searchedPlayers = useMemo(() => {
     const q = normalizeText(ui.q.trim())
-    const byStatus = ui.status === 'active' ? modePlayers.filter(({ player }) => player.is_active) : modePlayers
+    const byStatus = statusApplies ? modePlayers.filter(({ player }) => player.is_active) : modePlayers
     if (!q) return byStatus
     return byStatus.filter(({ player }) =>
       normalizeText(getPersonDisplayName(player)).includes(q) || normalizeText(player.nickname ?? '').includes(q)
     )
-  }, [modePlayers, ui.q, ui.status])
+  }, [modePlayers, ui.q, statusApplies])
 
   const cardsTab = ui.tab === 'cards'
   // Widoki „2+” (tylko Gole — tam aktywna zakładka i widok to zawsze te z adresu).
@@ -2726,19 +2771,55 @@ export default function PublicPlayersV2({
       .map(({ item, number }) => ({ ...item, number }))
   }, [modePlayers, ui.mode])
 
-  // Filtry i wyszukiwarka decydują, które debiuty się wyświetlają; kolejność od najnowszych.
+  // Pożegnania: ostatni zagrany mecz w kadrze (bez filtrów — cała kariera) zawodników, którzy zakończyli grę
+  // w reprezentacji = odznaczony w bazie znacznik „Aktywna osoba” (decyzja użytkownika 2026-12-21: znacznik, nie reguła
+  // „bez meczu od 2 lat” — u aktywnego to tylko ostatni mecz do tej pory). Ten sam kształt co debiut (pole `debut` = ostatni
+  // mecz), żeby lista, nagłówki, sortowanie i rozwinięcie były wspólne; `number` = kolejność ostatnich meczów
+  // (chronologicznie, przy tym samym meczu — alfabetycznie), w wierszu zamiast numeru debiutanta — pozycja na liście.
+  const allLastMatches = useMemo<DebutEntry[]>(() => {
+    if (!lastMatchView) return []
+    const result: Omit<DebutEntry, 'number'>[] = []
+    for (const { player, modeRows } of modePlayers) {
+      if (player.is_active) continue
+      let last: PlayerRow | null = null
+      for (const row of modeRows) {
+        if (!row.played) continue
+        if (!last || row.match.date > last.match.date || (row.match.date === last.match.date && row.match.idx > last.match.idx)) last = row
+      }
+      if (!last) continue
+      result.push({
+        player,
+        debut: last,
+        age: ageAt(player.birth_date, last.match.date),
+        ageDays: ageInDays(player.birth_date, last.match.date),
+        debutGoals: last.goals,
+        debutYellow: last.yellow + last.secondYellow,
+        debutRed: last.red,
+        career: computeStats(modeRows),
+      })
+    }
+    return result
+      .sort((a, b) => a.debut.match.date.localeCompare(b.debut.match.date) || a.debut.match.idx - b.debut.match.idx || comparePeopleByName(b.player, a.player))
+      .map((item, index) => ({ ...item, number: index + 1 }))
+  }, [modePlayers, lastMatchView])
+
+  // Filtry i wyszukiwarka decydują, które debiuty (ostatnie mecze) się wyświetlają; kolejność od najnowszych.
+  // Pożegnania + „Z golem” — tylko zawodnicy z golem w tym meczu.
   const debuts = useMemo<DebutEntry[]>(() => {
     const searchedIds = new Set(searchedPlayers.map(({ player }) => player.id))
-    return allDebuts
-      .filter((entry) => searchedIds.has(entry.player.id) && allowed[entry.debut.match.idx] === 1)
+    return (lastMatchView ? allLastMatches : allDebuts)
+      .filter((entry) => searchedIds.has(entry.player.id) && allowed[entry.debut.match.idx] === 1 && (!lastMatchView || !ui.dgoal || entry.debutGoals > 0))
       .sort((a, b) => b.number - a.number)
-  }, [allDebuts, searchedPlayers, allowed])
+  }, [allDebuts, allLastMatches, lastMatchView, ui.dgoal, searchedPlayers, allowed])
+  // Lista zawodników (Debiuty albo Pożegnania) — bez grup; napisy według widoku.
+  const debutListView = ui.dgroup === 'none' || ui.dgroup === 'last'
+  const endText = CAREER_END_TEXT[lastMatchView ? 'last' : 'debut']
 
   // Sortowanie debiutów (dwustanowe). Domyślnie: Data debiutu ▼ w liście, Rok ▼ w grupach.
   // W widoku grup nagłówek sortuje grupy po sumach i zawodników wewnątrz grup.
   // Klucze sensowne tylko w danym widoku: „number” (Data debiutu) w liście, „year”/„count” w grupach.
-  const defaultDebutSortKey: DebutSortKey = ui.dgroup === 'none' ? 'number' : ui.dgroup === 'match' ? 'count' : 'year'
-  const requestedDebutSort = ui.dgroup === 'none'
+  const defaultDebutSortKey: DebutSortKey = debutListView ? 'number' : ui.dgroup === 'match' ? 'count' : 'year'
+  const requestedDebutSort = debutListView
     ? (ui.dsort === 'year' || ui.dsort === 'count' ? null : ui.dsort)
     : ui.dgroup === 'match'
       ? (ui.dsort === 'count' || ui.dsort === 'goals' ? ui.dsort : null)
@@ -2747,16 +2828,18 @@ export default function PublicPlayersV2({
   const debutSortDir: SortDir = requestedDebutSort ? ui.ddir : 'desc'
   const debutSummary = useMemo(() => {
     let goals = 0
+    let scorers = 0
     let ageSum = 0
     let ageCount = 0
     for (const entry of debuts) {
       goals += entry.debutGoals
+      if (entry.debutGoals > 0) scorers += 1
       if (entry.ageDays !== null) {
         ageSum += entry.ageDays
         ageCount += 1
       }
     }
-    return { count: debuts.length, goals, avgAgeDays: ageCount > 0 ? Math.round(ageSum / ageCount) : null }
+    return { count: debuts.length, goals, scorers, avgAgeDays: ageCount > 0 ? Math.round(ageSum / ageCount) : null }
   }, [debuts])
 
   // Telefon: kolumna zmienna debiutów — statystyka z „Według”; gdy „Według” wskazuje kolumnę stałą (Data debiutu, Rok,
@@ -2794,7 +2877,7 @@ export default function PublicPlayersV2({
   }, [debuts, debutSortKey, debutSortDir])
 
   const debutGroups = useMemo<DebutGroup[]>(() => {
-    if (ui.dgroup === 'none') return []
+    if (debutListView) return []
     const byKey = new Map<string, { start: number; entries: DebutEntry[] }>()
     for (const entry of sortedDebuts) {
       const year = entry.debut.match.year
@@ -2852,7 +2935,7 @@ export default function PublicPlayersV2({
       if (vb === null) return -1
       return factor * (va - vb) || b.start - a.start
     })
-  }, [sortedDebuts, ui.dgroup, debutSortKey, debutSortDir])
+  }, [sortedDebuts, ui.dgroup, debutListView, debutSortKey, debutSortDir])
 
   // Wykres (Wg lat / Wg dekad): te same debiuty co tabela, chronologicznie; nazwiska w kolejności debiutów.
   const debutChartView = DEBUT_CHART_VIEWS.includes(ui.dgroup)
@@ -2914,7 +2997,7 @@ export default function PublicPlayersV2({
   const debutGrouping = activeTab === 'debuts' ? ui.dgroup : 'none'
   const decadesMeaning = duetsView
     ? kvPersonDecades('para zdobyła najwięcej wspólnych goli')
-    : debutGrouping === 'none'
+    : debutGrouping === 'none' || debutGrouping === 'last'
       ? playerMeaning
       : `${debutGrouping === 'year' ? 'dekada roku debiutu' : debutGrouping === 'decade' ? 'dekada wiersza' : 'dekada meczu debiutu'}; debiutanci w rozwinięciu — ${playerMeaning}`
   const debutChartGroups = useMemo<DebutChartGroup[]>(() => {
@@ -2963,12 +3046,12 @@ export default function PublicPlayersV2({
   }
 
   // Telefon: lista „Według” — te same klucze co nagłówki w danym widoku (z opisem kolejności).
-  const debutSortOptions: KvMobileSortOption<DebutSortKey>[] = ui.dgroup === 'none'
+  const debutSortOptions: KvMobileSortOption<DebutSortKey>[] = debutListView
     ? [
-        { key: 'number', label: 'Data debiutu', order: KV_ORDER_DATE },
-        { key: 'age', label: 'Wiek w dniu debiutu', order: KV_ORDER_AGE },
-        { key: 'goals', label: 'Gole w debiucie' },
-        { key: 'cards', label: 'Kartki w debiucie' },
+        { key: 'number', label: endText.dateSort, order: KV_ORDER_DATE },
+        { key: 'age', label: endText.age, order: KV_ORDER_AGE },
+        { key: 'goals', label: endText.goals },
+        { key: 'cards', label: endText.cards },
       ]
     : ui.dgroup === 'match'
       ? [
@@ -3679,7 +3762,7 @@ export default function PublicPlayersV2({
       ]
     : []
 
-  const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0) + (ui.status !== 'all' ? 1 : 0)
+  const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0) + (statusApplies ? 1 : 0)
 
   function clearFilters() {
     update({ ...EMPTY_MATCH_FILTERS, q: '', status: 'all' })
@@ -3708,7 +3791,8 @@ export default function PublicPlayersV2({
         TAB_GOALS,
         TAB_AGE,
         TAB_CARDS,
-        { key: 'debuts', label: 'Debiuty', icon: (cls) => <ShirtIcon className={cls} /> },
+        // Debiuty i pożegnania (2026-12-21; do tego dnia „Debiuty”): nazwa w dwóch linijkach mniejszą czcionką.
+        { key: 'debuts', label: 'Debiuty i pożegnania', lines: ['Debiuty i', 'pożegnania'], icon: (cls) => <ShirtIcon className={cls} /> },
         TAB_KEEPERS,
         TAB_PENALTIES,
       ]
@@ -3830,7 +3914,8 @@ export default function PublicPlayersV2({
   // Render: belka (Debiuty)
   // -------------------------------------------------------------------------
 
-  function renderDebutRow(entry: DebutEntry) {
+  // `position` — Pożegnania: pozycja na liście zamiast numeru debiutanta.
+  function renderDebutRow(entry: DebutEntry, position?: number) {
     const coach = entry.debut.match.polandCoach
     const isOpen = expandedDebutId === entry.player.id
     const toggle = () => setExpandedDebutId(isOpen ? null : entry.player.id)
@@ -3851,7 +3936,11 @@ export default function PublicPlayersV2({
         {...kvDecadeAttr(decadesOn, playerDecades.get(entry.player.id))}
       >
         {/* Telefon: data | nazwisko | kolumna zmienna („Według”). */}
-        <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Numer debiutanta w historii reprezentacji — kolejność wejścia na boisko: cały 1. skład ma ten sam numer, z ławki — według minuty zmiany (ta sama minuta — ten sam numer)">{entry.number}.</span>
+        {lastMatchView ? (
+          <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip-info="Pozycja na liście">{position !== undefined ? position + 1 : ''}</span>
+        ) : (
+          <span className="text-right text-[14px] font-bold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Numer debiutanta w historii reprezentacji — kolejność wejścia na boisko: cały 1. skład ma ten sam numer, z ławki — według minuty zmiany (ta sama minuta — ten sam numer)">{entry.number}.</span>
+        )}
         <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(entry.debut.match.date)}</span>
         <span className="flex min-w-0 items-center gap-1.5 leading-tight">
           <SmartPrefetchLink
@@ -3864,12 +3953,12 @@ export default function PublicPlayersV2({
             <span className="font-bold max-md:hidden">{getPersonDisplayName(entry.player)}</span>
             {entry.player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
           </SmartPrefetchLink>
-          {coach ? <span className="min-w-0 truncate text-[13px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info="Trener przy debiucie">({coach})</span> : null}
+          {coach ? <span className="min-w-0 truncate text-[13px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip-info={endText.coach}>({coach})</span> : null}
           <AlsoCoachBadge player={entry.player} mode={ui.mode} />
           <KvExpandChevron open={isOpen} />
         </span>
         <span className={`whitespace-nowrap text-center text-[13px] tabular-nums text-[var(--kv-text-muted)] ${mobileOnlyIf('age')}`}>{entry.age !== null ? formatAge(entry.age) : '–'}</span>
-        <span className={`flex items-center justify-center gap-0.5 ${mobileOnlyIf('goals')}`} data-tooltip={entry.debutGoals > 0 ? `Gole w debiucie: ${entry.debutGoals}` : undefined}>
+        <span className={`flex items-center justify-center gap-0.5 ${mobileOnlyIf('goals')}`} data-tooltip={entry.debutGoals > 0 ? `${endText.goals}: ${entry.debutGoals}` : undefined}>
           {entry.debutGoals === 0 ? <span className="text-[var(--kv-text-subtle)] md:hidden">–</span> : null}
           {entry.debutGoals > 0 ? (
             <>
@@ -3880,8 +3969,8 @@ export default function PublicPlayersV2({
         </span>
         <span className={`flex items-center justify-center gap-1.5 text-[13px] font-bold tabular-nums ${mobileOnlyIf('cards')}`}>
           {entry.debutYellow + entry.debutRed === 0 ? <span className="font-normal text-[var(--kv-text-subtle)] md:hidden">–</span> : null}
-          <Counted count={entry.debutYellow} icon={<YellowCardIcon className="h-4 w-4" />} title={`Żółte kartki w debiucie: ${entry.debutYellow}`} />
-          <Counted count={entry.debutRed} icon={<RedCardIcon className="h-4 w-4" />} title={`Czerwone kartki w debiucie: ${entry.debutRed}`} />
+          <Counted count={entry.debutYellow} icon={<YellowCardIcon className="h-4 w-4" />} title={`Żółte kartki ${lastMatchView ? 'w ostatnim meczu' : 'w debiucie'}: ${entry.debutYellow}`} />
+          <Counted count={entry.debutRed} icon={<RedCardIcon className="h-4 w-4" />} title={`Czerwone kartki ${lastMatchView ? 'w ostatnim meczu' : 'w debiucie'}: ${entry.debutRed}`} />
         </span>
         <span className="flex justify-center max-md:hidden"><ScoreWithFlags row={entry.debut} /></span>
         <span className="flex items-center justify-end gap-3 text-[14px] font-semibold tabular-nums max-md:hidden" data-tooltip-info="Dorobek w reprezentacji: mecze / gole">
@@ -3890,14 +3979,14 @@ export default function PublicPlayersV2({
         </span>
       </div>
       {isOpen ? (
-        // Mecz debiutu (z tym, co zawodnik w nim zrobił) + dorobek w reprezentacji.
+        // Mecz debiutu albo ostatni mecz (z tym, co zawodnik w nim zrobił) + dorobek w reprezentacji.
         <KvExpansion
           items={[entry.debut]}
           itemKey={(row) => row.match.id}
           renderItem={(row) => <KvMatchLine match={row.match} score={<ScoreWithFlags row={row} compact />} cell={matchCell(row, 'debuts', 'all')} />}
           summary={
             <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] text-[var(--kv-text-muted)] md:px-4">
-              <span>Mecz debiutu{coach ? ` · trener: ${coach}` : ''}</span>
+              <span>{endText.match}{coach ? ` · trener: ${coach}` : ''}</span>
               <span>
                 Dorobek w kadrze:{' '}
                 <span className="font-bold tabular-nums text-[var(--kv-text)]">{formatNumber(entry.career.appearances)}</span> {pluralPl(entry.career.appearances, 'mecz', 'mecze', 'meczów')} ·{' '}
@@ -3991,8 +4080,13 @@ export default function PublicPlayersV2({
     }
 
     return (
-      <div className={`${DEBUT_GRID} w-full ${ui.dgroup === 'none' ? debutRowGrid : debutGroupGrid}`}>
-        {ui.dgroup === 'none' ? (
+      <div className={`${DEBUT_GRID} w-full ${debutListView ? debutRowGrid : debutGroupGrid}`}>
+        {lastMatchView ? (
+          <>
+            {header('number', endText.date, `Data ostatniego meczu w kadrze — ${formatNumber(list.length)} ${pluralPl(list.length, ...PLAYER_WORDS)}, którzy zakończyli grę w reprezentacji (oznaczeni w bazie jako nieaktywni)`, 'col-span-2 max-md:col-span-1 max-md:justify-self-start')}
+            {debutHeadCount(list.length, PLAYER_WORDS)}
+          </>
+        ) : ui.dgroup === 'none' ? (
           <>
             {header('number', 'Data debiutu', `Data debiutu (kolejność debiutantów) — ${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'col-span-2 max-md:col-span-1 max-md:justify-self-start')}
             {debutHeadCount(list.length, DEBUTANT_WORDS)}
@@ -4003,9 +4097,9 @@ export default function PublicPlayersV2({
             {header('count', 'Liczba debiutantów', `Liczba debiutantów — razem ${formatNumber(list.length)} ${debutantsWord(list.length)}`, 'justify-self-start max-md:justify-self-center', 'Liczba')}
           </>
         )}
-        {header('age', 'Wiek', `Wiek w dniu debiutu — średnio ${avgLabel}`, mobileOnlyIf('age'))}
-        {header('goals', 'Gole w debiucie', `Gole w meczu debiutu — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`, mobileOnlyIf('goals'), 'Gole')}
-        {header('cards', 'Kartki w debiucie', `Kartki w meczu debiutu — razem ${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`, mobileOnlyIf('cards'), 'Kartki')}
+        {header('age', 'Wiek', `${endText.age} — średnio ${avgLabel}`, mobileOnlyIf('age'))}
+        {header('goals', endText.goalsHead, `${endText.goalsMatch} — razem ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`, mobileOnlyIf('goals'), 'Gole')}
+        {header('cards', endText.cardsHead, `${endText.cardsMatch} — razem ${formatNumber(yellow)} ${pluralPl(yellow, 'żółta', 'żółte', 'żółtych')} / ${formatNumber(red)} ${pluralPl(red, 'czerwona', 'czerwone', 'czerwonych')}`, mobileOnlyIf('cards'), 'Kartki')}
         {/* Kolumny Mecz i Dorobek — bez nagłówka (tylko komputer). */}
         <span className="max-md:hidden" />
         <span className="max-md:hidden" />
@@ -4996,7 +5090,7 @@ export default function PublicPlayersV2({
       shortTitle="Piłkarze"
       view={
         activeTab === 'debuts'
-          ? { label: [DEBUT_VIEW_LABELS[ui.dgroup], kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: ui.dgroup === 'none' }
+          ? { label: [DEBUT_VIEW_LABELS[ui.dgroup], lastMatchView && ui.dgoal ? 'Z golem' : null, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: ui.dgroup === 'none' }
           : {
               label: [
                 multiView ? `${MULTI_VIEW_LABEL} · ${MULTI_WORDS[multiView].label}` : listView !== 'all' || !viewToggleOn ? viewLabel(listView, activeTab) : null,
@@ -5015,7 +5109,7 @@ export default function PublicPlayersV2({
       }
       activeFilters={[
         ...activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) }),
-        ...(ui.status === 'active' ? [{ key: 'status', label: 'Tylko aktywni', onRemove: () => update({ status: 'all' }) }] : []),
+        ...(statusApplies ? [{ key: 'status', label: 'Tylko aktywni', onRemove: () => update({ status: 'all' }) }] : []),
       ]}
       modeLabel={ui.mode === 'rivals' ? 'Rywale' : 'Polska'}
       modeSwitch={
@@ -5055,7 +5149,23 @@ export default function PublicPlayersV2({
       }
       statsIcon={<ShirtIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
       stats={
-        activeTab === 'debuts'
+        activeTab === 'debuts' && lastMatchView
+          ? [
+              { value: formatNumber(debutSummary.count), label: 'Zawodnicy', title: `Zawodnicy na liście — zakończyli grę w reprezentacji (oznaczeni w bazie jako nieaktywni); ostatni mecz w kadrze w zakresie filtrów${ui.dgoal ? ', tylko z golem w tym meczu' : ''}`, filters: 'applied' },
+              {
+                value: debutSummary.avgAgeDays !== null ? `${(debutSummary.avgAgeDays / 365.2425).toFixed(1).replace('.', ',')} l.` : '–',
+                label: 'Średni wiek',
+                title: `Średni wiek w ostatnim meczu w kadrze: ${formatAgeDays(debutSummary.avgAgeDays)}`,
+                filters: 'applied',
+              },
+              {
+                value: formatNumber(debutSummary.scorers),
+                label: 'Z golem',
+                title: `Zawodnicy z golem w ostatnim meczu w kadrze: ${formatNumber(debutSummary.scorers)} z ${formatNumber(debutSummary.count)} — razem ${formatNumber(debutSummary.goals)} ${pluralPl(debutSummary.goals, 'gol', 'gole', 'goli')} (także z karnych; bez samobójczych)`,
+                filters: 'applied',
+              },
+            ]
+          : activeTab === 'debuts'
           ? [
               { value: formatNumber(debutSummary.count), label: 'Debiutanci', title: 'Debiutanci na liście', filters: 'applied' },
               {
@@ -5275,7 +5385,7 @@ export default function PublicPlayersV2({
             options={filterOptions}
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
-            periodTitle={activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}
+            periodTitle={activeTab === 'debuts' && debutListView ? endText.period : activeTab === 'debuts' ? 'Okres (rok debiutu)' : 'Okres'}
             periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={decadesReason} />}
             opponentTitle={ui.mode === 'rivals' ? 'Reprezentacja' : 'Rywal'}
             extraSections={
@@ -5283,9 +5393,10 @@ export default function PublicPlayersV2({
                 id="status"
                 title="Status"
                 summary={[ui.status === 'active' ? 'tylko aktywni' : null, ui.mark ? 'wyróżnieni aktywni' : null].filter(Boolean).join(', ')}
-                active={ui.status === 'active'}
+                active={statusApplies}
                 onClear={() => update({ status: 'all' })}
-                forceOpen={ui.mark}
+                forceOpen={ui.mark && !lastMatchView}
+                disabledReason={lastMatchView ? 'Pożegnania: tylko zawodnicy, którzy zakończyli grę w reprezentacji (oznaczeni w bazie jako nieaktywni)' : undefined}
                 primary={
                   <div className="flex gap-1">
                     <FilterChip grow active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy zawodnicy</FilterChip>
@@ -5475,8 +5586,8 @@ export default function PublicPlayersV2({
           ariaLabel="Pokaż — debiuty"
           active={ui.dgroup}
           // Nowy widok zaczyna się od tabeli (zasada serwisu, 2026-12-16) — także Wg lat ↔ Wg dekad.
-          onChange={(dgroup) => update({ dgroup, as: 'table', cshow: null })}
-          // Wykres tylko Wg lat / Wg dekad; Wszyscy, Wg meczu — bez przełącznika.
+          onChange={(dgroup) => update({ dgroup, as: 'table', cshow: null, dgoal: false })}
+          // Wykres tylko Wg lat / Wg dekad; Debiuty, Wg meczu, Pożegnania — bez przełącznika.
           presentation={debutChartView ? (
             <KvPresentationSwitch
               active={presentation}
@@ -5485,11 +5596,24 @@ export default function PublicPlayersV2({
             />
           ) : undefined}
           options={[
-            { key: 'none', label: 'Wszyscy' },
-            { key: 'year', label: 'Wg lat' },
-            { key: 'decade', label: 'Wg dekad' },
-            { key: 'match', label: 'Wg meczu' },
+            { key: 'none', label: DEBUT_VIEW_LABELS.none, title: 'Debiutanci: data debiutu, wiek, gole i kartki w debiucie, dorobek w kadrze' },
+            { key: 'year', label: 'Wg lat', title: 'Debiutanci według roku debiutu' },
+            { key: 'decade', label: 'Wg dekad', title: 'Debiutanci według dekady debiutu' },
+            { key: 'match', label: 'Wg meczu', title: 'Mecze z debiutami — ilu debiutantów i ich gole' },
+            {
+              key: 'last',
+              label: DEBUT_VIEW_LABELS.last,
+              title: 'Pożegnania z kadrą: ostatni mecz w reprezentacji zawodników, którzy zakończyli w niej grę (oznaczonych w bazie jako nieaktywni) — data, wiek, gole i kartki w tym meczu, dorobek w kadrze',
+            },
           ]}
+          // Pożegnania: „Z golem” — tylko ci, którzy w ostatnim meczu strzelili gola.
+          toggles={lastMatchView ? [{
+            key: 'dgoal',
+            label: 'Z golem',
+            title: 'Tylko zawodnicy, którzy w ostatnim meczu w kadrze strzelili gola (także z karnego; bez samobójczych)',
+            active: ui.dgoal,
+            onToggle: () => update({ dgoal: !ui.dgoal }),
+          }] : undefined}
         />
       ) : null}
       {activeTab === 'debuts' && presentation === 'chart' ? (
@@ -5510,7 +5634,7 @@ export default function PublicPlayersV2({
         </KvPanelMessage>
       ) : activeTab === 'debuts' ? (
         debuts.length === 0 ? (
-          <KvPanelMessage>Brak debiutów pasujących do filtrów.</KvPanelMessage>
+          <KvPanelMessage>{lastMatchView ? 'Brak zawodników pasujących do filtrów.' : 'Brak debiutów pasujących do filtrów.'}</KvPanelMessage>
         ) : presentation === 'chart' && (ui.dgroup === 'year' || ui.dgroup === 'decade') ? (
           <DebutsChart grouping={ui.dgroup} groups={debutChartGroups} show={ui.cshow === 'age' ? 'age' : 'count'} onSelect={selectDebutPeriod} />
         ) : (
@@ -5530,9 +5654,9 @@ export default function PublicPlayersV2({
               <div className="kv-table-clip rounded-xl">
                 <div className={`kv-bar kv-sticky-head flex ${KV_HEAD_HEIGHT} items-end rounded-t-xl pb-1.5 pl-1.5 pr-3 max-md:pr-2`}>{renderDebutHeader(debuts)}</div>
                 <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">
-                  {ui.dgroup === 'none' ? (
+                  {debutListView ? (
                     <>
-                      {sortedDebuts.slice(0, visibleCount).map((entry) => renderDebutRow(entry))}
+                      {sortedDebuts.slice(0, visibleCount).map((entry, index) => renderDebutRow(entry, index))}
                       {debuts.length > visibleCount ? (
                         <div className="kv-row pb-3">
                           <KvShowMore remaining={debuts.length - visibleCount} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />

@@ -1976,3 +1976,36 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Sprawdzone w Edge (komputer 1440 px, oba motywy; telefon 390 px): kolejność po obu kolumnach przy 2+ i 3+, „Z ławki”
   (Buksa 49. minuta), Rywale (tylko Od 1. gola: Wasiluk 16, Lineker 28), Asysty bez grupy; dymki; bez przewijania
   w bok, bez błędów w konsoli. tsc, eslint, vitest czyste.
+
+## [2026-12-21] Trenerzy → Kadencje → „Pierwszy mecz”
+
+- Uwaga testerów „Pierwsze mecze trenerów” (ilu wygrało / zremisowało / przegrało, gole, ilu debiutowało o stawkę);
+  zestaw przyjęty przez użytkownika: drugi widok Kadencji (Wszystkie · Pierwszy mecz, `view=firstMatch`) — tabela
+  (Nr · trener · mecz z wynikiem · rozgrywki · bramki + − +/− · w kadrze: Mecze, Pkt/mecz), ramka Trenerzy · W 1.
+  meczu · O stawkę, wykres pod ikonką: dwa słupki (o stawkę, towarzyskie) w liczbie trenerów z odcinkami Z / R / P
+  i lista trenerów z pełnym bilansem w kadrze, zawężana kliknięciem (`components/people/CoachDebutsChart.tsx`).
+- Dziś: 27 trenerów, pierwsze mecze 4-9-14 (15% zwycięstw; we wszystkich meczach Polski 44%); o stawkę 7 (2-3-2:
+  Pawlak, Majewski, Brzęczek, Sousa, Santos, Probierz, Urban), towarzyskie 20 (2-6-12). Najlepszy pierwszy mecz —
+  Pawlak 4:1 z Gruzją 1997. Bez nowych danych i migracji (wiersze trenerów i kadencje już w karcie).
+- Sprawdzone w Edge (komputer 1440 px, oba motywy; telefon 390 px z dotykiem): sortowanie po Nr, +/−, Rozgrywkach,
+  Pkt/mecz; rozwinięcie; wykres — pole przy najechaniu, wybór odcinka / słupka, „← Wszyscy”; dotyk — pierwsze
+  dotknięcie pole, drugie wybór; Rywale i inne zakładki ignorują `view=firstMatch`; bez przewijania w bok, bez błędów
+  w konsoli. tsc, eslint, vitest (305) czyste.
+
+## [2026-12-21] Piłkarze → Debiuty i pożegnania → „Pożegnania”
+
+- Uwaga testerów „gole w ostatnim meczu Polaka”; decyzje użytkownika: widok w Debiutach (obok „Gole w debiucie”),
+  tylko zawodnicy z odznaczonym znacznikiem „Aktywna osoba”, pole „Z golem”. Lista jak Debiuty → Wszyscy (data,
+  nazwisko, wiek, gole, kartki, wynik, dorobek), ostatni mecz z całej kariery, filtry wybierają, czyje ostatnie mecze
+  widać; filtr Status nie dotyczy. Bez nowych danych i migracji.
+- Dziś: 428 zawodników, 12 z golem w ostatnim meczu — Boguski 2 (San Marino 10:0, 2009), Paweł Brożek (Mołdawia,
+  2014), Piotr Brożek i Tomasz Nowak (Singapur 6:1, 2010), Matusiak, Magdoń, Piechna, Moskal, Janik, Dziekanowski,
+  Szarmach (Francja 3:2, MŚ 1982), Lubański.
+- Sprawdzone w Edge (komputer 1440 px, oba motywy; telefon 390 px): lista, pole „Z golem” (adres `dgoal=1`), sortowanie
+  po golach, rozwinięcie, wyszukiwarka, Okres 2000–2009, `status=active` w adresie pomijany, powrót do Wszyscy zdejmuje
+  pole; bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest (305) czyste.
+- Po przeglądzie (decyzje użytkownika tego samego dnia): nagłówki „Gole w meczu” / „Kartki w meczu” (trzy linijki
+  wychodziły ponad belkę); zakładka „Debiuty” → „Debiuty i pożegnania” w dwóch linijkach 13 px (`KvTab.lines` — tylko
+  ta zakładka; pasek zakładek tej samej wysokości, zakładka węższa niż dawniej), w pasku „Wszyscy” → „Debiuty”,
+  „Ostatni mecz” → „Pożegnania” (z opisami w dymkach). Sprawdzone w Edge: 1440 / 1280 / 1100 px (przy 1280 i 1100
+  „+1” / „+2” jak wcześniej), telefon 390 px, oba motywy.
