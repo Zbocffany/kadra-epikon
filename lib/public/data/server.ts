@@ -51,6 +51,10 @@ const SOURCES = {
       if (catalog.cities.some((city) => city.length < 4)) {
         throw new Error('get_public_match_catalog zwraca miasta bez województwa i dzisiejszego kraju — nałóż migrację 086')
       }
+      // Format 5 (098): minuta przerwania na końcu krotki meczu (null = mecz rozegrany do końca).
+      if (catalog.matches.some((match) => match.length < 27)) {
+        throw new Error('get_public_match_catalog zwraca mecze bez minuty przerwania — nałóż migrację 098')
+      }
       return { 'match-catalog': catalog }
     },
   },

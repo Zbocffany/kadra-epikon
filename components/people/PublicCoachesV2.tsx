@@ -67,7 +67,7 @@ import {
   type MatchFilterState,
   type Perspective,
 } from '@/lib/public/filters/matchFilters'
-import { teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { scoreTooltip, teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import { polandGlobalStats } from '@/lib/public/matches/stats'
 import {
   coachStats,
@@ -901,7 +901,7 @@ function MatchScore({ row }: { row: { match: PublicMatch; outcome: 'W' | 'D' | '
       <span
         className="inline-flex min-w-[2.75rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-1.5 py-0.5 text-[14px] font-bold tabular-nums md:min-w-[3rem] md:px-2"
         style={{ borderColor }}
-        data-tooltip={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
+        data-tooltip={scoreTooltip(match)}
       >
         {match.finalScore ?? '–'}
       </span>

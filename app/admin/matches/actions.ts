@@ -36,6 +36,8 @@ type MatchInput = {
   resultType: 'REGULAR_TIME' | 'EXTRA_TIME' | 'PENALTIES' | 'EXTRA_TIME_AND_PENALTIES' | 'GOLDEN_GOAL' | 'WALKOVER' | null
   walkoverWinnerTeamId: string | null
   attendance: number | null
+  // Mecz przerwany, w którym zaliczono wynik z boiska: minuta przerwania (null = rozegrany do końca; migracja 098).
+  abandonedMinute: number | null
   editorialStatus: 'DRAFT' | 'PARTIAL' | 'COMPLETE' | 'VERIFIED'
 }
 
@@ -308,6 +310,16 @@ function readMatchInput(
     attendance = parsed
   }
 
+  // Minuta przerwania — tylko dla meczu zakończonego (inny status czyści pole, jak sposób zakończenia).
+  const abandonedMinuteRaw = getTrimmedNullable(formData, 'abandoned_minute')
+  let abandonedMinute: number | null = null
+  if (matchStatus === 'FINISHED' && abandonedMinuteRaw !== null && abandonedMinuteRaw !== '') {
+    if (!/^\d+$/.test(abandonedMinuteRaw)) {
+      redirectWithError(redirectPath, 'Minuta przerwania meczu musi być liczbą całkowitą.')
+    }
+    abandonedMinute = Number.parseInt(abandonedMinuteRaw, 10)
+  }
+
   return {
     matchDate: getTrimmedString(formData, 'match_date'),
     matchTime: getTrimmedNullable(formData, 'match_time'),
@@ -321,6 +333,7 @@ function readMatchInput(
     resultType: effectiveResultType,
     walkoverWinnerTeamId: effectiveResultType === 'WALKOVER' ? walkoverWinnerTeamIdRaw : null,
     attendance,
+    abandonedMinute,
     editorialStatus,
   }
 }
@@ -382,6 +395,19 @@ function validateMatchInputOrRedirect(input: MatchInput, redirectPath: string): 
 
   if (input.resultType === 'WALKOVER' && !input.walkoverWinnerTeamId) {
     redirectWithError(redirectPath, 'Dla walkoweru wybierz zwycięzcę meczu.')
+  }
+
+  // Jak chk_tbl_Matches_abandoned_minute (098): bez dogrywki 1–89, z dogrywką 1–119 (przerwanie w doliczonym czasie
+  // = mecz pełny, pole puste).
+  if (input.abandonedMinute !== null) {
+    const extraTime = input.resultType === 'EXTRA_TIME' || input.resultType === 'EXTRA_TIME_AND_PENALTIES' || input.resultType === 'GOLDEN_GOAL'
+    const limit = extraTime ? 119 : 89
+    if (input.abandonedMinute < 1 || input.abandonedMinute > limit) {
+      redirectWithError(
+        redirectPath,
+        `Minuta przerwania meczu: od 1 do ${limit}${extraTime ? ' (mecz z dogrywką)' : ' (mecz bez dogrywki)'}. Przerwanie w doliczonym czasie — zostaw puste pole.`
+      )
+    }
   }
 
   if (
@@ -1767,6 +1793,7 @@ export async function saveMatchFull(formData: FormData): Promise<void> {
     result_type: input.resultType,
     walkover_winner_team_id: input.walkoverWinnerTeamId,
     attendance: input.attendance,
+    abandoned_minute: input.abandonedMinute,
     editorial_status: input.editorialStatus,
   }
 
@@ -1953,6 +1980,7 @@ export async function createMatch(formData: FormData): Promise<void> {
     result_type: input.resultType,
     walkover_winner_team_id: input.walkoverWinnerTeamId,
     attendance: input.attendance,
+    abandoned_minute: input.abandonedMinute,
     editorial_status: 'DRAFT',
   }
 
@@ -2027,6 +2055,7 @@ export async function updateMatch(formData: FormData): Promise<void> {
     result_type: input.resultType,
     walkover_winner_team_id: input.walkoverWinnerTeamId,
     attendance: input.attendance,
+    abandoned_minute: input.abandonedMinute,
     editorial_status: input.editorialStatus,
   }
 
@@ -2045,6 +2074,9 @@ export async function updateMatch(formData: FormData): Promise<void> {
     }
     if (error.code === '23514' && error.message.includes('chk_tbl_Matches_walkover_winner_team')) {
       redirectWithError(redirectPath, 'Dla walkoweru wybierz zwyciezce: gospodarza albo goscia. Poza walkowerem to pole musi pozostac puste.')
+    }
+    if (error.code === '23514' && error.message.includes('chk_tbl_Matches_abandoned_minute')) {
+      redirectWithError(redirectPath, 'Minuta przerwania tylko dla meczu zakończonego: od 1 do 89 (z dogrywką do 119).')
     }
     redirectWithError(redirectPath, 'Wystąpił błąd bazy danych. Spróbuj ponownie.')
   }

@@ -7,6 +7,7 @@ import { compareByPlayerPosition } from '@/app/admin/matches/playerPositionSort'
 import { calculateMatchScore } from '@/app/admin/matches/scoreCalculation'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import { compareEventsChronologically, formatEventMinute, hasKnownMinute, UNKNOWN_MINUTE_LABEL } from '@/lib/matches/eventMinute'
+import { abandonedNote } from '@/lib/matches/length'
 import type {
   AdminMatchDetails,
   AdminMatchEvent,
@@ -567,6 +568,8 @@ function MatchLineupsSummarySection({
     : null
   const summaryScoreLabel = walkoverScoreLabel ?? `${summaryScore.homeGoals}:${summaryScore.awayGoals}`
   const halftimeScoreLabel = walkoverScoreLabel ? '—' : `${summaryScore.homeGoalsHT}:${summaryScore.awayGoalsHT}`
+  // Mecz przerwany, w którym zaliczono wynik z boiska (migracja 098) — pod wynikiem.
+  const abandonedText = abandonedNote(match.abandoned_minute, match.result_type)
 
   return (
     <section className={`${topSpacingClassName ?? 'mt-6'} overflow-hidden rounded-xl border border-emerald-800/70 bg-[linear-gradient(165deg,#1f9f4a_0%,#0e8a3a_18%,#087531_40%,#0f8a3d_58%,#0a6f31_78%,#0a5a2a_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),inset_0_-2px_10px_rgba(0,0,0,0.2),0_8px_18px_rgba(0,0,0,0.2)] p-5 sm:p-6`}>
@@ -575,7 +578,7 @@ function MatchLineupsSummarySection({
         <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.10)_0%,rgba(255,255,255,0.02)_30%,rgba(0,0,0,0.10)_100%)]" />
         <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-start gap-4">
           <div className="flex items-start"><span className="inline-flex items-center gap-2 rounded-md border border-white/12 bg-transparent px-2 py-0.5 text-2xl font-bold text-emerald-50 shadow-[0_4px_10px_rgba(0,0,0,0.35)] sm:text-3xl"><CountryFlag fifaCode={match.home_team_fifa_code} countryName={match.home_team_name} className="h-5 w-[30px]" /><span className="max-w-[15rem] truncate text-left">{match.home_team_name}</span></span></div>
-          <div className="text-center"><p><span className="inline-flex items-center rounded-md border border-white/12 bg-transparent px-2 py-0.5 text-2xl font-bold text-emerald-50 shadow-[0_4px_10px_rgba(0,0,0,0.35)] sm:text-3xl">{summaryScoreLabel}</span></p><p className="mt-0.5 text-[14px] font-medium text-emerald-100/60">Do przerwy: {halftimeScoreLabel}</p>{hasExtraTime && <p className="mt-0.5 text-[11px] font-medium text-emerald-100/60">Po dogrywce: {summaryScoreLabel}</p>}{hasShootout && <p className="mt-0.5 text-[11px] font-medium text-emerald-100/60">Karne: {summaryScore.homeShootoutScore}:{summaryScore.awayShootoutScore}</p>}</div>
+          <div className="text-center"><p><span className="inline-flex items-center rounded-md border border-white/12 bg-transparent px-2 py-0.5 text-2xl font-bold text-emerald-50 shadow-[0_4px_10px_rgba(0,0,0,0.35)] sm:text-3xl">{summaryScoreLabel}</span></p><p className="mt-0.5 text-[14px] font-medium text-emerald-100/60">Do przerwy: {halftimeScoreLabel}</p>{hasExtraTime && <p className="mt-0.5 text-[11px] font-medium text-emerald-100/60">Po dogrywce: {summaryScoreLabel}</p>}{hasShootout && <p className="mt-0.5 text-[11px] font-medium text-emerald-100/60">Karne: {summaryScore.homeShootoutScore}:{summaryScore.awayShootoutScore}</p>}{abandonedText && <p className="mt-0.5 max-w-[14rem] text-[11px] font-medium text-emerald-100/60">{abandonedText}</p>}</div>
           <div className="flex items-start justify-end"><span className="inline-flex items-center gap-2 rounded-md border border-white/12 bg-transparent px-2 py-0.5 text-2xl font-bold text-emerald-50 shadow-[0_4px_10px_rgba(0,0,0,0.35)] sm:text-3xl"><span className="max-w-[15rem] truncate text-right">{match.away_team_name}</span><CountryFlag fifaCode={match.away_team_fifa_code} countryName={match.away_team_name} className="h-5 w-[30px]" /></span></div>
         </div>
 

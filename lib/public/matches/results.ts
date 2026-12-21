@@ -5,6 +5,7 @@
 
 import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import type { MatchSummary, SummaryCard, SummaryGoal, SummaryMiss, SummaryReferee, SummarySub } from '@/lib/public/matches/summary'
+import { matchRegularEnd } from '@/lib/matches/length'
 
 export type ResultState = 'lead' | 'draw' | 'trail'
 // Co dał gol rozstrzygający w końcówce: zwycięstwo (z remisu), remis (z porażki), remis zamiast zwycięstwa, porażka
@@ -29,8 +30,6 @@ export type FlowCard = SummaryCard & { polish: boolean }
 // Zmiana (migracja 095); `polish` — zmiana Polski.
 export type FlowSub = SummarySub & { polish: boolean }
 
-// Wyniki z dogrywką — mecz trwa 120 minut (złoty gol — do minuty gola).
-const EXTRA_TIME_RESULTS = new Set(['EXTRA_TIME', 'EXTRA_TIME_AND_PENALTIES', 'GOLDEN_GOAL'])
 
 export type MatchFlow = {
   goals: FlowGoal[]
@@ -64,8 +63,8 @@ export type MatchFlow = {
   startersFor: number
   startersAgainst: number
   referee: SummaryReferee | null
-  // Długość meczu w minutach bez doliczonego czasu: 90, z dogrywką 120, złoty gol — minuta gola (do minut w przewadze
-  // i na boisku).
+  // Długość meczu w minutach bez doliczonego czasu: 90, z dogrywką 120, złoty gol — minuta gola, mecz przerwany (wynik
+  // z boiska, migracja 098) — minuta przerwania (do minut w przewadze i na boisku).
   length: number
 }
 
@@ -121,7 +120,7 @@ export function matchFlow(match: PublicMatch, summary: MatchSummary | undefined)
   const firstHalf = goals.filter((goal) => goal.minute !== null && goal.minute <= 45)
   const htFor = htFromDb ? (side === 1 ? summary.htHome : summary.htAway) : complete ? firstHalf.filter((goal) => goal.polish).length : null
   const htAgainst = htFromDb ? (side === 1 ? summary.htAway : summary.htHome) : complete ? firstHalf.filter((goal) => !goal.polish).length : null
-  const extraTime = EXTRA_TIME_RESULTS.has(match.resultType ?? '')
+  const regularEnd = matchRegularEnd(match.resultType, match.abandonedMinute)
   const goldenGoal = match.resultType === 'GOLDEN_GOAL' ? Math.max(0, ...goals.map((goal) => goal.minute ?? 0)) : 0
 
   return {
@@ -144,7 +143,7 @@ export function matchFlow(match: PublicMatch, summary: MatchSummary | undefined)
     startersFor: side === 1 ? summary.starters[0] : summary.starters[1],
     startersAgainst: side === 1 ? summary.starters[1] : summary.starters[0],
     referee: summary.referee,
-    length: goldenGoal > 90 ? goldenGoal : extraTime ? 120 : 90,
+    length: goldenGoal > 90 ? Math.min(goldenGoal, regularEnd) : regularEnd,
   }
 }
 

@@ -72,8 +72,8 @@ describe('buildDuets', () => {
 })
 
 describe('pitchSpell', () => {
-  const row = (isStarting: boolean | null, minutes: number, subOn: { minute: number; extra: number } | null = null, resultType: string | null = 'REGULAR_TIME') =>
-    ({ played: true, isStarting, minutes, subOn, match: { resultType } })
+  const row = (isStarting: boolean | null, minutes: number, subOn: { minute: number; extra: number } | null = null, resultType: string | null = 'REGULAR_TIME', abandonedMinute: number | null = null) =>
+    ({ played: true, isStarting, minutes, subOn, match: { resultType, abandonedMinute } })
 
   it('1. skład: od początku; cały mecz — do końca, zmieniony — do minuty zejścia (z doliczoną)', () => {
     expect(pitchSpell(row(true, 90))).toEqual({ enterMinute: 0, enterKey: 0, exitMinute: Infinity, exitKey: Infinity })
@@ -81,6 +81,13 @@ describe('pitchSpell', () => {
     // Dogrywka: 90 minut to jeszcze nie koniec.
     expect(pitchSpell(row(true, 90, null, 'EXTRA_TIME'))?.exitMinute).toBe(90)
     expect(pitchSpell(row(true, 120, null, 'EXTRA_TIME'))?.exitMinute).toBe(Infinity)
+  })
+
+  it('mecz przerwany (098): grał do przerwania — do końca meczu, zmieniony wcześniej — do minuty zejścia', () => {
+    // Malta – Polska 1980, przerwany w 77. minucie: 77 minut z 1. składu = cały mecz.
+    expect(pitchSpell(row(true, 77, null, 'REGULAR_TIME', 77))?.exitMinute).toBe(Infinity)
+    expect(pitchSpell(row(true, 51, null, 'REGULAR_TIME', 77))?.exitMinute).toBe(51)
+    expect(pitchSpell(row(false, 4, { minute: 74, extra: 0 }, 'REGULAR_TIME', 77))?.exitMinute).toBe(Infinity)
   })
 
   it('zmiennik: od minuty wejścia (minuty gry liczone od m − 1)', () => {

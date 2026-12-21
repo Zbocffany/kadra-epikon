@@ -125,6 +125,7 @@ import {
 } from '@/components/kadra-v2/KadraV2Table'
 import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 import { formatDate, formatInitialsAndSurname, getCompetitionDisplay } from '@/lib/matches/display'
+import { abandonedNote } from '@/lib/matches/length'
 import { anyCardMatch } from '@/lib/public/cards'
 import { careerDecades, decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
@@ -1846,6 +1847,8 @@ function detailEvents(flow: MatchFlow): DetailEvent[] {
 // na końcu seria karnych. Na dole odnośnik do strony meczu.
 function MatchFlowDetails({ match, flow, href, nested }: { match: PublicMatch; flow: MatchFlow; href: string; nested: boolean }) {
   const extraTime = EXTRA_TIME_RESULTS.has(match.resultType ?? '')
+  // Mecz przerwany, w którym zaliczono wynik z boiska (098) — notka pod przebiegiem.
+  const abandoned = abandonedNote(match.abandonedMinute, match.resultType)
   const lines: ReactNode[] = []
   let halfShown = false
   let fullShown = !extraTime
@@ -1940,6 +1943,7 @@ function MatchFlowDetails({ match, flow, href, nested }: { match: PublicMatch; f
             Rzuty karne <span className="font-bold tabular-nums text-[var(--kv-text)]">{match.shootoutScore}</span>
           </div>
         ) : null}
+        {abandoned ? <div className="py-1 text-[14px] text-[var(--kv-text-muted)]">{abandoned}.</div> : null}
       </div>
       <KvExpansionLink href={href}>Strona meczu</KvExpansionLink>
     </div>

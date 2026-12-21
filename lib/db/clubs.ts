@@ -3,6 +3,7 @@ import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows, getPageRange, type PaginatedDbResult } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
 import { isInMatchScope, PUBLIC_VISIBILITY_CACHE_PART, type MatchScope } from '@/lib/matches/visibility'
+import { matchRegularEnd as getMatchRegularEnd } from '@/lib/matches/length'
 import {
   loadCityCountryPeriodsMap,
   loadCountryInfoMap,
@@ -1025,12 +1026,12 @@ export async function getAdminClubDetailStats(clubId: string, scope: MatchScope 
     }
   }
 
-  // Match result types to determine max duration
-  const matchResultTypeMap = new Map<string, string | null>()
+  // Koniec meczu (minuty gry): 90, z dogrywką 120, mecz przerwany — minuta przerwania (jak v_player_match_facts, 098).
+  const matchEndById = new Map<string, number>()
   for (let i = 0; i < playedMatchIds.length; i += CHUNK_SIZE) {
-    const { data, error } = await supabase.from('tbl_Matches').select('id, result_type').in('id', playedMatchIds.slice(i, i + CHUNK_SIZE))
+    const { data, error } = await supabase.from('tbl_Matches').select('id, result_type, abandoned_minute').in('id', playedMatchIds.slice(i, i + CHUNK_SIZE))
     if (error) throw new Error(`tbl_Matches: ${error.message}`)
-    for (const m of data ?? []) matchResultTypeMap.set(m.id as string, m.result_type as string | null)
+    for (const m of data ?? []) matchEndById.set(m.id as string, getMatchRegularEnd(m.result_type as string | null, m.abandoned_minute as number | null))
   }
 
   type SubEntry = { minute: number; extra: number }
@@ -1053,9 +1054,7 @@ export async function getAdminClubDetailStats(clubId: string, scope: MatchScope 
 
   let minute_count = 0
   for (const p of playedParticipants) {
-    const resultType = matchResultTypeMap.get(p.match_id) ?? null
-    const hasExtraTime = resultType === 'EXTRA_TIME' || resultType === 'EXTRA_TIME_AND_PENALTIES' || resultType === 'GOLDEN_GOAL'
-    const matchRegularEnd = hasExtraTime ? 120 : 90
+    const matchRegularEnd = matchEndById.get(p.match_id) ?? 90
     const isStarter = p.is_starting === true
     const subOn = isStarter ? null : (subInMap.get(`${p.match_id}:${p.person_id}`) ?? null)
     if (!isStarter && !subOn) continue
@@ -1295,15 +1294,16 @@ export async function getAdminClubPlayerStats(clubId: string, scope: MatchScope 
     }
   }
 
-  const matchResultTypeMap = new Map<string, string | null>()
+  // Koniec meczu (minuty gry): 90, z dogrywką 120, mecz przerwany — minuta przerwania (jak v_player_match_facts, 098).
+  const matchEndById = new Map<string, number>()
   for (let i = 0; i < playedMatchIds.length; i += CHUNK_SIZE) {
     const { data, error } = await supabase
       .from('tbl_Matches')
-      .select('id, result_type')
+      .select('id, result_type, abandoned_minute')
       .in('id', playedMatchIds.slice(i, i + CHUNK_SIZE))
 
     if (error) throw new Error(`tbl_Matches: ${error.message}`)
-    for (const match of data ?? []) matchResultTypeMap.set(match.id as string, (match.result_type as string | null | undefined) ?? null)
+    for (const match of data ?? []) matchEndById.set(match.id as string, getMatchRegularEnd(match.result_type as string | null | undefined, match.abandoned_minute as number | null | undefined))
   }
 
   type SubEntry = { minute: number; extra: number }
@@ -1317,9 +1317,7 @@ export async function getAdminClubPlayerStats(clubId: string, scope: MatchScope 
   }
 
   for (const participation of playedParticipants) {
-    const resultType = matchResultTypeMap.get(participation.match_id) ?? null
-    const hasExtraTime = resultType === 'EXTRA_TIME' || resultType === 'EXTRA_TIME_AND_PENALTIES' || resultType === 'GOLDEN_GOAL'
-    const matchRegularEnd = hasExtraTime ? 120 : 90
+    const matchRegularEnd = matchEndById.get(participation.match_id) ?? 90
     const isStarter = participation.is_starting === true
     const subOn = isStarter ? null : (subInMap.get(`${participation.match_id}:${participation.person_id}`) ?? null)
     if (!isStarter && !subOn) continue
@@ -1615,14 +1613,15 @@ export async function getAdminClubRivalPlayerStats(clubId: string, scope: MatchS
     }
   }
 
-  const matchResultTypeMap = new Map<string, string | null>()
+  // Koniec meczu (minuty gry): 90, z dogrywką 120, mecz przerwany — minuta przerwania (jak v_player_match_facts, 098).
+  const matchEndById = new Map<string, number>()
   for (let i = 0; i < playedMatchIds.length; i += CHUNK_SIZE) {
     const { data, error } = await supabase
       .from('tbl_Matches')
-      .select('id, result_type')
+      .select('id, result_type, abandoned_minute')
       .in('id', playedMatchIds.slice(i, i + CHUNK_SIZE))
     if (error) throw new Error(`tbl_Matches: ${error.message}`)
-    for (const match of data ?? []) matchResultTypeMap.set(match.id as string, (match.result_type as string | null | undefined) ?? null)
+    for (const match of data ?? []) matchEndById.set(match.id as string, getMatchRegularEnd(match.result_type as string | null | undefined, match.abandoned_minute as number | null | undefined))
   }
 
   type SubEntry = { minute: number; extra: number }
@@ -1636,9 +1635,7 @@ export async function getAdminClubRivalPlayerStats(clubId: string, scope: MatchS
   }
 
   for (const participation of playedParticipants) {
-    const resultType = matchResultTypeMap.get(participation.match_id) ?? null
-    const hasExtraTime = resultType === 'EXTRA_TIME' || resultType === 'EXTRA_TIME_AND_PENALTIES' || resultType === 'GOLDEN_GOAL'
-    const matchRegularEnd = hasExtraTime ? 120 : 90
+    const matchRegularEnd = matchEndById.get(participation.match_id) ?? 90
     const isStarter = participation.is_starting === true
     const subOn = isStarter ? null : (subInMap.get(`${participation.match_id}:${participation.person_id}`) ?? null)
     if (!isStarter && !subOn) continue

@@ -1995,7 +1995,8 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 ## [2026-12-21] Piłkarze → Debiuty i pożegnania → „Pożegnania”
 
 - Uwaga testerów „gole w ostatnim meczu Polaka”; decyzje użytkownika: widok w Debiutach (obok „Gole w debiucie”),
-  tylko zawodnicy z odznaczonym znacznikiem „Aktywna osoba”, pole „Z golem”. Lista jak Debiuty → Wszyscy (data,
+  tylko zawodnicy z odznaczonym znacznikiem „Aktywna osoba” (= zakończyli karierę piłkarską; kto jeszcze gra, może
+  wrócić do kadry — np. Grosicki, Szczęsny), pole „Z golem”. Lista jak Debiuty → Wszyscy (data,
   nazwisko, wiek, gole, kartki, wynik, dorobek), ostatni mecz z całej kariery, filtry wybierają, czyje ostatnie mecze
   widać; filtr Status nie dotyczy. Bez nowych danych i migracji.
 - Dziś: 428 zawodników, 12 z golem w ostatnim meczu — Boguski 2 (San Marino 10:0, 2009), Paweł Brożek (Mołdawia,
@@ -2009,3 +2010,33 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   ta zakładka; pasek zakładek tej samej wysokości, zakładka węższa niż dawniej), w pasku „Wszyscy” → „Debiuty”,
   „Ostatni mecz” → „Pożegnania” (z opisami w dymkach). Sprawdzone w Edge: 1440 / 1280 / 1100 px (przy 1280 i 1100
   „+1” / „+2” jak wcześniej), telefon 390 px, oba motywy.
+
+## [2026-12-21] Mecz przerwany z wynikiem z boiska — minuty gry (migracja 098)
+
+- Uwaga użytkownika: Malta – Polska 0:2 (7.12.1980, el. MŚ) przerwano w 77. minucie, wynik z boiska zaliczono, a
+  piłkarze mieli po 90 minut. Decyzja: „zrób porządnie — z liczeniem minut”. Nowa kolumna `tbl_Matches.abandoned_minute`
+  (CHECK: tylko mecz zakończony, 1–89 / z dogrywką 1–119), pole „Przerwany w minucie” w panelu admina, długość meczu
+  w jednym miejscu (`regular_end` w `v_player_match_facts`, `matchRegularEnd` w `lib/matches/length.ts` — zasady
+  w instrukcjach, sekcja 24), katalog meczów format 5, notka przy wyniku (dymek na listach, strona meczu, przebieg).
+- Skutki dla Malty 1980: 11 Polaków 90 → 77 minut (nadal pełny mecz, nie zejście; „90 minut” w Wieku już ich nie
+  liczy), zmiennicy Malty 39 → 26 i 17 → 4; gole i wynik bez zmian. Sprawdzone przed nałożeniem: treść nowego widoku
+  na bazie tylko do odczytu z minutą wpisaną na sztywno (EXPLAIN: koszt 92, tylko ten mecz) — minuty jak wyżej.
+- tsc, eslint, vitest (312) czyste.
+- Po nałożeniu 098 (2026-12-21, użytkownik): w bazie minuta 77, CHECK jest; katalog — wszystkie krotki po 27 pól,
+  pierwsze 26 bez zmian; piłkarze Polski — zmieniło się dokładnie 11 występów (tylko minuty 90 → 77), Malta 77 / 51 /
+  73 / 26 / 4. Edge (1440 px oba motywy, telefon 390 px): notka na stronie meczu, dymek wyniku (Mecze, Wyniki,
+  Piłkarze, Trenerzy), notka pod przebiegiem (Wyniki); Lipka 1132 minuty, Wiek → 90 minut: Milewski wypadł, pierwszy
+  taki mecz Smolarka — 2.05.1981; bez przewijania w bok, bez błędów w konsoli.
+
+## [2026-12-21] Panel admina → Kontrole → Aktywność piłkarzy (migracja 099)
+
+- Pomysł użytkownika: lista osób z podejrzanym znacznikiem „Aktywna osoba” (aktywny = jeszcze gra w piłkę) i przełącznik
+  bez wchodzenia w edycję osoby. Zakładka „Kontrole” w panelu, funkcja `get_admin_activity_check` (progi 45 / 35 lat do
+  zmiany na stronie), dwie listy, podział Polacy / Rywale, zapis od razu po kliknięciu (zasady — instrukcje, sekcja 25).
+  Bez wyjątków (decyzja użytkownika); lista 36–45 lat odłożona.
+- Sprawdzone przed nałożeniem: treść funkcji na bazie tylko do odczytu (EXPLAIN: koszt ok. 1370, jedno przejście po
+  uczestnikach meczów; ok. 2 s z CLI) — 31 osób: aktywni 6 (Polak 1, rywale 5), nieaktywni 25 (Polak 1, rywale 24).
+  Wygląd strony w Edge (tymczasowa strona podglądu z tymi danymi, usunięta; 1440 px, oba motywy): bez błędów w konsoli
+  i przewijania w bok.
+- Po nałożeniu 099 (2026-12-21, użytkownik): strona działa, zapis przełącznikiem w panelu potwierdzony.
+- tsc, eslint, vitest (317) czyste.

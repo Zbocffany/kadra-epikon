@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { decodeMatchCatalog, outcomeForSide, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
+import { decodeMatchCatalog, outcomeForSide, scoreTooltip, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
 import { polandGlobalStats, polandOutcome, polandResultStats } from '@/lib/public/matches/stats'
 import { decadeStartForYear } from '@/lib/public/matches/periods'
 import {
@@ -74,6 +74,20 @@ describe('decodeMatchCatalog', () => {
     expect(home).toMatchObject({ venueVoivodeship: 'Mazowieckie', venueTodayCountryName: 'Polska' })
     expect(away).toMatchObject({ venueCountryName: 'NRD', venueVoivodeship: null, venueTodayCountryName: 'Niemcy' })
     expect(matches[1]).toMatchObject({ venueVoivodeship: null, venueTodayCountryName: 'Niemcy' })
+  })
+
+  it('minuta przerwania meczu (format 5, 098); starszy format — mecz rozegrany do końca; dymek wyniku', () => {
+    // Malta – Polska 0:2 (1980): przerwany w 77. minucie, zaliczono wynik z boiska.
+    const abandoned = tuple({ 0: 'm-mlt', 1: '1980-12-07', 11: 0, 12: 2 })
+    abandoned[23] = null
+    abandoned[24] = null
+    abandoned[25] = null
+    abandoned[26] = 77
+    const [malta] = decodeMatchCatalog({ ...catalog, matches: [abandoned] })
+    expect(malta).toMatchObject({ abandonedMinute: 77, finalScore: '0:2' })
+    expect(scoreTooltip(malta)).toBe('Mecz przerwany w 77. minucie, zaliczono wynik z boiska')
+    expect(matches[0].abandonedMinute).toBeNull()
+    expect([scoreTooltip(matches[0]), scoreTooltip(matches[1]), scoreTooltip(matches[2])]).toEqual([undefined, 'Karne 4:5', 'Mecz zakończony walkowerem'])
   })
 
   it('liczy wynik z perspektywy strony (karne = remis)', () => {
@@ -264,7 +278,7 @@ describe('loadPublicDatasets — spójność wersji', () => {
     expect(data['match-catalog'].version).toBe(8)
     expect(data['players-poland'].version).toBe(8)
     expect(requested).toEqual([
-      '/api/public/data/match-catalog?v=7&f=4',
+      '/api/public/data/match-catalog?v=7&f=5',
       '/api/public/data/players-poland?v=7&f=1',
       '/api/public/data/players-poland?v=8&f=1',
     ])

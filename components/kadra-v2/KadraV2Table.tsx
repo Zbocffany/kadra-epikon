@@ -11,7 +11,7 @@ import { KvDivider } from '@/components/kadra-v2/KadraV2Parts'
 import { KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
 import { FILTER_SELECT_CLASS } from '@/components/kadra-v2/KadraV2Filters'
 import { infoTooltip, useKvFilterCount, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
-import type { PublicMatch } from '@/lib/public/matches/catalog'
+import { scoreTooltip, type PublicMatch } from '@/lib/public/matches/catalog'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 
 export type KvSortDir = 'asc' | 'desc'
@@ -385,7 +385,7 @@ export function KvScoreWithFlags({ match, outcome }: { match: PublicMatch; outco
       <span
         className="inline-flex min-w-[3rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-2 py-0.5 text-[14px] font-bold tabular-nums"
         style={{ borderColor }}
-        data-tooltip={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
+        data-tooltip={scoreTooltip(match)}
       >
         {match.finalScore ?? '–'}
       </span>

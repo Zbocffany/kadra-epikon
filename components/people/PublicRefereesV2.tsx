@@ -63,7 +63,7 @@ import {
   writeMatchFilters,
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
-import type { PublicMatch } from '@/lib/public/matches/catalog'
+import { scoreTooltip, type PublicMatch } from '@/lib/public/matches/catalog'
 import type { PublicPlayer } from '@/lib/public/players/players'
 import { numberReferees, refereeStats, type PublicReferee, type RefereeRow, type RefereeStats } from '@/lib/public/referees/referees'
 import { displayName, formatAge, POLISH_COLLATOR, shortDisplayName, type PersonAge } from '@/lib/public/people'
@@ -654,7 +654,7 @@ function MatchScore({ row }: { row: RefereeRow }) {
       <span
         className="inline-flex min-w-[2.75rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-1.5 py-0.5 text-[14px] font-bold tabular-nums md:min-w-[3rem] md:px-2"
         style={{ borderColor }}
-        data-tooltip={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
+        data-tooltip={scoreTooltip(match)}
       >
         {match.finalScore ?? '–'}
       </span>

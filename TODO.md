@@ -144,11 +144,6 @@ potem przy przebudowie kolejnych kart.
 
 ## Później
 
-- **Znacznik „Aktywna osoba” u reprezentantów — przejrzeć** (2026-12-21; od niego zależą Debiuty i pożegnania → Pożegnania
-  i filtr Status „Tylko aktywni”). 122 zawodników oznaczonych jako aktywni, z tego 72 bez meczu w kadrze od ponad
-  2 lat — m.in. Wacław Kuchar (jedyny mecz 1921), Bartosz Karwan (2005), Jacek Kiełb (2010), Wojciech Szczęsny
-  (2024). W Pożegnaniach znacznik działa jako „może jeszcze zagrać w kadrze” (do potwierdzenia przy przeglądzie);
-  po zakończeniu gry w reprezentacji — odznaczyć w adminie. Dziś żaden z tych 72 nie strzelił gola w ostatnim meczu (lista „Z golem” bez zmian).
 - **Formy prezentacji** (mechanizm i wzór: Piłkarze, sekcja 18): mapa świata w Krajach — razem z przebudową Krajów
   (strony Polska i Statystyki usunięte 2026-12-14; ich mapy są w Piłkarzach i Meczach); animacja „wyścig” rankingu
   występów / goli;
@@ -217,6 +212,14 @@ potem przy przebudowie kolejnych kart.
 - **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-21, następny ok. 2026-12-28.
   Kopie poza repozytorium: `C:\Vasco\Life\Kadra\backups`.
 - **Rozmiar zbiorów** przy dopisywaniu meczów: ostrzeżenia `[public-data]` w logu serwera (1,5 MB / 3,5 MB).
+- **Panel admina → Kontrole → Aktywność piłkarzy** (od 2026-12-21, migracja 099) — od czasu do czasu przejrzeć obie
+  listy (znacznik „Aktywna osoba” = jeszcze gra w piłkę; od niego zależą Pożegnania i filtr Status „Tylko aktywni”).
+  Stan 2026-12-21 (progi 45 / 35): aktywni do sprawdzenia — Cabaj (46 lat), Luis Enrique i Petrosyan (trenerzy),
+  Fortounis, Grigalawa, Shane Ferguson (bez daty urodzenia; Ferguson — całe imię i nazwisko w polu imienia);
+  nieaktywni do sprawdzenia — 25 osób, wszystkie z 1991 r. (z Polaków Teodorczyk). Granica w danych: wśród urodzonych
+  do 1991 r. są aktywni i nieaktywni (1991: 105 / 27), od 1992 r. wszyscy żyjący aktywni (1098 osób, 0 nieaktywnych).
+  Decyzja użytkownika 2026-12-21: tak jest w porządku — kontrola ma wyłapywać błędy przy wprowadzaniu danych, bez listy
+  „aktywni, a dawno bez meczu”.
 - **Historia miast przy imporcie starszych meczów** (zasady — copilot-instructions sekcja 19): nowe miasto w kraju
   powstałym z rozpadu albo na dawnych ziemiach niemieckich — od razu z historią. Do sprawdzenia, gdy pojawi się ktoś
   urodzony tam przed 1945 / 1939 (dziś nic nie zmieniają — urodzeni później): Stanica i Żernica (gm. Pilchowice —

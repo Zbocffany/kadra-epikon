@@ -59,13 +59,14 @@ import {
   type MatchFilterState,
   type Perspective,
 } from '@/lib/public/filters/matchFilters'
-import { outcomeForSide, teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { outcomeForSide, scoreTooltip, teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
 import { formatGoalMinute, type MatchSummary, type SummaryGoal, type SummaryPerson } from '@/lib/public/matches/summary'
 import { anyCardMatch, cardsCount, CARDS_SINCE_NOTE, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import { comparePeopleByName, displayName as getPersonDisplayName, POLISH_COLLATOR, shortDisplayName } from '@/lib/public/people'
 import type { PlayerRow, PlayersMode, PublicPlayer } from '@/lib/public/players/players'
 import { numberDebuts } from '@/lib/public/players/debuts'
+import { matchRegularEnd } from '@/lib/matches/length'
 
 // ---------------------------------------------------------------------------
 // Typy i stan w URL
@@ -514,7 +515,9 @@ const MULTI_MEASURE_BAR: ReadonlyArray<{ key: MultiView; label: string; title: s
 // zawodników sprzed 1970 r. (decyzja użytkownika). Stary `since1970=1` w adresie pomijany.
 
 // 'last' — Pożegnania (2026-12-21, uwaga testerów „gole w ostatnim meczu”): ta sama lista co Debiuty, ale z ostatnim
-// meczem w kadrze zawodników, którzy zakończyli grę w reprezentacji (znacznik „Aktywna osoba” w bazie odznaczony).
+// meczem w kadrze zawodników, którzy zakończyli karierę piłkarską (znacznik „Aktywna osoba” w bazie odznaczony).
+// Zasada użytkownika (2026-12-21): aktywny = jeszcze gra w piłkę, więc może dostać powołanie — rezygnacja z kadry
+// (Grosicki, Szczęsny) nie odbiera aktywności; podział na aktywnych piłkarzy i reprezentantów — w innym module serwisu.
 type DebutGrouping = 'none' | 'year' | 'decade' | 'match' | 'last'
 
 type DebutSortKey = 'number' | 'year' | 'count' | 'age' | 'goals' | 'cards'
@@ -703,9 +706,10 @@ function comebackWarNote(gap: ComebackGap): string {
   return `\nPełny czas: ${total ? formatAge(total) : '–'} — bez ${formatNumber(gap.warDays)} dni wojny (kadra nie grała ${formatDate(WAR_BREAK.from)} – ${formatDate(WAR_BREAK.to)})`
 }
 
-// Koniec meczu w minutach: 120 po dogrywce, inaczej 90.
+// Koniec meczu w minutach: 120 po dogrywce, inaczej 90; mecz przerwany (wynik z boiska) — minuta przerwania, więc
+// grający do końca to nie „zmieniony”, a pełny mecz (Malta 1980, 77 minut).
 function regularEnd(match: PublicMatch): number {
-  return match.resultType === 'EXTRA_TIME' || match.resultType === 'EXTRA_TIME_AND_PENALTIES' || match.resultType === 'GOLDEN_GOAL' ? 120 : 90
+  return matchRegularEnd(match.resultType, match.abandonedMinute)
 }
 
 // multi — miara widoku „2+” (Wg piłkarzy): liczy mecze z co najmniej 2 według niej; poza tymi widokami — null (zera).
@@ -1804,7 +1808,7 @@ function ScoreWithFlags({ row, compact = false }: { row: { match: PublicMatch; o
       <span
         className="inline-flex min-w-[2.75rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-1.5 py-0.5 text-[14px] font-bold tabular-nums md:min-w-[3rem] md:px-2"
         style={{ borderColor }}
-        data-tooltip={match.shootoutScore ? `Karne ${match.shootoutScore}` : undefined}
+        data-tooltip={scoreTooltip(match)}
       >
         {label}
       </span>
@@ -2771,9 +2775,9 @@ export default function PublicPlayersV2({
       .map(({ item, number }) => ({ ...item, number }))
   }, [modePlayers, ui.mode])
 
-  // Pożegnania: ostatni zagrany mecz w kadrze (bez filtrów — cała kariera) zawodników, którzy zakończyli grę
-  // w reprezentacji = odznaczony w bazie znacznik „Aktywna osoba” (decyzja użytkownika 2026-12-21: znacznik, nie reguła
-  // „bez meczu od 2 lat” — u aktywnego to tylko ostatni mecz do tej pory). Ten sam kształt co debiut (pole `debut` = ostatni
+  // Pożegnania: ostatni zagrany mecz w kadrze (bez filtrów — cała kariera) zawodników, którzy zakończyli karierę
+  // piłkarską = odznaczony w bazie znacznik „Aktywna osoba” (decyzja użytkownika 2026-12-21: znacznik, nie reguła
+  // „bez meczu od 2 lat”; kto jeszcze gra w piłkę, może wrócić do kadry — jego ostatni mecz nie jest ostateczny). Ten sam kształt co debiut (pole `debut` = ostatni
   // mecz), żeby lista, nagłówki, sortowanie i rozwinięcie były wspólne; `number` = kolejność ostatnich meczów
   // (chronologicznie, przy tym samym meczu — alfabetycznie), w wierszu zamiast numeru debiutanta — pozycja na liście.
   const allLastMatches = useMemo<DebutEntry[]>(() => {
@@ -4083,7 +4087,7 @@ export default function PublicPlayersV2({
       <div className={`${DEBUT_GRID} w-full ${debutListView ? debutRowGrid : debutGroupGrid}`}>
         {lastMatchView ? (
           <>
-            {header('number', endText.date, `Data ostatniego meczu w kadrze — ${formatNumber(list.length)} ${pluralPl(list.length, ...PLAYER_WORDS)}, którzy zakończyli grę w reprezentacji (oznaczeni w bazie jako nieaktywni)`, 'col-span-2 max-md:col-span-1 max-md:justify-self-start')}
+            {header('number', endText.date, `Data ostatniego meczu w kadrze — ${formatNumber(list.length)} ${pluralPl(list.length, ...PLAYER_WORDS)}, którzy zakończyli karierę piłkarską — ich ostatni mecz w kadrze jest już ostateczny`, 'col-span-2 max-md:col-span-1 max-md:justify-self-start')}
             {debutHeadCount(list.length, PLAYER_WORDS)}
           </>
         ) : ui.dgroup === 'none' ? (
@@ -5151,7 +5155,7 @@ export default function PublicPlayersV2({
       stats={
         activeTab === 'debuts' && lastMatchView
           ? [
-              { value: formatNumber(debutSummary.count), label: 'Zawodnicy', title: `Zawodnicy na liście — zakończyli grę w reprezentacji (oznaczeni w bazie jako nieaktywni); ostatni mecz w kadrze w zakresie filtrów${ui.dgoal ? ', tylko z golem w tym meczu' : ''}`, filters: 'applied' },
+              { value: formatNumber(debutSummary.count), label: 'Zawodnicy', title: `Zawodnicy na liście — zakończyli karierę piłkarską (kto jeszcze gra w piłkę, może wrócić do kadry — takich tu nie ma); ostatni mecz w kadrze w zakresie filtrów${ui.dgoal ? ', tylko z golem w tym meczu' : ''}`, filters: 'applied' },
               {
                 value: debutSummary.avgAgeDays !== null ? `${(debutSummary.avgAgeDays / 365.2425).toFixed(1).replace('.', ',')} l.` : '–',
                 label: 'Średni wiek',
@@ -5396,7 +5400,7 @@ export default function PublicPlayersV2({
                 active={statusApplies}
                 onClear={() => update({ status: 'all' })}
                 forceOpen={ui.mark && !lastMatchView}
-                disabledReason={lastMatchView ? 'Pożegnania: tylko zawodnicy, którzy zakończyli grę w reprezentacji (oznaczeni w bazie jako nieaktywni)' : undefined}
+                disabledReason={lastMatchView ? 'Pożegnania: tylko zawodnicy, którzy zakończyli karierę piłkarską (nieaktywni)' : undefined}
                 primary={
                   <div className="flex gap-1">
                     <FilterChip grow active={ui.status === 'all'} onClick={() => update({ status: 'all' })}>Wszyscy zawodnicy</FilterChip>
@@ -5603,7 +5607,7 @@ export default function PublicPlayersV2({
             {
               key: 'last',
               label: DEBUT_VIEW_LABELS.last,
-              title: 'Pożegnania z kadrą: ostatni mecz w reprezentacji zawodników, którzy zakończyli w niej grę (oznaczonych w bazie jako nieaktywni) — data, wiek, gole i kartki w tym meczu, dorobek w kadrze',
+              title: 'Pożegnania z kadrą: ostatni mecz w reprezentacji zawodników, którzy zakończyli karierę piłkarską (kto jeszcze gra w piłkę, może wrócić do kadry) — data, wiek, gole i kartki w tym meczu, dorobek w kadrze',
             },
           ]}
           // Pożegnania: „Z golem” — tylko ci, którzy w ostatnim meczu strzelili gola.

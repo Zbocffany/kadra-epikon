@@ -14,7 +14,7 @@ import { KvExpandChevron } from '@/components/kadra-v2/KadraV2Expand'
 import { KV_HEAD_HEIGHT, KV_RESPONSIVE_GRID, KV_TONE_CLASS, type KvTone } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, scheduledCountdownLabel, shouldShowMatchLevel } from '@/lib/matches/display'
 import { formatNumber } from '@/lib/public/format'
-import type { PublicMatch } from '@/lib/public/matches/catalog'
+import { scoreTooltip, type PublicMatch } from '@/lib/public/matches/catalog'
 import type { ResultState } from '@/lib/public/matches/results'
 import { polandOutcome } from '@/lib/public/matches/stats'
 
@@ -136,7 +136,7 @@ export function ScoreWithFlags({ match }: { match: PublicMatch }) {
   }
   const markClass = 'absolute -top-2.5 z-10 select-none text-[15px] leading-none text-amber-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
   const flagClass = 'h-[12px] w-[18px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)] md:h-[18px] md:w-[27px]'
-  const tooltip = match.shootoutScore ? `Karne ${match.shootoutScore}` : match.resultType === 'WALKOVER' ? 'Mecz zakończony walkowerem' : undefined
+  const tooltip = scoreTooltip(match)
 
   return (
     <span className="inline-flex items-center gap-1.5 md:gap-3">

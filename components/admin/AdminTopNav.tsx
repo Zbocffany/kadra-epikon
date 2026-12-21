@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: '/admin/cities', label: 'Miasta' },
   { href: '/admin/stadiums', label: 'Stadiony' },
   { href: '/admin/people', label: 'Ludzie' },
+  { href: '/admin/checks', label: 'Kontrole' },
 ] as const
 
 function isActivePath(pathname: string, href: string) {

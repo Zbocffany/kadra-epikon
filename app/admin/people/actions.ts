@@ -1,26 +1,11 @@
 ﻿'use server'
 
-import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
-import { publicDataChanged } from '@/lib/actions/publicData'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { requireAdminAccess } from '@/lib/auth/admin'
+import { revalidatePeopleCaches } from '@/lib/actions/people'
 import { getTrimmedNullable, getTrimmedString, redirectWithAdded, redirectWithError, redirectWithSaved } from '@/lib/actions/admin'
 import { findDuplicatePeopleByBirthDateAndCountry, type DuplicatePerson } from '@/lib/db/people'
-
-function revalidatePeopleCaches(personId: string | null = null): void {
-  revalidateTag('public-people', 'max')
-  if (personId) revalidateTag(`public-person:${personId}`, 'max')
-  revalidatePath('/admin/people')
-  revalidatePath('/players')
-  revalidatePath('/coaches')
-  revalidatePath('/referees')
-  if (personId) {
-    revalidatePath(`/admin/people/${personId}`)
-    revalidatePath(`/people/${personId}`)
-  }
-  publicDataChanged()
-}
 
 export async function checkDuplicatePeople(
   birthDate: string | null,

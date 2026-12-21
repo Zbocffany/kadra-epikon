@@ -719,6 +719,27 @@ export default async function AdminMatchDetailsPage({
           <p className="text-xs text-neutral-500">
             Wymagane dla meczu zakończonego. Dla innych statusów zostanie wyczyszczone.
           </p>
+          <div className="mt-2 flex items-center gap-2">
+            <label htmlFor="abandoned_minute" className="text-sm text-neutral-300">
+              Przerwany w minucie
+            </label>
+            <input
+              id="abandoned_minute"
+              name="abandoned_minute"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={119}
+              step={1}
+              defaultValue={match.abandoned_minute ?? ''}
+              placeholder="—"
+              className="w-20 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100"
+            />
+          </div>
+          <p className="text-xs text-neutral-500">
+            Tylko gdy mecz przerwano, a wynik z boiska zaliczono (np. Malta – Polska 1980: 77). Minuty gry liczą się do tej minuty.
+            Puste pole = mecz rozegrany do końca.
+          </p>
         </div>
       </MatchDetailCard>
 

@@ -3,6 +3,7 @@
 // więc opis meczu jest pobierany i trzymany w pamięci tylko raz dla wszystkich kart.
 
 import { mapCompetitionNameToFilterKey, mapLevelNameToStageKey, type CompetitionKey, type StageKey } from '@/lib/public/matches/competition'
+import { abandonedNote } from '@/lib/matches/length'
 
 export type PublicMatchStatus = 'SCHEDULED' | 'FINISHED' | 'ABANDONED' | 'CANCELLED'
 export type PublicResultType = 'REGULAR_TIME' | 'EXTRA_TIME' | 'PENALTIES' | 'EXTRA_TIME_AND_PENALTIES' | 'GOLDEN_GOAL' | 'WALKOVER'
@@ -13,7 +14,8 @@ export type VenueType = 'HOME' | 'AWAY' | 'NEUTRAL'
 // [id, date, time, match_status, result_type, editorial_status, competitionIdx, levelIdx, homeTeamIdx, awayTeamIdx,
 //  polandSide, home_goals, away_goals, home_shootout_goals, away_shootout_goals, walkoverWinnerSide,
 //  cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoachNames, isStatsMatch,
-//  opponentCountryIdx, opponentSuccessorIdx, opponentFederationIdx]   ← trzy ostatnie od formatu 3 (070)
+//  opponentCountryIdx, opponentSuccessorIdx, opponentFederationIdx,   ← trzy od formatu 3 (070)
+//  abandonedMinute]                                                   ← od formatu 5 (098)
 export type MatchCatalogTuple = [
   string,
   string,
@@ -38,6 +40,7 @@ export type MatchCatalogTuple = [
   number | null,
   string | null,
   boolean,
+  (number | null)?,
   (number | null)?,
   (number | null)?,
   (number | null)?,
@@ -114,6 +117,9 @@ export type PublicMatch = {
   opponentSuccessorFifa: string | null
   // Konfederacja rywala z dnia meczu (skrót, np. UEFA); null = poza konfederacjami albo brak danych.
   opponentFederation: string | null
+  // Mecz przerwany, w którym zaliczono wynik z boiska: minuta przerwania (null = rozegrany do końca; od formatu 5).
+  // Długość meczu i minuty gry — `matchRegularEnd` (lib/matches/length.ts).
+  abandonedMinute: number | null
 }
 
 const POLAND_VENUE: Array<VenueType | null> = [null, 'HOME', 'AWAY', 'NEUTRAL']
@@ -146,7 +152,7 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       id, date, time, status, resultType, editorialStatus, competitionIdx, levelIdx, homeTeamIdx, awayTeamIdx,
       polandSide, homeGoals, awayGoals, homeShootoutGoals, awayShootoutGoals, walkoverWinnerSide,
       cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoach, isStatsMatch,
-      opponentCountryIdx = null, opponentSuccessorIdx = null, opponentFederationIdx = null,
+      opponentCountryIdx = null, opponentSuccessorIdx = null, opponentFederationIdx = null, abandonedMinute = null,
     ] = row
     const competitionName = at(catalog.competitions, competitionIdx) ?? ''
     const levelName = at(catalog.levels, levelIdx)
@@ -208,6 +214,7 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       opponentSuccessorName: opponentSuccessor?.[1] ?? null,
       opponentSuccessorFifa: opponentSuccessor?.[2] ?? null,
       opponentFederation: opponentFederation?.[0] ?? null,
+      abandonedMinute,
     }
   })
   decodedCatalogs.set(catalog, matches)
@@ -234,6 +241,15 @@ export function outcomeForSide(match: PublicMatch, side: Side): 'W' | 'D' | 'L' 
   if (goalsFor > goalsAgainst) return 'W'
   if (goalsFor < goalsAgainst) return 'L'
   return 'D'
+}
+
+// Dymek wyniku na listach: seria karnych, walkower, mecz przerwany (wynik z boiska); undefined — bez dymka.
+export function scoreTooltip(match: PublicMatch): string | undefined {
+  if (match.shootoutScore) return `Karne ${match.shootoutScore}`
+  const abandoned = abandonedNote(match.abandonedMinute, match.resultType)
+  if (abandoned) return abandoned
+  if (match.resultType === 'WALKOVER') return 'Mecz zakończony walkowerem'
+  return undefined
 }
 
 export function teamNameOfSide(match: PublicMatch, side: Side): string | null {

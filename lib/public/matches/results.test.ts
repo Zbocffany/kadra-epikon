@@ -123,6 +123,17 @@ describe('matchFlow', () => {
     expect(turnsOf(2, 0, [g(10, 1)]).turns).toBeNull()
   })
 
+  it('długość meczu: 90, dogrywka 120, złoty gol — minuta gola, mecz przerwany — minuta przerwania (098)', () => {
+    const summary = decodeMatchSummary(dataset([[0, 0, 0, [g(57, 2), g(77, 2)]], [1, 0, 0, [g(30, 1), g(103, 1)]]]))
+    expect(matchFlow(match(0, 0, 2, { polandSide: 2 }), summary.get(0))?.length).toBe(90)
+    // Malta – Polska 0:2 (1980): przerwany w 77. minucie — przebieg do 77. minuty, wynik bez zmian.
+    const malta = matchFlow(match(0, 0, 2, { polandSide: 2, abandonedMinute: 77 }), summary.get(0))!
+    expect([malta.length, malta.outcome, malta.complete]).toEqual([77, 'W', true])
+    expect(matchFlow(match(1, 2, 0, { resultType: 'EXTRA_TIME' }), summary.get(1))?.length).toBe(120)
+    expect(matchFlow(match(1, 2, 0, { resultType: 'GOLDEN_GOAL' }), summary.get(1))?.length).toBe(103)
+    expect(matchFlow(match(1, 2, 0, { resultType: 'EXTRA_TIME', abandonedMinute: 100 }), summary.get(1))?.length).toBe(100)
+  })
+
   it('walkower, mecz bez Polski i brak podsumowania — bez przebiegu', () => {
     const summaries = decodeMatchSummary(dataset([[0, 0, 0, []], [1, 0, 0, []]]))
     expect(matchFlow(match(0, 3, 0, { resultType: 'WALKOVER' }), summaries.get(0))).toBeNull()

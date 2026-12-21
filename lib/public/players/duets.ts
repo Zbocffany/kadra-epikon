@@ -8,6 +8,7 @@
 
 import type { Side } from '@/lib/public/matches/catalog'
 import type { MatchSummary, SummaryGoal, SummaryPerson } from '@/lib/public/matches/summary'
+import { matchRegularEnd } from '@/lib/matches/length'
 
 type DuetMatch = { idx: number; date: string; polandSide: Side }
 
@@ -96,11 +97,10 @@ type SpellRow = {
   isStarting: boolean | null
   subOn: { minute: number; extra: number } | null
   minutes: number
-  match: { resultType: string | null }
+  match: { resultType: string | null; abandonedMinute?: number | null }
 }
 
 const keyOf = (minute: number, extra: number) => minute * 100 + extra
-const EXTRA_TIME_RESULTS: readonly string[] = ['EXTRA_TIME', 'EXTRA_TIME_AND_PENALTIES', 'GOLDEN_GOAL']
 
 // Czas gry zawodnika w meczu (null — nie zagrał albo nie wiadomo, kiedy wszedł).
 export function pitchSpell(row: SpellRow): PitchSpell | null {
@@ -110,7 +110,8 @@ export function pitchSpell(row: SpellRow): PitchSpell | null {
   const subOn = row.subOn
   const start = starter || !subOn ? 0 : subOn.minute - 1
   const leave = start + row.minutes
-  const end = row.match.resultType !== null && EXTRA_TIME_RESULTS.includes(row.match.resultType) ? 120 : 90
+  // Koniec meczu: 90, z dogrywką 120, mecz przerwany — minuta przerwania (098).
+  const end = matchRegularEnd(row.match.resultType, row.match.abandonedMinute)
   const full = leave >= end
   return {
     enterMinute: starter || !subOn ? 0 : subOn.minute,

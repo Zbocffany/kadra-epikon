@@ -226,7 +226,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (`usePublicDatasets`, pamięć karty, spójność wersji, `warmPublicDatasets` — pobranie „na zamiar” z menu). API: `/api/public/data/<nazwa>?v=&f=`.
 - Wspólny katalog meczów (`match-catalog`, `lib/public/matches/catalog.ts`): słowniki + krotki meczów.
   Miasto: `[id, nazwa, województwo, dzisiejszy kraj (idx)]` (format 4, migracja 086 — mapa Frekwencji; dzisiejszy kraj
-  z `tbl_Cities.current_country_id`, np. Moskwa → Rosja, Lipsk 1980 → Niemcy).
+  z `tbl_Cities.current_country_id`, np. Moskwa → Rosja, Lipsk 1980 → Niemcy). Format 5 (migracja 098): ostatnie pole
+  krotki meczu — minuta przerwania (`abandonedMinute`, sekcja 24).
   Inne zbiory wskazują mecz numerem `idx` z `v_public_matches` (ORDER BY match_date, id) — nigdy nie kopiują opisu meczu.
 - Kraje (`countries`, `get_public_countries`, migracja 087): `[kod FIFA, nazwa]` wszystkich krajów z bazy — nazwy krajów
   bez danych na mapach Europy i świata (`lib/public/countries/countryNames.ts`); poza `PAGE_DATASETS`, pobierany przez
@@ -715,9 +716,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   zagranego meczu przeciw Polsce (wg filtrów, `playerPeriod`), w nawiasie za flagami, mniejszą szarą czcionką, dymek
   z datami; telefon — „Okres” na początku linijki w rozwinięciu. Sama ławka — bez okresu. Polska — bez zmian.
 - Piłkarze → Debiuty i pożegnania → „Pożegnania” (`dgroup=last`, 2026-12-21, uwaga testerów „gole w ostatnim meczu”;
-  decyzje użytkownika: miejsce — dawne Debiuty, obok „Gole w debiucie”; tylko zawodnicy, którzy zakończyli grę w kadrze
-  = odznaczony w bazie znacznik „Aktywna osoba” (nie reguła „bez meczu od 2 lat” — u aktywnego to tylko ostatni mecz do
-  tej pory); pole „Z golem”; tego samego dnia zakładka „Debiuty” → „Debiuty i pożegnania”, w pasku „Wszyscy” →
+  decyzje użytkownika: miejsce — dawne Debiuty, obok „Gole w debiucie”; tylko zawodnicy, którzy zakończyli karierę
+  piłkarską = odznaczony w bazie znacznik „Aktywna osoba” (nie reguła „bez meczu od 2 lat”). **Zasada znacznika
+  (użytkownik):** aktywny = jeszcze gra w piłkę (na dowolnym poziomie), więc teoretycznie może dostać powołanie —
+  rezygnacja z gry w kadrze (Grosicki, Szczęsny) nie odbiera aktywności; podział na aktywnych piłkarzy i aktywnych
+  reprezentantów będzie w innym module serwisu — w module reprezentacji tego nie mieszać. Pole „Z golem”; tego samego dnia zakładka „Debiuty” → „Debiuty i pożegnania”, w pasku „Wszyscy” →
   „Debiuty”, „Ostatni mecz” → „Pożegnania” — pasek: Debiuty · Wg lat · Wg dekad · Wg meczu · Pożegnania; grupy dotyczą
   debiutów). Ta sama lista co Debiuty (`DebutEntry`, pole `debut` = ostatni mecz, napisy
   `CAREER_END_TEXT`): data ostatniego zagranego meczu (cała kariera, bez filtrów — filtry i Okres „rok ostatniego meczu”
@@ -728,8 +731,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Ramka: Zawodnicy · Średni wiek (w ostatnim meczu) · Z golem. Pole „Z golem” (`dgoal=1`, tylko w tym widoku, zmiana
   widoku je zdejmuje) — gol z gry albo z karnego, bez samobójczych. Filtr Status „nie dotyczy” (wyszarzony; `status`
   z adresu pomijany i nieliczony w „Skasuj filtry”). Bez wykresu i grup. Dziś: 428 zawodników, 12 z golem (Boguski —
-  2 gole z San Marino 2009; najnowszy — Paweł Brożek, Mołdawia 2014). Znacznik „Aktywna osoba” wymaga przejrzenia
-  (TODO.md).
+  2 gole z San Marino 2009; najnowszy — Paweł Brożek, Mołdawia 2014). Podejrzane znaczniki (Kuchar, Karwan) —
+  TODO.md.
 - Dwie role — piłkarz i trener (2026-12-14, decyzje użytkownika; `lib/public/dualRoles`): zawsze po tej samej stronie
   (Polska — grał dla Polski i prowadził Polskę: Urban, Brzęczek, Janas, Boniek, Majewski, Pawlak; Rywale — grał przeciw
   Polsce i prowadził rywala Polski, ok. 46 osób; przypadków „grał dla Polski, prowadził rywala” w danych nie ma).
@@ -1804,3 +1807,41 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
     `getCompetitionDisplay` w `lib/matches/display.ts`), lista kraju na mapie — „IO”.
 - Inne rozgrywki spoza MŚ / ME / LN (gdyby doszły) — domyślnie tak samo; własny przycisk albo statystyki — tylko po
   decyzji użytkownika.
+
+## 24) Mecz przerwany, wynik z boiska zaliczony (migracja 098, uwaga użytkownika 2026-12-21)
+
+- Malta – Polska 0:2 (7.12.1980, el. MŚ) przerwano w 77. minucie i zaliczono wynik z boiska. Taki mecz zostaje
+  `FINISHED` z wynikiem (status `ABANDONED` = mecz bez wyniku, poza statystykami), a `tbl_Matches.abandoned_minute`
+  (smallint, NULL = rozegrany do końca) mówi, kiedy się skończył. CHECK `chk_tbl_Matches_abandoned_minute`: tylko
+  `FINISHED`; bez dogrywki 1–89, z dogrywką 1–119 (przerwanie w doliczonym czasie = mecz pełny, pole puste). Panel admina:
+  pole „Przerwany w minucie” w karcie „Sposób zakończenia meczu” (inny status niż zakończony czyści pole).
+- Długość meczu (bez doliczonego czasu) w jednym miejscu: SQL `regular_end` w `v_player_match_facts` =
+  `LEAST(abandoned_minute, 90 / 120)`, TypeScript `matchRegularEnd` (`lib/matches/length.ts`) — minuty gry w zbiorze
+  piłkarzy i w starych funkcjach `lib/db` (strona osoby, karta meczu, Kluby), `regularEnd` Piłkarzy (Pełne mecze,
+  Zmieniony), `pitchSpell` Duetów, `MatchFlow.length` (Kartki: osłabienie, 11 na 11, minuty wyjściowych i zmienników).
+  Grający do przerwania ma tyle minut, ile trwał mecz (Malta: 77), więc to pełny mecz, nie zejście; wejście w minucie
+  przerwania = 1 minuta. Minuty w dogrywce — ze znacznika `has_extra_time` (dogrywka przerwana kończy się przed 120.).
+  „90 minut” (Wiek) wymaga 90 minut na boisku — mecz przerwany do niego nie wchodzi.
+- Nowe miejsce liczące minuty albo długość meczu: tylko przez `matchRegularEnd` / `regular_end`, nigdy „120 : 90”.
+- Katalog meczów format 5: `PublicMatch.abandonedMinute` (ostatnie pole krotki). Notka `abandonedNote`: „Mecz przerwany
+  w 77. minucie, zaliczono wynik z boiska” — w dymku wyniku na listach (`scoreTooltip`, `lib/public/matches/catalog.ts`;
+  wspólny z karnymi i walkowerem), pod wynikiem na stronie meczu i pod rozwiniętym przebiegiem (Wyniki, Gole).
+
+## 25) Panel admina → Kontrole (migracja 099, pomysł użytkownika 2026-12-21)
+
+- Zakładka „Kontrole” w górnej belce admina (`/admin/checks`) — miejsce na kontrole danych; każda kontrola to karta
+  z liczbą rzeczy do przejrzenia przy domyślnych ustawieniach i osobna strona. Bez listy wyjątków (decyzja użytkownika:
+  listy zmieniają się z czasem, użytkownik wraca do nich i sprawdza dane).
+- Pierwsza: „Aktywność piłkarzy” (`/admin/checks/activity`). Znacznik `is_active` = jeszcze gra w piłkę (sekcja
+  o Pożegnaniach). Funkcja `get_admin_activity_check(p_active_over = 45, p_inactive_upto = 35)` (tylko service_role)
+  daje dwie listy osób z udziałem w meczu (piłkarz w kadrze meczowej bez samych powołań, trener, sędzia): „Aktywni,
+  a raczej już nie grają” — aktywni zmarli, bez daty urodzenia, starsi niż próg, trenerzy, sędziowie; „Nieaktywni,
+  a mogą jeszcze grać” — żyjący piłkarze najwyżej w wieku progu. Progi w adresie (`over`, `upto`, 15–99), lista
+  i strona (Wszyscy / Polacy / Rywale / Bez występów jako piłkarz) przełączane na miejscu (`list`, `side` w adresie).
+- Przełącznik w wierszu zapisuje od razu sam znacznik (`setPersonActive`, `app/admin/checks/actions.ts`; odświeżenie
+  cache osób — wspólne `revalidatePeopleCaches`, `lib/actions/people.ts`). Zmieniona osoba zostaje na liście
+  z napisem „zmieniono” do „Ukryj zmienione” albo odświeżenia strony (`mergeKeptRows`, `lib/admin/activityCheck.ts`),
+  liczby przy listach liczą tylko osoby wciąż do sprawdzenia. Nazwa osoby otwiera ją w nowej karcie, obok wyszukiwanie
+  w Transfermarkt.
+- Nowa kontrola: funkcja `get_admin_*` (STABLE, SECURITY DEFINER, tylko service_role, bez podbicia wersji cache),
+  czyste funkcje i testy w `lib/admin/`, karta na `/admin/checks` z liczbą do przejrzenia.

@@ -4,6 +4,7 @@ import { fetchAllRows } from '@/lib/db/pagination'
 import { clubNameOn, clubOptionNames, type ClubNamePeriod } from '@/lib/clubs/clubName'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
 import { isInMatchScope, isPublicMatch, isPublicStatsMatch, onlyPublicMatches, PUBLIC_VISIBILITY_CACHE_PART, type MatchScope } from '@/lib/matches/visibility'
+import { matchRegularEnd as getMatchRegularEnd } from '@/lib/matches/length'
 import { formatClubWithLocation } from '@/lib/utils/clubLabel'
 import { compareEventsChronologically, formatEventMinute } from '@/lib/matches/eventMinute'
 
@@ -149,6 +150,8 @@ export type AdminMatchDetails = AdminMatch & {
   away_team_fifa_code: string | null
   match_city_id: string | null
   match_stadium_id: string | null
+  // Mecz przerwany, w którym zaliczono wynik z boiska: minuta przerwania (null = rozegrany do końca; migracja 098).
+  abandoned_minute: number | null
 }
 
 export type AdminCompetitionOption = {
@@ -1236,13 +1239,14 @@ export async function getAdminPlayerMatchEventsByMatch(
   }
   const participationsData: ParticipationRow[] = allParticipations
 
-  type MatchResultTypeRow = { id: string; result_type: string | null }
-  const resultTypeByMatchId = new Map<string, string | null>()
+  type MatchResultTypeRow = { id: string; result_type: string | null; abandoned_minute: number | null }
+  // Koniec meczu (minuty gry): 90, z dogrywką 120, mecz przerwany — minuta przerwania (jak v_player_match_facts, 098).
+  const matchEndById = new Map<string, number>()
   for (let i = 0; i < uniqueMatchIds.length; i += CHUNK_SIZE) {
     const batch = uniqueMatchIds.slice(i, i + CHUNK_SIZE)
     const { data: matchesData, error: matchesError } = await supabase
       .from('tbl_Matches')
-      .select('id, result_type')
+      .select('id, result_type, abandoned_minute')
       .in('id', batch)
 
     if (matchesError) {
@@ -1250,7 +1254,7 @@ export async function getAdminPlayerMatchEventsByMatch(
     }
 
     for (const row of (matchesData ?? []) as MatchResultTypeRow[]) {
-      resultTypeByMatchId.set(row.id, row.result_type)
+      matchEndById.set(row.id, getMatchRegularEnd(row.result_type, row.abandoned_minute))
     }
   }
 
@@ -1285,12 +1289,7 @@ export async function getAdminPlayerMatchEventsByMatch(
     const entry = result[participation.match_id]
     if (!entry) continue
 
-    const rt = resultTypeByMatchId.get(participation.match_id) ?? null
-    const hasExtraTime =
-      rt === 'EXTRA_TIME' ||
-      rt === 'EXTRA_TIME_AND_PENALTIES' ||
-      rt === 'GOLDEN_GOAL'
-    const matchRegularEnd = hasExtraTime ? 120 : 90
+    const matchRegularEnd = matchEndById.get(participation.match_id) ?? 90
 
     const isStarter = participation.is_starting === true
     const subOn = isStarter ? null : (subOnByMatchId.get(participation.match_id) ?? null)
@@ -1630,7 +1629,7 @@ export async function getAdminMatchDetails(id: string): Promise<AdminMatchDetail
   const { data: match, error: matchError } = await supabase
     .from('tbl_Matches')
     .select(
-      'id, match_date, match_time, match_status, result_type, walkover_winner_team_id, attendance, editorial_status, competition_id, home_team_id, away_team_id, match_city_id, match_stadium_id'
+      'id, match_date, match_time, match_status, result_type, walkover_winner_team_id, attendance, editorial_status, competition_id, home_team_id, away_team_id, match_city_id, match_stadium_id, abandoned_minute'
     )
     .eq('id', id)
     .maybeSingle()
@@ -1710,6 +1709,7 @@ export async function getAdminMatchDetails(id: string): Promise<AdminMatchDetail
     away_team_fifa_code: teamFifaMap.get(match.away_team_id) ?? null,
     match_city_id: match.match_city_id ?? null,
     match_stadium_id: match.match_stadium_id ?? null,
+    abandoned_minute: (match as { abandoned_minute?: number | null }).abandoned_minute ?? null,
     shootout_score: null,
   }
 }

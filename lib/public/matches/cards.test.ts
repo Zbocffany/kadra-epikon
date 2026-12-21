@@ -71,6 +71,12 @@ describe('matchStrength', () => {
     expect(strength.advantageStart).toBeNull()
   })
 
+  it('mecz przerwany (098): osłabienie i 11 na 11 tylko do minuty przerwania', () => {
+    const flow = flowOf(0, 2, { goals: [g(57, 2, 1), g(77, 2, 2)], cards: [c(60, 1, 2, 0, 3)] }, { abandonedMinute: 77 })
+    expect(matchStrength(flow)?.short).toEqual({ minutes: 17, scored: 0, conceded: 1 })
+    expect(fullStrength(flowOf(0, 2, { goals: [g(57, 2), g(77, 2)] }, { abandonedMinute: 77 })).minutes).toBe(77)
+  })
+
   it('przewaga, potem 10 na 10 (czerwona Polaka tylko wyrównuje — nie osłabienie); dogrywka — do 120. minuty', () => {
     const flow = flowOf(2, 0, { goals: [g(40, 1, 2), g(100, 1, 5)], cards: [c(30, 2, 1, 0, 1), c(70, 1, 2, 1, 3)] }, { resultType: 'EXTRA_TIME' })
     const strength = matchStrength(flow)!
