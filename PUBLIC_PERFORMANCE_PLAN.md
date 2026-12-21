@@ -1933,3 +1933,21 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   zakładki kart V2 nie mają dymków nigdzie.
 - Sprawdzone w Edge (komputer 1440 px, telefon 390 px): zakładka aktywna z `tab=chronology` i `view=tenure`, tabela
   i ramka bez zmian, bez przewijania w bok, bez błędów w konsoli. tsc, eslint czyste.
+
+## [2026-12-21] Piłkarze → Rywale → Ogólne → „Urodzeni w Polsce” (migracja 097)
+
+- Pomysł użytkownika (odłożony 2026-12-20 do czasu zasad historii miast — sekcja 19): rywale Polski urodzeni w Polsce
+  z liczbami przeciw Polsce, w rozwinięciu mecze. Decyzje użytkownika 2026-12-21: urodzony w Polsce = w Polsce w dniu
+  urodzenia ALBO w mieście dziś w Polsce (Niemiec z Wrocławia 1930 i zawodnik ZSRR ze Lwowa 1930 — obaj na liście),
+  nazwa „Urodzeni w Polsce”. Dziś: Klose (Opole), Podolski (Gliwice), Trocha (Bytom, NRD), Radziński (Inowrocław, Kanada).
+- Wybór osób bez migracji — oba kraje są w krotce osoby (`lib/public/players/bornInPoland`). Miasto: migracja 097
+  rozszerza `get_public_player_birthplaces` o tych rywali (kraj w dniu urodzenia — okres miasta obejmujący datę, granice
+  włącznie, jak 092). Sprawdzone na produkcji (tylko odczyt): koszt planu 749 (było ~324), zbiór 616 → 620 osób,
+  250 → 251 miast, +350 B; dotychczasowe wpisy bez zmian. Zbiór pobierany dopiero w tym widoku (jak trenerzy w „Też
+  trener”); mapa i karta Miasta → Urodzeni biorą tylko reprezentantów Polski.
+- Kolumny: Urodzony → Miejsce (bez sortowania, 11 rem, do dwóch linijek) · Mecze · Gole · Żółte · Czerwone. Pierwsza
+  wersja miała wszystkie kolumny „Wszyscy” i miejsce na 15 rem — tabela wychodziła o ~100 px poza kartę, nazwiska
+  ucięte („Lukas Pod…”); bez Minut i Asyst (nie było ich w pomyśle użytkownika) szerokość jak „Wszyscy”.
+- Sprawdzone w Edge (komputer 1440 px, oba motywy; telefon 390 px), z miastami podstawionymi z zapytania 097: wiersze,
+  ramka 4 · 7 · 2, rozwinięcie, „Urodzony Opole” na telefonie, długa nazwa w dwóch linijkach, `view=bornPoland`
+  w trybie Polska → Wszyscy; bez przewijania w bok, bez błędów w konsoli. tsc, eslint, testy czyste.

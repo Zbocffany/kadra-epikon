@@ -212,6 +212,10 @@ potem przy przebudowie kolejnych kart.
 - **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-14, następny ok. 2026-12-21.
   Kopie poza repozytorium: `C:\Vasco\Life\Kadra\backups`.
 - **Rozmiar zbiorów** przy dopisywaniu meczów: ostrzeżenia `[public-data]` w logu serwera (1,5 MB / 3,5 MB).
+- **Historia miast przy imporcie starszych meczów** (zasady — copilot-instructions sekcja 19): nowe miasto w kraju
+  powstałym z rozpadu albo na dawnych ziemiach niemieckich — od razu z historią. Do sprawdzenia, gdy pojawi się ktoś
+  urodzony tam przed 1945 / 1939 (dziś nic nie zmieniają — urodzeni później): Stanica i Żernica (gm. Pilchowice —
+  po 1922 r. Niemcy czy Polska?), Myrolubiwka (historia „Polska do 1939”, a wieś pewnie leżała w ZSRR — który obwód?).
 
 ## Odłożone (bez nowej decyzji nie robić)
 

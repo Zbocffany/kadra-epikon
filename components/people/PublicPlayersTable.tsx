@@ -13,7 +13,8 @@ import { decodeBirthplaces } from '@/lib/public/venues/birthplaces'
 // Polska jest pobierana od razu, Rywale dopiero po przełączeniu (albo najechaniu na przełącznik).
 const POLAND_DATASETS = ['match-catalog', 'players-poland'] as const
 const RIVALS_DATASETS = ['match-catalog', 'players-rivals'] as const
-// Miasta urodzenia — dopiero po wybraniu mapy „Skąd pochodzą” (Ogólne, forma „Mapa”).
+// Miasta urodzenia — dopiero po wybraniu mapy „Skąd pochodzą” (Ogólne, forma „Mapa”) albo widoku Rywale → Ogólne →
+// „Urodzeni w Polsce” (miejsce urodzenia; od migracji 097 zbiór ma też tych rywali).
 const BIRTH_DATASETS = ['player-birthplaces'] as const
 // Trenerzy — dopiero po wybraniu widoku Ogólne → „Też trener” (mecze jako trener).
 const COACH_DATASETS = ['match-catalog', 'coaches'] as const
@@ -27,7 +28,12 @@ function statusOf(data: unknown, error: string | null): PlayersDataStatus {
 export default function PublicPlayersTable({ version, initialSearch }: { version: number; initialSearch?: string }) {
   const initialMode: PlayersMode = new URLSearchParams(initialSearch ?? '').get('playerMode') === 'rivals' ? 'rivals' : 'poland'
   const [rivalsRequested, setRivalsRequested] = useState(initialMode === 'rivals')
-  const [birthsRequested, setBirthsRequested] = useState(new URLSearchParams(initialSearch ?? '').get('as') === 'map')
+  // Adres z mapą albo z widokiem Rywale → Ogólne → „Urodzeni w Polsce” — pobieranie od razu.
+  const [birthsRequested, setBirthsRequested] = useState(() => {
+    const params = new URLSearchParams(initialSearch ?? '')
+    return params.get('as') === 'map'
+      || (initialMode === 'rivals' && (params.get('tab') ?? 'general') === 'general' && params.get('view') === 'bornPoland')
+  })
   // Adres z widokiem „Też trener” — pobieranie od razu (bez czekania na efekt po pierwszym renderze).
   const [coachesRequested, setCoachesRequested] = useState(() => {
     const params = new URLSearchParams(initialSearch ?? '')

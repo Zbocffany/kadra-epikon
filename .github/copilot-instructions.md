@@ -516,6 +516,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
   Format 2 (077): miasto `[id, name, voivodeship, countryName, countryFifa]` — województwo (dzisiejsze, np. 'Śląskie')
   i dzisiejszy kraj miasta (tylko gdy brak województwa, np. Lwów → Ukraina); używa go mapa „Skąd pochodzą” w Piłkarzach.
+  Od 097 zbiór ma też rywali Polski urodzonych w Polsce (Piłkarze → Rywale → „Urodzeni w Polsce”); zakładka Urodzeni
+  i mapa biorą tylko reprezentantów Polski (`buildBirthEntries`, mapa tylko w trybie Polska), więc nic się tu nie zmienia.
 - Pokaż (widoki): Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).
 
 ## 14) Kraje (karta V2, migracja 070)
@@ -714,6 +716,14 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (za flagami, okresem, flagą Polski i innymi znaczkami), przed strzałką; dymek — rola i kraj. Z ról osoby (rola
   z publicznych meczów + kraje reprezentowane / prowadzone), bez pobierania drugiego zbioru — sprawdzone: zgodne
   z wyliczeniem z meczów co do osoby. W samym widoku „Też trener” / „Też piłkarz” — bez znaczka (miałby go każdy).
+- Urodzeni w Polsce (2026-12-21, pomysł i decyzje użytkownika): Rywale → Ogólne → „Urodzeni w Polsce”
+  (`view=bornPoland`, tylko Rywale) — rywale Polski urodzeni w Polsce: w Polsce w dniu urodzenia ALBO w mieście, które
+  dziś leży w Polsce (`lib/public/players/bornInPoland`; oba kraje z krotki osoby, zasady historii miast — sekcja 19).
+  Kolumny: Urodzony → Miejsce (bez sortowania, do dwóch linijek; „Opole”, przy innym kraju „Wrocław, Niemcy (dziś
+  Polska)”) · Mecze · Gole · Żółte · Czerwone — bez Minut i Asyst, żeby tabela miała szerokość „Wszyscy” (przy 1440 px
+  nazwiska z okresem w całości). Bez progów; ramka Zawodnicy · Mecze · Gole (zawodników z listy); rozwinięcie — mecze
+  przeciw Polsce; telefon — „Urodzony” w linijce rozwinięcia. Miasto ze zbioru `player-birthplaces` (od 097 także ci
+  rywale), pobieranego dopiero w tym widoku. 2026-12-21: Klose, Podolski, Trocha (NRD), Radziński (Kanada).
   Wiek (2026-12-03; rekordy — statystyka punktowa, nie trend): widoki = rodzaj rekordu — Wszyscy (występ) · Strzelcy
   (gol) · Bramkarze (występ w bramce) · 90 minut (co najmniej 90 minut na boisku; w dogrywce wystarczy 90) · Kapitanowie ·
   Czerwone kartki · Najmłodszy / najstarszy (te cztery tylko Polska) · Rozpiętość (tylko Rywale — u Polski w Występach). Jeden wiersz na zawodnika: kolumny Wiek (lata i dni; jedyna

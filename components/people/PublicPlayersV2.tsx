@@ -42,6 +42,7 @@ import { buildDuets, buildPairs, pairKeyOf, pitchSpell, type Duet, type Pair, ty
 import { careerDecade, careerDecades, decadeOfYear } from '@/lib/public/decades'
 import { VOIVODESHIP_KEYS } from '@/lib/public/maps/voivodeshipKeys'
 import type { BirthCity } from '@/lib/public/venues/birthplaces'
+import { birthPlaceLabel, isBornInPoland } from '@/lib/public/players/bornInPoland'
 import { rowsOfMode, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
 import { alsoCoachCountries, alsoCoachTooltip, dualTally, type DualTally } from '@/lib/public/dualRoles'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KV_TONE_CLASS, KvBadge, kvGridStyle, KvHeadCount, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels, type KvTone } from '@/components/kadra-v2/KadraV2Table'
@@ -172,6 +173,9 @@ type StatKey =
   // wartości z rekordu zawodnika (ageInfo), nie ze statystyk.
   | 'age'
   | 'ageMatch'
+  // Urodzeni w Polsce (Rywale, Ogólne, 2026-12-21): miejsce urodzenia — tekst ze zbioru miast urodzenia (kolumna bez
+  // sortowania), w statystykach zawsze null.
+  | 'birthPlace'
   // Najmłodszy / najstarszy (Wiek, Polska, 2026-12-14): mecze, w których był najmłodszym / najstarszym zawodnikiem
   // Polski na boisku (`lib/public/players/ageExtremes`), i jaka to część jego meczów. Liczone tylko w tym widoku
   // (`entries`), poza nim — zera / null.
@@ -214,8 +218,8 @@ type FastestStatKey = 'fgMatches' | 'fgMinutes' | 'fgMatch' | 'fgAge'
 const FASTEST_STAT_KEYS: readonly FastestStatKey[] = ['fgMatches', 'fgMinutes', 'fgMatch', 'fgAge']
 type DuetStatKey = 'dMatches' | 'dGoals' | 'dGoalShare' | 'dAssistShare' | 'pMatches' | 'pGoals' | 'pShare' | 'pPerMatch'
 const DUET_STAT_KEYS: readonly DuetStatKey[] = ['dMatches', 'dGoals', 'dGoalShare', 'dAssistShare', 'pMatches', 'pGoals', 'pShare', 'pPerMatch']
-type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'teamMatches' | 'teamShare' | 'age' | 'ageMatch' | 'youngestPct' | 'oldestPct' | 'coachPpm' | 'dualPpm' | ComebackKey | FastestStatKey | DuetStatKey
-const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'youngestPct', 'oldestPct', 'coachPpm', 'dualPpm', ...COMEBACK_KEYS, ...FASTEST_STAT_KEYS, ...DUET_STAT_KEYS]
+type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'teamMatches' | 'teamShare' | 'age' | 'ageMatch' | 'birthPlace' | 'youngestPct' | 'oldestPct' | 'coachPpm' | 'dualPpm' | ComebackKey | FastestStatKey | DuetStatKey
+const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'birthPlace', 'youngestPct', 'oldestPct', 'coachPpm', 'dualPpm', ...COMEBACK_KEYS, ...FASTEST_STAT_KEYS, ...DUET_STAT_KEYS]
 // firstDay / lastDay — pierwszy i ostatni zagrany mecz (dzień od 1970-01-01; okres, rozpiętość) — liczby, jak reszta (mapa).
 // goalMatches — zagrane mecze z co najmniej jednym golem (licznik „% z golem”, do dymku).
 // (Powroty — lista przerw w PlayerEntry.comebacks; tu tylko liczby, jak reszta — mapa liczy na statystykach.)
@@ -316,8 +320,8 @@ function isMapOnlyKey(key: string): key is MapOnlyKey {
 
 // Widoki: „all” = Wszyscy (Karne i ET: „W meczu”, Bramkarze: „Ogólne”). Karne i ET oraz Bramkarze — widoki
 // zmieniają kolumny („Seria karnych”, „Dogrywki”, „Karne w meczu”).
-type ListView = 'all' | 'balance' | 'alsoCoach' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'ageExtremes' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'comebacks' | 'noyellow' | 'nogoal' | 'subgoals' | 'fastest' | 'duets' | 'owngoals' | MultiView | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
-const LIST_VIEWS: readonly ListView[] = ['balance', 'alsoCoach', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'ageExtremes', 'starting', 'subs', 'captaincy', 'zero', 'comebacks', 'noyellow', 'nogoal', 'subgoals', 'fastest', 'duets', 'owngoals', 'goals2', 'assists2', 'points2', 'shootout', 'extratime', 'gkpen', 'gkshootout']
+type ListView = 'all' | 'balance' | 'alsoCoach' | 'bornPoland' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'ageExtremes' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'comebacks' | 'noyellow' | 'nogoal' | 'subgoals' | 'fastest' | 'duets' | 'owngoals' | MultiView | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
+const LIST_VIEWS: readonly ListView[] = ['balance', 'alsoCoach', 'bornPoland', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'ageExtremes', 'starting', 'subs', 'captaincy', 'zero', 'comebacks', 'noyellow', 'nogoal', 'subgoals', 'fastest', 'duets', 'owngoals', 'goals2', 'assists2', 'points2', 'shootout', 'extratime', 'gkpen', 'gkshootout']
 // Każdy widok poza „Wszyscy” ma własną listę, kolumny albo kolejność — wejście i wyjście z niego ustawia kolejność od nowa.
 const SPECIAL_VIEWS: readonly ListView[] = LIST_VIEWS
 
@@ -330,6 +334,9 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
     // Też trener (2026-12-14): zawodnicy, którzy byli też trenerami po tej samej stronie — Polska i Rywale.
     case 'alsoCoach':
       return tab === 'general'
+    // Urodzeni w Polsce (2026-12-21): rywale urodzeni w Polsce — tylko Rywale.
+    case 'bornPoland':
+      return tab === 'general' && mode === 'rivals'
     // Rozpiętość: Polska — Występy (długość kariery, obok Powrotów i wykresu karier; 2026-12-07), Rywale — Wiek
     // (bez Występów).
     case 'span':
@@ -510,7 +517,7 @@ const STAT_KEYS: readonly StatKey[] = [
   'gkPenFaced', 'gkPenSaved', 'gkPenConceded', 'gkPenMissed', 'gkPenSaveRate',
   'gkSoFaced', 'gkSoSaved', 'gkSoConceded', 'gkSoMissed', 'gkSoSaveRate',
   'etMatches', 'etWins', 'etDraws', 'etLosses', 'etMinutes', 'etGoals',
-  'wins', 'draws', 'losses', 'decided', 'points', 'ppm', 'winPct', 'pitchFor', 'pitchAgainst', 'pitchDiff', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch',
+  'wins', 'draws', 'losses', 'decided', 'points', 'ppm', 'winPct', 'pitchFor', 'pitchAgainst', 'pitchDiff', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'birthPlace',
   'youngest', 'youngestPct', 'oldest', 'oldestPct', 'coachMatches', 'coachPpm', 'dualMatches', 'dualPpm',
   ...COMEBACK_KEYS,
   ...MULTI_STAT_KEYS,
@@ -949,6 +956,25 @@ const GENERAL_GROUPS: StatGroup[] = [
       { key: 'assists', label: 'Asysty', title: 'Asysty', icon: <AssistIcon className={ICON} /> },
     ],
   },
+  { label: 'Kartki', columns: [COL_YELLOW, COL_RED] },
+]
+// Urodzeni w Polsce (Rywale, 2026-12-21): na początku miejsce urodzenia (wyjaśnia, czemu zawodnik jest na liście),
+// dalej mecze, gole i kartki (jak w pomyśle użytkownika) — bez Minut i Asyst, żeby tabela miała szerokość „Wszyscy”
+// (przy 1440 px nazwiska z okresem mieszczą się w całości). Liczby takie same jak w „Wszyscy”. Miejsce — do dwóch
+// linijek. Telefon: miejsce w pierwszej linijce rozwinięcia.
+const COL_BIRTH_PLACE: StatColumn = {
+  key: 'birthPlace',
+  label: 'Miejsce',
+  title: 'Miejsce urodzenia: miasto, a gdy w dniu urodzenia albo dziś to nie Polska — kraj z dnia urodzenia i dzisiejszy („Wrocław, Niemcy (dziś Polska)”)',
+  icon: null,
+  width: 11,
+  sortable: false,
+  summary: 'Urodzony',
+}
+const BORN_POLAND_GROUPS: StatGroup[] = [
+  { label: 'Urodzony', columns: [COL_BIRTH_PLACE] },
+  { label: 'Występy', columns: [COL_APPEARANCES] },
+  { label: 'Gole', columns: [{ key: 'goals', label: 'Gole', title: 'Gole przeciw Polsce (także z karnych; bez samobójczych)', icon: <GoalIcon className={ICON} /> }] },
   { label: 'Kartki', columns: [COL_YELLOW, COL_RED] },
 ]
 
@@ -1421,6 +1447,7 @@ function rankGroupsFor(tab: RankTab, view: ListView, mode: Mode): StatGroup[] {
   if (tab === 'cards' && view === 'noyellow') return CARD_NOYELLOW_GROUPS
   if (tab === 'general' && view === 'balance') return BALANCE_GROUPS
   if (tab === 'general' && view === 'alsoCoach') return ALSO_COACH_GROUPS[mode]
+  if (tab === 'general' && view === 'bornPoland') return BORN_POLAND_GROUPS
   if (tab === 'age') return view === 'span' ? SPAN_GROUPS : view === 'ageExtremes' ? EXTREME_GROUPS : AGE_GROUPS
   if (tab === 'penalties') return view === 'shootout' ? SHOOTOUT_GROUPS : view === 'extratime' ? EXTRA_TIME_GROUPS : PENALTY_GROUPS
   if (tab === 'keepers') return view === 'gkpen' ? GK_PEN_GROUPS : view === 'gkshootout' ? GK_SHOOTOUT_GROUPS : GK_GROUPS
@@ -1637,6 +1664,7 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   period: 'Okres',
   age: 'Wiek (w meczu)',
   ageMatch: 'Mecz',
+  birthPlace: 'Miejsce urodzenia',
   youngest: 'Najmłodszy (mecze)',
   youngestPct: '% najmłodszy (część meczów)',
   oldest: 'Najstarszy (mecze)',
@@ -2263,6 +2291,7 @@ const LIST_VIEW_LABELS: Record<ListView, string> = {
   points2: 'Punkty 2+',
   balance: 'Bilans',
   alsoCoach: 'Też trener',
+  bornPoland: 'Urodzeni w Polsce',
   span: 'Rozpiętość',
   ageScorers: 'Strzelcy',
   ageKeepers: 'Bramkarze',
@@ -2521,10 +2550,15 @@ export default function PublicPlayersV2({
     if (alsoCoachView) onCoachesNeeded?.()
   }, [alsoCoachView, onCoachesNeeded])
   const coachById = useMemo(() => new Map((coaches ?? []).map((coach) => [coach.id, coach])), [coaches])
+  // Urodzeni w Polsce (Ogólne, Rywale): miasto urodzenia ze zbioru miast urodzenia, pobieranego dopiero tutaj.
+  const bornPolandView = ui.mode === 'rivals' && ui.tab === 'general' && ui.listView === 'bornPoland'
+  useEffect(() => {
+    if (bornPolandView) onBirthplacesNeeded?.()
+  }, [bornPolandView, onBirthplacesNeeded])
   // Próg występów: Ogólne, Występy, Gole, Kartki, Bramkarze; „>5” tylko reprezentanci Polski; „>0” tylko Ogólne Polski;
   // bez progu w widoku „0”. Wiek — tylko „Najmłodszy / najstarszy” (kolumny procentów; małe próbki — przełącznikiem).
-  // Też trener — bez progów (kilka osób na liście).
-  const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && (ui.tab !== 'age' || extremesView) && ui.listView !== 'zero' && !multiView && !alsoCoachView && !fastestView && !duetsView
+  // Też trener i Urodzeni w Polsce — bez progów (kilka osób na liście).
+  const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && (ui.tab !== 'age' || extremesView) && ui.listView !== 'zero' && !multiView && !alsoCoachView && !bornPolandView && !fastestView && !duetsView
   // „>0” — tylko Ogólne Polski bez widoku Bilans (tam lista i tak ma tylko zawodników z występem).
   const gt0Tab = ui.tab === 'general' && ui.mode === 'poland' && ui.listView !== 'balance'
   const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') || (ui.minApps === 'gt0' && !gt0Tab) ? 'all' : ui.minApps
@@ -3000,7 +3034,10 @@ export default function PublicPlayersV2({
                   // Też trener: byli trenerami po tej samej stronie i zagrali w zakresie filtrów.
                   : activeTab === 'general' && listView === 'alsoCoach'
                     ? dual !== null && stats.appearances > 0
-                    : stats.rows > 0)
+                    // Urodzeni w Polsce: w Polsce w dniu urodzenia albo w mieście dziś w Polsce.
+                    : activeTab === 'general' && listView === 'bornPoland'
+                      ? stats.rows > 0 && isBornInPoland(player)
+                      : stats.rows > 0)
       && (minApps !== 'gt0' || stats.appearances > 0)
       && (minApps !== 'gt1' || stats.appearances > 1)
       && (minApps !== 'gt5' || stats.appearances > 5)
@@ -3663,6 +3700,13 @@ export default function PublicPlayersV2({
                     ? 'Zawodnicy rywali, którzy prowadzili też rywala Polski jako trenerzy: mecze, gole i punkty na mecz jako piłkarz, mecze i punkty jako trener i łącznie'
                     : 'Reprezentanci Polski, którzy byli też trenerami reprezentacji: mecze, gole i punkty na mecz jako piłkarz, mecze i punkty jako trener i łącznie',
                 },
+                ...(ui.mode === 'rivals'
+                  ? [{
+                      key: 'bornPoland' as const,
+                      label: LIST_VIEW_LABELS.bornPoland,
+                      title: 'Zawodnicy rywali urodzeni w Polsce — w Polsce w dniu urodzenia albo w mieście, które dziś leży w Polsce: miejsce urodzenia, mecze, gole i kartki przeciw Polsce',
+                    }]
+                  : []),
               ]
             : []),
           ...(activeTab === 'apps' && ui.mode === 'poland'
@@ -4055,6 +4099,13 @@ export default function PublicPlayersV2({
     return info ? (sortDir === 'asc' ? info.first : info.last) : null
   }
   const cellText = (entry: PlayerEntry, key: StatKey, compact = false): ReactNode => {
+    // Urodzeni w Polsce: miejsce urodzenia (do wczytania zbioru miast — „…”); do dwóch linijek, dłuższe — w dymku.
+    if (key === 'birthPlace') {
+      if (!birthplaces) return '…'
+      const label = birthPlaceLabel(entry.player, birthplaces.get(entry.player.id)) ?? '–'
+      if (compact) return label
+      return <span className="line-clamp-2 px-1 text-[14px] leading-tight" data-tooltip={label.length > 40 ? label : undefined}>{label}</span>
+    }
     if (key === 'age') {
       const row = ageRow(entry)
       const age = row ? ageAt(entry.player.birth_date, row.match.date) : null
