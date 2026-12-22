@@ -107,7 +107,7 @@ import {
 import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { KvExpandChevron, KvExpansionLink, kvGroupRowClass } from '@/components/kadra-v2/KadraV2Expand'
+import { KvElevenLoading, KvElevenShortcut, KvExpandChevron, KvExpansionActions, KvExpansionLink, kvGroupRowClass, kvScrollToEleven } from '@/components/kadra-v2/KadraV2Expand'
 import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, kvPersonDecades, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
 import {
   KV_ORDER_DATE,
@@ -145,6 +145,10 @@ import { decodeMatchCatalog, goalsOfSide, otherSide, type PublicMatch, type Venu
 import type { StageKey } from '@/lib/public/matches/competition'
 import { decadeStartForYear, monthOfDate, MONTH_NAMES, weekdayOfDate, WEEKDAY_NAMES } from '@/lib/public/matches/periods'
 import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
+import { decodePlayers } from '@/lib/public/players/players'
+import { buildBestEleven } from '@/lib/public/players/bestEleven'
+import { decodePlayerClubs } from '@/lib/public/clubs/clubs'
+import type { KvElevenGroup, KvElevenGroups } from '@/components/kadra-v2/KvBestEleven'
 import { indexPlayerFacts, matchKeepers, periodPeople, sharedRanks, topTies, type MatchKeeper, type PeriodCoach, type PeriodPeople, type PeriodPlayer } from '@/lib/public/matches/periodPeople'
 import { decodeMatchSummary, formatGoalMinute } from '@/lib/public/matches/summary'
 import { firstGoalSide, flowBalance, isSwing, lateGained, LATE_MINUTE, matchFlows, type FirstGoalSide, type FlowGoal, type FlowMiss, type LateEffect, type MatchFlow, type ResultState } from '@/lib/public/matches/results'
@@ -289,8 +293,12 @@ type UiState = MatchFilterState & {
   empty: boolean
   // Frekwencja → Wg krajów / Wg stadionów: pole „>1” — tylko kraje / stadiony z więcej niż jednym meczem.
   gt1: boolean
-  // Forma prezentacji — Wykres (Mecze i Frekwencja → Wg lat / Wg dekad), Mapa (Mecze → Wszystkie, Frekwencja → Dom / wyjazd).
-  as: 'table' | 'chart' | 'map'
+  // Forma prezentacji — Wykres (Mecze i Frekwencja → Wg lat / Wg dekad), Mapa (Mecze → Wszystkie, Frekwencja → Dom / wyjazd),
+  // Jedenastka (Mecze → Wszystkie; KvBestEleven).
+  as: 'table' | 'chart' | 'map' | 'eleven'
+  // Jedenastka → Wg lat / Wg dekad / Wg rozgrywek: wybrana grupa (`eg` = identyfikator wiersza tabeli, np. 2024,
+  // 1990, FRIENDLY); brak albo spoza listy — na start (najnowszy rok / dekada, pierwsze rozgrywki).
+  eg: string | null
   // Wykres Meczów: co pokazać (pasek „Na wykresie”) — Bilans (na start), Pkt/mecz, Rozgrywki.
   cshow: MatchesChartShow
   // Wykres Goli: co pokazać (pasek „Na wykresie”) — Wg minut: Strzelone (na start) / Stracone / Różnica; Wg lat / Wg
@@ -357,6 +365,28 @@ type GroupShow = 'balance' | 'scorers' | 'apps' | 'keepers' | 'coaches'
 type PeopleShow = Exclude<GroupShow, 'balance'>
 const GROUP_SHOW_KEYS: readonly GroupShow[] = ['balance', 'scorers', 'apps', 'keepers', 'coaches']
 const PLAYER_DATASETS = ['match-catalog', 'players-poland'] as const
+// Jedenastka: piłkarze i ich kluby z dni meczów (szczegóły zawodnika) — jedno wywołanie, ta sama wersja co katalog.
+const ELEVEN_DATASETS = ['match-catalog', 'players-poland', 'player-clubs-poland'] as const
+// Jedenastka — opis ikonki (dymek „Jedenastka — …”): Wszystkie — mecze z listy; Wg lat / Wg dekad / Wg rozgrywek —
+// grupa wybrana przełącznikiem nad boiskiem (na start najnowszy rok / dekada, pierwsze rozgrywki tabeli).
+const ELEVEN_TITLE = 'najczęściej grający Polacy w meczach z listy, w najczęstszej formacji'
+type ElevenGrouping = 'year' | 'decade' | 'competition'
+const ELEVEN_GROUP_TITLES: Record<ElevenGrouping, string> = {
+  year: 'najczęściej grający Polacy w roku, w najczęstszej formacji — rok po roku (przełącznik i Play)',
+  decade: 'najczęściej grający Polacy w dekadzie, w najczęstszej formacji — dekada po dekadzie (przełącznik i Play)',
+  competition: 'najczęściej grający Polacy w rozgrywkach (wiersze tabeli), w najczęstszej formacji',
+}
+const ELEVEN_GROUP_HEADINGS: Record<ElevenGrouping, string> = {
+  year: 'Najczęściej grający w roku',
+  decade: 'Najczęściej grający w dekadzie',
+  competition: 'Najczęściej grający w rozgrywkach',
+}
+const ELEVEN_GROUP_WORDS: Record<ElevenGrouping, { prevLabel: string, nextLabel: string, placeholder: string, playLabel?: string }> = {
+  year: { prevLabel: 'Poprzedni rok', nextLabel: 'Następny rok', placeholder: 'Wpisz rok…', playLabel: 'kolejne lata' },
+  decade: { prevLabel: 'Poprzednia dekada', nextLabel: 'Następna dekada', placeholder: 'Wpisz rok albo dekadę…', playLabel: 'kolejne dekady' },
+  competition: { prevLabel: 'Poprzednie rozgrywki', nextLabel: 'Następne rozgrywki', placeholder: 'Wpisz rozgrywki…' },
+}
+const isElevenGrouping = (grouping: Grouping): grouping is ElevenGrouping => grouping === 'year' || grouping === 'decade' || grouping === 'competition'
 
 // Mecze → Wg rozgrywek (decyzje użytkownika 2026-12-14): pasek „W tabeli” dzieli wiersze — „MŚ i ME razem” (na start:
 // turnieje finałowe, eliminacje, baraże MŚ / ME / Ligi Narodów, Liga Narodów, inne, towarzyskie — np. porównanie
@@ -452,7 +482,8 @@ function parseUiState(search: string): UiState {
     show: asSortKey(params.get('show')),
     empty: params.get('empty') === '1',
     gt1: params.get('gt1') === '1',
-    as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'map' ? 'map' : 'table',
+    as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'map' ? 'map' : params.get('as') === 'eleven' ? 'eleven' : 'table',
+    eg: params.get('eg') || null,
     mregion: params.get('mregion') === 'world' ? 'world' : 'europe',
     mvenue: MAP_VENUE_KEYS.find((key) => key === params.get('mvenue')) ?? 'home',
     mshow: MATCH_MAP_SHOW_KEYS.find((key) => key === params.get('mshow')) ?? 'rivals',
@@ -487,6 +518,7 @@ function buildSearch(state: UiState): string {
   if (state.as === 'map' && state.tab === 'attendance' && state.mvenue !== 'home') params.set('mvenue', state.mvenue)
   if (state.as === 'map' && state.tab === 'matches' && state.mshow !== 'rivals') params.set('mshow', state.mshow)
   if (state.as === 'map' && state.mregion !== 'europe') params.set('mregion', state.mregion)
+  if (state.as === 'eleven' && state.eg && state.tab === 'matches' && ['year', 'decade', 'competition'].includes(state.view)) params.set('eg', state.eg)
   const competitionView = state.tab === 'matches' && state.view === 'competition'
   // Wg rozgrywek i Dom / wyjazd — wykres `CompetitionChart` (tryb `pshow`); pozostałe widoki Meczów — `cshow`.
   const splitView = competitionView || (state.tab === 'matches' && state.view === 'venue')
@@ -2469,6 +2501,8 @@ const POLAND_MAP_LOADING = () => (
 )
 const KvPolandMap = dynamic(() => import('@/components/kadra-v2/KvPolandMap'), { ssr: false, loading: POLAND_MAP_LOADING })
 const KvWorldMap = dynamic(() => import('@/components/kadra-v2/KvWorldMap'), { ssr: false, loading: POLAND_MAP_LOADING })
+// Jedenastka — ładowana dopiero po wybraniu formy „Jedenastka”.
+const KvBestEleven = dynamic(() => import('@/components/kadra-v2/KvBestEleven').then((module) => module.KvBestEleven), { ssr: false, loading: KvElevenLoading })
 
 // Wykres frekwencji — ładowany dopiero po wybraniu formy „Wykres”.
 const AttendanceChart = dynamic(() => import('@/components/matches/AttendanceChart'), {
@@ -2549,6 +2583,10 @@ export default function PublicMatchesV2({
   // Ludzie okresu (Wg lat / Wg dekad → Strzelcy, Występy, Bramkarze): zbiór zawodników dopiero przy tych widokach
   // (ten sam co karta Piłkarze), razem z katalogiem tej samej wersji.
   // Gole → Czyste konta: bramkarze meczów z tego samego zbioru (lista od razu, bramkarze — po wczytaniu).
+  // Jedenastka (Mecze → Wszystkie, Wg lat, Wg dekad, Wg rozgrywek): pełne występy zawodników (pozycje, minuty)
+  // i kluby z dni meczów — osobne wywołanie (piłkarze z pamięci, jeśli już są).
+  const wantsEleven = ui.mode !== 'upcoming' && ui.tab === 'matches' && ui.as === 'eleven'
+    && (ui.view === 'none' || ui.view === 'year' || ui.view === 'decade' || ui.view === 'competition')
   const wantsPlayers = ui.mode !== 'upcoming' && (
     (ui.tab === 'matches' && ui.as !== 'chart' && (ui.view === 'year' || ui.view === 'decade')
       && (ui.gshow === 'scorers' || ui.gshow === 'apps' || ui.gshow === 'keepers'))
@@ -2558,6 +2596,15 @@ export default function PublicMatchesV2({
   const playerIndex = useMemo(
     () => (playersState.data ? indexPlayerFacts(playersState.data['players-poland'], decodeMatchCatalog(playersState.data['match-catalog'])) : null),
     [playersState.data]
+  )
+  const elevenState = usePublicDatasets(ELEVEN_DATASETS, version, wantsEleven)
+  const elevenPlayers = useMemo(
+    () => (wantsEleven && elevenState.data ? decodePlayers(elevenState.data['players-poland'], decodeMatchCatalog(elevenState.data['match-catalog'])) : null),
+    [wantsEleven, elevenState.data]
+  )
+  const elevenClubs = useMemo(
+    () => (wantsEleven && elevenState.data ? decodePlayerClubs(elevenState.data['player-clubs-poland']) : null),
+    [wantsEleven, elevenState.data]
   )
   // Rozwinięte okresy z pełną listą osób („Pokaż wszystkich”).
   const [fullGroups, setFullGroups] = useState<Set<string>>(() => new Set())
@@ -3052,10 +3099,14 @@ export default function PublicMatchesV2({
   // Mapa (komputer i telefon): Mecze → Wszystkie (kraje rozegrania) i Frekwencja → Dom / wyjazd.
   const matchesMapView = !upcoming && tab === 'matches' && view === 'none'
   const mapView = (attendanceTab && view === 'venue') || matchesMapView
+  // Jedenastka (komputer i telefon): Mecze → Wszystkie — najczęściej grający w meczach z listy; Wg lat / Wg dekad /
+  // Wg rozgrywek — w grupie z przełącznika nad boiskiem.
+  const elevenView = !upcoming && tab === 'matches' && view === 'none'
+  const elevenGrouping: ElevenGrouping | null = !upcoming && tab === 'matches' && isElevenGrouping(grouping) ? grouping : null
   const chartGrouping: MatchesChartGrouping = cycleGrouping ?? (grouping === 'decade' ? 'decade' : 'year')
   const presentation: KvPresentation = chartView && ui.as === 'chart' && (view !== 'year' || desktop)
     ? 'chart'
-    : mapView && ui.as === 'map' ? 'map' : 'table'
+    : mapView && ui.as === 'map' ? 'map' : (elevenView || elevenGrouping) && ui.as === 'eleven' ? 'eleven' : 'table'
   // Wg rozgrywek: podział wierszy z paska „W tabeli”; koło — zawsze „MŚ i ME razem” (wycinek = wiersz tego podziału).
   // Gole → Wg rozgrywek — zawsze „MŚ i ME razem” (bez paska „W tabeli”).
   const competitionSplit: CompetitionSplit = presentation === 'chart' || goalsTab ? 'joint' : ui.csplit
@@ -3149,6 +3200,32 @@ export default function PublicMatchesV2({
       return factor * (va - vb) || tie(a, b)
     })
   }, [entries, grouping, sortKey, sortDir, withEmpty, peopleByGroup, cycleGrouping, competitionSplit])
+
+  // Jedenastka: zestaw meczów — Wszystkie: mecze z listy; Wg lat / Wg dekad / Wg rozgrywek: grupa z przełącznika.
+  // Przełącznik — lata i dekady od najstarszych, rozgrywki w stałej kolejności tabeli (▼ od MŚ); tylko grupy z meczami
+  // po filtrach. Na start (albo gdy wybranej grupy już nie ma po zmianie filtrów): najnowszy rok / dekada, pierwsze
+  // rozgrywki.
+  const elevenGroupRows = useMemo(() => {
+    if (presentation !== 'eleven' || !elevenGrouping) return []
+    return [...groups].sort((a, b) => (elevenGrouping === 'competition' ? b.start - a.start : a.start - b.start))
+  }, [presentation, elevenGrouping, groups])
+  const elevenGroup = elevenGroupRows.length
+    ? elevenGroupRows.find((group) => group.id === ui.eg) ?? (elevenGrouping === 'competition' ? elevenGroupRows[0] : elevenGroupRows[elevenGroupRows.length - 1])
+    : null
+  const elevenGroupList = useMemo<KvElevenGroup[]>(() => elevenGroupRows.map((group) => ({
+    key: group.id,
+    label: group.label,
+    // Punkt odniesienia obok przełącznika — Mecze i bramki „+” wiersza tabeli.
+    matches: group.matches,
+    goals: group.scored,
+    // Dekada: wpisany rok (np. 1974) znajduje swoją dekadę.
+    search: elevenGrouping === 'decade' ? Array.from({ length: 10 }, (_, offset) => group.start + offset).join(' ') : group.title,
+  })), [elevenGroupRows, elevenGrouping])
+  const eleven = useMemo(() => {
+    if (presentation !== 'eleven' || !elevenPlayers) return null
+    const set = elevenGrouping ? (elevenGroup?.entries ?? []).map((entry) => entry.match.idx) : filtered.map((match) => match.idx)
+    return buildBestEleven(elevenPlayers, new Set(set))
+  }, [presentation, elevenPlayers, elevenGrouping, elevenGroup, filtered])
 
   // Gole → Wg minut: przedziały w kolejności sortowania (remis — kolejność minut); mecze w przedziale — według tej samej
   // kolumny, ale z golami meczu w przedziale (przy przedziale — data ▼).
@@ -3631,8 +3708,28 @@ export default function PublicMatchesV2({
             </span>
           </div>
         </div>
+        {isOpen && elevenGrouping ? elevenShortcutRow(group) : null}
         {isOpen ? group.entries.map((entry, index) => renderRow(entry, index, goalsTab ? GOAL_NESTED_COLUMNS : resultGrouping ? RESULT_NESTED_COLUMNS[resultGrouping] : NESTED_GROUP_COLUMNS, nestedVariable, true)) : null}
       </Fragment>
+    )
+  }
+
+  // Rozwinięty rok / dekada / rozgrywki (zakładka Mecze; lata i dekady — Bilans i Występy): na górze rozwinięcia skrót
+  // do Jedenastki tej grupy (uwaga użytkownika 2026-12-21 — na dole długiej listy był niewidoczny; przewinięcie do
+  // boiska; Wstecz — z powrotem tabela).
+  function elevenShortcutRow(group: MatchGroup) {
+    if (!elevenGrouping) return null
+    const what = elevenGrouping === 'year' ? `w roku ${group.label}` : elevenGrouping === 'decade' ? `w dekadzie ${group.label}` : `w grupie „${group.label}”`
+    return (
+      <KvExpansionActions>
+        <KvElevenShortcut
+          title={`Jedenastka: najczęściej grający Polacy ${what}, w najczęstszej formacji`}
+          onClick={() => {
+            update({ as: 'eleven', eg: group.id }, true)
+            kvScrollToEleven()
+          }}
+        />
+      </KvExpansionActions>
     )
   }
 
@@ -3852,6 +3949,8 @@ export default function PublicMatchesV2({
           <ValueCells columns={PEOPLE_MATCHES_COLUMNS} activeKey={sortKey} values={[group.matches]} className="max-md:hidden" />
           {peoplePhoneCells(group.matches, variableIndex >= 0 ? summary.values[variableIndex] : null, variable)}
         </div>
+        {/* Występy okresu — nad listą skrót do Jedenastki tego roku / dekady. */}
+        {isOpen && show === 'apps' && people ? elevenShortcutRow(group) : null}
         {isOpen ? renderPeopleRows(group, show, people) : null}
       </Fragment>
     )
@@ -4363,6 +4462,15 @@ export default function PublicMatchesV2({
     }))
   }
 
+  // Ikonka Jedenastki przy rozwiniętym wierszu roku / dekady / rozgrywek — Jedenastka tej grupy (ostatnio rozwiniętej;
+  // uwaga użytkownika 2026-12-21), bez rozwiniętego — na start (najnowsza).
+  function openElevenGroup(): string | null {
+    if (!elevenGrouping) return null
+    const prefix = `${elevenGrouping}-`
+    const open = [...openGroups].filter((key) => key.startsWith(prefix))
+    return open.length ? open[open.length - 1].slice(prefix.length) : null
+  }
+
   // Wejście na wykres: Frekwencja — bez filtra miejsca na start Dom; Mecze — Bilans (Wg rozgrywek — Mecze; filtry bez zmian);
   // Gole — tryb na start.
   function enterChartPatch(): Partial<UiState> {
@@ -4520,6 +4628,26 @@ export default function PublicMatchesV2({
               ? 'Brak meczów z liczbą widzów w zakresie filtrów.'
               : subset ? 'Brak takich meczów w zakresie filtrów.' : 'Brak meczów pasujących do filtrów.'}
         </KvPanelMessage>
+      )
+    }
+    if (presentation === 'eleven') {
+      const elevenGroups: KvElevenGroups | undefined = elevenGrouping && elevenGroup ? {
+        list: elevenGroupList,
+        active: elevenGroup.id,
+        onChange: (eg) => update({ eg }),
+        chronological: elevenGrouping !== 'competition',
+        ...ELEVEN_GROUP_WORDS[elevenGrouping],
+      } : undefined
+      return (
+        <KvBestEleven
+          eleven={eleven}
+          loading={!elevenPlayers}
+          error={elevenState.error}
+          title={elevenGrouping ? ELEVEN_GROUP_HEADINGS[elevenGrouping] : 'Najczęściej grający w meczach z listy'}
+          emptyNote={elevenGrouping ? 'Brak meczów ze składami w tej grupie.' : 'Brak meczów ze składami w zakresie filtrów.'}
+          groups={elevenGroups}
+          clubs={elevenClubs}
+        />
       )
     }
     if (matchMapOn) {
@@ -4903,6 +5031,7 @@ export default function PublicMatchesV2({
         }
         // Ikonka wykresu w Meczach i Frekwencji → Wg lat (komputer) / Wg dekad. Frekwencja: wejście na wykres bez filtra
         // miejsca — na start Dom (filtr „Miejsce rozegrania meczu” = Dom; decyzja użytkownika 2026-12-09).
+        // Mecze → Wg lat / Wg dekad / Wg rozgrywek: także Jedenastka (na start najnowsza grupa — bez `eg`).
         presentation={chartView ? (
           <KvPresentationSwitch
             active={presentation}
@@ -4910,15 +5039,21 @@ export default function PublicMatchesV2({
               key: 'chart',
               title: attendanceTab ? ATTENDANCE_CHART_TITLE : resultChartView ? RESULT_CHART_TITLES[view] ?? '' : competitionChartView ? COMPETITION_CHART_TITLE : venueChartView ? VENUE_CHART_TITLE : goalChartKind ? GOAL_CHART_TITLES[goalChartKind] : matchesChartTitle(chartGrouping),
               desktopOnly: view === 'year',
-            }]}
-            onChange={(next) => update(next === 'chart' ? enterChartPatch() : leaveFormPatch())}
+            }, ...(elevenGrouping ? [{ key: 'eleven' as const, title: ELEVEN_GROUP_TITLES[elevenGrouping] }] : [])]}
+            onChange={(next) => update(next === 'chart' ? enterChartPatch() : next === 'eleven' ? { as: 'eleven', eg: openElevenGroup() } : leaveFormPatch())}
           />
         ) : mapView ? (
           // Mapa we Frekwencji → Dom / wyjazd: na start Dom (mapa województw); w Meczach → Wszystkie: na start Rywale.
+          // Mecze → Wszystkie: także Jedenastka.
           <KvPresentationSwitch
             active={presentation}
-            options={[{ key: 'map', title: attendanceTab ? ATTENDANCE_MAP_TITLE : MATCH_MAP_TITLE }]}
-            onChange={(next) => update(next === 'map' ? (attendanceTab ? { as: 'map', mvenue: 'home' } : { as: 'map', mshow: 'rivals' }) : leaveFormPatch())}
+            options={[
+              { key: 'map', title: attendanceTab ? ATTENDANCE_MAP_TITLE : MATCH_MAP_TITLE },
+              ...(elevenView ? [{ key: 'eleven' as const, title: ELEVEN_TITLE }] : []),
+            ]}
+            onChange={(next) => update(next === 'map'
+              ? (attendanceTab ? { as: 'map', mvenue: 'home' } : { as: 'map', mshow: 'rivals' })
+              : next === 'eleven' ? { as: 'eleven' } : leaveFormPatch())}
           />
         ) : undefined}
       />

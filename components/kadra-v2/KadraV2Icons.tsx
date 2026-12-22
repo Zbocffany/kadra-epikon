@@ -197,6 +197,22 @@ export function TableIcon({ className }: IconProps) {
   )
 }
 
+// Jedenastka — forma prezentacji „Jedenastka”: boisko z góry z kropkami ustawienia (bramkarz, 4, 4, 2).
+export function LineupIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...base}>
+      <rect x="4" y="2.5" width="16" height="19" rx="1.5" />
+      <path d="M4 12h16" strokeOpacity={0.55} />
+      <g fill="currentColor" stroke="none">
+        <circle cx="12" cy="19" r="1.15" />
+        <circle cx="7.2" cy="15.3" r="1.15" /><circle cx="10.4" cy="15.3" r="1.15" /><circle cx="13.6" cy="15.3" r="1.15" /><circle cx="16.8" cy="15.3" r="1.15" />
+        <circle cx="7.2" cy="9.3" r="1.15" /><circle cx="10.4" cy="9.3" r="1.15" /><circle cx="13.6" cy="9.3" r="1.15" /><circle cx="16.8" cy="9.3" r="1.15" />
+        <circle cx="9.8" cy="5.4" r="1.15" /><circle cx="14.2" cy="5.4" r="1.15" />
+      </g>
+    </svg>
+  )
+}
+
 // Odtwarzanie — forma prezentacji „Animacja”.
 export function PlayIcon({ className }: IconProps) {
   return (

@@ -6,6 +6,7 @@ import { usePublicDatasets } from '@/lib/public/data/client'
 import { decodeCoaches } from '@/lib/public/coaches/coaches'
 import { decodeMatchCatalog } from '@/lib/public/matches/catalog'
 import { decodePlayers } from '@/lib/public/players/players'
+import { decodePlayerClubs } from '@/lib/public/clubs/clubs'
 
 // Zbiory z rejestru (lib/public/data/registry.ts): katalog meczów + trenerzy (Polska i rywale w jednym, mały zbiór).
 const DATASETS = ['match-catalog', 'coaches'] as const
@@ -15,6 +16,8 @@ const PLAYER_DATASETS = ['players-poland'] as const
 // Kartki i Karne i ET → Karne rywala: piłkarze rywali (kartki i karne rywala) — tylko tam.
 const RIVAL_DATASETS = ['players-rivals'] as const
 const PLAYER_TABS = ['squad', 'cards', 'decide', 'debuts']
+// Jedenastka (Zawodnicy → Wszyscy / Ulubieni): kluby piłkarzy Polski z dni meczów — tylko tam.
+const CLUB_DATASETS = ['player-clubs-poland'] as const
 
 export default function PublicCoachesTable({ version, initialSearch }: { version: number; initialSearch?: string }) {
   const { data, error } = usePublicDatasets(DATASETS, version)
@@ -31,7 +34,14 @@ export default function PublicCoachesTable({ version, initialSearch }: { version
     return params.get('tab') === 'cards' || (params.get('tab') === 'decide' && params.get('view') === 'against')
       || (alsoPlayer(params) && params.get('coachMode') === 'rivals')
   })
+  const [clubsRequested, setClubsRequested] = useState(() => {
+    const params = new URLSearchParams(initialSearch ?? '')
+    return params.get('tab') === 'squad' && params.get('as') === 'eleven'
+  })
   const playersData = usePublicDatasets(PLAYER_DATASETS, version, playersRequested)
+  const clubsData = usePublicDatasets(CLUB_DATASETS, version, clubsRequested)
+  const requestClubs = useCallback(() => setClubsRequested(true), [])
+  const playerClubs = useMemo(() => (clubsData.data ? decodePlayerClubs(clubsData.data['player-clubs-poland']) : null), [clubsData.data])
   const rivalsData = usePublicDatasets(RIVAL_DATASETS, version, rivalsRequested)
   const requestPlayers = useCallback(() => setPlayersRequested(true), [])
   const requestRivals = useCallback(() => setRivalsRequested(true), [])
@@ -62,6 +72,8 @@ export default function PublicCoachesTable({ version, initialSearch }: { version
       rivalPlayers={rivalPlayers}
       rivalPlayersError={rivalsData.error}
       onRivalPlayersNeeded={requestRivals}
+      playerClubs={playerClubs}
+      onPlayerClubsNeeded={requestClubs}
       initialSearch={initialSearch ?? ''}
       basePath="/people"
     />

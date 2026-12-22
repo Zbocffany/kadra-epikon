@@ -54,6 +54,9 @@ Karta **Kraje** — uwagi zebrane wcześniej:
   „ograniczonym ruchu” (prefers-reduced-motion) — sam suwak. Robić po uzupełnieniu meczów 1922–1986 (dziś przed 1980
   jest jeden mecz — animacja do 1980 byłaby pusta).
 
+- (2026-12-21, decyzja użytkownika) **Jedenastka** (forma „Jedenastka”, dokumentacja §26) — przy przebudowie Kraje
+  (Polacy przeciw rywalowi) i Kluby (zawodnicy klubu w kadrze); dziś jest w Meczach i Trenerach.
+
 Sędziowie — otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
 
 ### 1b. Mecze — zakładka Skład (Gole i Kartki zrobione; ustalenia 2026-12-09; szczegóły każdej — tabela 9 punktów)

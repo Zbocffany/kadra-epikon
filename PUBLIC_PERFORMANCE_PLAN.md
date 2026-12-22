@@ -2040,3 +2040,38 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   i przewijania w bok.
 - Po nałożeniu 099 (2026-12-21, użytkownik): strona działa, zapis przełącznikiem w panelu potwierdzony.
 - tsc, eslint, vitest (317) czyste.
+
+## [2026-12-21] Jedenastka — forma prezentacji „Jedenastka” (pomysł testerów)
+
+- Najczęściej grający Polacy na boisku, w najczęstszej formacji zestawu: Mecze → Mecze → Wszystkie, Wg lat, Wg dekad,
+  Wg rozgrywek oraz Trenerzy → Zawodnicy → Wszyscy i Ulubieni (zasady — instrukcje, sekcja 26). Decyzje użytkownika:
+  wszystko od razu (Kluby i Kraje później), 5 rezerwowych, kluby w szczegółach od pierwszej wersji, przełącznik ‹ ›
+  z wyszukiwaniem i Play, na start najnowsza grupa, skrót z rozwinięcia wiersza. Wygląd po trzech podejściach: boisko
+  i koszulka od użytkownika (WebP w `public/boisko/`, oryginały poza repozytorium), na koszulce sama liczba meczów,
+  gole z ikonką piłki — na komputerze w ramce z nazwiskiem.
+- Dane sprawdzone na bazie tylko do odczytu: wszystkie 573 mecze z pozycjami 11 wyjściowych Polaków (też ławka
+  i powołani), klub Polaka w składzie — 100%. Wyniki: cała historia 4-4-2 (287 z 573), 2021–2030 3-5-2 (31 z 71).
+- Bez migracji. Nowy zbiór na kartach: `player-clubs-poland` dociągany tylko przy Jedenastce (Mecze — razem
+  z katalogiem i piłkarzami w jednym wywołaniu; Trenerzy — na żądanie, jak piłkarze rywali).
+- Sprawdzone w Edge (1440 px oba motywy, telefon 390 px): przełącznik, ← →, wyszukiwanie (1986, 1974 → 1971–1980,
+  „towarz”), Play i wstrzymanie najechaniem, skrót z wiersza 2016, kluby w szczegółach; bez błędów w konsoli, bez
+  przewijania w bok, podpisy zawodników się nie nachodzą (telefon: większy krok przy 5 w linii).
+- Po pierwszym przeglądzie (uwagi użytkownika, ten sam dzień): gole także u rezerwowych; skrót „Jedenastka →” na górze
+  rozwinięcia; ikonka przy rozwiniętym wierszu otwiera tę grupę; Trenerzy — według kadencji (Piechniczek dwa razy),
+  zastępstwa bez Jedenastki (potwierdzone przez użytkownika); ruch zawodników przez `translate` zamiast `left` / `top`.
+  Pomiar w Edge z GPU: przejścia idą w kompozytorze (żadne nie zgłasza „compositing failed”); bez GPU `left` / `top`
+  dawały ok. 30 klatek na sekundę (co klatkę układ i malowanie koszulek z cieniem nad obrazem boiska).
+- Punkt odniesienia (prośba użytkownika): z prawej strony przełącznika mecze grupy i gole Polski w zakresie filtrów
+  (zgodne z tabelą: 2016 — 14 meczów, 22 gole; 1981–1990 — 118, 170; Turnieje finałowe — 41, 36; Urban — 16, 26).
+  Przy okazji przegląd wszystkich 86 grup przy 360–1920 px (skrypt: kolejne grupy przyciskiem, pomiar prostokątów
+  koszulki, ramki i goli): na laptopie 1024 px podpisy 5 pomocników się nachodziły, a rezerwowi wychodzili poza
+  ramkę — wielkość zawodników według szerokości boiska (trzy wielkości), rezerwowi na szerokość treści; na telefonie
+  gole pod ramką wchodziły na koszulkę zawodnika z linii niżej — gole przy dole koszulki. Po zmianach 0 nachodzeń;
+  ucięte tylko „J. Błaszczykowski” wśród rezerwowych przy 360 px (2 grupy; pełne nazwisko w szczegółach).
+- [2026-12-22] Szczegóły zawodnika z boiska w karcie obok niego (uwaga użytkownika: pole pod boiskiem się nie
+  sprawdzało), pole pod boiskiem tylko dla rezerwowych. Sprawdzone w Edge przy 360–1440 px dla każdego zawodnika:
+  karta w granicach boiska, nie zasłania wskazanego. Przy okazji błąd dotyku sprzed zmiany: pierwsze stuknięcie
+  pokazywało i od razu chowało szczegóły (fokus, a zaraz po nim kliknięcie jak drugie stuknięcie) — fokus zaznacza
+  teraz tylko z klawiatury; stuknięcie w puste boisko chowa kartę. W danych: „Slawomir Peszko” bez „ł” (SQL
+  przekazany użytkownikowi).
+- tsc, eslint, vitest (322) czyste.

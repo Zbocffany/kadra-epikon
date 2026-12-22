@@ -439,6 +439,11 @@ html.theme-dark .public-theme .table-data-row:hover {
   --kv-stats-bg: rgba(10, 15, 22, 0.72);
   --kv-stats-border: rgba(226, 232, 240, 0.42);
 
+  /* Jedenastka (KvBestEleven): obramowanie boiska i podpis zawodnika na ciemnej plakietce (czytelny na każdej murawie).
+     Boisko i koszulka — grafiki z /public/boisko. */
+  --kv-pitch-border: rgba(0, 0, 0, 0.35);
+  --kv-pitch-label-bg: rgba(8, 14, 20, 0.84);
+
   color: var(--kv-text);
   background-color: var(--kv-page);
   background-image: var(--kv-page-overlay), var(--kv-page-image);
@@ -530,6 +535,9 @@ html.theme-light .kadra-v2 {
   --kv-sidebar-item-bg: rgba(255, 255, 255, 0.85);
   --kv-stats-bg: rgba(255, 255, 255, 0.85);
   --kv-stats-border: rgba(15, 23, 42, 0.2);
+
+  --kv-pitch-border: rgba(22, 101, 52, 0.45);
+  --kv-pitch-label-bg: rgba(10, 18, 28, 0.84);
 }
 
 .kadra-v2 .kv-panel {
@@ -926,6 +934,41 @@ html.theme-light .kadra-v2 .kv-compact {
 
 .kv-table-clip {
   overflow: hidden;
+}
+
+/* Jedenastka (KvBestEleven): nowy zawodnik pojawia się (zmiana grupy, Play), odchodzący znika w starym miejscu.
+   `backwards` — po animacji rządzi styl elementu (przygaszenie przy wskazaniu innego zawodnika). Przy „ogranicz ruch”
+   bez animacji, a odchodzący od razu znikają. */
+@keyframes kv-eleven-in {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+
+@keyframes kv-eleven-out {
+  to {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+
+.kv-eleven-in {
+  animation: kv-eleven-in 420ms ease-out backwards;
+}
+
+.kv-eleven-out {
+  animation: kv-eleven-out 400ms ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kv-eleven-in {
+    animation: none;
+  }
+
+  .kv-eleven-out {
+    display: none;
+  }
 }
 
 @media (min-width: 64rem) {

@@ -61,6 +61,7 @@ export function kvDecadesReason(presentation: KvPresentation): string | undefine
   if (presentation === 'chart') return 'Kolory dekad są tylko w tabeli — tu jest wykres'
   if (presentation === 'map') return 'Kolory dekad są tylko w tabeli — tu jest mapa'
   if (presentation === 'play') return 'Kolory dekad są tylko w tabeli'
+  if (presentation === 'eleven') return 'Kolory dekad są tylko w tabeli — tu jest jedenastka'
   return undefined
 }
 

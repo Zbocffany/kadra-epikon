@@ -1845,3 +1845,59 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   w Transfermarkt.
 - Nowa kontrola: funkcja `get_admin_*` (STABLE, SECURITY DEFINER, tylko service_role, bez podbicia wersji cache),
   czyste funkcje i testy w `lib/admin/`, karta na `/admin/checks` z liczbą do przejrzenia.
+
+## 26) Jedenastka — forma prezentacji `eleven` (pomysł testerów, decyzje użytkownika 2026-12-21)
+
+- Ikonka „Jedenastka” obok Tabela / Wykres / Mapa (`KvPresentationSwitch`, ikonka `LineupIcon`): najczęściej grający
+  Polacy zestawu meczów na boisku, w formacji, w której Polska najczęściej zaczynała. Liczenie —
+  `lib/public/players/bestEleven.ts` (czyste funkcje, testy obok), widok — `components/kadra-v2/KvBestEleven.tsx`
+  (ładowany przez `dynamic`, zaślepka `KvElevenLoading`). Komputer i telefon (boisko poziome / pionowe).
+- Gdzie: Mecze → Mecze → Wszystkie (mecze z listy po filtrach), Wg lat, Wg dekad, Wg rozgrywek (wiersz tabeli —
+  ten sam podział „W tabeli”); Trenerzy → Polska → Zawodnicy → Wszyscy i Ulubieni — kadencja (uwaga użytkownika
+  2026-12-21: dwie kadencje to dwie drużyny — Piechniczek 1981–1986 i 1996–1997 osobno; zastępstwa bez Jedenastki — to
+  nie kadencja, a 1–3 mecze to skład tych meczów, nie „najczęściej grający”). Tylko Polacy. Później:
+  Kluby (zawodnicy klubu) i Kraje / rywale.
+- Zasady liczenia: kolejność — występy, minuty, gole, asysty, alfabetycznie. Formacja = obrońcy-pomocnicy-napastnicy
+  wyjściowej jedenastki (baza zna 4 linie, więc 4-2-3-1 to 4-5-1); najczęstsza w zestawie, remis — z nowszym meczem;
+  liczą się mecze z 11 wyjściowymi, jednym bramkarzem i znanymi pozycjami. Pozycja zawodnika — najczęstsza w jego
+  występach z zestawu (remis — z nowszego występu). Linie wypełniają się od góry kolejności; brak chętnych — najwyżej
+  stojący, który na tej pozycji zagrał choć raz. Rezerwowi — kolejnych 5.
+- Wygląd: grafiki użytkownika w `public/boisko/` (boisko poziome i obrócone, koszulka; oryginały PNG trzymamy poza
+  repozytorium). Na koszulce sama liczba meczów, pod nią inicjał i nazwisko w ciemnej ramce; gole — liczba z ikonką
+  piłki (komputer w ramce z nazwiskiem, telefon z prawej przy dole koszulki — pod ramką wchodziły na koszulkę
+  zawodnika z linii niżej; rezerwowi — przy nazwisku, telefon pod nim). Gęsta linia — co drugi zawodnik
+  przesunięty (telefon: 4 w linii — mały krok, 5+ — większy). Wielkość zawodników według szerokości boiska
+  (`figureSizeOf`, pomiar `ResizeObserver`): poniżej 700 px mała (laptop z panelem filtrów — boisko ok. 620 px),
+  do 880 px średnia, wyżej pełna. Rezerwowi od 640 px obok siebie na szerokość treści (równe kolumny ucinały
+  długie nazwiska), napis „Rezerwowi” z lewej od 1280 px; telefon — dwie kolumny. Sprawdzenie: wszystkie grupy
+  (lata, dekady, rozgrywki, kadencje) przy 360–1920 px bez nachodzenia; jedyne ucięcie — J. Błaszczykowski
+  wśród rezerwowych przy 360 px. Najechanie /
+  dotyk / fokus — szczegóły (mecze, w 1. składzie, minuty, gole i na mecz — tylko przy golach, asysty, kapitan, daty,
+  kluby z dni meczów — zbiór `player-clubs-poland`, nazwa z dnia meczu `clubNameOn`). Zawodnik z boiska — ciemna
+  karta obok niego (uwaga użytkownika 2026-12-22: pole pod boiskiem było za daleko; reszta i tak przygaszona):
+  komputer — z prawej w lewej części boiska, z lewej w prawej, druga strona, gdy się nie mieści; telefon — na całą
+  szerokość, pod zawodnikiem w górnej połowie, nad nim w dolnej; zawsze w granicach boiska (`cardPosition`), bez
+  wskaźnika myszy (najechanie trafia w zawodnika pod kartą). Rezerwowy — pole pod boiskiem (dla zawodnika z boiska
+  zostaje tam podpowiedź, a szczegóły tylko dla czytników ekranu). Dotyk: stuknięcie pokazuje, drugie i stuknięcie
+  w puste boisko chowają; fokus zaznacza tylko z klawiatury (po naciśnięciu przychodził tuż przed kliknięciem
+  i szczegóły od razu znikały).
+- Przełącznik grup nad boiskiem (Wg lat / dekad / rozgrywek, trenerzy): ‹ › i klawisze ← →; nazwa grupy — kliknięcie
+  zamienia ją w pole z podpowiedziami (bez polskich znaków; dekada i trener znajdują się też po roku). Lata, dekady
+  i kadencje od najstarszych (kadencja — jej mecze w zakresie filtrów), rozgrywki w stałej kolejności tabeli; tylko
+  grupy z meczami po filtrach. Na start: najnowszy rok / dekada / kadencja, pierwsze rozgrywki; ikonka przy
+  rozwiniętym wierszu — ta grupa (ostatnio rozwinięta; trener — jego najnowsza kadencja). Wybrana grupa w adresie
+  (`eg` — identyfikator wiersza tabeli albo klucz kadencji). Z prawej strony przełącznika punkt odniesienia (prośba
+  użytkownika 2026-12-21): mecze grupy i gole strzelone przez Polskę w zakresie filtrów (`KvElevenGroup.matches`
+  / `goals` — Mecze: liczby wiersza tabeli, trenerzy: `coachStats` meczów kadencji); od 1024 px w tym samym wierszu,
+  węziej — pod przełącznikiem. W „Wszystkie” bez przełącznika i bez liczb — mecze i bramki są w pudełku karty.
+- Play (tylko lata, dekady, kadencje): co 2,5 s następna grupa, od bieżącej (z najnowszej — od najstarszej); stop
+  na końcu i po kliknięciu przełącznika; najechanie na zawodnika i otwarta lista wstrzymują. Zawodnicy zostający
+  płynnie zmieniają miejsce, nowi się pojawiają, odchodzący znikają; przy „ogranicz ruch” bez animacji. Ruch tylko
+  właściwością `translate` (jednostki cqw / cqh boiska) — działa w kompozytorze, praca Reacta go nie zacina;
+  `left` / `top` dawały ok. 30 klatek na sekundę (uwaga użytkownika „nie jest płynny”).
+- Skrót „Jedenastka →” na górze rozwinięcia (na dole długiej listy był niewidoczny): rok / dekada (Bilans i Występy),
+  rozgrywki, trener w Zawodnicy → Wszyscy / Ulubieni — przy dwóch kadencjach dwa skróty z latami (`KvElevenShortcut`
+  w `KvExpansionActions`, `KvExpansion.top`) — otwiera Jedenastkę tej grupy i przewija do boiska (Wstecz — tabela
+  z tym samym rozwiniętym wierszem).
+- W kartach `.kadra-v2` nie używać `text-white` ani `bg/text/border-neutral-*` (jasny motyw je nadpisuje) — kolory
+  na boisku jako wartości (`text-[#ffffff]`, zmienne `--kv-pitch-*`).

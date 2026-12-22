@@ -8,11 +8,14 @@
 //   ma odpowiednik w meczu (gole, kartki, karne, zwycięstwa…): na górze mecze z największą wartością (kvOrderExpansion);
 //   lista jest ta sama, zmienia się tylko kolejność;
 // - na dole odnośnik do strony osoby / pozycji (na telefonie łatwo pomylić dotknięcie nazwiska z dotknięciem wiersza);
+// - na górze (`top`) mogą być skróty do innej formy tej samej grupy (np. „Jedenastka” roku / kadencji —
+//   KvElevenShortcut w KvExpansionActions; na dole długiej listy były niewidoczne — uwaga użytkownika 2026-12-21);
 // - przy nazwie wiersza strzałka (▾ / ▴), że wiersz się rozwija; jeden wiersz rozwinięty naraz.
 
 import { Fragment, useState, type ReactNode } from 'react'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
-import { ChevronDownIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { ChevronDownIcon, LineupIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
 import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
@@ -60,6 +63,7 @@ export function KvExpansion<T>({
   itemKey,
   renderItem,
   summary,
+  top,
   footer,
   emptyText = 'Brak meczów pasujących do filtrów.',
 }: {
@@ -68,6 +72,8 @@ export function KvExpansion<T>({
   renderItem: (item: T) => ReactNode
   // Linijka nad listą (np. na telefonie liczby z kolumn, które się nie mieszczą).
   summary?: ReactNode
+  // Na samej górze (skróty, np. „Jedenastka →”).
+  top?: ReactNode
   // Na dole (np. odnośnik do strony osoby).
   footer?: ReactNode
   emptyText?: string
@@ -78,6 +84,7 @@ export function KvExpansion<T>({
       className="border-t border-[var(--kv-row-border)] pl-3 md:pl-8 [&_.kv-row]:bg-transparent! [&_.kv-row:hover]:bg-[var(--kv-row-bg-hover)]!"
       style={{ backgroundColor: 'var(--kv-row-bg)', backgroundImage: 'linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade))' }}
     >
+      {top}
       {summary}
       {items.length === 0 ? (
         <div className="kv-row px-4 py-3 text-[14px] text-[var(--kv-text-muted)]">{emptyText}</div>
@@ -97,11 +104,48 @@ export function KvExpansion<T>({
 // Odnośnik na dole rozwinięcia.
 export function KvExpansionLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <div className="kv-row flex justify-end px-3 py-2 md:px-4">
+    <KvExpansionActions>
       <SmartPrefetchLink href={href} className="text-[14px] font-semibold text-[var(--kv-green-bright)] hover:underline">
         {children} →
       </SmartPrefetchLink>
+    </KvExpansionActions>
+  )
+}
+
+// Linijka rozwinięcia ze skrótami i odnośnikami (z prawej) — na górze albo na dole.
+export function KvExpansionActions({ children }: { children: ReactNode }) {
+  return <div className="kv-row flex flex-wrap items-center justify-end gap-x-6 gap-y-1 px-3 py-2 md:px-4">{children}</div>
+}
+
+// Po skrócie „Jedenastka” — przewinięcie do boiska (tabela znika, a strona była przewinięta do rozwiniętego wiersza).
+// Atrybut `data-kv-eleven` ma ramka Jedenastki i zaślepka na czas wczytywania jej kodu (KvElevenLoading).
+export function kvScrollToEleven() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.querySelector('[data-kv-eleven]')?.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' })
+  }))
+}
+
+export function KvElevenLoading() {
+  return (
+    <div data-kv-eleven className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie jedenastki…
     </div>
+  )
+}
+
+// Skrót z rozwinięcia do Jedenastki tej grupy (rok, dekada, rozgrywki, trener) — wygląda jak odnośnik.
+export function KvElevenShortcut({ onClick, title, label = 'Jedenastka' }: { onClick: () => void; title: string; label?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      {...infoTooltip(title, undefined, null)}
+      className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--kv-green-bright)] hover:underline"
+    >
+      <LineupIcon className="h-4 w-4" />
+      {label} →
+    </button>
   )
 }
 

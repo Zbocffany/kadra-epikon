@@ -14,10 +14,11 @@
 //   takie formy — na telefonie bez przełącznika.
 
 import { useSyncExternalStore, type ReactNode } from 'react'
-import { ChartIcon, GlobeIcon, PlayIcon, TableIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { ChartIcon, GlobeIcon, LineupIcon, PlayIcon, TableIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 
-export type KvPresentation = 'table' | 'chart' | 'map' | 'play'
+// `eleven` — Jedenastka (najczęściej grający Polacy w formacji zestawu; KvBestEleven).
+export type KvPresentation = 'table' | 'chart' | 'map' | 'play' | 'eleven'
 
 export type KvPresentationOption = {
   key: Exclude<KvPresentation, 'table'>
@@ -39,12 +40,13 @@ export function useKvDesktop(): boolean {
   return useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP_QUERY).matches, () => true)
 }
 
-const LABELS: Record<KvPresentation, string> = { table: 'Tabela', chart: 'Wykres', map: 'Mapa', play: 'Animacja' }
+const LABELS: Record<KvPresentation, string> = { table: 'Tabela', chart: 'Wykres', map: 'Mapa', play: 'Animacja', eleven: 'Jedenastka' }
 
 function presentationIcon(key: KvPresentation, className: string): ReactNode {
   if (key === 'chart') return <ChartIcon className={className} />
   if (key === 'map') return <GlobeIcon className={className} />
   if (key === 'play') return <PlayIcon className={className} />
+  if (key === 'eleven') return <LineupIcon className={className} />
   return <TableIcon className={className} />
 }
 

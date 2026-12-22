@@ -34,7 +34,10 @@ import { CalendarIcon, PeopleIcon, PersonIcon, PitchIcon, ShirtIcon } from '@/co
 import { GoalIcon, MissedPenaltyIcon, PenaltyGoalIcon, RedCardIcon, SavedPenaltyIcon, YellowCardIcon } from '@/components/icons'
 import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion } from '@/components/kadra-v2/KadraV2Expand'
+import { KvElevenLoading, KvElevenShortcut, KvExpandChevron, KvExpansion, KvExpansionActions, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion, kvScrollToEleven } from '@/components/kadra-v2/KadraV2Expand'
+import type { KvElevenGroup, KvElevenGroups } from '@/components/kadra-v2/KvBestEleven'
+import { buildBestEleven } from '@/lib/public/players/bestEleven'
+import type { PlayerClubs } from '@/lib/public/clubs/clubs'
 import {
   formatPointsPerMatch,
   KV_HEAD_HEIGHT,
@@ -247,8 +250,10 @@ type UiState = MatchFilterState & {
   // Telefon: statystyka w kolumnie zmiennej, gdy „Według” wskazuje kolumnę stałą albo numer (ostatnio wybrana).
   show: SortKey | null
   // Forma prezentacji (`as=chart`): Polska → Ogólne → Wszyscy, Kadencje, Bramki → Bilans, Zawodnicy → Wszyscy,
-  // Kartki → Polska a rywal.
-  as: 'table' | 'chart'
+  // Kartki → Polska a rywal. `as=eleven` — Jedenastka trenera (Polska → Zawodnicy → Wszyscy / Ulubieni).
+  as: 'table' | 'chart' | 'eleven'
+  // Jedenastka: wybrany trener (`eg` = id trenera); brak albo spoza listy — najnowszy trener (ostatni pierwszy mecz).
+  eg: string | null
   // Wykres Ogólnych — „Na wykresie” (`cshow`): bilans meczów Z / R / P (domyślnie), Pkt/mecz, Polacy a zagraniczni.
   cshow: ChartShow
 }
@@ -288,7 +293,8 @@ function parseUiState(search: string): UiState {
     nat,
     minApps: params.get('min') === '5' ? 'gt5' : params.get('min') === '1' ? 'gt1' : 'all',
     show: SORT_KEYS.find((key) => key === params.get('show')) ?? null,
-    as: params.get('as') === 'chart' ? 'chart' : 'table',
+    as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'eleven' ? 'eleven' : 'table',
+    eg: params.get('eg') || null,
     cshow: CHART_SHOWS.find((key) => key === params.get('cshow')) ?? 'matches',
   }
 }
@@ -307,7 +313,8 @@ function buildSearch(state: UiState): string {
   if (state.nat !== 'all') params.set('nat', state.nat === 'polish' ? 'pl' : 'zag')
   if (state.minApps !== 'all') params.set('min', state.minApps === 'gt5' ? '5' : '1')
   if (state.show) params.set('show', state.show)
-  if (state.as === 'chart') params.set('as', 'chart')
+  if (state.as !== 'table') params.set('as', state.as)
+  if (state.as === 'eleven' && state.eg) params.set('eg', state.eg)
   // Tryb wykresu tylko przy wykresie — tabela go nie pamięta (nowy widok i ikonka zaczynają od trybu na start).
   if (state.as === 'chart' && state.cshow !== 'matches') params.set('cshow', state.cshow)
   const search = params.toString()
@@ -1595,6 +1602,13 @@ const CoachDebutsChart = dynamic(() => import('@/components/people/CoachDebutsCh
     </div>
   ),
 })
+// Jedenastka trenera — kod pobierany dopiero po wybraniu formy.
+const KvBestEleven = dynamic(() => import('@/components/kadra-v2/KvBestEleven').then((module) => module.KvBestEleven), { ssr: false, loading: KvElevenLoading })
+const ELEVEN_TITLE = 'najczęściej grający Polacy w kadencji trenera, w najczęstszej formacji — kadencja po kadencji (przełącznik i Play; bez zastępstw)'
+const ELEVEN_WORDS = { prevLabel: 'Poprzednia kadencja', nextLabel: 'Następna kadencja', placeholder: 'Wpisz nazwisko albo rok…', playLabel: 'kolejne kadencje' }
+
+// Jedenastka kadencji: kadencja (bez zastępstw) i jej mecze w zakresie filtrów.
+type ElevenTenure = { tenure: CoachTenure; rows: CoachRow[] }
 const SQUAD_CHART_TITLE = 'rotacja składu (zmiany w 1. składzie z meczu na mecz) albo średni wiek 1. składu — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const SQUAD_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
   { key: 'changes', label: 'Rotacja składu', title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja)' },
@@ -1652,6 +1666,8 @@ export default function PublicCoachesV2({
   rivalPlayers = null,
   rivalPlayersError = null,
   onRivalPlayersNeeded,
+  playerClubs = null,
+  onPlayerClubsNeeded,
   initialSearch,
   basePath = '/people',
 }: {
@@ -1665,6 +1681,9 @@ export default function PublicCoachesV2({
   rivalPlayers?: readonly PublicPlayer[] | null
   rivalPlayersError?: string | null
   onRivalPlayersNeeded?: () => void
+  // Kluby piłkarzy Polski z dni meczów (Jedenastka — szczegóły zawodnika) — pobierane dopiero przy Jedenastce.
+  playerClubs?: PlayerClubs | null
+  onPlayerClubsNeeded?: () => void
   initialSearch: string
   basePath?: string
 }) {
@@ -1703,7 +1722,11 @@ export default function PublicCoachesV2({
   // Kadencje → Pierwszy mecz: wykres także na telefonie (poziome słupki i lista pod spodem).
   const firstMatchView = isPoland && activeTab === 'chronology' && view === 'firstMatch'
   const chartView = generalChart || barsView
-  const presentation: KvPresentation = ui.as === 'chart' && (generalChart || firstMatchView || (barsView && isDesktop)) ? 'chart' : 'table'
+  // Jedenastka (komputer i telefon): Polska → Zawodnicy → Wszyscy i Ulubieni — najczęściej grający u trenera.
+  const elevenView = isPoland && activeTab === 'squad' && (view === 'all' || view === 'favorites')
+  const presentation: KvPresentation = ui.as === 'chart' && (generalChart || firstMatchView || (barsView && isDesktop))
+    ? 'chart'
+    : ui.as === 'eleven' && elevenView ? 'eleven' : 'table'
   const requestedGeneralShow: ChartShow = ui.cshow === 'ppm' || ui.cshow === 'versus' ? ui.cshow : 'matches'
   const generalShow: ChartShow = !isDesktop ? 'versus' : requestedGeneralShow === 'versus' && ui.nat !== 'all' ? 'matches' : requestedGeneralShow
   const squadShow: ChartShow = ui.cshow === 'age' ? 'age' : 'changes'
@@ -1737,6 +1760,11 @@ export default function PublicCoachesV2({
   useEffect(() => {
     if (needsRivals) onRivalPlayersNeeded?.()
   }, [needsRivals, onRivalPlayersNeeded])
+  // Kluby zawodników: tylko Jedenastka.
+  const needsClubs = presentation === 'eleven'
+  useEffect(() => {
+    if (needsClubs) onPlayerClubsNeeded?.()
+  }, [needsClubs, onPlayerClubsNeeded])
 
   // Zawodnicy Polski w każdym meczu (kto zagrał, kapitanowie, kartki, karne) — według numeru meczu.
   const matchAgg = useMemo(() => {
@@ -2015,6 +2043,38 @@ export default function PublicCoachesV2({
 
   // Wpis trenera po id (rozwinięcie: zmiany w składzie, główny kapitan) i zawodnicy po id (nazwiska nowych w składzie).
   const entryByCoach = useMemo(() => new Map(entries.map((entry) => [entry.coach.id, entry])), [entries])
+
+  // Jedenastka — według kadencji (uwaga użytkownika 2026-12-21: dwie kadencje to dwie różne drużyny, np. Piechniczek
+  // 1981–1986 i 1996–1997). Trenerzy z listy (te same filtry, szukaj i przełączniki), mecze kadencji w zakresie filtrów,
+  // od najstarszej kadencji; na start (albo gdy wybranej kadencji nie ma już na liście) — najnowsza. Zastępstwa (Blaut
+  // 1985, Ćmikiewicz 1991) — bez Jedenastki: to nie kadencja (zasada Kadencji), a 1–3 mecze to po prostu skład tych
+  // meczów, nie „najczęściej grający”.
+  const elevenTenures = useMemo<ElevenTenure[]>(() => {
+    if (!elevenView) return []
+    const list: ElevenTenure[] = []
+    for (const tenure of tenures) {
+      if (tenure.substitute || !entryByCoach.has(tenure.coach.id)) continue
+      const rows = tenure.rows.filter((row) => allowed[row.match.idx] === 1)
+      if (rows.length) list.push({ tenure, rows })
+    }
+    return list
+  }, [elevenView, tenures, entryByCoach, allowed])
+  const elevenTenure = presentation === 'eleven'
+    ? elevenTenures.find((item) => item.tenure.key === ui.eg) ?? elevenTenures[elevenTenures.length - 1] ?? null
+    : null
+  const elevenGroupList = useMemo<KvElevenGroup[]>(() => elevenTenures.map(({ tenure, rows }) => {
+    const from = rows[0].match.year
+    const to = rows[rows.length - 1].match.year
+    // Wpisany rok znajduje kadencje, w których trener wtedy prowadził Polskę.
+    const years = Array.from({ length: to - from + 1 }, (_, offset) => from + offset).join(' ')
+    // Punkt odniesienia obok przełącznika — mecze kadencji i gole Polski w nich (w zakresie filtrów, jak tabela).
+    const stats = coachStats(rows)
+    return { key: tenure.key, label: displayName(tenure.coach), sub: formatYearRange(from, to), search: `${tenure.coach.nickname ?? ''} ${years}`, matches: stats.matches, goals: stats.scored }
+  }), [elevenTenures])
+  const eleven = useMemo(
+    () => (presentation === 'eleven' && players && elevenTenure ? buildBestEleven(players, new Set(elevenTenure.rows.map((row) => row.match.idx))) : null),
+    [presentation, players, elevenTenure]
+  )
 
   // Wykres „Polacy a zagraniczni”: średnie obu grup z trenerów z listy. Na mecz — z meczów grupy (każdy mecz raz);
   // mecze na trenera i wiek — średnia trenerów; zmiany w składzie — ważone parami meczów (jak ramka Zawodników).
@@ -2415,6 +2475,40 @@ export default function PublicCoachesV2({
   }
 
   // Rozwinięcie: mecze trenera (od najnowszego), nad nimi na telefonie liczby z kolumn, które się nie mieszczą.
+  // Zawodnicy → Wszyscy / Ulubieni (Polska): na górze rozwinięcia trenera skrót do Jedenastki jego kadencji — przy
+  // dwóch kadencjach w zakresie filtrów dwa skróty z latami (przewinięcie do boiska; Wstecz — z powrotem tabela).
+  // Trener tylko w zastępstwie — bez skrótu.
+  function elevenShortcuts(coach: PublicCoach): ReactNode {
+    if (!elevenView) return null
+    const own = elevenTenures.filter((item) => item.tenure.coach.id === coach.id)
+    if (own.length === 0) return null
+    return (
+      <KvExpansionActions>
+        {own.map(({ tenure, rows }) => {
+          const years = formatYearRange(rows[0].match.year, rows[rows.length - 1].match.year)
+          return (
+            <KvElevenShortcut
+              key={tenure.key}
+              label={own.length > 1 ? `Jedenastka ${years}` : undefined}
+              title={`Jedenastka: najczęściej grający Polacy w kadencji trenera ${displayName(coach)} (${years}), w najczęstszej formacji`}
+              onClick={() => {
+                update({ as: 'eleven', eg: tenure.key }, true)
+                kvScrollToEleven()
+              }}
+            />
+          )
+        })}
+      </KvExpansionActions>
+    )
+  }
+
+  // Ikonka Jedenastki przy rozwiniętym trenerze — jego najnowsza kadencja w zakresie filtrów (uwaga użytkownika
+  // 2026-12-21); bez rozwiniętego — na start (najnowsza kadencja).
+  function expandedElevenTenure(): string | null {
+    const own = elevenTenures.filter((item) => item.tenure.coach.id === expandedKey)
+    return own.length ? own[own.length - 1].tenure.key : null
+  }
+
   function renderExpansion(coach: PublicCoach, rows: readonly CoachRow[], summary: ReadonlyArray<[string, ReactNode]>) {
     // Od najnowszego; przy sortowaniu po statystyce z odpowiednikiem w meczu — na górze mecze z największą wartością.
     const value = matchValueOf(sortKey)
@@ -2426,6 +2520,7 @@ export default function PublicCoachesV2({
         itemKey={(row) => row.match.id}
         renderItem={(row) => <KvMatchLine match={row.match} score={<MatchScore row={row} />} cell={matchCell(row, coach)} />}
         summary={summaryLine(summary)}
+        top={elevenShortcuts(coach)}
         footer={<KvExpansionLink href={`${basePath}/${coach.id}`}>Strona trenera</KvExpansionLink>}
       />
     )
@@ -2839,6 +2934,7 @@ export default function PublicCoachesV2({
         )}
         emptyText="Brak wpisanych składów w meczach tego trenera (w zakresie filtrów)."
         summary={summaryLine(hiddenSummary(entry))}
+        top={elevenShortcuts(entry.coach)}
         footer={<KvExpansionLink href={`${basePath}/${entry.coach.id}`}>Strona trenera</KvExpansionLink>}
       />
     ) : view === 'captains' ? (
@@ -3680,6 +3776,30 @@ export default function PublicCoachesV2({
   // najmłodszego do najstarszego składu (mecze z co najmniej 9 zawodnikami 1. składu z datą urodzenia); oś wieku nie od
   // zera — przy kropce liczy się położenie (2026-12-08, decyzja użytkownika zamiast słupków od zera). Przerywana linia —
   // średnia trenerów z listy (zmiany ważone parami meczów, wiek — zawodnikami 1. składu). Brak danych — „–”.
+  // Jedenastka kadencji (Zawodnicy → Wszyscy / Ulubieni): przełącznik kadencji nad boiskiem, kluby w szczegółach.
+  function renderEleven() {
+    if (entries.length === 0) return <KvPanelMessage>Brak trenerów pasujących do filtrów.</KvPanelMessage>
+    if (elevenTenures.length === 0) return <KvPanelMessage>Brak kadencji w zakresie filtrów — zastępstwa nie mają Jedenastki.</KvPanelMessage>
+    const groups: KvElevenGroups | undefined = elevenTenure ? {
+      list: elevenGroupList,
+      active: elevenTenure.tenure.key,
+      onChange: (eg) => update({ eg }),
+      chronological: true,
+      ...ELEVEN_WORDS,
+    } : undefined
+    return (
+      <KvBestEleven
+        eleven={eleven}
+        loading={!players}
+        error={playersError}
+        title="Najczęściej grający w kadencji trenera"
+        emptyNote="Brak meczów ze składami w tej kadencji (w zakresie filtrów)."
+        groups={groups}
+        clubs={playerClubs}
+      />
+    )
+  }
+
   function renderSquadChart() {
     if (entries.length === 0) return <KvPanelMessage>Brak trenerów pasujących do filtrów.</KvPanelMessage>
     const age = squadShow === 'age'
@@ -4251,17 +4371,19 @@ export default function PublicCoachesV2({
         toggles={viewToggles}
         // Ikonki form tylko tam, gdzie jest wybór: Ogólne → Wszyscy (bez przełącznika Polacy / Zagraniczni), Kadencje,
         // Bramki → Bilans, Zawodnicy → Wszyscy, Kartki → Polska a rywal (Polska).
-        presentation={chartView ? (
+        // Zawodnicy → Wszyscy i Ulubieni: także Jedenastka (na start najnowszy trener — bez `eg`).
+        presentation={chartView || elevenView ? (
           <KvPresentationSwitch
             active={presentation}
             options={[
-              activeTab === 'general'
-                ? { key: 'chart', title: GENERAL_CHART_TITLE }
+              ...(!chartView ? [] : [activeTab === 'general'
+                ? { key: 'chart' as const, title: GENERAL_CHART_TITLE }
                 : firstMatchView
-                  ? { key: 'chart', title: FIRST_MATCH_CHART_TITLE }
-                : { key: 'chart', desktopOnly: true, title: activeTab === 'chronology' ? CHRONOLOGY_CHART_TITLE : activeTab === 'squad' ? SQUAD_CHART_TITLE : activeTab === 'cards' ? CARDS_CHART_TITLE : activeTab === 'age' ? AGE_CHART_TITLE : GOALS_CHART_TITLE },
+                  ? { key: 'chart' as const, title: FIRST_MATCH_CHART_TITLE }
+                : { key: 'chart' as const, desktopOnly: true, title: activeTab === 'chronology' ? CHRONOLOGY_CHART_TITLE : activeTab === 'squad' ? SQUAD_CHART_TITLE : activeTab === 'cards' ? CARDS_CHART_TITLE : activeTab === 'age' ? AGE_CHART_TITLE : GOALS_CHART_TITLE }]),
+              ...(elevenView ? [{ key: 'eleven' as const, title: ELEVEN_TITLE }] : []),
             ]}
-            onChange={(next) => update(next === 'chart' ? { as: 'chart', cshow: 'matches' } : { as: 'table' })}
+            onChange={(next) => update(next === 'chart' ? { as: 'chart', cshow: 'matches' } : next === 'eleven' ? { as: 'eleven', eg: expandedElevenTenure() } : { as: 'table' })}
           />
         ) : undefined}
       />
@@ -4323,6 +4445,8 @@ export default function PublicCoachesV2({
         ) : (
           renderCardsChart()
         )
+      ) : presentation === 'eleven' ? (
+        renderEleven()
       ) : presentation === 'chart' && activeTab === 'squad' ? (
         !players ? (
           <KvPanelMessage>{playersError ? 'Nie udało się wczytać zawodników. Odśwież stronę.' : 'Wczytywanie zawodników…'}</KvPanelMessage>
