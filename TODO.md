@@ -77,6 +77,11 @@ Decyzje użytkownika 2026-12-09.
   pierwszy mecz turnieju porównuje się z ostatnim meczem poprzedniego turnieju (lata wcześniej). Propozycja — granica
   edycji jak granica kadencji u Trenerów: pierwszy mecz turnieju / cyklu eliminacji / edycji LN bez porównania („–”
   z dymkiem), nie 0; bez filtrów i przy „O stawkę” łańcuch bez zmian. To samo u Trenerów. Liczby — kronika 2026-12-22.
+  **Ustalone 2026-12-22:** dwa tryby — mecz po meczu (domyślnie, poprzedni mecz w ogóle) i pole „Rotacja w edycji”
+  na pasku Pokaż (granica: edycja + faza; towarzyskie i IO — z poprzednim meczem); filtry tylko ukrywają wiersze
+  (stary łańcuch po filtrach znika); oznaczenie w kafelku, tytule wykresu i dymkach. Edycje w bazie — ~~migracja
+  101~~ (nałożona, kronika), nazwy — lib/public/matches/editions.ts. Zostało: format 6 katalogu, tryby w Składzie
+  i u Trenerów, dokumentacja.
 - ~~**Wygładź na pozostałych kartach**~~ (2026-12-22, decyzja użytkownika „do wszystkich wykresów, w których ma to
   zastosowanie”; zasady — copilot-instructions §28, kronika). Otwarte: średnia krocząca (`movingAverageByX`) na innych
   kartach — tam, gdzie wynik zależy od liczby bez sztywnych przedziałów (najpierw propozycje dla użytkownika).

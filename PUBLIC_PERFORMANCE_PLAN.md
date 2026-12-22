@@ -2170,3 +2170,15 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   Sprawdzone w Edge (1440 px: 15 wykresów — pole, tytuł, dymek, adres; bez pola na Bilansie, Debiutantach i dekadach),
   bez błędów w konsoli.
 - tsc, eslint, vitest (341) czyste.
+- **Edycje rozgrywek — migracja 101** (decyzje użytkownika 2026-12-22, pod rotację „w edycji”): tabela
+  `tbl_Competition_Editions` (rozgrywki + oficjalny rok; Euro 2020 = 2020, LN 2024/25 = 2024), `tbl_Matches.edition_id`,
+  reguła `competition_edition_year` (eliminacje i baraże — najbliższy rok turnieju, finały — rok meczu, finały ME 2021
+  = ME 2020, LN — rok parzysty), trigger `trg_tbl_Matches_edition` (puste pole i zmiana rozgrywek / etapu / daty —
+  wylicza; edycja innych rozgrywek — błąd). Jedna edycja = eliminacje, baraże i turniej. Towarzyskie, Nieoficjalne i IO
+  bez edycji (IO w rotacji jak towarzyskie). Katalog meczów: rok edycji na końcu krotki (format 6 — jeszcze nie
+  w rejestrze, wejdzie z kodem rotacji). Nałożona przez użytkownika, sprawdzone: 33 edycje, 307 meczów (ME 1972 …
+  LN 2026/27), żaden mecz MŚ / ME / LN bez edycji, żaden inny z edycją. Nazwy i skróty („ME 2024”, „Liga Narodów
+  2024/25”), faza (eliminacje z barażami / turniej) i granica rotacji — lib/public/matches/editions.ts (5 testów).
+  Kontrola w panelu zbędna (trigger nie dopuszcza meczu o stawkę bez edycji); pole „Edycja” w formularzu admina — gdyby
+  trafił się wyjątek od reguły.
+- vitest (346) czyste.
