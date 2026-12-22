@@ -135,6 +135,7 @@ import { abandonedNote } from '@/lib/matches/length'
 import { anyCardMatch } from '@/lib/public/cards'
 import { careerDecades, decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
+import { pooledSums, SMOOTH_LABEL, SMOOTH_RADIUS, smoothToggleTitle } from '@/lib/public/smoothing'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import {
   allowedMatches,
@@ -325,6 +326,9 @@ type UiState = MatchFilterState & {
   // Wykres Meczów → Wg rozgrywek i Dom / wyjazd: co pokazać (pasek „Na wykresie”) — Mecze (koło, na start), Pkt/mecz,
   // Bilans (słupki).
   pshow: CompetitionChartShow
+  // Wykres Wg lat: pole „Wygładź” (rok ± 2 lata; decyzja użytkownika 2026-12-22) — Mecze → Pkt/mecz, Gole, Frekwencja.
+  // W adresie tylko na takim wykresie; wejście na wykres — wyłączone.
+  smooth: boolean
   // Mapa świata: ujęcie — Europa (na start) albo Świat.
   mregion: WorldMapFrame
   // Mapa Frekwencji: które mecze (pasek „Na mapie”) — Dom (województwa, na start), Wyjazd, Neutralny, Wszystkie (kraje).
@@ -504,6 +508,7 @@ function parseUiState(search: string): UiState {
     gshow: GROUP_SHOW_KEYS.find((key) => key === params.get('gshow')) ?? 'balance',
     csplit: COMPETITION_SPLIT_KEYS.find((key) => key === params.get('csplit')) ?? 'joint',
     pshow: COMPETITION_CHART_SHOW_KEYS.find((key) => key === params.get('pshow')) ?? 'matches',
+    smooth: params.get('smooth') === '1',
     cards: parseCardsUi(params),
     squad: parseSquadUi(params),
   }
@@ -546,6 +551,9 @@ function buildSearch(state: UiState): string {
     params.set('gcshow', state.gcshow)
   }
   if (state.tab === 'goals' && state.view === 'minutes' && state.mins === 'halves') params.set('mins', 'halves')
+  if (state.smooth && state.as === 'chart' && state.view === 'year' && (state.tab === 'goals' || state.tab === 'attendance' || (state.tab === 'matches' && state.cshow === 'ppm'))) {
+    params.set('smooth', '1')
+  }
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -743,6 +751,8 @@ type MatchGroup = {
   // 2020 nie spada przez mecze przy pustych trybunach, a „Najmniej” nie wskazuje zawsze zera.
   attAvg: number | null
   attSum: number | null
+  // Mecze z liczbą widzów (mianownik `attAvg`; Wygładź na wykresie).
+  attCount: number
   attMax: MatchEntry | null
   attMin: MatchEntry | null
   // Najnowszy mecz grupy (Wyniki → Wg wyniku: „Ostatni raz”).
@@ -955,6 +965,7 @@ function buildGroups(entries: MatchEntry[], grouping: Exclude<Grouping, 'none'>,
       ppm: decided ? (3 * stats.wins + stats.draws) / decided : null,
       attAvg: counted.length ? Math.round(attSum / counted.length) : null,
       attSum: counted.length ? attSum : null,
+      attCount: counted.length,
       attMax,
       attMin,
       last,
@@ -3123,6 +3134,11 @@ export default function PublicMatchesV2({
   const presentation: KvPresentation = chartView && ui.as === 'chart' && (view !== 'year' || desktop)
     ? 'chart'
     : mapView && ui.as === 'map' ? 'map' : (elevenView || elevenGrouping) && ui.as === 'eleven' ? 'eleven' : 'table'
+  // ☑ Wygładź (decyzja użytkownika 2026-12-22: „do wszystkich wykresów, w których ma to zastosowanie”): wykresy Wg lat
+  // z liczbą na mecz albo średnią — Mecze → Pkt/mecz, Gole (wszystkie trzy), Frekwencja; nie Bilans, Zwycięstwa /
+  // porażki ani Rozgrywki (liczby meczów). Kartki i Skład — w swoich modułach.
+  const smoothAvailable = presentation === 'chart' && view === 'year' && ((tab === 'matches' && ui.cshow === 'ppm') || goalsTab || attendanceTab)
+  const smoothOn = smoothAvailable && ui.smooth
   // Wg rozgrywek: podział wierszy z paska „W tabeli”; koło — zawsze „MŚ i ME razem” (wycinek = wiersz tego podziału).
   // Gole → Wg rozgrywek — zawsze „MŚ i ME razem” (bez paska „W tabeli”).
   const competitionSplit: CompetitionSplit = presentation === 'chart' || goalsTab ? 'joint' : ui.csplit
@@ -4237,20 +4253,36 @@ export default function PublicMatchesV2({
   // Słupki wykresu frekwencji: grupy tabeli (te same filtry, szukaj i pole „Z meczami bez kibiców”).
   const chartGroups = useMemo<AttendanceChartGroup[]>(() => {
     if (presentation !== 'chart') return []
-    return groups.flatMap((group) => group.attAvg === null ? [] : [{
-      start: group.start,
-      average: group.attAvg,
-      matches: group.matches,
-      top: group.attMax
-        ? { label: `${group.attMax.match.homeTeamName} – ${group.attMax.match.awayTeamName}, ${formatDate(group.attMax.match.date)}`, attendance: group.attMax.attendance ?? 0 }
-        : null,
-    }])
-  }, [groups, presentation])
+    // Wygładź: widzowie ÷ mecze z lat rok ± 2.
+    const pooled = smoothOn
+      ? pooledSums(groups.filter((group) => group.attCount > 0).map((group) => ({ at: group.start, sums: { people: group.attSum ?? 0, matches: group.attCount } })), SMOOTH_RADIUS)
+      : null
+    return groups.flatMap((group) => {
+      if (group.attAvg === null) return []
+      const window = pooled?.get(group.start)
+      return [{
+        start: group.start,
+        average: group.attAvg,
+        matches: group.matches,
+        top: group.attMax
+          ? { label: `${group.attMax.match.homeTeamName} – ${group.attMax.match.awayTeamName}, ${formatDate(group.attMax.match.date)}`, attendance: group.attMax.attendance ?? 0 }
+          : null,
+        smooth: window && window.sums.matches > 0
+          ? { average: window.sums.people / window.sums.matches, from: window.from, to: window.to, matches: window.sums.matches }
+          : undefined,
+      }]
+    })
+  }, [groups, presentation, smoothOn])
 
   // Słupki / punkty wykresu Meczów: grupy tabeli (te same filtry i szukaj), rozgrywki bez walkowerów (jak liczby grup).
   const matchesChartGroups = useMemo<MatchesChartGroup[]>(() => {
     if (presentation !== 'chart' || tab !== 'matches' || splitChartView) return []
+    // Wygładź: punkty ÷ mecze z wynikiem z lat rok ± 2.
+    const pooled = smoothOn
+      ? pooledSums(groups.filter((group) => group.ppm !== null).map((group) => ({ at: group.start, sums: { points: 3 * group.wins + group.draws, decided: group.wins + group.draws + group.losses } })), SMOOTH_RADIUS)
+      : null
     return groups.map((group) => {
+      const window = group.ppm !== null ? pooled?.get(group.start) : undefined
       const kinds = Object.fromEntries(COMPETITION_KIND_ORDER.map((kind) => [kind, 0])) as Record<CompetitionKind, number>
       for (const entry of group.entries) {
         if (entry.match.resultType !== 'WALKOVER') kinds[competitionKindOf(entry.match)] += 1
@@ -4265,9 +4297,12 @@ export default function PublicMatchesV2({
         conceded: group.conceded,
         ppm: group.ppm,
         kinds,
+        smooth: window && window.sums.decided > 0
+          ? { ppm: window.sums.points / window.sums.decided, from: window.from, to: window.to, matches: window.sums.decided }
+          : undefined,
       }
     })
-  }, [groups, presentation, tab, splitChartView])
+  }, [groups, presentation, tab, splitChartView, smoothOn])
 
   // Wyniki → Do przerwy / Pierwszy gol: słupek 100% na wiersz tabeli, w stałej kolejności (prowadzenie, remis, strata).
   const splitRows = useMemo<ResultSplitRow[]>(() => {
@@ -4350,18 +4385,24 @@ export default function PublicMatchesV2({
     const byStart = new Map(groups.filter((group) => group.matches > 0).map((group) => [group.start, group]))
     if (byStart.size === 0) return []
     const starts = [...byStart.keys()]
+    // Wygładź (Wg lat): mecze i gole z lat rok ± 2 — wykres sam liczy z nich liczby na mecz.
+    const pooled = smoothOn
+      ? pooledSums([...byStart.values()].map((group) => ({ at: group.start, sums: { matches: group.matches, scored: group.scored, conceded: group.conceded } })), SMOOTH_RADIUS)
+      : null
     const slots: GoalsChartSlot[] = []
     for (let start = Math.min(...starts); start <= Math.max(...starts); start += step) {
       const group = byStart.get(start)
+      const window = group ? pooled?.get(start) : undefined
       slots.push({
         id: String(start),
         label: grouping === 'decade' ? `${start}–${start + 9}` : String(start),
         short: String(start),
         data: group ? { matches: group.matches, scored: group.scored, conceded: group.conceded, stoppageScored: 0, stoppageConceded: 0 } : null,
+        smooth: window ? { data: { ...window.sums, stoppageScored: 0, stoppageConceded: 0 }, from: window.from, to: window.to } : undefined,
       })
     }
     return slots
-  }, [presentation, goalChartKind, minuteGroups, groups, grouping])
+  }, [presentation, goalChartKind, minuteGroups, groups, grouping, smoothOn])
 
   // Wszystkie → Gole w meczu: mecze z 0…5 i 6+ golami Polski i rywali; Szczególne → Rodzaje goli — z przebiegów. Oba ze
   // wszystkich meczów z filtrów i szukaj (lista Wszystkich), nie z meczów widoku — w Czystych kontach rywale mieliby same
@@ -4525,13 +4566,20 @@ export default function PublicMatchesV2({
 
   // Wejście na wykres: Frekwencja — bez filtra miejsca na start Dom; Mecze — Bilans (Wg rozgrywek — Mecze; filtry bez zmian);
   // Gole — tryb na start.
+  // Pole „Wygładź” w belce „Na wykresie” (tylko na wykresie, który da się wygładzić).
+  function smoothToggles(what: string) {
+    return smoothAvailable
+      ? [{ key: 'smooth', label: SMOOTH_LABEL, title: smoothToggleTitle(what), active: ui.smooth, onToggle: () => update({ smooth: !ui.smooth }) }]
+      : undefined
+  }
+
   function enterChartPatch(): Partial<UiState> {
-    if (resultChartView) return { as: 'chart' }
-    if (goalChartKind) return { as: 'chart', gcshow: null }
-    if (splitChartView) return { as: 'chart', pshow: 'matches' }
-    if (!attendanceTab) return { as: 'chart', cshow: 'balance' }
+    if (resultChartView) return { as: 'chart', smooth: false }
+    if (goalChartKind) return { as: 'chart', gcshow: null, smooth: false }
+    if (splitChartView) return { as: 'chart', pshow: 'matches', smooth: false }
+    if (!attendanceTab) return { as: 'chart', cshow: 'balance', smooth: false }
     if (venueBeforeForm.current === null) venueBeforeForm.current = filters.venue
-    return { as: 'chart', ...(filters.venue.length ? {} : { venue: CHART_VENUES.home }) }
+    return { as: 'chart', smooth: false, ...(filters.venue.length ? {} : { venue: CHART_VENUES.home }) }
   }
 
   // Wyjście z wykresu Frekwencji — filtr miejsca sprzed wykresu; z mapy i z wykresu Meczów — tylko tabela (filtrów nie
@@ -5135,6 +5183,7 @@ export default function PublicMatchesV2({
           active={goalChartShow}
           onChange={(next) => update({ gcshow: next })}
           options={goalChartShowOptions(goalChartKind)}
+          toggles={smoothToggles('gole i mecze')}
         />
       ) : presentation === 'chart' && tab === 'matches' ? (
         <KvViewBar<MatchesChartShow>
@@ -5143,6 +5192,7 @@ export default function PublicMatchesV2({
           active={ui.cshow}
           onChange={(next) => update({ cshow: next })}
           options={matchesChartShowOptions(chartGrouping)}
+          toggles={smoothToggles('punkty i mecze')}
         />
       ) : presentation === 'chart' && attendanceTab ? (
         <KvViewBar<ChartVenue>
@@ -5155,6 +5205,7 @@ export default function PublicMatchesV2({
             { key: 'away', label: 'Wyjazd i neutralny', title: 'Mecze na wyjeździe i na terenie neutralnym — ustawia filtr „Miejsce rozegrania meczu”: Wyjazd, Neutralny' },
             { key: 'all', label: 'Wszystkie', title: 'Mecze ze wszystkich miejsc — zdejmuje filtr „Miejsce rozegrania meczu”' },
           ]}
+          toggles={smoothToggles('widzowie i mecze')}
         />
       ) : matchMapOn ? (
         <KvViewBar<MatchMapShow>

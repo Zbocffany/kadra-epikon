@@ -4,8 +4,14 @@ import { decodeMatchSummary, type MatchSummaryDataset, type MatchSummaryLineupTu
 import { matchFlow, type MatchFlow } from '@/lib/public/matches/results'
 import {
   debutMap,
+  EXPERIENCE_BUCKETS,
+  experienceBucketOf,
+  experienceMap,
+  experiencePerPlayer,
   firstPolandSub,
   formationOf,
+  keeperIds,
+  keeperSubs,
   lineupLines,
   matchSquad,
   playersUsed,
@@ -95,6 +101,80 @@ describe('debiutanci', () => {
     const debuts = debutMap([second, first], flows)
     expect(debuts.get(0)?.map((debut) => debut.person.id)).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p15'])
     expect(debuts.get(1)?.map((debut) => [debut.person.id, debut.start, debut.minute])).toEqual([['p12', true, null], ['p13', false, 60], ['p11', false, 70]])
+  })
+})
+
+describe('doświadczenie 1. składu', () => {
+  it('występy przed meczem (1. skład i z ławki, kolejność dat); tylko pełna jedenastka; od najwięcej występów', () => {
+    const a = match(0, '2020-01-01')
+    const b = match(1, '2020-02-01')
+    const c = match(2, '2020-03-01')
+    const d = match(3, '2020-04-01')
+    const flows = flowsOf([
+      { match: a, lineup: lineup(XI), subs: [sub(60, 10, 11)] },
+      { match: b, lineup: lineup([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11]) },
+      { match: c, lineup: lineup(XI.slice(0, 10)) },
+      { match: d, lineup: lineup(XI) },
+    ])
+    const experiences = experienceMap([d, b, c, a], flows)
+    expect([experiences.get(0)?.total, experiences.get(1)?.total, experiences.has(2), experiences.get(3)?.total]).toEqual([0, 11, false, 31])
+    const players = experiences.get(3)?.players ?? []
+    expect([players[0].person.id, players[0].caps, players[10].person.id, players[10].caps]).toEqual(['p0', 3, 'p10', 1])
+    expect(experiencePerPlayer(31)).toBe('2,8')
+    const squad = matchSquad(flows.get(3)!, undefined, null, { experience: experiences.get(3) })
+    expect(squadRecordValue('experienceMax', squad)).toEqual({ value: 31, text: '31', detail: 'śr. 2,8 na zawodnika; najwięcej J. A00 (3)' })
+    expect(squadRecordValue('experienceMin', squad)?.value).toBe(-31)
+    expect(squadRecordValue('experienceMax', matchSquad(flows.get(2)!, undefined, null))).toBeNull()
+  })
+
+  it('zmiennicy: występy przed meczem wchodzących z ławki (bez 1. składu, każdy raz)', () => {
+    const a = match(0, '2020-01-01')
+    const b = match(1, '2020-02-01')
+    const c = match(2, '2020-03-01')
+    const flows = flowsOf([
+      { match: a, lineup: lineup(XI), subs: [sub(60, 10, 11)] },
+      { match: b, lineup: lineup([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11]) },
+      { match: c, lineup: lineup(XI), subs: [sub(70, 1, 11), sub(80, 2, 12), sub(85, 11, 1)] },
+    ])
+    const experiences = experienceMap([a, b, c], flows)
+    expect([experiences.get(0)?.bench, experiences.get(1)?.bench, experiences.get(2)?.bench]).toEqual([
+      { caps: 0, players: 1 },
+      { caps: 0, players: 0 },
+      { caps: 2, players: 2 },
+    ])
+  })
+
+  it('przedziały co 10 występów na zawodnika (z sumy), od 50 — jeden', () => {
+    expect([0, 109, 110, 219, 549, 550, 662].map((total) => experienceBucketOf(total).label)).toEqual(['poniżej 10', 'poniżej 10', '10–19', '10–19', '40–49', '50 i więcej', '50 i więcej'])
+    expect(EXPERIENCE_BUCKETS.map((bucket) => bucket.short)).toEqual(['<10', '10–19', '20–29', '30–39', '40–49', '50+'])
+    expect(experienceBucketOf(150).title).toBe('Zawodnicy 1. składu mieli przed meczem średnio 10–19 występów w reprezentacji (razem 110–219)')
+    expect(EXPERIENCE_BUCKETS[0].title).toContain('średnio poniżej 10 występów w reprezentacji (razem do 109)')
+    expect(EXPERIENCE_BUCKETS[5].title).toContain('średnio 50 i więcej występów w reprezentacji (razem od 550)')
+  })
+})
+
+describe('zmiana bramkarza', () => {
+  it('zszedł bramkarz 1. składu albo wszedł bramkarz z innego meczu (po czerwonej kartce — za gracza z pola)', () => {
+    const a = match(0, '2020-01-01')
+    const b = match(1, '2020-02-01')
+    const c = match(2, '2020-03-01')
+    const d = match(3, '2020-04-01')
+    const flows = flowsOf([
+      { match: a, lineup: lineup([15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) },
+      { match: b, lineup: lineup(XI), subs: [sub(46, 0, 15), sub(70, 5, 16)] },
+      { match: c, lineup: lineup(XI), subs: [sub(30, 7, 15)] },
+      { match: d, lineup: lineup(XI), subs: [sub(60, 3, 12)] },
+    ])
+    const keepers = keeperIds(flows)
+    expect([...keepers].sort()).toEqual(['p0', 'p15'])
+    expect([1, 2, 3].map((idx) => keeperSubs(flows.get(idx)!, keepers).map(subLine))).toEqual([
+      ["46' wszedł J. A15, zszedł J. A00"],
+      ["30' wszedł J. A15, zszedł J. A07"],
+      [],
+    ])
+    const squad = matchSquad(flows.get(1)!, undefined, null, { keepers })
+    expect(squadRecordValue('keeper', squad)).toEqual({ value: 1, text: "46'", detail: 'wszedł J. A15, zszedł J. A00' })
+    expect(squadRecordValue('keeper', matchSquad(flows.get(3)!, undefined, null, { keepers }))).toBeNull()
   })
 })
 

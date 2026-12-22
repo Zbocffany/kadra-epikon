@@ -15,6 +15,13 @@
 // - Formacja = obrońcy-pomocnicy-napastnicy 1. składu (4 linie: 4-2-3-1 to 4-5-1) — tylko przy 11 zawodnikach, jednym
 //   bramkarzu i znanych pozycjach (jak Jedenastka, lib/public/players/bestEleven.ts).
 // - Zmiany w przerwie = zmiany zapisane w 46. minucie (bez doliczonego czasu).
+// - Doświadczenie 1. składu (prośba użytkownika 2026-12-22) = suma występów w reprezentacji zawodników 1. składu przed
+//   meczem (występ = mecz na boisku: 1. skład albo wejście z ławki), ze wszystkich meczów liczonych do statystyk, bez
+//   filtrów — jak debiutanci; tylko mecze z pełną jedenastką. Obok — doświadczenie zmienników (wchodzących z ławki)
+//   i przedziały po 100 występów (widok Wg doświadczenia).
+// - Zmiana bramkarza (prośba użytkownika 2026-12-22) = zmiana Polski, w której zszedł bramkarz 1. składu albo wszedł
+//   bramkarz — zawodnik, który w innym meczu zaczynał w bramce (bramkarz z ławki po czerwonej kartce wchodzi za gracza
+//   z pola, np. P. Tytoń za R. Rybusa na ME 2012).
 
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import type { FlowSub, MatchFlow } from '@/lib/public/matches/results'
@@ -170,6 +177,106 @@ export function debutMap(matches: readonly PublicMatch[], flows: ReadonlyMap<num
   return result
 }
 
+// ---------------------------------------------------------------------------
+// Doświadczenie 1. składu
+// ---------------------------------------------------------------------------
+
+// `caps` — występy w reprezentacji przed meczem (debiutant — 0); zawodnicy od najwięcej występów, przy równych po nazwisku.
+export type ExperiencePlayer = { person: SummaryPerson; caps: number }
+// `bench` — zmiennicy Polski (weszli z ławki, spoza 1. składu): razem występów przed meczem i ilu ich było (wykres
+// „1. skład i zmiennicy” Wg lat / Wg dekad — na zawodnika; prośba użytkownika 2026-12-22).
+export type Experience = { total: number; players: ExperiencePlayer[]; bench: { caps: number; players: number } }
+
+// Doświadczenie 1. składu każdego meczu z pełną jedenastką: kolejność meczów jak u debiutantów (data, potem numer meczu),
+// występ liczy się po meczu — także zawodnikom spoza listy wyjściowej, którzy weszli z ławki.
+export function experienceMap(matches: readonly PublicMatch[], flows: ReadonlyMap<number, MatchFlow>): Map<number, Experience> {
+  const caps = new Map<string, number>()
+  const result = new Map<number, Experience>()
+  const ordered = matches.filter((match) => flows.has(match.idx)).sort(chronological)
+  for (const match of ordered) {
+    const flow = flows.get(match.idx)
+    if (!flow) continue
+    if (hasFullLineup(flow)) {
+      const players = flow.lineup
+        .map((player) => ({ person: player.person, caps: caps.get(player.person.id) ?? 0 }))
+        .sort((a, b) => b.caps - a.caps || comparePeopleByName(a.person, b.person))
+      const starters = new Set(players.map((player) => player.person.id))
+      const bench = new Set<string>()
+      let benchCaps = 0
+      for (const sub of polandSubs(flow)) {
+        if (!sub.on || starters.has(sub.on.id) || bench.has(sub.on.id)) continue
+        bench.add(sub.on.id)
+        benchCaps += caps.get(sub.on.id) ?? 0
+      }
+      result.set(match.idx, { total: players.reduce((sum, player) => sum + player.caps, 0), players, bench: { caps: benchCaps, players: bench.size } })
+    }
+    for (const person of playersUsed(flow)) caps.set(person.id, (caps.get(person.id) ?? 0) + 1)
+  }
+  return result
+}
+
+// Średnio na zawodnika 1. składu, z jednym miejscem po przecinku („37,5”).
+export function experiencePerPlayer(total: number): string {
+  return (total / FULL_XI).toFixed(1).replace('.', ',')
+}
+
+// Przedziały doświadczenia — widok Wg doświadczenia (prośba użytkownika 2026-12-22): średnio na zawodnika 1. składu
+// co 10 występów („poniżej 10”, „10–19”, …), od 50 — jeden przedział (rekord to 60,2). Najpierw były po 100 występów
+// razem — użytkownik wolał średnią na piłkarza (ten sam dzień). Przedział z liczb całkowitych: 10–19 = razem 110–219
+// (średnio od 10,0 do 19,9). `order` — miejsce na liście (od najmniej ogranych).
+export type ExperienceBucket = { key: string; order: number; from: number; to: number | null; label: string; short: string; title: string }
+
+const EXPERIENCE_STEP = 10
+const EXPERIENCE_LAST_FROM = 50
+
+export const EXPERIENCE_BUCKETS: readonly ExperienceBucket[] = Array.from({ length: EXPERIENCE_LAST_FROM / EXPERIENCE_STEP + 1 }, (_, order) => {
+  const from = order * EXPERIENCE_STEP
+  const to = from >= EXPERIENCE_LAST_FROM ? null : from + EXPERIENCE_STEP - 1
+  const label = from === 0 ? `poniżej ${EXPERIENCE_STEP}` : to === null ? `${from} i więcej` : `${from}–${to}`
+  const totals = from === 0
+    ? `do ${EXPERIENCE_STEP * FULL_XI - 1}`
+    : to === null ? `od ${from * FULL_XI}` : `${from * FULL_XI}–${(to + 1) * FULL_XI - 1}`
+  return {
+    key: String(from),
+    order,
+    from,
+    to,
+    label,
+    short: from === 0 ? `<${EXPERIENCE_STEP}` : to === null ? `${from}+` : label,
+    title: `Zawodnicy 1. składu mieli przed meczem średnio ${label} występów w reprezentacji (razem ${totals})`,
+  }
+})
+
+// Przedział meczu z sumy występów 1. składu (`Experience.total`).
+export function experienceBucketOf(total: number): ExperienceBucket {
+  const order = Math.floor(total / (EXPERIENCE_STEP * FULL_XI))
+  return EXPERIENCE_BUCKETS[Math.min(EXPERIENCE_BUCKETS.length - 1, Math.max(0, order))]
+}
+
+// „R. Lewandowski 158, W. Szczęsny 84, …” (dymki).
+export function experienceLine(experience: Experience): string {
+  return experience.players.map((player) => `${shortDisplayName(player.person)} ${player.caps}`).join(', ')
+}
+
+// ---------------------------------------------------------------------------
+// Zmiana bramkarza
+// ---------------------------------------------------------------------------
+
+// Bramkarze: zawodnicy, którzy w którymkolwiek meczu zaczynali w bramce (pozycja w 1. składzie).
+export function keeperIds(flows: ReadonlyMap<number, MatchFlow>): Set<string> {
+  const ids = new Set<string>()
+  for (const flow of flows.values()) {
+    for (const player of flow.lineup) if (player.position === 'GK') ids.add(player.person.id)
+  }
+  return ids
+}
+
+// Zmiany bramkarza Polski w meczu: zszedł bramkarz 1. składu albo wszedł bramkarz (`keepers`).
+export function keeperSubs(flow: MatchFlow, keepers: ReadonlySet<string>): FlowSub[] {
+  const starter = flow.lineup.find((player) => player.position === 'GK')?.person.id ?? null
+  return polandSubs(flow).filter((sub) => (sub.off !== null && sub.off.id === starter) || (sub.on !== null && keepers.has(sub.on.id)))
+}
+
 export function debutLine(debut: DebutEntry): string {
   const name = shortDisplayName(debut.person)
   if (debut.start) return `${name} (1. skład)`
@@ -225,9 +332,14 @@ export type MatchSquad = {
   players: number
   debutants: DebutEntry[]
   rotation: Rotation | null
+  // Doświadczenie 1. składu (null — skład niepełny); zmiany bramkarza Polski.
+  experience: Experience | null
+  keeperSubs: FlowSub[]
 }
 
-export function matchSquad(flow: MatchFlow, debutants: readonly DebutEntry[] | undefined, rotation: Rotation | null): MatchSquad {
+export type MatchSquadExtras = { experience?: Experience | null; keepers?: ReadonlySet<string> }
+
+export function matchSquad(flow: MatchFlow, debutants: readonly DebutEntry[] | undefined, rotation: Rotation | null, extras: MatchSquadExtras = {}): MatchSquad {
   const poland = polandSubs(flow)
   return {
     full: hasFullLineup(flow),
@@ -239,6 +351,8 @@ export function matchSquad(flow: MatchFlow, debutants: readonly DebutEntry[] | u
     players: playersUsed(flow).length,
     debutants: debutants ? [...debutants] : [],
     rotation,
+    experience: extras.experience ?? null,
+    keeperSubs: keeperSubs(flow, extras.keepers ?? new Set()),
   }
 }
 
@@ -268,7 +382,8 @@ export function sameLineupRuns<T>(items: readonly T[], matchOf: (item: T) => Pub
 // ---------------------------------------------------------------------------
 
 export type SquadRecordKey =
-  | 'subsTotal' | 'subsPoland' | 'subsRival' | 'fewestPoland' | 'halftime' | 'earliest' | 'rotationMax' | 'rotationMin' | 'debutants'
+  | 'subsTotal' | 'subsPoland' | 'subsRival' | 'fewestPoland' | 'halftime' | 'earliest' | 'keeper' | 'rotationMax' | 'rotationMin'
+  | 'experienceMax' | 'experienceMin' | 'debutants'
 
 const listNames = (people: readonly SummaryPerson[], max = 3) =>
   `${people.slice(0, max).map((person) => shortDisplayName(person)).join(', ')}${people.length > max ? ` i jeszcze ${people.length - max}` : ''}`
@@ -296,6 +411,25 @@ export function squadRecordValue(key: SquadRecordKey, squad: MatchSquad): Record
       }
       if (!first || first.minute === null) return null
       return { value: -(first.minute * 100 + first.extra), text: formatGoalMinute(first), detail: `wszedł ${nameOf(first.on, 'zawodnik nieznany')}, zszedł ${nameOf(first.off, 'zawodnik nieznany')}` }
+    }
+    case 'keeper': {
+      // Wiersze rozwinięcia rekordu „Zmiana bramkarza” (wiersz rekordu to liczba meczów — MatchSquadTab): minuta pierwszej
+      // takiej zmiany, kto wszedł i kto zszedł.
+      const first = squad.keeperSubs[0]
+      if (!first) return null
+      const more = squad.keeperSubs.length > 1 ? `; jeszcze ${squad.keeperSubs.length - 1}` : ''
+      return { value: squad.keeperSubs.length, text: first.minute !== null ? formatGoalMinute(first) : '–', detail: `wszedł ${nameOf(first.on, 'zawodnik nieznany')}, zszedł ${nameOf(first.off, 'zawodnik nieznany')}${more}` }
+    }
+    case 'experienceMax':
+    case 'experienceMin': {
+      const experience = squad.experience
+      if (!experience) return null
+      const top = experience.players[0]
+      // Sami debiutanci (pierwszy mecz w historii) — bez „najwięcej … (0)”.
+      const detail = top.caps === 0
+        ? 'cały 1. skład w debiucie'
+        : `śr. ${experiencePerPlayer(experience.total)} na zawodnika; najwięcej ${shortDisplayName(top.person)} (${top.caps})`
+      return { value: key === 'experienceMax' ? experience.total : -experience.total, text: String(experience.total), detail }
     }
     case 'rotationMax':
     case 'rotationMin': {

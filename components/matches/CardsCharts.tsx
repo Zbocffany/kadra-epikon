@@ -12,7 +12,9 @@
 //   · `line` — jedna linia z kółkami i liczbami (Liczba kartek: punkty Polski na mecz według liczby kartek Polaków)
 //     i przerywana średnia;
 //   · `total` — słupki jednej liczby (Wg lat: kartki obu drużyn na mecz; Zmiennicy → Po wejściu: kartki zmienników na
-//     90 minut w przedziałach po 5 minut od wejścia) i przerywana linia odniesienia (średnia listy; pierwszy skład).
+//     90 minut w przedziałach po 5 minut od wejścia) i przerywana linia odniesienia (średnia listy; pierwszy skład);
+//   · `lines` — dwie linie z kółkami (Skład → Wg lat / Wg dekad: doświadczenie 1. składu i zmienników na zawodnika;
+//     makieta użytkownika 2026-12-22): druga seria przerywana, liczby — wyższa nad kółkiem, niższa pod nim.
 // - LineupCompareChart — Zmiennicy → Pierwszy skład / zmiennicy (szkic użytkownika 2026-12-16): poziome słupki kartek
 //   na 90 minut, Polska i rywale jeden pod drugim, nazwa i liczba nad każdym słupkiem.
 // - CardCountChart — Mecze wg liczby kartek (widok Wszystkie; wcześniej „Kartki w meczu” — mylił się z widokiem
@@ -32,7 +34,7 @@ import { formatNumber, pluralPl } from '@/lib/public/format'
 export const CARDS_POLAND_COLOR = 'var(--kv-chart-mark)'
 export const CARDS_RIVAL_COLOR = 'var(--kv-chart-draw)'
 
-export type CardsChartMode = 'pairs' | 'overlay' | 'line' | 'total'
+export type CardsChartMode = 'pairs' | 'overlay' | 'line' | 'total' | 'lines'
 // Kolumna osi: `a` / `b` — wartości dwóch serii (forma `total` — tylko `a`); null — brak danych (rok bez meczów,
 // przedział bez minut gry). `lines` — linijki dymka pod nazwą kolumny.
 // `note` / `noteShort` — druga linijka pod osią (np. liczba meczów punktu: „164 mecze” / „164”), żeby było widać,
@@ -82,8 +84,11 @@ function niceStep(range: number, maxTicks: number, integer: boolean): number {
   return integer ? Math.max(1, Math.ceil(step)) : step
 }
 
+// Miejsca po przecinku podpisu podziałki: 5 — żadne, 2,5 i 0,5 — jedno, 0,25 — dwa (2026-12-22: krok 2,5 dawał
+// podpisy „3, 5, 8, 13” — zaokrąglone do całych).
 function stepDigits(step: number): number {
-  return step >= 1 ? 0 : Math.abs(step * 10 - Math.round(step * 10)) < 1e-9 ? 1 : 2
+  if (Math.abs(step - Math.round(step)) < 1e-9) return 0
+  return Math.abs(step * 10 - Math.round(step * 10)) < 1e-9 ? 1 : 2
 }
 
 function roundedTop(x: number, y: number, w: number, h: number, r: number): string {
@@ -121,13 +126,24 @@ function OverlaySwatch({ color, opacity = OVERLAY_OPACITY }: { color: string; op
   )
 }
 
-// `overlay` — druga seria to słupek nałożony (próbka: półprzezroczysty z kreską).
-function Legend({ series, overlay = false }: { series: readonly CardsChartSeries[]; overlay?: boolean }) {
+// Odcinek linii z kółkiem (forma `lines`; druga seria — przerywana).
+const SECOND_LINE_DASH = '6 4'
+function LineSwatch({ color, dashed }: { color: string; dashed: boolean }) {
+  return (
+    <svg aria-hidden width="18" height="10" viewBox="0 0 18 10" className="shrink-0">
+      <line x1={0} x2={18} y1={5} y2={5} stroke={color} strokeWidth={2} strokeDasharray={dashed ? '4 3' : undefined} />
+      <circle cx={9} cy={5} r={3} fill={color} />
+    </svg>
+  )
+}
+
+// `overlay` — druga seria to słupek nałożony (próbka: półprzezroczysty z kreską); `lines` — odcinki linii.
+function Legend({ series, overlay = false, lines = false }: { series: readonly CardsChartSeries[]; overlay?: boolean; lines?: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]">
       {series.map((item, index) => (
         <span key={item.label} className="inline-flex items-center gap-1.5">
-          {overlay && index === 1 ? <OverlaySwatch color={item.color} opacity={item.overlayOpacity} /> : <Swatch series={item} />}
+          {lines ? <LineSwatch color={item.color} dashed={index === 1} /> : overlay && index === 1 ? <OverlaySwatch color={item.color} opacity={item.overlayOpacity} /> : <Swatch series={item} />}
           {item.label}
         </span>
       ))}
@@ -177,6 +193,7 @@ export function CardsBarsChart({
   const overlay = mode === 'overlay'
   const total = mode === 'total'
   const single = mode === 'line'
+  const twoLines = mode === 'lines'
   const narrow = width < 640
   const plotH = narrow ? 210 : 270
   const plotW = Math.max(width - PAD_LEFT - ((total || single) && average !== null ? PAD_RIGHT_AVERAGE : PAD_RIGHT), 40)
@@ -307,7 +324,7 @@ export function CardsBarsChart({
     <div className={FRAME_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
-        {total || single ? null : <Legend series={series} overlay={overlay} />}
+        {total || single ? null : <Legend series={series} overlay={overlay} lines={twoLines} />}
       </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         {slots.length > 0 && filled ? (
@@ -338,6 +355,26 @@ export function CardsBarsChart({
 
             {overlay ? (
               slots.map(overlayBars)
+            ) : twoLines ? (
+              <>
+                <path d={linePath('a')} fill="none" stroke={series[0].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                <path d={linePath('b')} fill="none" stroke={series[1].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={SECOND_LINE_DASH} />
+                {slots.map((slot, index) => {
+                  const r = active === index ? markR + 1.5 : markR
+                  const a = slot.a
+                  const b = slot.b
+                  // Liczby: wyższa wartość nad swoim kółkiem, niższa pod nim (linie się nie zasłaniają).
+                  const aAbove = a !== null && (b === null || a >= b)
+                  return (
+                    <g key={slot.id}>
+                      {b !== null ? <circle cx={xCenter(index)} cy={y(b)} r={r} fill={series[1].color} stroke="var(--kv-row-bg)" strokeWidth={2} /> : null}
+                      {a !== null ? <circle cx={xCenter(index)} cy={y(a)} r={r} fill={series[0].color} stroke="var(--kv-row-bg)" strokeWidth={2} /> : null}
+                      {valueLabels && a !== null ? valueText(xCenter(index), aAbove ? y(a) - 10 : y(a) + 19, text(a)) : null}
+                      {valueLabels && b !== null ? valueText(xCenter(index), aAbove ? y(b) + 19 : y(b) - 10, text(b)) : null}
+                    </g>
+                  )
+                })}
+              </>
             ) : single ? (
               <>
                 {averageLine}

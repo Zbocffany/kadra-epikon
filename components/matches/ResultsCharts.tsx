@@ -14,6 +14,10 @@
 // wierszem (`onSelect`).
 // ResultSplitChart w Kartkach → Czerwone (2026-12-17): części wykresu (`section` — W osłabieniu, W przewadze) i dopisek
 // po bilansie (`extra` — punkty zyskane / stracone).
+// - ShareSplitChart (Skład → Wg doświadczenia → Przedziały w dekadach, 2026-12-22, propozycja zaakceptowana przez
+//   użytkownika): ten sam poziomy słupek 100% na wiersz (dekadę), odcinki — dowolne części w stałej kolejności (przedziały
+//   doświadczenia, jedna barwa od jasnej do ciemnej; kolor i kolor napisu podaje karta). Bez kliknięcia — liczby
+//   w dymkach odcinków.
 
 import { Fragment } from 'react'
 
@@ -100,6 +104,56 @@ export function ResultSplitChart({ title, rows, onSelect }: { title: string; row
             </Fragment>
           ))}
           <div className="px-1.5 pt-1 text-[12px] text-[var(--kv-text-subtle)]">Kliknij słupek, aby zobaczyć mecze w tabeli.</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Części słupka (od lewej) i wiersze: `values` — liczba meczów każdej części (brak klucza = 0), `detail` — dopisek
+// w wierszu nad słupkiem po liczbie meczów.
+export type SharePart = { key: string; label: string; name: string; color: string; ink: string }
+export type ShareSplitRow = { id: string; label: string; title?: string; total: number; values: Readonly<Record<string, number>>; detail?: string }
+
+export function ShareSplitChart({ title, parts, rows, note }: { title: string; parts: readonly SharePart[]; rows: readonly ShareSplitRow[]; note?: string }) {
+  return (
+    <div className={FRAME_CLASS}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
+        <Legend items={parts.map((part) => ({ label: part.label, color: part.color }))} />
+      </div>
+      {rows.length === 0 ? (
+        <div className="flex h-32 items-center justify-center text-[14px] text-[var(--kv-text-muted)]">Brak meczów w zakresie filtrów</div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          {rows.map((row) => (
+            <div key={row.id} className="px-1.5 py-2">
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="text-[15px] font-bold text-[var(--kv-text)]" data-tooltip={row.title}>{row.label}</span>
+                <span className="text-[13px] tabular-nums text-[var(--kv-text-muted)]">
+                  {formatNumber(row.total)} {pluralPl(row.total, ...MATCH_WORDS)}
+                  {row.detail ? <> · {row.detail}</> : null}
+                </span>
+              </span>
+              <span className="mt-1.5 flex h-7 w-full gap-[2px] overflow-hidden rounded-md">
+                {parts.filter((part) => (row.values[part.key] ?? 0) > 0).map((part) => {
+                  const value = row.values[part.key] ?? 0
+                  const share = row.total ? value / row.total : 0
+                  return (
+                    <span
+                      key={part.key}
+                      className="flex min-w-[3px] items-center justify-center text-[12px] font-bold tabular-nums"
+                      style={{ flexGrow: value, flexBasis: 0, background: part.color, color: part.ink }}
+                      data-tooltip={`${row.label} — ${part.name}: ${formatNumber(value)} ${pluralPl(value, ...MATCH_WORDS)} z ${formatNumber(row.total)} (${percent(value, row.total)}%)`}
+                    >
+                      {share >= LABEL_MIN_SHARE ? `${percent(value, row.total)}%` : ''}
+                    </span>
+                  )
+                })}
+              </span>
+            </div>
+          ))}
+          {note ? <div className="px-1.5 pt-1 text-[12px] text-[var(--kv-text-subtle)]">{note}</div> : null}
         </div>
       )}
     </div>

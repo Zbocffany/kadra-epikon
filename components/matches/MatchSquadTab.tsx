@@ -14,20 +14,35 @@
 //
 // Widoki (pasek „Pokaż”, spójnie z Golami i Kartkami; bez Dom / wyjazd — decyzja użytkownika 2026-12-22: zmiany i rotacja
 // prawie nie zależą od miejsca meczu, różnice robi udział meczów towarzyskich):
-// - Wszystkie — mecz · Formacja · Zmiany w meczu: Polska · Rywal · Rotacja · Debiutanci (nazwiska w dymkach);
-//   rozwinięcie — 1. skład linia po linii (kapitan, debiutanci), zmiany Polski po kolei, minuty zmian rywala, kto doszedł
-//   do składu i kto wypadł. Wykres — Mecze wg liczby zmian (Polska w górę, rywal w dół).
+// - Wszystkie — mecz · Doświadczenie · Zmiany w meczu: Polska · Rywal · Rotacja · Debiutanci (nazwiska w dymkach;
+//   doświadczenie zamiast formacji — decyzja użytkownika 2026-12-22: sortowanie po formacji niewiele dawało, formacje
+//   mają własny widok); rozwinięcie — 1. skład linia po linii (formacja, kapitan, debiutanci), zmiany Polski po kolei,
+//   minuty zmian rywala, kto doszedł do składu i kto wypadł. Wykres — Mecze wg liczby zmian (Polska w górę, rywal w dół).
 // - Rekordy — jak w Kartkach (liczone z bieżącej listy; rozwinięcie — mecze najbliżej rekordu); rotacja — liczba meczów
 //   z całym nowym i z tym samym składem (bez takiego meczu — najbliższy wynik) i najdłuższa seria tym samym składem
-//   (uwagi użytkownika 2026-12-22: „11” i „0” jako wartości rekordu nic nie mówiły).
+//   (uwagi użytkownika 2026-12-22: „11” i „0” jako wartości rekordu nic nie mówiły); zmiana bramkarza — liczba meczów;
+//   najbardziej i najmniej doświadczony skład (prośby użytkownika 2026-12-22).
 // - Wg minut — zmiany Polski i rywali w przedziałach po 15 minut, przerwa (46. minuta) osobno.
-// - Wg lat / Wg dekad / Wg rozgrywek — Mecze · Zawodnicy · Formacja (najczęstsza) · Zmiany na mecz ·
-//   Rotacja (średnio) · Debiutanci (razem, na mecz); rozwinięcie — mecze (lata, dekady, rozgrywki: na górze skrót
-//   „Jedenastka →” do Mecze → Jedenastka tej grupy). Wykres Wg lat / Wg dekad — belka „Na wykresie”: Zmiany na mecz
-//   (słupki nałożone) · Rotacja składu · Debiutanci na mecz (słupki i średnia).
+// - Wg lat / Wg dekad / Wg rozgrywek — Mecze · Zawodnicy · Formacja (najczęstsza) · Doświadczenie (występy 1. składu
+//   przed meczem, średnio) · Zmiany na mecz · Rotacja (średnio) · Debiutanci (razem, na mecz); rozwinięcie — mecze (lata,
+//   dekady, rozgrywki: na górze skrót „Jedenastka →” do Mecze → Jedenastka tej grupy). Wykres Wg lat / Wg dekad — belka
+//   „Na wykresie”: Zmiany na mecz (słupki nałożone) · Rotacja składu · Doświadczenie (dwie linie na zawodnika: 1. skład
+//   i zmiennicy — makieta użytkownika 2026-12-22) · Debiutanci na mecz (słupki i średnia); Wg lat — pole „Wygładź”
+//   przy każdym z czterech (rok ± 2 lata z sum — pooledSums, lib/public/smoothing.ts; zasady — copilot-instructions §28).
+//   Wykres Wg rozgrywek — Zmiany na mecz · Doświadczenie (1. skład i zmiennicy obok siebie, na zawodnika — prośba
+//   użytkownika: „czy na turniejach są większe doświadczenia niż w towarzyskich”) · Debiutanci na mecz; bez rotacji
+//   (etap 2).
+// - Wg doświadczenia (prośba użytkownika 2026-12-22) — przedziały co 10 występów przed meczem średnio na zawodnika
+//   1. składu (najpierw po 100 razem — użytkownik wolał średnią na piłkarza): Mecze ·
+//   % meczów · % o stawkę · Z R P · Pkt/mecz · Bramki (średnio na mecz) · Na zawodnika (średnio; mecz w rozwinięciu —
+//   jego liczba; zamiast kolumny „Występy”, która „nic nie wnosiła” — uwaga użytkownika). Wykres — belka „Na wykresie”:
+//   Punkty na mecz (słupki i średnia) · Wyniki Z / R / P (100%) · Średnia krocząca (punkty ze 100 meczów o najbliższym
+//   doświadczeniu z pasmem niepewności, bez sztywnych przedziałów — makieta użytkownika; MovingAverageChart) ·
+//   Przedziały w dekadach (100% w dekadzie — jak doświadczenie zmieniało się z latami; ShareSplitChart).
 // Kolory wykresów Polska / rywal — jak w Golach: zieleń i czerwień (rywal nałożony — bladoczerwony z kreską; uwaga
 // użytkownika 2026-12-22: szarość na zieleni przy prawie równych liczbach dawała wyblakły słupek).
-// - Formacje — formacja 1. składu: Mecze · % meczów · Z R P · Pkt/mecz · Bramki · Ostatnio. Wykres — Z / R / P (100%).
+// - Formacje — formacja 1. składu: Mecze · % meczów · Z R P · Pkt/mecz · Bramki (średnio na mecz, sumy w dymkach) ·
+//   Ostatnio. Wykres — Z / R / P (100%).
 // Nowy widok zaczyna się od tabeli (zasada serwisu); wykres tylko z ikonki, zawsze z belką „Na wykresie”.
 
 import { Fragment, useMemo, useState } from 'react'
@@ -51,7 +66,7 @@ import {
 } from '@/components/kadra-v2/KadraV2Table'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import type { CardCountBucket, CardsChartSeries, CardsChartSlot } from '@/components/matches/CardsCharts'
-import type { ResultSplitRow } from '@/components/matches/ResultsCharts'
+import type { ResultSplitRow, SharePart, ShareSplitRow } from '@/components/matches/ResultsCharts'
 import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, competitionKindOf, type CompetitionKind } from '@/components/matches/competitionKinds'
 import {
   dateValue,
@@ -85,9 +100,15 @@ import type { FlowSub, MatchFlow } from '@/lib/public/matches/results'
 import {
   debutLine,
   debutMap,
+  EXPERIENCE_BUCKETS,
+  experienceBucketOf,
+  experienceLine,
+  experienceMap,
+  experiencePerPlayer,
   firstPolandSub,
   FULL_XI,
   isHalftimeSub,
+  keeperIds,
   lineupLines,
   matchSquad,
   playersUsed,
@@ -98,11 +119,23 @@ import {
   subLine,
   squadRecordValue,
   type DebutEntry,
+  type Experience,
   type MatchSquad,
   type Rotation,
   type SquadRecordKey,
 } from '@/lib/public/matches/squad'
 import { formatGoalMinute, type SummaryPerson } from '@/lib/public/matches/summary'
+import {
+  movingAverageByX,
+  movingWindowSize,
+  pooledSums,
+  SMOOTH_LABEL,
+  SMOOTH_RADIUS,
+  SMOOTH_TITLE_SUFFIX,
+  smoothToggleTitle,
+  smoothYears,
+  type MovingWindow,
+} from '@/lib/public/smoothing'
 import type { PlayerPosition } from '@/lib/public/players/players'
 import { shortDisplayName } from '@/lib/public/people'
 
@@ -110,20 +143,28 @@ import { shortDisplayName } from '@/lib/public/people'
 // Stan w adresie
 // ---------------------------------------------------------------------------
 
-export type SquadView = 'none' | 'records' | 'minutes' | 'year' | 'decade' | 'competition' | 'formations'
-export const SQUAD_VIEWS: readonly SquadView[] = ['none', 'records', 'minutes', 'year', 'decade', 'competition', 'formations']
-// Na wykresie (Wg lat / Wg dekad): zmiany na mecz (Polska i rywale, słupki nałożone), rotacja składu, debiutanci na mecz.
-type SquadChartShow = 'subs' | 'rotation' | 'debuts'
-const CHART_SHOW_KEYS: readonly SquadChartShow[] = ['subs', 'rotation', 'debuts']
+export type SquadView = 'none' | 'records' | 'minutes' | 'year' | 'decade' | 'competition' | 'experience' | 'formations'
+export const SQUAD_VIEWS: readonly SquadView[] = ['none', 'records', 'minutes', 'year', 'decade', 'competition', 'experience', 'formations']
+// Na wykresie — Wg lat / Wg dekad: zmiany na mecz (Polska i rywale, słupki nałożone), rotacja składu, doświadczenie
+// (1. skład i zmiennicy), debiutanci na mecz; Wg doświadczenia: punkty na mecz, wyniki Z / R / P, średnia krocząca,
+// przedziały w dekadach.
+type SquadChartShow = 'subs' | 'rotation' | 'experience' | 'debuts' | 'ppm' | 'split' | 'rolling' | 'decades'
+const CHART_SHOW_KEYS: readonly SquadChartShow[] = ['subs', 'rotation', 'experience', 'debuts', 'ppm', 'split', 'rolling', 'decades']
+// Widoki z belką wyboru wykresu (`cshow`): wykresy widoku, pierwszy — na start.
+const PERIOD_CHARTS: readonly SquadChartShow[] = ['subs', 'rotation', 'experience', 'debuts']
+// Wg rozgrywek — bez rotacji (rotacja w turniejach czeka na etap 2, decyzja użytkownika 2026-12-22).
+const COMPETITION_CHARTS: readonly SquadChartShow[] = ['subs', 'experience', 'debuts']
+const CHART_SHOW_BY_VIEW: Partial<Record<SquadView, readonly SquadChartShow[]>> = { year: PERIOD_CHARTS, decade: PERIOD_CHARTS, competition: COMPETITION_CHARTS, experience: ['ppm', 'split', 'rolling', 'decades'] }
 type SortDir = 'asc' | 'desc'
 // `date` — pierwsza kolumna widoku (data, rok, dekada, rozgrywki, przedział minut, formacja).
 type SquadSortKey =
   | 'date' | 'formation' | 'subsPoland' | 'subsRival' | 'rotation' | 'debutants' | 'matches' | 'players' | 'pmPoland' | 'pmRival'
   | 'debutantsPm' | 'poland' | 'rival' | 'total' | 'sharePoland' | 'shareRival' | 'share' | 'wins' | 'draws' | 'losses' | 'ppm'
-  | 'scored' | 'conceded' | 'last'
+  | 'scored' | 'conceded' | 'last' | 'experience' | 'perPlayer' | 'competitive'
 const SORT_KEYS: readonly SquadSortKey[] = [
   'date', 'formation', 'subsPoland', 'subsRival', 'rotation', 'debutants', 'matches', 'players', 'pmPoland', 'pmRival', 'debutantsPm',
   'poland', 'rival', 'total', 'sharePoland', 'shareRival', 'share', 'wins', 'draws', 'losses', 'ppm', 'scored', 'conceded', 'last',
+  'experience', 'perPlayer', 'competitive',
 ]
 
 export type SquadUi = {
@@ -133,9 +174,11 @@ export type SquadUi = {
   show: SquadSortKey | null
   as: 'table' | 'chart'
   cshow: SquadChartShow | null
+  // ☑ „Wygładź” (wykres Doświadczenie Wg lat): rok ± 2 lata — przełącznik, zostaje przy zmianie widoku.
+  smooth: boolean
 }
 
-export const DEFAULT_SQUAD_UI: SquadUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', cshow: null }
+export const DEFAULT_SQUAD_UI: SquadUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', cshow: null, smooth: false }
 
 function asSortKey(value: string | null): SquadSortKey | null {
   return value && (SORT_KEYS as readonly string[]).includes(value) ? (value as SquadSortKey) : null
@@ -151,6 +194,7 @@ export function parseSquadUi(params: URLSearchParams): SquadUi {
     show: asSortKey(params.get('show')),
     as: params.get('as') === 'chart' ? 'chart' : 'table',
     cshow: CHART_SHOW_KEYS.find((key) => key === cshow) ?? null,
+    smooth: params.get('smooth') === '1',
   }
 }
 
@@ -160,7 +204,9 @@ export function writeSquadUi(params: URLSearchParams, state: SquadUi) {
   if (state.sort && state.dir === 'asc') params.set('dir', 'asc')
   if (state.show) params.set('show', state.show)
   if (state.as === 'chart') params.set('as', 'chart')
-  if (state.as === 'chart' && (state.view === 'year' || state.view === 'decade') && state.cshow && state.cshow !== CHART_SHOW_KEYS[0]) params.set('cshow', state.cshow)
+  const charts = CHART_SHOW_BY_VIEW[state.view]
+  if (state.as === 'chart' && charts && state.cshow && charts.includes(state.cshow) && state.cshow !== charts[0]) params.set('cshow', state.cshow)
+  if (state.smooth && state.as === 'chart' && state.view === 'year') params.set('smooth', '1')
 }
 
 // ---------------------------------------------------------------------------
@@ -181,21 +227,70 @@ type SquadGroup = {
   // Najczęstsza formacja grupy (przy remisie — używana później) i jej dymek.
   formation?: string | null
   formationTitle?: string
+  // Wg lat / dekad (wykres Doświadczenie): sumy do liczb na zawodnika — występy 1. składu i mecze z pełnym składem,
+  // występy zmienników i ich wejścia z ławki (wygładzanie liczy z sum sąsiednich lat).
+  experienceRaw?: { caps: number; lineups: number; benchCaps: number; benchPlayers: number }
+  // Wg lat / dekad (wykres Rotacja składu, Wygładź): nowi w 1. składzie razem i mecze z porównaniem.
+  rotationRaw?: { sum: number; count: number }
+}
+
+// Występy przed meczem na zawodnika: 1. skład i zmiennicy (null — brak danych).
+const perStarterOf = (raw: SquadGroup['experienceRaw']) => (raw && raw.lineups ? raw.caps / (FULL_XI * raw.lineups) : null)
+const perSubOf = (raw: SquadGroup['experienceRaw']) => (raw && raw.benchPlayers ? raw.benchCaps / raw.benchPlayers : null)
+// Dymek słupka / punktu Doświadczenie (Wg lat, Wg dekad, Wg rozgrywek): 1. skład i zmiennicy na zawodnika.
+function experienceSlotLines(group: SquadGroup): string[] {
+  const experienceValue = group.values.experience ?? null
+  const ownSub = perSubOf(group.experienceRaw)
+  const subsUsed = group.experienceRaw?.benchPlayers ?? 0
+  const lineups = group.experienceRaw?.lineups ?? 0
+  const n = group.values.matches ?? 0
+  return [
+    experienceValue !== null
+      ? `1. skład: śr. ${experiencePerPlayer(experienceValue)} występu w kadrze na zawodnika (razem ${capsText(Math.round(experienceValue))} na mecz)`
+      : '1. skład: brak pełnego składu w danych',
+    ownSub !== null
+      ? `Zmiennicy: śr. ${formatDecimal(ownSub, 1)} występu na zawodnika (${formatNumber(subsUsed)} ${pluralPl(subsUsed, 'wejście', 'wejścia', 'wejść')} z ławki)`
+      : 'Zmiennicy: nikt nie wszedł z ławki w meczach z pełnym składem',
+    lineups < n ? `${matchesText(n)}, z pełnym 1. składem w danych — ${formatNumber(lineups)}` : matchesText(n),
+  ]
 }
 
 const MATCH_WORDS = ['mecz', 'mecze', 'meczów'] as const
 const SUB_WORDS = ['zmiana', 'zmiany', 'zmian'] as const
 const PLAYER_WORDS = ['zawodnik', 'zawodnicy', 'zawodników'] as const
 const DEBUT_WORDS = ['debiutant', 'debiutanci', 'debiutantów'] as const
+const CAP_WORDS = ['występ', 'występy', 'występów'] as const
 // Polska i rywal jak w Golach (zieleń i czerwień; nałożony słupek rywala — krycie czerwieni z Goli), jedna liczba
 // (rotacja, debiutanci) — zieleń wykresów.
 const POLAND_COLOR = 'var(--kv-chart-win)'
 const RIVAL_COLOR = 'var(--kv-chart-loss)'
 const RIVAL_OVERLAY_OPACITY = 'var(--kv-chart-overlay-opacity, 0.3)'
 const SINGLE_COLOR = 'var(--kv-chart-mark)'
+// Doświadczenie Wg lat / dekad: 1. skład — zieleń (linia ciągła), zmiennicy — błękit (przerywana); para kolorów z wykresów
+// Dom / wyjazd (sprawdzona dla daltonistów).
+const EXPERIENCE_SERIES: CardsChartSeries[] = [{ label: '1. skład', color: 'var(--kv-chart-home)' }, { label: 'Zmiennicy (z ławki)', color: 'var(--kv-chart-away)' }]
+// ☑ Wygładź (Wg lat): z czego liczona jest liczba wykresu (dymek pola).
+const SMOOTH_WHAT: Record<'subs' | 'rotation' | 'experience' | 'debuts', string> = {
+  subs: 'zmiany i mecze',
+  rotation: 'nowi w 1. składzie i mecze z porównaniem',
+  experience: 'występy i zawodnicy (1. skład, zmiennicy)',
+  debuts: 'debiutanci i mecze',
+}
+// Przedziały w dekadach: jedna barwa (zieleń wyników) zmieszana z tłem wiersza — od jasnej (najmniej doświadczeni) do
+// pełnej (najbardziej); w jasnym motywie zieleń ciemna, w ciemnym — jaskrawa (więcej = jaśniej). Napis na dwóch
+// najmocniejszych — kolor napisu na zieleni wykresów, na reszcie — tekst strony (kontrast w obu motywach).
+const EXPERIENCE_STRENGTHS = [20, 36, 52, 68, 84, 100]
+const EXPERIENCE_PARTS: SharePart[] = EXPERIENCE_BUCKETS.map((bucket, index) => ({
+  key: bucket.key,
+  label: bucket.short,
+  name: `średnio ${bucket.label} występów na zawodnika`,
+  color: `color-mix(in srgb, var(--kv-chart-win) ${EXPERIENCE_STRENGTHS[index] ?? 100}%, var(--kv-row-bg))`,
+  ink: (EXPERIENCE_STRENGTHS[index] ?? 100) >= 84 ? 'var(--kv-chart-win-ink)' : 'var(--kv-text)',
+}))
 
 const matchesText = (count: number) => `${formatNumber(count)} ${pluralPl(count, ...MATCH_WORDS)}`
 const subsText = (count: number) => `${formatNumber(count)} ${pluralPl(count, ...SUB_WORDS)}`
+const capsText = (count: number) => `${formatNumber(count)} ${pluralPl(count, ...CAP_WORDS)}`
 const matchesIn = (count: number) => `w ${formatNumber(count)} ${count === 1 ? 'meczu' : 'meczach'}`
 const matchesOf = (count: number) => `z ${formatNumber(count)} ${count === 1 ? 'meczu' : 'meczów'}`
 const ppmOf = (wins: number, draws: number, matches: number) => (matches ? (3 * wins + draws) / matches : null)
@@ -268,10 +363,23 @@ function periodGroups(entries: readonly SquadEntry[], view: PeriodView): SquadGr
     let rotationSum = 0
     let rotationCount = 0
     let debutants = 0
+    let experienceSum = 0
+    let experienceCount = 0
+    let benchCaps = 0
+    let benchPlayers = 0
+    let mostExperienced: SquadEntry | null = null
     const players = new Set<string>()
     for (const entry of group.entries) {
       poland += entry.squad.poland.length
       rival += entry.squad.rival.length
+      const experience = entry.squad.experience
+      if (experience) {
+        experienceSum += experience.total
+        experienceCount += 1
+        benchCaps += experience.bench.caps
+        benchPlayers += experience.bench.players
+        if (!mostExperienced || experience.total > (mostExperienced.squad.experience?.total ?? 0)) mostExperienced = entry
+      }
       if (entry.squad.rotation) {
         rotationSum += entry.squad.rotation.count
         rotationCount += 1
@@ -281,6 +389,7 @@ function periodGroups(entries: readonly SquadEntry[], view: PeriodView): SquadGr
     }
     const matches = group.entries.length
     const top = topFormation(group.entries)
+    const experienceAverage = average(experienceSum, experienceCount)
     return {
       key: `${view}-${group.id}`,
       id: group.id,
@@ -289,6 +398,8 @@ function periodGroups(entries: readonly SquadEntry[], view: PeriodView): SquadGr
       entries: group.entries,
       formation: top.formation,
       formationTitle: top.title,
+      experienceRaw: { caps: experienceSum, lineups: experienceCount, benchCaps, benchPlayers },
+      rotationRaw: { sum: rotationSum, count: rotationCount },
       values: {
         date: group.order,
         matches,
@@ -296,6 +407,7 @@ function periodGroups(entries: readonly SquadEntry[], view: PeriodView): SquadGr
         pmPoland: poland / matches,
         pmRival: rival / matches,
         rotation: average(rotationSum, rotationCount),
+        experience: experienceAverage,
         debutants,
         debutantsPm: debutants / matches,
         poland,
@@ -306,6 +418,9 @@ function periodGroups(entries: readonly SquadEntry[], view: PeriodView): SquadGr
         pmPoland: `Polska: ${subsText(poland)} ${matchesIn(matches)}`,
         pmRival: `Rywale: ${subsText(rival)} ${matchesIn(matches)}`,
         rotation: rotationCount ? `Średnio z ${matchesText(rotationCount)} z porównaniem: ${formatNumber(rotationSum)} nowych w 1. składzie` : 'Brak meczów z porównaniem',
+        experience: experienceAverage !== null && mostExperienced
+          ? `Średnio ${capsText(Math.round(experienceAverage))} w kadrze zawodników 1. składu przed meczem (${experiencePerPlayer(experienceAverage)} na zawodnika) — ${matchesText(experienceCount)} z pełnym składem. Najwięcej: ${matchTooltip(mostExperienced.match)} — ${capsText(mostExperienced.squad.experience?.total ?? 0)}`
+          : 'Brak meczów z pełnym 1. składem w danych',
         debutants: `${formatNumber(debutants)} ${pluralPl(debutants, ...DEBUT_WORDS)} ${matchesIn(matches)}`,
         debutantsPm: `${formatNumber(debutants)} ${pluralPl(debutants, ...DEBUT_WORDS)} ${matchesIn(matches)}`,
       },
@@ -363,6 +478,34 @@ function minuteGroups(entries: readonly SquadEntry[]): SquadGroup[] {
   }))
 }
 
+// Bilans grupy meczów (Formacje, Wg doświadczenia): Z R P, punkty i bramki Polski, ostatni mecz.
+function resultBalance(list: readonly SquadEntry[]) {
+  let wins = 0
+  let draws = 0
+  let losses = 0
+  let scored = 0
+  let conceded = 0
+  let latest: SquadEntry | null = null
+  for (const entry of list) {
+    if (entry.flow.outcome === 'W') wins += 1
+    else if (entry.flow.outcome === 'D') draws += 1
+    else losses += 1
+    const side = entry.match.polandSide
+    scored += goalsOfSide(entry.match, side)
+    conceded += goalsOfSide(entry.match, otherSide(side))
+    if (!latest || dateValue(entry.match) > dateValue(latest.match)) latest = entry
+  }
+  return {
+    // Bramki — na mecz (uwaga użytkownika 2026-12-22: wiersze mają różną liczbę meczów, sumy nie dają się porównać).
+    values: { matches: list.length, wins, draws, losses, ppm: ppmOf(wins, draws, list.length), scored: average(scored, list.length), conceded: average(conceded, list.length), last: latest ? dateValue(latest.match) : null },
+    titles: {
+      scored: `Bramki Polski: ${formatDecimal(average(scored, list.length))} na mecz — razem ${formatNumber(scored)} ${matchesIn(list.length)}`,
+      conceded: `Bramki rywali: ${formatDecimal(average(conceded, list.length))} na mecz — razem ${formatNumber(conceded)} ${matchesIn(list.length)}`,
+    },
+    latest,
+  }
+}
+
 function formationGroups(entries: readonly SquadEntry[]): SquadGroup[] {
   const byFormation = new Map<string, SquadEntry[]>()
   let known = 0
@@ -375,22 +518,7 @@ function formationGroups(entries: readonly SquadEntry[]): SquadGroup[] {
     byFormation.set(formation, list)
   }
   return [...byFormation.entries()].map(([formation, list]) => {
-    let wins = 0
-    let draws = 0
-    let losses = 0
-    let scored = 0
-    let conceded = 0
-    let last = 0
-    for (const entry of list) {
-      if (entry.flow.outcome === 'W') wins += 1
-      else if (entry.flow.outcome === 'D') draws += 1
-      else losses += 1
-      const side = entry.match.polandSide
-      scored += goalsOfSide(entry.match, side)
-      conceded += goalsOfSide(entry.match, otherSide(side))
-      last = Math.max(last, dateValue(entry.match))
-    }
-    const latest = list.reduce((best, entry) => (dateValue(entry.match) > dateValue(best.match) ? entry : best), list[0])
+    const balance = resultBalance(list)
     const [line1, line2, line3] = formation.split('-')
     return {
       key: `formations-${formation}`,
@@ -398,23 +526,50 @@ function formationGroups(entries: readonly SquadEntry[]): SquadGroup[] {
       label: formation,
       title: `Formacja ${formation}: ${line1} ${pluralPl(Number(line1), 'obrońca', 'obrońców', 'obrońców')}, ${line2} ${pluralPl(Number(line2), 'pomocnik', 'pomocników', 'pomocników')}, ${line3} ${pluralPl(Number(line3), 'napastnik', 'napastników', 'napastników')}`,
       entries: list,
+      values: { ...balance.values, date: formationCode(formation), share: known ? list.length / known : null },
+      titles: {
+        ...balance.titles,
+        share: `${matchesText(list.length)} ${matchesOf(known)} ze znanym ustawieniem 1. składu`,
+        last: balance.latest ? `Ostatni mecz w tej formacji: ${matchTooltip(balance.latest.match)}` : undefined,
+      },
+    }
+  })
+}
+
+// Wg doświadczenia: wszystkie przedziały (pusty — bez meczów, jak przedziały minut), tylko mecze z pełnym 1. składem.
+function experienceGroups(entries: readonly SquadEntry[]): SquadGroup[] {
+  const items = EXPERIENCE_BUCKETS.map((bucket) => ({ bucket, entries: [] as SquadEntry[], caps: 0, competitive: 0 }))
+  let known = 0
+  for (const entry of entries) {
+    const experience = entry.squad.experience
+    if (!experience) continue
+    known += 1
+    const item = items[experienceBucketOf(experience.total).order]
+    item.entries.push(entry)
+    item.caps += experience.total
+    if (entry.match.competitionKey !== 'FRIENDLY') item.competitive += 1
+  }
+  return items.map(({ bucket, entries: list, caps, competitive }) => {
+    const balance = resultBalance(list)
+    const mean = average(caps, list.length)
+    return {
+      key: `experience-${bucket.key}`,
+      id: bucket.key,
+      label: bucket.label,
+      title: bucket.title,
+      entries: list,
       values: {
-        date: formationCode(formation),
-        matches: list.length,
+        ...balance.values,
+        date: bucket.order,
         share: known ? list.length / known : null,
-        wins,
-        draws,
-        losses,
-        ppm: ppmOf(wins, draws, list.length),
-        scored,
-        conceded,
-        last,
+        competitive: list.length ? competitive / list.length : null,
+        perPlayer: mean === null ? null : mean / FULL_XI,
       },
       titles: {
-        share: `${matchesText(list.length)} ${matchesOf(known)} ze znanym ustawieniem 1. składu`,
-        scored: `Bramki Polski: ${formatNumber(scored)} — ${formatDecimal(average(scored, list.length))} na mecz`,
-        conceded: `Bramki rywali: ${formatNumber(conceded)} — ${formatDecimal(average(conceded, list.length))} na mecz`,
-        last: `Ostatni mecz w tej formacji: ${matchTooltip(latest.match)}`,
+        ...balance.titles,
+        share: `${matchesText(list.length)} ${matchesOf(known)} z pełnym 1. składem w danych`,
+        competitive: list.length ? `O stawkę: ${matchesText(competitive)} ${matchesOf(list.length)}; towarzyskie: ${formatNumber(list.length - competitive)}` : 'Brak meczów w tym przedziale',
+        perPlayer: mean === null ? 'Brak meczów w tym przedziale' : `Średnio ${experiencePerPlayer(mean)} występu w kadrze na zawodnika 1. składu przed meczem (razem ${capsText(Math.round(mean))} na mecz)`,
       },
     }
   })
@@ -428,10 +583,11 @@ type Column = StatColumn<SquadSortKey>
 
 const ROTATION_NOTE = 'Żeby zobaczyć stabilność składu w meczach o stawkę, wybierz w filtrach „O stawkę” — wtedy każdy mecz porównujemy z poprzednim meczem o stawkę (towarzyskie pomiędzy się nie liczą). Pozostałe filtry tylko ukrywają mecze.'
 const FORMATION_NOTE = 'Formacja 1. składu: obrońcy-pomocnicy-napastnicy (4 linie — 4-2-3-1 to 4-5-1); tylko mecze z jednym bramkarzem i znanymi pozycjami wszystkich 11'
+const EXPERIENCE_NOTE = 'występ = mecz na boisku (1. skład albo wejście z ławki), liczony ze wszystkich meczów reprezentacji, bez filtrów'
 
-// Wszystkie (i mecze w otwartych grupach).
-const FORMATION_COLUMNS: Column[] = [
-  { key: 'formation', label: 'Formacja', title: `${FORMATION_NOTE}. Kolejność: ▼ od najwięcej obrońców`, width: '4.5rem' },
+// Wszystkie (i mecze w otwartych grupach). Doświadczenie zamiast formacji (decyzja użytkownika 2026-12-22).
+const EXPERIENCE_COLUMNS: Column[] = [
+  { key: 'experience', label: 'Doświadczenie', title: `Doświadczenie 1. składu — ile razem występów w reprezentacji mieli zawodnicy 1. składu przed meczem (na zawodnika i każdy z osobna — w dymku; ${EXPERIENCE_NOTE}). Więcej = bardziej ograny skład. Kolejność: ▼ od najbardziej doświadczonego`, width: '6.5rem' },
 ]
 const SUB_COLUMNS: Column[] = [
   { key: 'subsPoland', label: 'Polska', title: 'Zmiany Polski w meczu (kto wszedł, kto zszedł — w dymku). Kolejność: ▼ od największej liczby', width: '3.75rem' },
@@ -450,6 +606,10 @@ const GROUP_COUNT_COLUMNS: Column[] = [
 ]
 const GROUP_FORMATION_COLUMNS: Column[] = [
   { key: 'formation', label: 'Formacja', title: `Najczęstsza formacja 1. składu (ile meczów — w dymku). ${FORMATION_NOTE}`, width: '4.5rem' },
+]
+// Przed kolumnami zmian — mecze w otwartej grupie mają kolumny tylko od „Zmian na mecz” (doświadczenie meczu — w rozwinięciu).
+const GROUP_EXPERIENCE_COLUMNS: Column[] = [
+  { key: 'experience', label: 'Doświadczenie', title: `Doświadczenie 1. składu — ile razem występów w reprezentacji mieli zawodnicy 1. składu przed meczem, średnio na mecz (na zawodnika — w dymku; ${EXPERIENCE_NOTE}). Więcej = bardziej ograny skład`, width: '6.5rem' },
 ]
 const PM_COLUMNS: Column[] = [
   { key: 'pmPoland', label: 'Polska', title: 'Zmiany Polski na mecz (wszystkie zmiany ÷ mecze; ile — w dymku)', width: '3.75rem' },
@@ -486,16 +646,31 @@ const PPM_COLUMNS: Column[] = [
   { key: 'ppm', label: 'Pkt/mecz', title: 'Średnia punktów Polski na mecz (3 za zwycięstwo, 1 za remis; karne = remis)', width: '5rem' },
 ]
 const GOAL_COLUMNS: Column[] = [
-  { key: 'scored', label: '+', title: 'Bramki Polski (na mecz — w dymku)', width: '2.75rem' },
-  { key: 'conceded', label: '−', title: 'Bramki rywali (na mecz — w dymku)', width: '2.75rem' },
+  { key: 'scored', label: '+', title: 'Bramki Polski na mecz (razem — w dymku); mecz w rozwinięciu — jego gole', width: '3.25rem' },
+  { key: 'conceded', label: '−', title: 'Bramki rywali na mecz (razem — w dymku)', width: '3.25rem' },
 ]
 const LAST_COLUMNS: Column[] = [
   { key: 'last', label: 'Ostatnio', title: 'Rok ostatniego meczu w tej formacji (mecz — w dymku)', width: '5rem' },
+]
+// Wg doświadczenia: jak Formacje, zamiast „Ostatnio” — występy na zawodnika 1. składu (w przedziale średnio, mecz
+// w rozwinięciu — jego liczba; pierwszy mecz rozwinięcia to i tak ostatni z przedziału; uwaga użytkownika 2026-12-22:
+// suma „Występy” była niejasna i powtarzała przedział); przed bilansem — udział meczów o stawkę (tłumaczy wyniki: niskie
+// doświadczenie to głównie sparingi rezerwowych składów).
+const EXPERIENCE_COUNT_COLUMNS: Column[] = [
+  { key: 'matches', label: 'Mecze', title: 'Mecze, w których zawodnicy 1. składu mieli przed meczem średnio tyle występów w reprezentacji', width: '4rem' },
+  { key: 'share', label: '% meczów', title: 'Odsetek meczów z pełnym 1. składem w danych', width: '5rem' },
+]
+const COMPETITIVE_COLUMNS: Column[] = [
+  { key: 'competitive', label: '% o stawkę', title: 'Udział meczów o stawkę (wszystkie poza towarzyskimi; ile — w dymku). Mniej doświadczone składy grają głównie sparingi, bardziej — mecze o stawkę', width: '5.5rem' },
+]
+const EXPERIENCE_VALUE_COLUMNS: Column[] = [
+  { key: 'perPlayer', label: 'Na zawodnika', title: `Występy w reprezentacji przed meczem na zawodnika 1. składu: w przedziale — średnio, mecz w rozwinięciu — jego (każdy zawodnik — w dymku). ${EXPERIENCE_NOTE}`, width: '6rem' },
 ]
 
 const PHONE_LABELS: Partial<Record<SquadSortKey, string>> = {
   subsPoland: 'Zmiany PL', subsRival: 'Zmiany ryw.', debutants: 'Debiut.', pmPoland: 'PL/mecz', pmRival: 'Ryw./mecz', debutantsPm: 'Debiut./mecz',
   players: 'Zawodn.', sharePoland: 'Udział PL', shareRival: 'Udział ryw.', share: '% meczów', scored: 'Bramki +', conceded: 'Bramki −',
+  experience: 'Doświadcz.', perPlayer: 'Na zawodn.', competitive: '% o stawkę',
 }
 // „Według” (telefon) — zaczyna się od napisu z nagłówka kolumny.
 const SORT_LABELS: Record<SquadSortKey, string> = {
@@ -503,10 +678,13 @@ const SORT_LABELS: Record<SquadSortKey, string> = {
   debutants: 'Debiutanci', matches: 'Mecze', players: 'Zawodnicy (ilu zagrało)', pmPoland: 'Polska (zmiany na mecz)', pmRival: 'Rywal (zmiany na mecz)',
   debutantsPm: 'Debiutanci na mecz', poland: 'Polska (zmiany)', rival: 'Rywal (zmiany)', total: 'Razem (zmiany obu drużyn)', sharePoland: 'Udział Polski',
   shareRival: 'Udział rywali', share: '% meczów', wins: 'Z (zwycięstwa)', draws: 'R (remisy)', losses: 'P (porażki)', ppm: 'Pkt/mecz (punkty Polski na mecz)',
-  scored: '+ (bramki Polski)', conceded: '− (bramki rywali)', last: 'Ostatnio (ostatni mecz w tej formacji)',
+  scored: '+ (bramki Polski na mecz)', conceded: '− (bramki rywali na mecz)', last: 'Ostatnio (ostatni mecz w tej formacji)',
+  experience: 'Doświadczenie (występy 1. składu w kadrze)', perPlayer: 'Na zawodnika (występy w kadrze przed meczem)',
+  competitive: '% o stawkę (udział meczów o stawkę)',
 }
 const FIRST_LABELS: Record<SquadView, string> = {
-  none: 'Data', records: 'Rekord', minutes: 'Minuty', year: 'Rok', decade: 'Dekada', competition: 'Rozgrywki', formations: 'Formacja',
+  none: 'Data', records: 'Rekord', minutes: 'Minuty', year: 'Rok', decade: 'Dekada', competition: 'Rozgrywki', experience: 'Doświadczenie',
+  formations: 'Formacja',
 }
 const FIRST_ORDER: Record<SquadView, KvOrderLabels> = {
   none: KV_ORDER_DATE,
@@ -515,37 +693,41 @@ const FIRST_ORDER: Record<SquadView, KvOrderLabels> = {
   year: KV_ORDER_DATE,
   decade: KV_ORDER_DATE,
   competition: { desc: 'od turniejów', asc: 'odwrotnie' },
+  experience: { asc: 'od najmniej doświadczonych', desc: 'od najbardziej doświadczonych' },
   formations: { desc: 'od najwięcej obrońców', asc: 'od najmniej obrońców' },
 }
-const PER_MATCH_KEYS = new Set<SquadSortKey>(['pmPoland', 'pmRival', 'debutantsPm', 'ppm'])
-const SHARE_KEYS = new Set<SquadSortKey>(['share', 'sharePoland', 'shareRival'])
+const PER_MATCH_KEYS = new Set<SquadSortKey>(['pmPoland', 'pmRival', 'debutantsPm', 'ppm', 'scored', 'conceded'])
+const SHARE_KEYS = new Set<SquadSortKey>(['share', 'sharePoland', 'shareRival', 'competitive'])
 
 function sortKeysOf(view: SquadView): readonly SquadSortKey[] {
   switch (view) {
-    case 'none': return ['date', 'formation', 'subsPoland', 'subsRival', 'rotation', 'debutants']
+    case 'none': return ['date', 'experience', 'subsPoland', 'subsRival', 'rotation', 'debutants']
     case 'records': return []
     case 'minutes': return ['date', 'poland', 'rival', 'total', 'sharePoland', 'shareRival']
     case 'year':
     case 'decade':
-    case 'competition': return ['date', 'matches', 'players', 'pmPoland', 'pmRival', 'rotation', 'debutants', 'debutantsPm']
+    case 'competition': return ['date', 'matches', 'players', 'experience', 'pmPoland', 'pmRival', 'rotation', 'debutants', 'debutantsPm']
+    case 'experience': return ['date', 'matches', 'share', 'competitive', 'wins', 'draws', 'losses', 'ppm', 'scored', 'conceded', 'perPlayer']
     case 'formations': return ['date', 'matches', 'share', 'wins', 'draws', 'losses', 'ppm', 'scored', 'conceded', 'last']
   }
 }
-// Kolejność na start: data ▼; Wg minut — od 1. minuty; Formacje — od najczęstszej.
+// Kolejność na start: data ▼; Wg minut — od 1. minuty; Wg doświadczenia — od najmniej doświadczonych; Formacje — od
+// najczęstszej.
 const DEFAULT_SORT: Record<SquadView, SquadSortKey> = {
-  none: 'date', records: 'date', minutes: 'date', year: 'date', decade: 'date', competition: 'date', formations: 'matches',
+  none: 'date', records: 'date', minutes: 'date', year: 'date', decade: 'date', competition: 'date', experience: 'date', formations: 'matches',
 }
 const DEFAULT_DIR: Record<SquadView, SortDir> = {
-  none: 'desc', records: 'desc', minutes: 'asc', year: 'desc', decade: 'desc', competition: 'desc', formations: 'desc',
+  none: 'desc', records: 'desc', minutes: 'asc', year: 'desc', decade: 'desc', competition: 'desc', experience: 'asc', formations: 'desc',
 }
 // Telefon: kolumny stałe i kolumna zmienna na start.
 type PhoneVariable = SquadSortKey | 'balance'
 const FIXED_KEYS: Record<SquadView, readonly SquadSortKey[]> = {
   none: ['date'], records: [], minutes: ['date', 'poland'], year: ['date', 'matches'], decade: ['date', 'matches'], competition: ['date', 'matches'],
-  formations: ['date', 'matches'],
+  experience: ['date', 'matches'], formations: ['date', 'matches'],
 }
 const DEFAULT_VARIABLE: Record<SquadView, PhoneVariable> = {
-  none: 'subsPoland', records: 'date', minutes: 'rival', year: 'pmPoland', decade: 'pmPoland', competition: 'pmPoland', formations: 'ppm',
+  none: 'subsPoland', records: 'date', minutes: 'rival', year: 'pmPoland', decade: 'pmPoland', competition: 'pmPoland', experience: 'ppm',
+  formations: 'ppm',
 }
 
 // Siatki: mecz (pozycja, data, mecz, wynik) i kolumny widoku — w szerokości karty (ok. 59 rem); mecze w otwartej grupie
@@ -564,15 +746,16 @@ type RowKind =
   | { kind: 'all' }
   // Mecz w otwartej grupie (lata, dekady, rozgrywki): zmiany, rotacja, debiutanci.
   | { kind: 'period' }
-  // Mecz w otwartej formacji (uwaga użytkownika 2026-12-22: kolumny zmian pod Bilansem i Bramkami nic nie mówiły): jak
-  // Mecze → Wg lat — punkty pod Pkt/mecz, gole Polski i rywala pod Bramkami (Z / R / P widać w ramce wyniku).
-  | { kind: 'formation' }
+  // Mecz w otwartej formacji albo przedziale doświadczenia (uwaga użytkownika 2026-12-22: kolumny zmian pod Bilansem
+  // i Bramkami nic nie mówiły): jak Mecze → Wg lat — punkty pod Pkt/mecz, gole Polski i rywala pod Bramkami (Z / R / P
+  // widać w ramce wyniku); pod ostatnią kolumną — pusto (Formacje) albo doświadczenie meczu (Wg doświadczenia).
+  | { kind: 'results'; tail: 'last' | 'experience' }
   | { kind: 'bucket'; bucket: string }
   | { kind: 'record'; key: SquadRecordKey }
 
-const ALL_SECTIONS = [FORMATION_COLUMNS, SUB_COLUMNS, ROTATION_COLUMNS, DEBUT_COLUMNS]
+const ALL_SECTIONS = [EXPERIENCE_COLUMNS, SUB_COLUMNS, ROTATION_COLUMNS, DEBUT_COLUMNS]
 const NESTED_SECTIONS = [SUB_COLUMNS, ROTATION_COLUMNS, DEBUT_GROUP_COLUMNS]
-const FORMATION_NESTED_SECTIONS = [PPM_COLUMNS, GOAL_COLUMNS, LAST_COLUMNS]
+const resultSections = (tail: 'last' | 'experience') => [PPM_COLUMNS, GOAL_COLUMNS, tail === 'last' ? LAST_COLUMNS : EXPERIENCE_VALUE_COLUMNS]
 
 function rowGrid(kind: RowKind): { style: CSSProperties; minRem: number } {
   switch (kind.kind) {
@@ -580,8 +763,10 @@ function rowGrid(kind: RowKind): { style: CSSProperties; minRem: number } {
       return { style: kvGridStyle(`${LEAD} ${ALL_SECTIONS.map(groupWidth).join(' ')}`, PHONE_ROW), minRem: minRem([...LEAD_TRACKS, ...ALL_SECTIONS.map(groupRem)]) }
     case 'period':
       return { style: kvGridStyle(`${LEAD} ${NESTED_SECTIONS.map(groupWidth).join(' ')}`, PHONE_ROW), minRem: minRem([...LEAD_TRACKS, ...NESTED_SECTIONS.map(groupRem)]) }
-    case 'formation':
-      return { style: kvGridStyle(`${LEAD} ${FORMATION_NESTED_SECTIONS.map(groupWidth).join(' ')}`, PHONE_ROW), minRem: minRem([...LEAD_TRACKS, ...FORMATION_NESTED_SECTIONS.map(groupRem)]) }
+    case 'results': {
+      const sections = resultSections(kind.tail)
+      return { style: kvGridStyle(`${LEAD} ${sections.map(groupWidth).join(' ')}`, PHONE_ROW), minRem: minRem([...LEAD_TRACKS, ...sections.map(groupRem)]) }
+    }
     case 'bucket':
       return { style: kvGridStyle(`${LEAD} ${groupWidth(BUCKET_COLUMNS)} ${groupWidth(SHARE_COLUMNS)}`, PHONE_ROW), minRem: minRem([...LEAD_TRACKS, groupRem(BUCKET_COLUMNS), groupRem(SHARE_COLUMNS)]) }
     case 'record':
@@ -589,21 +774,24 @@ function rowGrid(kind: RowKind): { style: CSSProperties; minRem: number } {
   }
 }
 
-const PERIOD_SECTIONS = [GROUP_COUNT_COLUMNS, GROUP_FORMATION_COLUMNS, PM_COLUMNS, GROUP_ROTATION_COLUMNS, DEBUT_GROUP_COLUMNS]
+const PERIOD_SECTIONS = [GROUP_COUNT_COLUMNS, GROUP_FORMATION_COLUMNS, GROUP_EXPERIENCE_COLUMNS, PM_COLUMNS, GROUP_ROTATION_COLUMNS, DEBUT_GROUP_COLUMNS]
 const PERIOD_GRID = kvGridStyle(`minmax(8rem,1fr) ${PERIOD_SECTIONS.map(groupWidth).join(' ')}`, PHONE_GROUP)
 const PERIOD_MIN_REM = Math.max(minRem([8, ...PERIOD_SECTIONS.map(groupRem)]), rowGrid({ kind: 'period' }).minRem + 2)
 const MINUTE_GRID = kvGridStyle(`minmax(8rem,1fr) ${groupWidth(BUCKET_COLUMNS)} ${groupWidth(SHARE_COLUMNS)}`, PHONE_GROUP)
 const MINUTE_MIN_REM = Math.max(minRem([8, groupRem(BUCKET_COLUMNS), groupRem(SHARE_COLUMNS)]), rowGrid({ kind: 'bucket', bucket: '' }).minRem + 2)
 const FORMATION_SECTIONS = [FORMATION_COUNT_COLUMNS, BALANCE_COLUMNS, PPM_COLUMNS, GOAL_COLUMNS, LAST_COLUMNS]
 const FORMATIONS_GRID = kvGridStyle(`minmax(8rem,1fr) ${FORMATION_SECTIONS.map(groupWidth).join(' ')}`, PHONE_GROUP)
-const FORMATIONS_MIN_REM = Math.max(minRem([8, ...FORMATION_SECTIONS.map(groupRem)]), rowGrid({ kind: 'formation' }).minRem + 2)
+const FORMATIONS_MIN_REM = Math.max(minRem([8, ...FORMATION_SECTIONS.map(groupRem)]), rowGrid({ kind: 'results', tail: 'last' }).minRem + 2)
+const EXPERIENCE_SECTIONS = [EXPERIENCE_COUNT_COLUMNS, COMPETITIVE_COLUMNS, BALANCE_COLUMNS, PPM_COLUMNS, GOAL_COLUMNS, EXPERIENCE_VALUE_COLUMNS]
+const EXPERIENCE_GRID = kvGridStyle(`minmax(8rem,1fr) ${EXPERIENCE_SECTIONS.map(groupWidth).join(' ')}`, PHONE_GROUP)
+const EXPERIENCE_MIN_REM = Math.max(minRem([8, ...EXPERIENCE_SECTIONS.map(groupRem)]), rowGrid({ kind: 'results', tail: 'experience' }).minRem + 2)
 const RECORD_GRID = kvGridStyle('minmax(13rem,1fr) 6.5rem minmax(18rem,1.6fr)', `minmax(0,1fr) ${MOBILE_BALANCE_COL}`)
 const RECORD_MIN_REM = Math.max(minRem([13, 6.5, 18]), rowGrid({ kind: 'record', key: 'subsTotal' }).minRem + 2)
 
 // Rekordy: `match` — mecz z najlepszą wartością (squadRecordValue), `fresh` / `same` — ile meczów z całym nowym /
 // z tym samym 1. składem (bez takiego meczu — najbliższy wynik i jego mecze), `streak` — najdłuższa seria tym samym
-// składem. `record` — wartość w wierszach rozwinięcia.
-type SquadRecordKind = 'match' | 'fresh' | 'same' | 'streak'
+// składem, `keeper` — ile meczów ze zmianą bramkarza. `record` — wartość w wierszach rozwinięcia.
+type SquadRecordKind = 'match' | 'fresh' | 'same' | 'streak' | 'keeper'
 type SquadRecordDef = { key: string; kind: SquadRecordKind; record: SquadRecordKey; label: string; title: string }
 const RECORD_DEFS: readonly SquadRecordDef[] = [
   { key: 'subsTotal', kind: 'match', record: 'subsTotal', label: 'Najwięcej zmian w meczu', title: 'Zmiany obu drużyn w meczu' },
@@ -612,6 +800,13 @@ const RECORD_DEFS: readonly SquadRecordDef[] = [
   { key: 'fewestPoland', kind: 'match', record: 'fewestPoland', label: 'Najmniej zmian Polski', title: 'Najmniej zmian Polski w meczu (0 — cały mecz w 1. składzie)' },
   { key: 'halftime', kind: 'match', record: 'halftime', label: 'Najwięcej zmian w przerwie', title: 'Zmiany Polski w przerwie (zapisane w 46. minucie); w dopisku wchodzący' },
   { key: 'earliest', kind: 'match', record: 'earliest', label: 'Najwcześniejsza zmiana', title: 'Najwcześniejsza zmiana Polski w meczu; w dopisku kto wszedł i kto zszedł' },
+  {
+    key: 'keeper',
+    kind: 'keeper',
+    record: 'keeper',
+    label: 'Zmiana bramkarza',
+    title: 'Ile meczów, w których Polska zmieniła bramkarza: zszedł bramkarz 1. składu albo wszedł bramkarz (np. z ławki po czerwonej kartce bramkarza — za gracza z pola); w kolumnie Mecz — ostatni taki mecz, rozwinięcie — wszystkie z minutą zmiany',
+  },
   {
     key: 'fresh',
     kind: 'fresh',
@@ -632,6 +827,20 @@ const RECORD_DEFS: readonly SquadRecordDef[] = [
     record: 'rotationMin',
     label: 'Najdłuższa seria tym samym składem',
     title: 'Najwięcej meczów z rzędu z tym samym 1. składem (każdy następny — rotacja 0 względem poprzedniego meczu z listy; mecz ukryty filtrem przerywa serię); rozwinięcie — mecze serii',
+  },
+  {
+    key: 'experienceMax',
+    kind: 'match',
+    record: 'experienceMax',
+    label: 'Najbardziej doświadczony skład',
+    title: `Najwięcej występów w reprezentacji zawodników 1. składu przed meczem, razem (${EXPERIENCE_NOTE}); w dopisku średnio na zawodnika i najbardziej doświadczony z nich`,
+  },
+  {
+    key: 'experienceMin',
+    kind: 'match',
+    record: 'experienceMin',
+    label: 'Najmniej doświadczony skład',
+    title: `Najmniej występów w reprezentacji zawodników 1. składu przed meczem, razem (${EXPERIENCE_NOTE}); w dopisku średnio na zawodnika i najbardziej doświadczony z nich. Mecze z innej epoki — filtr Okres`,
   },
   { key: 'debutants', kind: 'match', record: 'debutants', label: 'Najwięcej debiutantów', title: 'Polacy, którzy zagrali w reprezentacji pierwszy raz (1. skład i z ławki); w dopisku nazwiska' },
 ]
@@ -689,6 +898,24 @@ function buildRecordRow(def: SquadRecordDef, scope: readonly SquadEntry[]): Reco
       moreTitle: others.length ? `Tyle samo także: ${others.slice(0, 8).map(({ entry }) => matchTooltip(entry.match)).join('; ')}${others.length > 8 ? ` i jeszcze ${others.length - 8}` : ''}` : undefined,
       note: null,
       open: ranked.slice(0, Math.max(RECORD_ROWS_SHOWN, ties)).map(({ entry }) => entry),
+    }
+  }
+  if (def.kind === 'keeper') {
+    // Lista jest od najnowszego meczu — pierwszy trafiony to ostatnia zmiana bramkarza.
+    const hits = scope.filter((entry) => entry.squad.keeperSubs.length > 0)
+    if (hits.length === 0) return { ...empty, value: matchesText(0), phoneValue: '0', note: 'Brak — w meczach z listy Polska nie zmieniała bramkarza', phoneLine: 'Brak' }
+    const latest = hits[0]
+    const line = subLine(latest.squad.keeperSubs[0])
+    return {
+      ...empty,
+      value: matchesText(hits.length),
+      phoneValue: formatNumber(hits.length),
+      match: latest.match,
+      detail: `ostatni; ${line}`,
+      tooltip: `Ostatnia zmiana bramkarza: ${matchTooltip(latest.match)} — ${line}`,
+      phoneLine: `ostatni: ${opponentOf(latest.match)}, ${latest.match.year}`,
+      note: null,
+      open: hits,
     }
   }
   const compared = scope.filter((entry) => entry.squad.rotation)
@@ -752,18 +979,20 @@ function buildRecordRow(def: SquadRecordDef, scope: readonly SquadEntry[]): Reco
 }
 
 const VIEW_OPTIONS: ReadonlyArray<{ key: SquadView; label: string; title: string }> = [
-  { key: 'none', label: 'Wszystkie', title: 'Mecze: formacja, zmiany Polski i rywala, rotacja składu i debiutanci; rozwinięcie — 1. skład linia po linii i zmiany po kolei' },
-  { key: 'records', label: 'Rekordy', title: 'Rekordy meczów: najwięcej i najmniej zmian, najwcześniejsza zmiana, cały nowy i ten sam skład, najwięcej debiutantów' },
+  { key: 'none', label: 'Wszystkie', title: 'Mecze: doświadczenie 1. składu, zmiany Polski i rywala, rotacja składu i debiutanci; rozwinięcie — 1. skład linia po linii (z formacją) i zmiany po kolei' },
+  { key: 'records', label: 'Rekordy', title: 'Rekordy meczów: najwięcej i najmniej zmian, najwcześniejsza zmiana, zmiana bramkarza, cały nowy i ten sam skład, najbardziej i najmniej doświadczony skład, najwięcej debiutantów' },
   { key: 'minutes', label: 'Wg minut', title: 'Zmiany Polski i rywali w przedziałach po 15 minut meczu; przerwa osobno' },
-  { key: 'year', label: 'Wg lat', title: 'Zmiany na mecz, rotacja składu (stabilność) i debiutanci w kolejnych latach' },
-  { key: 'decade', label: 'Wg dekad', title: 'Zmiany na mecz, rotacja składu (stabilność) i debiutanci w kolejnych dekadach' },
-  { key: 'competition', label: 'Wg rozgrywek', title: 'Zmiany na mecz, rotacja składu i debiutanci według rozgrywek — turnieje finałowe, eliminacje, baraże, Liga Narodów, towarzyskie' },
+  { key: 'year', label: 'Wg lat', title: 'Doświadczenie składu, zmiany na mecz, rotacja składu (stabilność) i debiutanci w kolejnych latach' },
+  { key: 'decade', label: 'Wg dekad', title: 'Doświadczenie składu, zmiany na mecz, rotacja składu (stabilność) i debiutanci w kolejnych dekadach' },
+  { key: 'competition', label: 'Wg rozgrywek', title: 'Doświadczenie składu, zmiany na mecz, rotacja składu i debiutanci według rozgrywek — turnieje finałowe, eliminacje, baraże, Liga Narodów, towarzyskie' },
+  { key: 'experience', label: 'Wg doświadczenia', title: 'Wyniki Polski według doświadczenia 1. składu (ile występów w kadrze mieli zawodnicy przed meczem, średnio na zawodnika — przedziały co 10): mecze, bilans, punkty i bramki' },
   { key: 'formations', label: 'Formacje', title: 'W jakim ustawieniu zaczynała Polska i z jakim skutkiem: mecze, bilans, punkty i bramki' },
 ]
 const VIEW_LABELS = Object.fromEntries(VIEW_OPTIONS.map((option) => [option.key, option.label])) as Record<SquadView, string>
 const CHART_SHOW_OPTIONS: ReadonlyArray<{ key: SquadChartShow; label: string; title: string }> = [
   { key: 'subs', label: 'Zmiany na mecz', title: 'Zmiany Polski i rywali na mecz — zielony słupek Polski, na nim bladoczerwony słupek rywali z kreską na ich poziomie' },
   { key: 'rotation', label: 'Rotacja składu', title: 'Rotacja składu — średnio ilu zawodników 1. składu nie zaczynało poprzedniego meczu; słupki i średnia. Mniej = stabilniejszy skład' },
+  { key: 'experience', label: 'Doświadczenie', title: 'Doświadczenie — ile występów w reprezentacji miał przed meczem przeciętny zawodnik 1. składu (linia ciągła) i przeciętny zmiennik, który wszedł z ławki (linia przerywana)' },
   { key: 'debuts', label: 'Debiutanci na mecz', title: 'Debiutanci na mecz — słupki i średnia' },
 ]
 const COMPETITION_SHORT: Record<CompetitionKind, string> = { tournament: 'Turnieje', qualifiers: 'Elim.', playoffs: 'Baraże', nations: 'LN', other: 'Inne', friendly: 'Tow.' }
@@ -774,7 +1003,17 @@ const CHART_BAR_OPTIONS: Record<Exclude<SquadView, 'records'>, readonly ChartBar
   minutes: [{ key: 'sides', label: 'Polska / rywal', title: 'Zmiany Polski i rywali w przedziałach minut', patch: {} }],
   year: CHART_SHOW_OPTIONS.map((option) => ({ ...option, patch: { cshow: option.key } })),
   decade: CHART_SHOW_OPTIONS.map((option) => ({ ...option, patch: { cshow: option.key } })),
-  competition: [{ key: 'pairs', label: 'Zmiany na mecz', title: 'Zmiany Polski i rywali na mecz w każdym rodzaju rozgrywek — dwa słupki obok siebie', patch: {} }],
+  competition: [
+    { key: 'subs', label: 'Zmiany na mecz', title: 'Zmiany Polski i rywali na mecz w każdym rodzaju rozgrywek — dwa słupki obok siebie', patch: { cshow: 'subs' } },
+    { key: 'experience', label: 'Doświadczenie', title: 'Doświadczenie w każdym rodzaju rozgrywek — ile występów w reprezentacji miał przed meczem przeciętny zawodnik 1. składu i przeciętny zmiennik, który wszedł z ławki; dwa słupki obok siebie (prośba użytkownika: czy na turniejach grają bardziej doświadczeni niż w towarzyskich)', patch: { cshow: 'experience' } },
+    { key: 'debuts', label: 'Debiutanci na mecz', title: 'Debiutanci na mecz w każdym rodzaju rozgrywek — słupki i średnia', patch: { cshow: 'debuts' } },
+  ],
+  experience: [
+    { key: 'ppm', label: 'Punkty na mecz', title: 'Średnia punktów Polski na mecz w każdym przedziale doświadczenia 1. składu; przerywana linia — średnia wszystkich meczów z listy', patch: { cshow: 'ppm' } },
+    { key: 'split', label: 'Wyniki (Z / R / P)', title: 'Wyniki Polski (zwycięstwa, remisy, porażki) w każdym przedziale doświadczenia — słupki 100%', patch: { cshow: 'split' } },
+    { key: 'rolling', label: 'Średnia krocząca', title: 'Punkty na mecz bez sztywnych przedziałów: średnia ze 100 meczów o najbliższym doświadczeniu 1. składu (przy krótszej liście — z co piątego meczu listy); jasne pasmo — zakres niepewności średniej', patch: { cshow: 'rolling' } },
+    { key: 'decades', label: 'Przedziały w dekadach', title: 'Jak często Polska grała składem o danym doświadczeniu w każdej dekadzie — słupki 100%, od najmniej (jasne) do najbardziej doświadczonych (ciemne)', patch: { cshow: 'decades' } },
+  ],
   formations: [{ key: 'split', label: 'Wyniki (Z / R / P)', title: 'Wyniki Polski (zwycięstwa, remisy, porażki) w każdej formacji — słupki 100%', patch: {} }],
 }
 
@@ -782,9 +1021,10 @@ function chartTitleOf(view: SquadView): string {
   switch (view) {
     case 'none': return 'Wykres — w ilu meczach Polska i rywal zrobili 0, 1, 2… zmian'
     case 'minutes': return 'Wykres — zmiany Polski i rywali w przedziałach minut'
-    case 'year': return 'Wykres — zmiany na mecz, rotacja składu i debiutanci w kolejnych latach (tylko na komputerze)'
-    case 'decade': return 'Wykres — zmiany na mecz, rotacja składu i debiutanci w kolejnych dekadach'
-    case 'competition': return 'Wykres — zmiany Polski i rywali na mecz według rozgrywek'
+    case 'year': return 'Wykres — zmiany na mecz, rotacja składu, doświadczenie (1. skład i zmiennicy) i debiutanci w kolejnych latach (tylko na komputerze)'
+    case 'decade': return 'Wykres — zmiany na mecz, rotacja składu, doświadczenie (1. skład i zmiennicy) i debiutanci w kolejnych dekadach'
+    case 'competition': return 'Wykres — zmiany na mecz, doświadczenie (1. skład i zmiennicy) i debiutanci według rozgrywek'
+    case 'experience': return 'Wykres — punkty na mecz i wyniki Polski według doświadczenia 1. składu, średnia krocząca i przedziały w dekadach'
     case 'formations': return 'Wykres — wyniki Polski (Z / R / P) w każdej formacji'
     case 'records': return ''
   }
@@ -798,6 +1038,8 @@ const CHART_LOADING = () => (
 const CardsBarsChart = dynamic(() => import('@/components/matches/CardsCharts').then((module) => module.CardsBarsChart), { ssr: false, loading: CHART_LOADING })
 const CardCountChart = dynamic(() => import('@/components/matches/CardsCharts').then((module) => module.CardCountChart), { ssr: false, loading: CHART_LOADING })
 const ResultSplitChart = dynamic(() => import('@/components/matches/ResultsCharts').then((module) => module.ResultSplitChart), { ssr: false, loading: CHART_LOADING })
+const ShareSplitChart = dynamic(() => import('@/components/matches/ResultsCharts').then((module) => module.ShareSplitChart), { ssr: false, loading: CHART_LOADING })
+const MovingAverageChart = dynamic(() => import('@/components/matches/MovingAverageChart').then((module) => module.MovingAverageChart), { ssr: false, loading: CHART_LOADING })
 
 // ---------------------------------------------------------------------------
 // Drobne komponenty
@@ -812,9 +1054,16 @@ function RotationValue({ rotation, chainLabel }: { rotation: Rotation | null; ch
   return <span data-tooltip={rotationTitle(rotation, chainLabel)}>{rotation.count}</span>
 }
 
-function FormationValue({ formation }: { formation: string | null }) {
-  if (!formation) return <span className="text-[var(--kv-text-subtle)]" data-tooltip="Formacja nieznana — brak pełnego 1. składu z pozycjami w danych">–</span>
-  return <span className="text-[15px]" data-tooltip={`Formacja 1. składu: ${formation}`}>{formation}</span>
+// Doświadczenie meczu (Wszystkie, mecze w przedziale doświadczenia): suma; w dymku — na zawodnika i każdy z 1. składu.
+function experienceTitle(experience: Experience): string {
+  if (experience.players[0].caps === 0) return 'Cały 1. skład w debiucie — nikt nie grał wcześniej w reprezentacji'
+  return `Występy w reprezentacji przed meczem: razem ${capsText(experience.total)}, śr. ${experiencePerPlayer(experience.total)} na zawodnika — ${experienceLine(experience)}`
+}
+
+// `perPlayer` — na zawodnika z jednym miejscem po przecinku (Wg doświadczenia), inaczej suma.
+function ExperienceValue({ experience, perPlayer = false }: { experience: Experience | null; perPlayer?: boolean }) {
+  if (!experience) return <span className="text-[var(--kv-text-subtle)]" data-tooltip="Brak pełnego 1. składu w danych — bez doświadczenia">–</span>
+  return <span data-tooltip={experienceTitle(experience)}>{perPlayer ? experiencePerPlayer(experience.total) : formatNumber(experience.total)}</span>
 }
 
 const LINE_LABELS: Record<PlayerPosition | 'none', { one: string; many: string }> = {
@@ -833,8 +1082,9 @@ function DebutBadge() {
   )
 }
 
-// Rozwinięcie meczu: 1. skład linia po linii (kapitan, debiutanci), zmiany Polski po kolei (wszedł ▲ / zszedł ▼),
-// minuty zmian rywala, rotacja względem poprzedniego meczu i odnośnik do strony meczu.
+// Rozwinięcie meczu: 1. skład linia po linii (kapitan, debiutanci), zmiany Polski po kolei (wszedł ▲ / zszedł ▼,
+// dopisek przy zmianie bramkarza), minuty zmian rywala, rotacja względem poprzedniego meczu, doświadczenie 1. składu
+// (występy każdego — w dymku) i odnośnik do strony meczu.
 function MatchSquadDetails({ entry, href, nested, chainLabel }: { entry: SquadEntry; href: string; nested: boolean; chainLabel: string }) {
   const { flow, squad, match } = entry
   const debutIds = new Set(squad.debutants.map((debut) => debut.person.id))
@@ -885,6 +1135,14 @@ function MatchSquadDetails({ entry, href, nested, chainLabel }: { entry: SquadEn
               'Rotacja — brak meczu do porównania'
             )}
           </div>
+          {squad.experience ? (
+            <div className="mt-1 text-[13px] text-[var(--kv-text-muted)]" data-tooltip={`Występy w reprezentacji przed meczem: ${experienceLine(squad.experience)}`}>
+              <span className="font-semibold text-[var(--kv-text)]">Doświadczenie {capsText(squad.experience.total)}</span>
+              {squad.experience.players[0].caps === 0
+                ? ' w kadrze przed meczem — cały 1. skład w debiucie'
+                : ` w kadrze przed meczem (śr. ${experiencePerPlayer(squad.experience.total)} na zawodnika); najwięcej — ${shortDisplayName(squad.experience.players[0].person)} (${squad.experience.players[0].caps})`}
+            </div>
+          ) : null}
         </div>
         <div className="min-w-0">
           <div className="mb-1 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Zmiany Polski</div>
@@ -899,6 +1157,7 @@ function MatchSquadDetails({ entry, href, nested, chainLabel }: { entry: SquadEn
                 <span className="text-[var(--kv-text-subtle)]">{'  '}</span>
                 <span className="ml-2 text-[var(--kv-loss)]" aria-label="zszedł">▼</span>{' '}
                 <span className="text-[var(--kv-text-muted)]">{sub.off ? shortDisplayName(sub.off) : 'nieznany'}</span>
+                {squad.keeperSubs.includes(sub) ? <span className="ml-1.5 whitespace-nowrap text-[12px] text-[var(--kv-text-subtle)]">· zmiana bramkarza</span> : null}
               </span>
             </div>
           ))}
@@ -926,6 +1185,8 @@ function RecordCell({ record }: { record: RecordValue | null }) {
 function formatValue(key: SquadSortKey, value: number | null | undefined): string {
   if (value === null || value === undefined) return '–'
   if (key === 'rotation') return formatDecimal(value)
+  if (key === 'experience') return formatNumber(Math.round(value))
+  if (key === 'perPlayer') return formatDecimal(value, 1)
   if (key === 'last') return String(Math.floor(value / 1e8))
   if (PER_MATCH_KEYS.has(key)) return formatPerMatch(value)
   if (SHARE_KEYS.has(key)) return formatShare(value)
@@ -998,8 +1259,11 @@ export function useMatchSquadTab({
 
   const view = state.view
 
-  // Debiutanci — wszystkie rozegrane mecze (bez filtrów); rotacja — łańcuch filtrów rodzaju meczu.
+  // Debiutanci i doświadczenie — wszystkie rozegrane mecze (bez filtrów); rotacja — łańcuch filtrów rodzaju meczu;
+  // bramkarze — kto zaczynał w bramce w którymkolwiek meczu.
   const debuts = useMemo(() => (active ? debutMap(allMatches, flows) : new Map<number, DebutEntry[]>()), [active, allMatches, flows])
+  const experiences = useMemo(() => (active ? experienceMap(allMatches, flows) : new Map<number, Experience>()), [active, allMatches, flows])
+  const keepers = useMemo(() => (active ? keeperIds(flows) : new Set<string>()), [active, flows])
   const rotations = useMemo(() => (active ? rotationMap(chain, flows) : new Map<number, Rotation>()), [active, chain, flows])
 
   const scope = useMemo(() => {
@@ -1008,10 +1272,11 @@ export function useMatchSquadTab({
     for (const match of matches) {
       const flow = flows.get(match.idx)
       if (!flow) continue
-      list.push({ match, number: numbers.get(match.idx) ?? null, flow, squad: matchSquad(flow, debuts.get(match.idx), rotations.get(match.idx) ?? null) })
+      const squad = matchSquad(flow, debuts.get(match.idx), rotations.get(match.idx) ?? null, { experience: experiences.get(match.idx) ?? null, keepers })
+      list.push({ match, number: numbers.get(match.idx) ?? null, flow, squad })
     }
     return list.sort((a, b) => dateValue(b.match) - dateValue(a.match))
-  }, [active, matches, flows, numbers, debuts, rotations])
+  }, [active, matches, flows, numbers, debuts, rotations, experiences, keepers])
 
   const sortKeys = sortKeysOf(view)
   const defaultSort = DEFAULT_SORT[view]
@@ -1027,12 +1292,17 @@ export function useMatchSquadTab({
 
   const presentationAvailable = view !== 'records'
   const presentation: KvPresentation = presentationAvailable && state.as === 'chart' && (view !== 'year' || desktop) ? 'chart' : 'table'
-  const chartShow: SquadChartShow = CHART_SHOW_OPTIONS.find((option) => option.key === state.cshow)?.key ?? CHART_SHOW_OPTIONS[0].key
+  const chartShows = CHART_SHOW_BY_VIEW[view] ?? PERIOD_CHARTS
+  const chartShow: SquadChartShow = chartShows.find((key) => key === state.cshow) ?? chartShows[0]
+  // ☑ Wygładź — tylko wykres Doświadczenie Wg lat (pozostałe karty — później, gdzie pasuje).
+  const smoothAvailable = presentation === 'chart' && view === 'year' && (chartShow === 'subs' || chartShow === 'rotation' || chartShow === 'experience' || chartShow === 'debuts')
+  const smoothOn = smoothAvailable && state.smooth
   // „Oznacz dekady kolorem”: Wszystkie i Rekordy — dekada meczu, Wg lat / Wg dekad — dekada wiersza; widoki bez „kiedy”
   // i wykres — pole wyszarzone.
   const decadeLessRows = view === 'competition' ? 'rozgrywki'
     : view === 'minutes' ? 'przedziały minut'
       : view === 'formations' ? 'formacje'
+        : view === 'experience' ? 'przedziały doświadczenia'
         : null
   const decadesReason = kvDecadesReason(presentation) ?? (decadeLessRows ? kvDecadesRowsReason(decadeLessRows) : undefined)
   const decadesOn = decades && !decadesReason
@@ -1047,7 +1317,7 @@ export function useMatchSquadTab({
     const factor = sortDir === 'asc' ? 1 : -1
     const value = (entry: SquadEntry): number => {
       switch (sortKey) {
-        case 'formation': return formationCode(entry.squad.formation) ?? -Infinity
+        case 'experience': return entry.squad.experience ? entry.squad.experience.total : factor > 0 ? Infinity : -Infinity
         case 'subsPoland': return entry.squad.poland.length
         case 'subsRival': return entry.squad.rival.length
         case 'rotation': return entry.squad.rotation ? entry.squad.rotation.count : factor > 0 ? Infinity : -Infinity
@@ -1063,10 +1333,11 @@ export function useMatchSquadTab({
     if (isPeriodView(view)) list = periodGroups(scope, view)
     else if (view === 'minutes') list = minuteGroups(scope)
     else if (view === 'formations') list = formationGroups(scope)
+    else if (view === 'experience') list = experienceGroups(scope)
     else return []
     const factor = sortDir === 'asc' ? 1 : -1
     const order = (group: SquadGroup) => group.values.date ?? 0
-    list.sort((a, b) => factor * ((a.values[sortKey] ?? -Infinity) - (b.values[sortKey] ?? -Infinity)) || (view === 'minutes' ? order(a) - order(b) : order(b) - order(a)))
+    list.sort((a, b) => factor * ((a.values[sortKey] ?? -Infinity) - (b.values[sortKey] ?? -Infinity)) || (view === 'minutes' || view === 'experience' ? order(a) - order(b) : order(b) - order(a)))
     return list
   }, [view, scope, sortKey, sortDir])
 
@@ -1080,10 +1351,16 @@ export function useMatchSquadTab({
     let debutants = 0
     let same = 0
     let fresh = 0
+    let experienceSum = 0
+    let experienceCount = 0
     for (const entry of scope) {
       poland += entry.squad.poland.length
       rival += entry.squad.rival.length
       debutants += entry.squad.debutants.length
+      if (entry.squad.experience) {
+        experienceSum += entry.squad.experience.total
+        experienceCount += 1
+      }
       const rotation = entry.squad.rotation
       if (rotation) {
         rotationSum += rotation.count
@@ -1092,7 +1369,7 @@ export function useMatchSquadTab({
         if (rotation.count === 11) fresh += 1
       }
     }
-    return { matches: scope.length, poland, rival, rotationSum, rotationCount, debutants, same, fresh }
+    return { matches: scope.length, poland, rival, rotationSum, rotationCount, debutants, same, fresh, experienceSum, experienceCount }
   }, [scope])
 
   const stats = useMemo<SquadStats>(() => {
@@ -1180,6 +1457,28 @@ export function useMatchSquadTab({
         },
       ]
     }
+    if (view === 'experience') {
+      const mean = average(totals.experienceSum, totals.experienceCount)
+      const top = [...groups].sort((a, b) => (b.values.matches ?? 0) - (a.values.matches ?? 0) || (a.values.date ?? 0) - (b.values.date ?? 0))[0]
+      const topBucket = top ? EXPERIENCE_BUCKETS.find((bucket) => bucket.key === top.id) : undefined
+      return [
+        { value: formatNumber(totals.experienceCount), label: 'Mecze', title: `Mecze z pełnym 1. składem w danych: ${formatNumber(totals.experienceCount)} ${matchesOf(scope.length)}`, filters: 'applied' },
+        {
+          value: mean === null ? '–' : experiencePerPlayer(mean),
+          label: 'Doświadczenie',
+          title: mean === null ? 'Brak meczów z pełnym 1. składem' : `Średnio ${experiencePerPlayer(mean)} występu w kadrze na zawodnika 1. składu przed meczem (razem ${capsText(Math.round(mean))}). ${EXPERIENCE_NOTE}`,
+          filters: 'applied',
+        },
+        {
+          value: top && topBucket && (top.values.matches ?? 0) > 0 ? topBucket.short : '–',
+          label: 'Najczęściej',
+          title: top && (top.values.matches ?? 0) > 0
+            ? `Najczęstszy przedział: średnio ${top.label} występów na zawodnika — ${matchesText(top.values.matches ?? 0)} (${formatShare(top.values.share ?? null)}), ${formatPerMatch(top.values.ppm ?? null)} pkt na mecz`
+            : 'Najczęstszy przedział doświadczenia',
+          filters: 'applied',
+        },
+      ]
+    }
     const rotation = average(totals.rotationSum, totals.rotationCount)
     return [
       { value: formatNumber(totals.matches), label: 'Mecze', title: `Mecze w zakresie filtrów (bez walkowerów). Debiutanci: ${formatNumber(totals.debutants)}`, filters: 'applied' },
@@ -1226,6 +1525,77 @@ export function useMatchSquadTab({
         }))
       return { kind: 'split' as const, rows }
     }
+    if (view === 'experience') {
+      // Przedziały od najmniej doświadczonych; pusty przedział — puste miejsce na osi (jak lata bez meczów).
+      const ordered = [...groups].sort((a, b) => (a.values.date ?? 0) - (b.values.date ?? 0))
+      if (chartShow === 'split') {
+        const rows: ResultSplitRow[] = ordered
+          .filter((group) => (group.values.matches ?? 0) > 0)
+          .map((group) => ({
+            id: group.id,
+            label: group.label,
+            title: group.title,
+            matches: group.values.matches ?? 0,
+            wins: group.values.wins ?? 0,
+            draws: group.values.draws ?? 0,
+            losses: group.values.losses ?? 0,
+            extra: `${formatPerMatch(group.values.ppm ?? null)} pkt/mecz`,
+          }))
+        return { kind: 'split' as const, rows }
+      }
+      const withExperience = scope.filter((entry) => entry.squad.experience)
+      const allWins = withExperience.filter((entry) => entry.flow.outcome === 'W').length
+      const allDraws = withExperience.filter((entry) => entry.flow.outcome === 'D').length
+      if (chartShow === 'rolling') {
+        const points = withExperience.map((entry) => ({ x: (entry.squad.experience?.total ?? 0) / FULL_XI, y: entry.flow.outcome === 'W' ? 3 : entry.flow.outcome === 'D' ? 1 : 0 }))
+        const size = movingWindowSize(points.length)
+        return { kind: 'rolling' as const, windows: movingAverageByX(points, size), size, average: ppmOf(allWins, allDraws, withExperience.length) }
+      }
+      if (chartShow === 'decades') {
+        const byDecade = new Map<number, { counts: Record<string, number>; total: number; caps: number }>()
+        for (const entry of withExperience) {
+          const start = decadeStartForYear(entry.match.year)
+          const item = byDecade.get(start) ?? { counts: {}, total: 0, caps: 0 }
+          const key = experienceBucketOf(entry.squad.experience?.total ?? 0).key
+          item.counts[key] = (item.counts[key] ?? 0) + 1
+          item.total += 1
+          item.caps += entry.squad.experience?.total ?? 0
+          byDecade.set(start, item)
+        }
+        const rows: ShareSplitRow[] = [...byDecade.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .map(([start, item]) => ({
+            id: String(start),
+            label: `${start}–${start + 9}`,
+            total: item.total,
+            values: item.counts,
+            detail: `śr. ${experiencePerPlayer(item.caps / item.total)} występu na zawodnika (razem ${formatNumber(Math.round(item.caps / item.total))})`,
+          }))
+        return { kind: 'share' as const, rows }
+      }
+      let wins = 0
+      let draws = 0
+      let known = 0
+      const slots: CardsChartSlot[] = ordered.map((group) => {
+        const n = group.values.matches ?? 0
+        wins += group.values.wins ?? 0
+        draws += group.values.draws ?? 0
+        known += n
+        return {
+          id: group.id,
+          label: group.label,
+          short: EXPERIENCE_BUCKETS.find((bucket) => bucket.key === group.id)?.short,
+          note: matchesText(n),
+          noteShort: formatNumber(n),
+          a: n ? group.values.ppm ?? null : null,
+          b: null,
+          lines: n
+            ? [`${formatPerMatch(group.values.ppm ?? null)} pkt na mecz`, `${matchesText(n)}: ${group.values.wins ?? 0}-${group.values.draws ?? 0}-${group.values.losses ?? 0} (Z-R-P)`, group.title ?? '']
+            : ['Brak meczów w tym przedziale'],
+        }
+      })
+      return { kind: 'bars' as const, mode: 'total' as const, slots, series: [{ label: 'Punkty na mecz', color: SINGLE_COLOR }], decimals: 2, average: ppmOf(wins, draws, known), time: false }
+    }
     const series: CardsChartSeries[] = [{ label: 'Polska', color: POLAND_COLOR }, { label: 'Rywale', color: RIVAL_COLOR, overlayOpacity: RIVAL_OVERLAY_OPACITY }]
     if (view === 'minutes') {
       const slots: CardsChartSlot[] = [...groups]
@@ -1245,12 +1615,44 @@ export function useMatchSquadTab({
       const step = view === 'decade' ? 10 : 1
       const first = Math.min(...starts)
       const last = Math.max(...starts)
+      // ☑ Wygładź (Wg lat, wszystkie cztery wykresy): rok ± 2 lata z sum — a ÷ aOf (Polska / nowi w składzie / występy
+      // 1. składu / debiutanci) i b ÷ bOf (rywale / występy zmienników); lata bez danych wykresu (rotacji, pełnego składu)
+      // nie wchodzą do sum i zakresu lat; rok bez nich — bez liczby.
+      const pooled = !smoothOn ? null : pooledSums(groups.map((group) => ({
+        at: Number(group.id),
+        present: chartShow === 'rotation' ? (group.rotationRaw?.count ?? 0) > 0 : chartShow === 'experience' ? (group.experienceRaw?.lineups ?? 0) > 0 : true,
+        sums: {
+          a: chartShow === 'subs' ? group.values.poland ?? 0 : chartShow === 'rotation' ? group.rotationRaw?.sum ?? 0 : chartShow === 'experience' ? group.experienceRaw?.caps ?? 0 : group.values.debutants ?? 0,
+          aOf: chartShow === 'rotation' ? group.rotationRaw?.count ?? 0 : chartShow === 'experience' ? FULL_XI * (group.experienceRaw?.lineups ?? 0) : group.values.matches ?? 0,
+          b: chartShow === 'subs' ? group.values.rival ?? 0 : chartShow === 'experience' ? group.experienceRaw?.benchCaps ?? 0 : 0,
+          bOf: chartShow === 'subs' ? group.values.matches ?? 0 : chartShow === 'experience' ? group.experienceRaw?.benchPlayers ?? 0 : 0,
+        },
+      })), SMOOTH_RADIUS)
+      const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null)
       const slots: CardsChartSlot[] = []
       for (let start = first; starts.length > 0 && start <= last; start += step) {
         const group = byStart.get(start)
         const n = group?.values.matches ?? 0
         const label = view === 'decade' ? `${start}–${start + 9}` : String(start)
-        const value = !group ? null : chartShow === 'subs' ? group.values.pmPoland ?? null : chartShow === 'rotation' ? group.values.rotation ?? null : group.values.debutantsPm ?? null
+        const raw = group?.experienceRaw
+        const ownStarter = perStarterOf(raw)
+        const ownSub = perSubOf(raw)
+        // Liczby samego roku: a — Polska / rotacja / 1. skład (na zawodnika) / debiutanci, b — rywale / zmiennicy.
+        const ownValue = !group ? null
+          : chartShow === 'subs' ? group.values.pmPoland ?? null
+            : chartShow === 'rotation' ? group.values.rotation ?? null
+              : chartShow === 'experience' ? ownStarter
+                : group.values.debutantsPm ?? null
+        const ownSecond = !group ? null
+          : chartShow === 'subs' ? group.values.pmRival ?? null
+            : chartShow === 'experience' ? ownSub
+              : null
+        const window = ownValue !== null ? pooled?.get(start) : undefined
+        const smooth = window ? { a: ratio(window.sums.a, window.sums.aOf), b: ratio(window.sums.b, window.sums.bOf), aOf: window.sums.aOf, years: smoothYears(window.from, window.to) } : null
+        const value = smooth ? smooth.a : ownValue
+        const second = smooth ? (chartShow === 'subs' || chartShow === 'experience' ? smooth.b : null) : ownSecond
+        const one = (value: number | null) => (value === null ? '–' : formatDecimal(value, 1))
+        const two = (value: number | null) => formatPerMatch(value)
         slots.push({
           id: String(start),
           label,
@@ -1258,44 +1660,85 @@ export function useMatchSquadTab({
           note: view === 'decade' ? matchesText(n) : undefined,
           noteShort: view === 'decade' ? formatNumber(n) : undefined,
           a: value,
-          b: group && chartShow === 'subs' ? group.values.pmRival ?? null : null,
-          lines: group
-            ? chartShow === 'subs'
-              ? [matchesText(n), `Polska: ${formatPerMatch(group.values.pmPoland ?? null)} na mecz (${subsText(group.values.poland ?? 0)})`, `Rywale: ${formatPerMatch(group.values.pmRival ?? null)} na mecz (${subsText(group.values.rival ?? 0)})`]
+          b: second,
+          lines: !group
+            ? ['Brak meczów']
+            : chartShow === 'subs'
+              ? [
+                ...(smooth ? [`Wygładzone (${smooth.years}, ${matchesText(smooth.aOf)}): Polska ${two(smooth.a)} · rywale ${two(smooth.b)} na mecz`, 'W samym roku:'] : []),
+                matchesText(n),
+                `Polska: ${formatPerMatch(group.values.pmPoland ?? null)} na mecz (${subsText(group.values.poland ?? 0)})`,
+                `Rywale: ${formatPerMatch(group.values.pmRival ?? null)} na mecz (${subsText(group.values.rival ?? 0)})`,
+              ]
               : chartShow === 'rotation'
-                ? [`Rotacja składu: ${formatDecimal(group.values.rotation ?? null)}`, matchesText(n)]
-                : [`Debiutanci na mecz: ${formatPerMatch(group.values.debutantsPm ?? null)}`, `${formatNumber(group.values.debutants ?? 0)} ${pluralPl(group.values.debutants ?? 0, ...DEBUT_WORDS)} ${matchesIn(n)}`]
-            : ['Brak meczów'],
+                ? smooth
+                  ? [`Wygładzone (${smooth.years}, ${matchesText(smooth.aOf)} z porównaniem): rotacja ${two(smooth.a)}`, `W samym roku: ${formatDecimal(group.values.rotation ?? null)}`, matchesText(n)]
+                  : [`Rotacja składu: ${formatDecimal(group.values.rotation ?? null)}`, matchesText(n)]
+                : chartShow === 'experience' && smooth
+                  ? [
+                    `Wygładzone (${smooth.years}): 1. skład ${one(smooth.a)} · zmiennicy ${one(smooth.b)} występu na zawodnika`,
+                    `W samym roku: 1. skład ${one(ownStarter)} · zmiennicy ${one(ownSub)}`,
+                    matchesText(n),
+                  ]
+                  : chartShow === 'experience'
+                    ? experienceSlotLines(group)
+                    : [
+                      ...(smooth ? [`Wygładzone (${smooth.years}, ${matchesText(smooth.aOf)}): ${two(smooth.a)} debiutanta na mecz`, 'W samym roku:'] : []),
+                      `Debiutanci na mecz: ${formatPerMatch(group.values.debutantsPm ?? null)}`,
+                      `${formatNumber(group.values.debutants ?? 0)} ${pluralPl(group.values.debutants ?? 0, ...DEBUT_WORDS)} ${matchesIn(n)}`,
+                    ],
         })
       }
       const subs = chartShow === 'subs'
+      const experience = chartShow === 'experience'
       return {
         kind: 'bars' as const,
-        mode: subs ? ('overlay' as const) : ('total' as const),
+        mode: subs ? ('overlay' as const) : experience ? ('lines' as const) : ('total' as const),
         slots,
-        series: subs ? series : [{ label: chartShow === 'rotation' ? 'Rotacja składu' : 'Debiutanci na mecz', color: SINGLE_COLOR }],
-        decimals: 2,
-        average: subs ? null : chartShow === 'rotation' ? average(totals.rotationSum, totals.rotationCount) : average(totals.debutants, totals.matches),
+        series: subs ? series
+          : experience ? EXPERIENCE_SERIES
+            : [{ label: CHART_SHOW_OPTIONS.find((option) => option.key === chartShow)?.label ?? '', color: SINGLE_COLOR }],
+        decimals: experience ? 1 : 2,
+        average: subs || experience ? null
+          : chartShow === 'rotation' ? average(totals.rotationSum, totals.rotationCount)
+            : average(totals.debutants, totals.matches),
         time: view === 'year',
       }
     }
-    // Wg rozgrywek: wiersze tabeli w stałej kolejności.
+    // Wg rozgrywek: wiersze tabeli w stałej kolejności. Doświadczenie — 1. skład i zmiennicy obok siebie, na zawodnika
+    // (prośba użytkownika 2026-12-22: „czy na turniejach są większe doświadczenia niż w towarzyskich”); Debiutanci —
+    // słupek i średnia.
     const slots: CardsChartSlot[] = [...groups]
       .sort((a, b) => (b.values.date ?? 0) - (a.values.date ?? 0))
-      .map((group) => ({
-        id: group.id,
-        label: group.label,
-        short: view === 'competition' ? COMPETITION_SHORT[group.id as CompetitionKind] : undefined,
-        a: group.values.pmPoland ?? null,
-        b: group.values.pmRival ?? null,
-        lines: [
-          matchesText(group.values.matches ?? 0),
-          `Polska: ${formatPerMatch(group.values.pmPoland ?? null)} na mecz (${subsText(group.values.poland ?? 0)})`,
-          `Rywale: ${formatPerMatch(group.values.pmRival ?? null)} na mecz (${subsText(group.values.rival ?? 0)})`,
-        ],
-      }))
+      .map((group) => {
+        const n = group.values.matches ?? 0
+        const base = { id: group.id, label: group.label, short: COMPETITION_SHORT[group.id as CompetitionKind] }
+        if (chartShow === 'experience') return { ...base, a: perStarterOf(group.experienceRaw), b: perSubOf(group.experienceRaw), lines: experienceSlotLines(group) }
+        if (chartShow === 'debuts') {
+          return {
+            ...base,
+            a: group.values.debutantsPm ?? null,
+            b: null,
+            lines: [`Debiutanci na mecz: ${formatPerMatch(group.values.debutantsPm ?? null)}`, `${formatNumber(group.values.debutants ?? 0)} ${pluralPl(group.values.debutants ?? 0, ...DEBUT_WORDS)} ${matchesIn(n)}`],
+          }
+        }
+        return {
+          ...base,
+          a: group.values.pmPoland ?? null,
+          b: group.values.pmRival ?? null,
+          lines: [
+            matchesText(n),
+            `Polska: ${formatPerMatch(group.values.pmPoland ?? null)} na mecz (${subsText(group.values.poland ?? 0)})`,
+            `Rywale: ${formatPerMatch(group.values.pmRival ?? null)} na mecz (${subsText(group.values.rival ?? 0)})`,
+          ],
+        }
+      })
+    if (chartShow === 'experience') return { kind: 'bars' as const, mode: 'pairs' as const, slots, series: EXPERIENCE_SERIES, decimals: 1, average: null, time: false }
+    if (chartShow === 'debuts') {
+      return { kind: 'bars' as const, mode: 'total' as const, slots, series: [{ label: 'Debiutanci na mecz', color: SINGLE_COLOR }], decimals: 2, average: average(totals.debutants, totals.matches), time: false }
+    }
     return { kind: 'bars' as const, mode: 'pairs' as const, slots, series, decimals: 2, average: null, time: false }
-  }, [presentation, view, scope, groups, chartShow, totals])
+  }, [presentation, view, scope, groups, chartShow, totals, smoothOn])
 
   // -------------------------------------------------------------------------
   // Zmiany stanu
@@ -1356,7 +1799,8 @@ export function useMatchSquadTab({
   function matchValue(entry: SquadEntry, key: PhoneVariable): ReactNode {
     const { squad } = entry
     switch (key) {
-      case 'formation': return <FormationValue formation={squad.formation} />
+      case 'experience': return <ExperienceValue experience={squad.experience} />
+      case 'perPlayer': return <ExperienceValue experience={squad.experience} perPlayer />
       case 'subsRival': return <CountValue value={squad.rival.length} title={rivalSubsTitle(squad.rival)} />
       case 'rotation': return <RotationValue rotation={squad.rotation} chainLabel={chainLabel} />
       case 'debutants': return <CountValue value={squad.debutants.length} title={debutsTitle(squad.debutants)} />
@@ -1379,7 +1823,7 @@ export function useMatchSquadTab({
       case 'all':
         cells = (
           <>
-            <ValueCells columns={FORMATION_COLUMNS} activeKey={sortKey} values={[matchValue(entry, 'formation')]} className="max-md:hidden" />
+            <ValueCells columns={EXPERIENCE_COLUMNS} activeKey={sortKey} values={[matchValue(entry, 'experience')]} className="max-md:hidden" />
             {subCells}
             <ValueCells columns={ROTATION_COLUMNS} activeKey={sortKey} values={[matchValue(entry, 'rotation')]} className="max-md:hidden" />
             <ValueCells columns={DEBUT_COLUMNS} activeKey={sortKey} values={[matchValue(entry, 'debutants')]} className="max-md:hidden" />
@@ -1397,7 +1841,7 @@ export function useMatchSquadTab({
         )
         phone = matchValue(entry, 'subsPoland')
         break
-      case 'formation': {
+      case 'results': {
         const side = match.polandSide
         const scored = goalsOfSide(match, side)
         const conceded = goalsOfSide(match, otherSide(side))
@@ -1407,11 +1851,16 @@ export function useMatchSquadTab({
           <>
             <ValueCells columns={PPM_COLUMNS} activeKey="" values={[pointsCell]} className="max-md:hidden" />
             <ValueCells columns={GOAL_COLUMNS} activeKey="" values={[scored, conceded]} className="max-md:hidden" />
-            <span className="max-md:hidden" aria-hidden />
+            {kind.tail === 'experience'
+              ? <ValueCells columns={EXPERIENCE_VALUE_COLUMNS} activeKey="" values={[matchValue(entry, 'perPlayer')]} className="max-md:hidden" />
+              : <span className="max-md:hidden" aria-hidden />}
           </>
         )
-        // Telefon: to, co pokazuje kolumna zmienna grup (bramki albo punkty).
-        phone = phoneVariable === 'scored' ? scored : phoneVariable === 'conceded' ? conceded : pointsCell
+        // Telefon: to, co pokazuje kolumna zmienna grup (bramki, doświadczenie albo punkty).
+        phone = phoneVariable === 'scored' ? scored
+          : phoneVariable === 'conceded' ? conceded
+            : phoneVariable === 'perPlayer' && kind.tail === 'experience' ? matchValue(entry, 'perPlayer')
+              : pointsCell
         break
       }
       case 'bucket': {
@@ -1535,8 +1984,10 @@ export function useMatchSquadTab({
     if (sortKeys.length === 0) return null
     const options: KvMobileSortOption<SquadSortKey>[] = sortKeys.map((key) => ({
       key,
-      label: key === 'date' ? FIRST_LABELS[view] : view === 'minutes' && (key === 'poland' || key === 'rival' || key === 'total') ? SORT_LABELS[key].replace(')', ' w przedziale)') : SORT_LABELS[key],
-      order: key === 'date' ? FIRST_ORDER[view] : key === 'formation' ? FIRST_ORDER.formations : undefined,
+      label: key === 'date' ? FIRST_LABELS[view]
+        : view === 'minutes' && (key === 'poland' || key === 'rival' || key === 'total') ? SORT_LABELS[key].replace(')', ' w przedziale)')
+          : SORT_LABELS[key],
+      order: key === 'date' ? FIRST_ORDER[view] : undefined,
     }))
     return (
       <KvMobileSort
@@ -1563,11 +2014,11 @@ export function useMatchSquadTab({
           <span className="block truncate text-[12px] font-semibold text-[var(--kv-text-muted)] @min-[3.75rem]:hidden">{formatNumber(listEntries.length)}</span>
         </span>
         <KvHeadGroup columns={[{ key: 'score', label: 'Wynik', title: 'Wynik meczu (ramka: zielona — zwycięstwo Polski, czerwona — porażka)', sortable: false }]} activeKey={sortKey} dir={sortDir} onSort={headSort} />
-        <KvHeadGroup columns={headColumns(FORMATION_COLUMNS)} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup columns={headColumns(EXPERIENCE_COLUMNS)} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup label="Zmiany w meczu" columns={headColumns(SUB_COLUMNS)} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup columns={headColumns(ROTATION_COLUMNS)} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup columns={headColumns(DEBUT_COLUMNS)} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
-        <KvHeadGroup columns={[phoneHead(phoneVariable, MOBILE_WIDE_COL, [...FORMATION_COLUMNS, ...SUB_COLUMNS, ...ROTATION_COLUMNS, ...DEBUT_COLUMNS])]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="md:hidden" sortHint />
+        <KvHeadGroup columns={[phoneHead(phoneVariable, MOBILE_WIDE_COL, [...EXPERIENCE_COLUMNS, ...SUB_COLUMNS, ...ROTATION_COLUMNS, ...DEBUT_COLUMNS])]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="md:hidden" sortHint />
       </>
     )
     return (
@@ -1587,7 +2038,7 @@ export function useMatchSquadTab({
   }
 
   function renderRecords() {
-    const valueTitle = 'Wartość rekordu: liczba zmian, minuta zmiany, liczba debiutantów, liczba meczów albo długość serii'
+    const valueTitle = 'Wartość rekordu: liczba zmian, minuta zmiany, liczba debiutantów, występy 1. składu w kadrze, liczba meczów albo długość serii'
     const header = (
       <>
         <KvHeadGroup columns={[{ key: 'record', label: 'Rekord', title: 'Rekordy meczów z listy (te same filtry i szukaj) w stałej kolejności; rozwinięcie — mecze najbliżej rekordu', sortable: false, filters: 'applied' }]} activeKey={null} dir="desc" onSort={headSort} className="justify-self-start" />
@@ -1662,6 +2113,7 @@ export function useMatchSquadTab({
       const sections = [
         { columns: GROUP_COUNT_COLUMNS },
         { columns: GROUP_FORMATION_COLUMNS },
+        { columns: GROUP_EXPERIENCE_COLUMNS },
         { label: 'Zmiany na mecz', columns: PM_COLUMNS },
         { columns: GROUP_ROTATION_COLUMNS },
         { label: 'Debiutanci', columns: DEBUT_GROUP_COLUMNS },
@@ -1689,6 +2141,23 @@ export function useMatchSquadTab({
         </>
       )
     }
+    if (view === 'experience') {
+      const first = { label: 'Doświadczenie', title: `Doświadczenie 1. składu — ile występów w reprezentacji mieli zawodnicy 1. składu przed meczem, średnio na zawodnika, w przedziałach co 10 (razem — w dymku; ${EXPERIENCE_NOTE}); tylko mecze z pełnym 1. składem w danych; rozwinięcie — mecze z przedziału. Kolejność stała: ▲ od najmniej doświadczonych, ▼ od najbardziej` }
+      const sections = [
+        { columns: EXPERIENCE_COUNT_COLUMNS },
+        { columns: COMPETITIVE_COLUMNS },
+        { label: 'Bilans', columns: BALANCE_COLUMNS },
+        { columns: PPM_COLUMNS },
+        { label: 'Bramki', columns: GOAL_COLUMNS },
+        { columns: EXPERIENCE_VALUE_COLUMNS },
+      ]
+      return (
+        <>
+          {mobileSort()}
+          <MatchTable gridStyle={EXPERIENCE_GRID} minRem={EXPERIENCE_MIN_REM} header={groupHeader(first, sections, 'matches')} rows={groups.map((group) => renderGroup(group, EXPERIENCE_GRID, sections, 'matches', { kind: 'results', tail: 'experience' }))} />
+        </>
+      )
+    }
     const first = { label: 'Formacja', title: `${FORMATION_NOTE}; rozwinięcie — mecze w tej formacji. Kolejność: ▼ od najwięcej obrońców, ▲ od najmniej` }
     const sections = [
       { columns: FORMATION_COUNT_COLUMNS },
@@ -1700,7 +2169,7 @@ export function useMatchSquadTab({
     return (
       <>
         {mobileSort()}
-        <MatchTable gridStyle={FORMATIONS_GRID} minRem={FORMATIONS_MIN_REM} header={groupHeader(first, sections, 'matches')} rows={groups.map((group) => renderGroup(group, FORMATIONS_GRID, sections, 'matches', { kind: 'formation' }))} />
+        <MatchTable gridStyle={FORMATIONS_GRID} minRem={FORMATIONS_MIN_REM} header={groupHeader(first, sections, 'matches')} rows={groups.map((group) => renderGroup(group, FORMATIONS_GRID, sections, 'matches', { kind: 'results', tail: 'last' }))} />
       </>
     )
   }
@@ -1710,16 +2179,66 @@ export function useMatchSquadTab({
     if (chartData.kind === 'count') {
       return <CardCountChart buckets={chartData.buckets} matches={scope.length} title="Mecze według liczby zmian — Polska i rywal" words={SUB_WORDS} verb="zrobili" colors={{ poland: POLAND_COLOR, rival: RIVAL_COLOR }} />
     }
+    if (chartData.kind === 'rolling') {
+      const { size } = chartData
+      const of = size >= 100 && size < 200 ? 'ze' : 'z'
+      // Oś x — średnio na zawodnika (jak przedziały); w dymku zakres składów okna.
+      const describe = (window: MovingWindow) => [
+        window.from === window.to
+          ? `Składy ze średnio ${formatDecimal(window.from, 1)} występu na zawodnika`
+          : `Składy ze średnio ${formatDecimal(window.from, 1)}–${formatDecimal(window.to, 1)} występu na zawodnika`,
+        `${formatPerMatch(window.mean)} pkt na mecz — średnia ${of} ${matchesText(window.count)}`,
+        window.margin > 0 ? `Zakres niepewności: ${formatPerMatch(Math.max(0, window.mean - window.margin))}–${formatPerMatch(Math.min(3, window.mean + window.margin))}` : 'Jeden mecz — bez zakresu niepewności',
+      ]
+      const title = 'Punkty na mecz a doświadczenie 1. składu — średnia krocząca'
+      return (
+        <MovingAverageChart
+          title={title}
+          legend={{ line: `Średnia ${of} ${matchesText(size)} o najbliższym doświadczeniu`, band: 'Zakres niepewności' }}
+          windows={chartData.windows}
+          average={chartData.average}
+          yMax={3}
+          yStep={0.5}
+          xStep={10}
+          xCaption="Występy w kadrze przed meczem — średnio na zawodnika 1. składu"
+          color={SINGLE_COLOR}
+          describe={describe}
+          touchWord="linii"
+          selectWhat="mecze z tego przedziału"
+          onSelect={(window) => openFromChart(`experience-${experienceBucketOf(window.x * FULL_XI).key}`)}
+          ariaLabel={title}
+        />
+      )
+    }
+    if (chartData.kind === 'share') {
+      return (
+        <ShareSplitChart
+          title="Przedziały doświadczenia w dekadach — ile meczów zagrał skład o takim doświadczeniu (występy w kadrze przed meczem, średnio na zawodnika 1. składu)"
+          parts={EXPERIENCE_PARTS}
+          rows={chartData.rows}
+          note="Liczby — w dymkach odcinków; od lewej najmniej doświadczone składy (jasne), od prawej najbardziej (ciemne)."
+        />
+      )
+    }
     if (chartData.kind === 'split') {
-      return <ResultSplitChart title="Wyniki Polski według formacji 1. składu" rows={chartData.rows} onSelect={(id) => openFromChart(`formations-${id}`)} />
+      return view === 'experience'
+        ? <ResultSplitChart title="Wyniki Polski według doświadczenia 1. składu (występy w kadrze przed meczem, średnio na zawodnika)" rows={chartData.rows} onSelect={(id) => openFromChart(`experience-${id}`)} />
+        : <ResultSplitChart title="Wyniki Polski według formacji 1. składu" rows={chartData.rows} onSelect={(id) => openFromChart(`formations-${id}`)} />
     }
     const title = view === 'minutes'
       ? 'Zmiany w przedziałach minut'
-      : view === 'year' || view === 'decade'
-        ? chartShow === 'subs' ? 'Zmiany na mecz — Polska i rywale' : chartShow === 'rotation' ? 'Rotacja składu — nowi w 1. składzie na mecz' : 'Debiutanci na mecz'
-        : 'Zmiany na mecz — Polska i rywale'
-    const period = view === 'year' ? 'roku' : view === 'decade' ? 'dekady' : view === 'minutes' ? 'przedziału' : 'kolumny'
-    const selectWhat = view === 'year' ? 'mecze z tego roku' : view === 'decade' ? 'mecze z tej dekady' : view === 'minutes' ? 'mecze ze zmianą w tym przedziale' : 'te mecze'
+      : view === 'experience'
+        ? 'Punkty na mecz według doświadczenia 1. składu (występy w kadrze przed meczem, średnio na zawodnika)'
+        : view === 'year' || view === 'decade'
+          ? `${chartShow === 'subs' ? 'Zmiany na mecz — Polska i rywale'
+            : chartShow === 'rotation' ? 'Rotacja składu — nowi w 1. składzie na mecz'
+              : chartShow === 'experience' ? 'Doświadczenie — występy w kadrze przed meczem, średnio na zawodnika'
+                : 'Debiutanci na mecz'}${smoothOn ? SMOOTH_TITLE_SUFFIX : ''}`
+          : view === 'competition' && chartShow === 'experience' ? 'Doświadczenie według rozgrywek — występy w kadrze przed meczem, średnio na zawodnika'
+            : view === 'competition' && chartShow === 'debuts' ? 'Debiutanci na mecz według rozgrywek'
+              : 'Zmiany na mecz — Polska i rywale'
+    const period = view === 'year' ? 'roku' : view === 'decade' ? 'dekady' : view === 'minutes' || view === 'experience' ? 'przedziału' : 'kolumny'
+    const selectWhat = view === 'year' ? 'mecze z tego roku' : view === 'decade' ? 'mecze z tej dekady' : view === 'minutes' ? 'mecze ze zmianą w tym przedziale' : view === 'experience' ? 'mecze z tego przedziału' : 'te mecze'
     return (
       <CardsBarsChart
         title={title}
@@ -1764,13 +2283,13 @@ export function useMatchSquadTab({
         <KvPresentationSwitch
           active={presentation}
           options={[{ key: 'chart', title: chartTitleOf(view), desktopOnly: view === 'year' }]}
-          onChange={(next) => change(next === 'chart' ? { as: 'chart', cshow: null } : { as: 'table' })}
+          onChange={(next) => change(next === 'chart' ? { as: 'chart', cshow: null, smooth: false } : { as: 'table' })}
         />
       ) : undefined}
     />
   )
   const chartBarOptions = view === 'records' ? [] : CHART_BAR_OPTIONS[view]
-  const chartBarActive = view === 'year' || view === 'decade' ? chartShow : chartBarOptions[0]?.key ?? null
+  const chartBarActive = CHART_SHOW_BY_VIEW[view] ? chartShow : chartBarOptions[0]?.key ?? null
   const chartBar = presentation === 'chart' && chartBarOptions.length > 0 ? (
     <KvViewBar<string>
       label="Na wykresie"
@@ -1781,6 +2300,13 @@ export function useMatchSquadTab({
         if (option && next !== chartBarActive) change(option.patch)
       }}
       options={chartBarOptions}
+      toggles={smoothAvailable ? [{
+        key: 'smooth',
+        label: SMOOTH_LABEL,
+        title: smoothToggleTitle(SMOOTH_WHAT[chartShow as keyof typeof SMOOTH_WHAT]),
+        active: state.smooth,
+        onToggle: () => change({ smooth: !state.smooth }),
+      }] : undefined}
     />
   ) : null
 

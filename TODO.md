@@ -68,9 +68,23 @@ Decyzje użytkownika 2026-12-09.
 
 - ~~**Gole**~~ (2026-12-16, kronika; strzelcy w wierszu — tak), ~~**Kartki**~~ (2026-12-16, kronika; od 1970; sędzia
   — w rozwinięciu, bo kolumna nie zmieściła się w szerokości karty), ~~**Skład**~~ (2026-12-22, kronika; zmiany,
-  rotacja składu, debiutanci, formacje — uwagi testerów; migracja 100). Wiersz meczu wszędzie: druga
+  rotacja składu, debiutanci, formacje — uwagi testerów; migracja 100; potem doświadczenie składu i zmiana bramkarza,
+  doświadczenie w Wszystkie zamiast formacji, widok Wg doświadczenia, wykres doświadczenia 1. składu i zmienników,
+  średnia krocząca, przedziały w dekadach, Wygładź — czeka na przegląd i wysłanie). Wiersz meczu wszędzie: druga
   linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie ustalane osobno dla każdej zakładki.
+- **Skład — rotacja w turniejach** (pytanie użytkownika 2026-12-22; etap 2 — po zakończeniu doświadczenia, użytkownik
+  prosi o przypomnienie): przy filtrze Etap „Turniej”
+  pierwszy mecz turnieju porównuje się z ostatnim meczem poprzedniego turnieju (lata wcześniej). Propozycja — granica
+  edycji jak granica kadencji u Trenerów: pierwszy mecz turnieju / cyklu eliminacji / edycji LN bez porównania („–”
+  z dymkiem), nie 0; bez filtrów i przy „O stawkę” łańcuch bez zmian. To samo u Trenerów. Liczby — kronika 2026-12-22.
+- ~~**Wygładź na pozostałych kartach**~~ (2026-12-22, decyzja użytkownika „do wszystkich wykresów, w których ma to
+  zastosowanie”; zasady — copilot-instructions §28, kronika). Otwarte: średnia krocząca (`movingAverageByX`) na innych
+  kartach — tam, gdzie wynik zależy od liczby bez sztywnych przedziałów (najpierw propozycje dla użytkownika).
 - **Wiek** — osobna zakładka (decyzja użytkownika 2026-12-22: jak Wiek u Piłkarzy, Trenerów, Sędziów — spójność z resztą).
+  Mapa „wiek × doświadczenie” (makieta użytkownika 2026-12-22: średni wiek jedenastki × doświadczenie → Pkt/mecz,
+  Zwycięstwa %) — **w tej zakładce** (decyzja użytkownika 2026-12-22); doświadczenie średnio na zawodnika (jak Wg
+  doświadczenia); na danych wiek prawie zawsze 24–30 lat, wiele pól z 1–5 meczami — przedziały dobrać tak, żeby pola nie
+  były puste (kronika).
 - Dane: zbiór „podsumowanie meczu” (`match-summary`, migracje 093–096 — gole po kolei ze strzelcami i asystami,
   niewykorzystane karne, wynik do przerwy; od 095 kartki zawodników, zmiany bez nazwisk, wyjściowe składy, sędzia;
   od 096 wejście ukaranego zmiennika i zejście wchodzącego; od 100 — format 5 — 1. skład Polski z pozycjami i kapitanem,

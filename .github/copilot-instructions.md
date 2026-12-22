@@ -1927,24 +1927,86 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   wpisanego trenera to brak danych, nie zmiana). Debiutant — pierwszy mecz na boisku (1. skład albo
   z ławki) ze wszystkich rozegranych meczów, bez filtrów. Formacja — jak w Jedenastce (11 w 1. składzie, jeden bramkarz,
   znane pozycje). Zmiana w przerwie — zapisana w 46. minucie.
-- Widoki (pasek „Pokaż”, spójnie z Golami i Kartkami): Wszystkie (Formacja · Zmiany w meczu: Polska · Rywal · Rotacja ·
-  Debiutanci; rozwinięcie — 1. skład linia po linii z kapitanem i debiutantami, zmiany Polski ▲ wszedł / ▼ zszedł,
-  minuty zmian rywala, kto doszedł i kto wypadł), Rekordy (10 wierszy, rozwinięcie — mecze najbliżej rekordu; rotacja
+- Doświadczenie 1. składu (prośba użytkownika 2026-12-22) — suma występów w reprezentacji zawodników 1. składu przed
+  meczem (występ = mecz na boisku: 1. skład albo z ławki; debiutant — 0), ze wszystkich rozegranych meczów, bez filtrów
+  (`experienceMap`; liczby zgodne z Piłkarzami — sprawdzone: 550 osób, 0 różnic). W Wszystkie, Rekordach i kolumnach
+  Wg lat / dekad / rozgrywek — suma (średnio na zawodnika — w dymku i dopisku); widok Wg doświadczenia i wykresy — średnio
+  na zawodnika (wykresy, bo zmienników w meczu jest różna liczba; przedziały — decyzja użytkownika 2026-12-22: „lepiej wg
+  średniej na piłkarza”). Doświadczenie zmienników (`Experience.bench`) — występy przed meczem Polaków, którzy weszli
+  z ławki (spoza 1. składu, każdy raz). Przedziały Wg doświadczenia — co 10 występów średnio na zawodnika („poniżej 10”,
+  „10–19” … „50 i więcej”; liczone z sumy liczbami całkowitymi: 10–19 = razem 110–219; `EXPERIENCE_BUCKETS`,
+  `experienceBucketOf`; wcześniej po 100 razem). Zmiana bramkarza — zmiana Polski, w której
+  zszedł bramkarz 1. składu albo wszedł bramkarz (`keeperIds` — zaczynał w bramce w innym meczu): bramkarz z ławki po
+  czerwonej kartce wchodzi za gracza z pola (P. Tytoń za M. Rybusa, ME 2012).
+- Widoki (pasek „Pokaż”, spójnie z Golami i Kartkami): Wszystkie (Doświadczenie · Zmiany w meczu: Polska · Rywal ·
+  Rotacja · Debiutanci — doświadczenie zamiast formacji, decyzja użytkownika 2026-12-22: sortowanie po formacji niewiele
+  dawało, formacje mają własny widok; dymek — na zawodnika i występy każdego; rozwinięcie — 1. skład linia po linii
+  z formacją, kapitanem i debiutantami, zmiany Polski ▲ wszedł / ▼ zszedł
+  z dopiskiem „zmiana bramkarza”, minuty zmian rywala, kto doszedł i kto wypadł, doświadczenie 1. składu — występy
+  każdego w dymku), Rekordy (13 wierszy, rozwinięcie — mecze najbliżej rekordu; zmiana bramkarza — liczba meczów,
+  rozwinięcie — wszystkie z minutą; najbardziej i najmniej doświadczony skład — bez filtrów „najmniej” to początki
+  historii, ciekawe z filtrem Okres; sam debiut całej jedenastki — dopisek „cały 1. skład w debiucie”; rotacja
   — po uwagach użytkownika 2026-12-22 nie wartość „11” / „0”, tylko liczba meczów z całym nowym i z tym samym składem
   (w kolumnie Mecz ostatni taki, rozwinięcie — wszystkie; bez takiego meczu „Brak; najwięcej N nowych — K meczów”
   i te mecze w rozwinięciu) oraz najdłuższa seria tym samym składem — kolejne mecze listy z rotacją 0 względem
   poprzedniego meczu listy, `sameLineupRuns`; mecz ukryty filtrem przerywa serię), Wg minut
   (przedziały po 15 minut, przerwa i dogrywka osobno), Wg lat / Wg dekad / Wg rozgrywek (Mecze ·
-  Zawodnicy · Formacja najczęstsza · Zmiany na mecz · Rotacja średnio · Debiutanci razem i na mecz; lata, dekady
-  i rozgrywki — skrót „Jedenastka →” do Mecze → Jedenastka tej grupy), Formacje (mecze, % meczów, Z R P, Pkt/mecz,
-  bramki, ostatnio; rozwinięcie — mecze formacji: wynik w ramce, pod Pkt/mecz punkty z meczu 3 / 1 / 0 z dymkiem,
+  Zawodnicy · Formacja najczęstsza · Doświadczenie (średnio na mecz; przed kolumnami zmian, bo mecze w otwartej grupie
+  mają kolumny od „Zmian na mecz” — doświadczenie meczu jest w jego rozwinięciu; szerokość karty bez zmian) · Zmiany na
+  mecz · Rotacja średnio · Debiutanci razem i na mecz; lata, dekady
+  i rozgrywki — skrót „Jedenastka →” do Mecze → Jedenastka tej grupy), Wg doświadczenia (prośba użytkownika
+  2026-12-22: przedziały od „poniżej 10” do „50 i więcej” występów na zawodnika, wszystkie — także puste; Mecze · % meczów · % o stawkę (udział
+  meczów nie towarzyskich — jak filtr „O stawkę”; doświadczone składy grają częściej o stawkę, 5% → 88%) · Z R P ·
+  Pkt/mecz · Bramki średnio na mecz (sumy w dymkach) · Na zawodnika — średnio w przedziale, mecz w rozwinięciu — jego
+  liczba (zamiast „Występów” — uwaga użytkownika 2026-12-22: kolumna niejasna, nic nie wnosiła); zamiast „Ostatnio”
+  z Formacji, bo pierwszy mecz rozwinięcia to i tak ostatni; kolejność na start ▲ od najmniej doświadczonych; kafelki —
+  mecze z pełnym składem, doświadczenie średnio, najczęstszy przedział), Formacje (mecze, % meczów, Z R P, Pkt/mecz,
+  bramki średnio na mecz — sumy w dymkach (od 2026-12-22, jak Wg doświadczenia), ostatnio; rozwinięcie — mecze formacji: wynik w ramce, pod Pkt/mecz punkty z meczu 3 / 1 / 0 z dymkiem,
   pod Bramkami gole Polski i rywala, pod Ostatnio pusto; telefon — punkty albo gole wg kolumny zmiennej; uwaga
   użytkownika 2026-12-22: wcześniej pod nagłówkami bilansu stały zmiany i rotacja — „nie wiadomo, co pokazują”). Bez Dom / wyjazd (decyzja użytkownika 2026-12-22: zmiany i rotacja prawie nie zależą od miejsca
   meczu; różnice robi udział meczów towarzyskich) — `view=venue` otwiera Wszystkie.
 - Wykresy (tylko z ikonki, zawsze z belką „Na wykresie”): Wszystkie — mecze wg liczby zmian (Polska w górę, rywal w dół;
   `CardCountChart` z Kartek, bez kliknięcia); Wg lat (tylko komputer) / Wg dekad — Zmiany na mecz (słupki nałożone) ·
-  Rotacja składu · Debiutanci na mecz (słupki i średnia; prośba testerów „debiuty na mecz wg lat”); Wg minut, Wg
-  rozgrywek — Polska i rywal obok siebie; Formacje — Z / R / P (100%). Kolory Polska / rywal jak w Golach — zieleń
+  Rotacja składu · Doświadczenie (makieta użytkownika 2026-12-22: dwie linie na zawodnika — 1. skład ciągła zieleń,
+  zmiennicy przerywany błękit, para `--kv-chart-home` / `--kv-chart-away`; `CardsBarsChart` forma `lines`) ·
+  Debiutanci na mecz (słupki i średnia; prośba testerów „debiuty na mecz wg lat”); Wg minut — Polska i rywal obok
+  siebie; Wg rozgrywek — belka „Na wykresie”: Zmiany na mecz (Polska i rywal obok siebie) · Doświadczenie (1. skład
+  i zmiennicy obok siebie, na zawodnika, kolory jak linie Wg lat; prośba użytkownika 2026-12-22 „czy na turniejach są
+  większe doświadczenia niż w towarzyskich”) · Debiutanci na mecz (słupki i średnia); bez rotacji — etap 2; Wg
+  doświadczenia — Punkty na mecz (słupki i średnia, pod osią liczba meczów;
+  „średnia punktów w zależności od doświadczenia” — prośba użytkownika) · Wyniki Z / R / P (100%) · Średnia krocząca
+  (makieta użytkownika 2026-12-22 „bez sztywnych przedziałów”: punkty ze 100 meczów o najbliższym doświadczeniu —
+  `movingAverageByX`, okno `movingWindowSize` — 100, przy krótszej liście co piąty mecz, co najmniej 10; jasne pasmo —
+  zakres niepewności 1,96 × błąd standardowy; przerywana — średnia listy; bez kropek meczów — 573 kropki przy 0, 1 i 3 pkt
+  zlewały się w paski; oś x — średnio na zawodnika, do środka ostatniego okna; `MovingAverageChart`, kliknięcie — przedział tego miejsca
+  w tabeli) · Przedziały w dekadach (100% w dekadzie — ile meczów zagrał skład z każdego przedziału, odcienie zieleni od
+  bladej do pełnej; dopisek — mecze i średnie doświadczenie dekady; `ShareSplitChart` w ResultsCharts, bez kliknięcia);
+  Formacje — Z / R / P (100%). Wg lat — pole „Wygładź” przy wszystkich czterech wykresach (§28; sumy: zmiany ÷ mecze,
+  nowi w 1. składzie ÷ mecze z porównaniem — `rotationRaw`, występy ÷ zawodnicy — `experienceRaw`, debiutanci ÷ mecze).
+  Kolory Polska / rywal jak w Golach — zieleń
   i czerwień (`--kv-chart-win` / `--kv-chart-loss`; nałożony rywal — krycie czerwieni z Goli i kreska), jedna liczba —
   `--kv-chart-mark`; uwaga użytkownika 2026-12-22: szary rywal na zieleni dawał wyblakły słupek. Kartki zostają przy
   szarym rywalu (czerwień myliłaby się z czerwoną kartką) — `CardsChartSeries.overlayOpacity`, `CardCountChart.colors`.
+
+## 28) Wygładź — wykresy Wg lat (makieta i decyzje użytkownika 2026-12-22)
+
+Pole „Wygładź” (checkbox w belce „Na wykresie”, `KvViewBar` `toggles`) — rok ± 2 lata: liczba roku z pięciu lat razem,
+liczona z sum (licznik ÷ mianownik z pięciu lat), nie średnia średnich — rok z dwoma meczami nie waży tyle co rok
+z dziesięcioma. Decyzja użytkownika: „Dodaj Wygładź do wszystkich wykresów, w których ma to zastosowanie”.
+
+- Gdzie: tylko wykresy Wg lat z liczbą na mecz albo średnią — Mecze → Mecze → Pkt/mecz (punkty ÷ mecze z wynikiem);
+  Gole → PL/rywal na mecz, Średnia goli, Śr. +/− na mecz (`GoalsChartSlot.smooth` — sumy goli i meczów, wykres sam
+  liczy z nich liczby); Kartki → PL/rywal na mecz, Razem na mecz; Skład → Zmiany na mecz, Rotacja składu, Doświadczenie,
+  Debiutanci na mecz; Frekwencja (widzowie ÷ mecze z liczbą widzów — `MatchGroup.attCount`); Piłkarze → Debiuty → Wg lat
+  → Średni wiek (suma wieku ÷ debiutanci ze znaną datą urodzenia). Nie: liczby (Bilans, Zwycięstwa / porażki,
+  Rozgrywki, Debiutanci), udziały 100%, Wg dekad (dekada już wygładza), osie bez czasu (rozgrywki, minuty, przedziały).
+- Rok bez danych wykresu (bez meczów, bez rotacji, bez pełnego składu) — bez liczby; lata bez danych nie wchodzą do sum
+  ani do zakresu lat w dymku. Średnia całej listy (przerywana linia) — bez zmian, z liczb lat.
+- Dymek: najpierw liczba wygładzona z latami i liczbą meczów („wygładzone: lata 2003–2007 razem, 72 mecze”), potem liczba
+  samego roku; tytuł wykresu z dopiskiem „; wygładzone (rok ± 2 lata)” (`SMOOTH_TITLE_SUFFIX`).
+- Adres: `smooth=1` tylko na takim wykresie (Mecze, Gole, Frekwencja — `UiState.smooth`; Kartki — `CardsUi.smooth`;
+  Skład — `SquadUi.smooth`; Piłkarze — `UiState.smooth`); wejście na wykres ikonką — pole wyłączone (zasada „nowy widok
+  — tabela”); przełączanie „Na wykresie” w tym samym widoku zostawia pole.
+- Kod: lib/public/smoothing.ts — `pooledSums` (kilka sum naraz), `pooledMovingAverage` (jeden stosunek), `SMOOTH_RADIUS`,
+  `SMOOTH_LABEL`, `smoothToggleTitle(what)` (dymek pola: z czego liczona jest liczba), `smoothYears`; tam też
+  `movingAverageByX` (średnia krocząca bez sztywnych przedziałów — Skład → Wg doświadczenia).

@@ -8,8 +8,11 @@
 // Ta sama lista co tabela (filtry i wyszukiwarka). Lata / dekady bez debiutów — puste miejsce na osi.
 // Najechanie (telefon: dotknięcie) — dymek z liczbami; kliknięcie słupka (telefon: drugie dotknięcie) — tabela w tym
 // samym widoku z rozwiniętą belką tego roku / dekady (`onSelect`). Klawiatura: strzałki i Enter.
+// Wygładź (Średni wiek Wg lat, decyzja użytkownika 2026-12-22): grupa z `smooth` — linia pokazuje średni wiek
+// debiutantów z lat rok ± 2 (suma wieku ÷ debiutanci z pięciu lat), dymek — wygładzony i z samego roku.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
 
 export type DebutChartGroup = {
   start: number
@@ -17,9 +20,12 @@ export type DebutChartGroup = {
   avgAgeDays: number | null
   // Nazwiska debiutantów w kolejności debiutów (do dymka).
   names: string[]
+  // Wygładź: średni wiek z lat `from`–`to` (`count` — debiutanci ze znaną datą urodzenia).
+  smooth?: { avgAgeDays: number; from: number; to: number; count: number }
 }
 
-type Slot = { start: number; label: string; count: number; age: number | null; names: string[] }
+// age — liczba na wykresie (wygładzona, gdy jest), ownAge — z samego roku / dekady.
+type Slot = { start: number; label: string; count: number; age: number | null; ownAge: number | null; names: string[]; smooth?: DebutChartGroup['smooth'] }
 
 const DAYS_PER_YEAR = 365.2425
 const PAD_LEFT = 34
@@ -91,8 +97,10 @@ export default function DebutsChart({
         start,
         label: grouping === 'decade' ? decadeLabel(start) : String(start),
         count: group?.count ?? 0,
-        age: group?.avgAgeDays != null ? group.avgAgeDays / DAYS_PER_YEAR : null,
+        age: group?.smooth && group.avgAgeDays != null ? group.smooth.avgAgeDays / DAYS_PER_YEAR : group?.avgAgeDays != null ? group.avgAgeDays / DAYS_PER_YEAR : null,
+        ownAge: group?.avgAgeDays != null ? group.avgAgeDays / DAYS_PER_YEAR : null,
         names: group?.names ?? [],
+        smooth: group?.smooth,
       })
     }
   }
@@ -231,7 +239,7 @@ export default function DebutsChart({
           >
             {/* Tytuł panelu (jedna seria — bez legendy). */}
             <text x={PAD_LEFT} y={panelTop - 9} className="fill-[var(--kv-text-subtle)] text-[11px] font-bold uppercase tracking-wider">
-              {show === 'count' ? 'Debiutanci' : 'Średni wiek debiutanta (lata)'}
+              {show === 'count' ? 'Debiutanci' : `Średni wiek debiutanta (lata)${slots.some((slot) => slot.smooth) ? SMOOTH_TITLE_SUFFIX : ''}`}
             </text>
 
             {/* Siatka i podziałki (włoskowate, jednolite). */}
@@ -337,9 +345,15 @@ function SlotDetails({ slot, grouping, hint }: { slot: Slot; grouping: 'year' | 
         <span className="text-[15px] font-bold text-[var(--kv-text)]">
           {slot.count > 0 ? `${slot.count} ${debutantsWord(slot.count)}` : 'Brak debiutów'}
         </span>
-        {slot.age !== null ? <span className="font-semibold text-[var(--kv-text)]">średni wiek {formatAge(slot.age)}</span> : null}
+        {slot.age !== null ? <span className="font-semibold text-[var(--kv-text)]">średni wiek {formatAge(slot.age)}{slot.smooth ? ' (wygładzony)' : ''}</span> : null}
       </div>
       <div className="text-[var(--kv-text-muted)]">{grouping === 'decade' ? `Dekada ${slot.label}` : `Rok ${slot.label}`}</div>
+      {slot.smooth ? (
+        <div className="text-[12px] text-[var(--kv-text-muted)]">
+          wygładzony: {smoothYears(slot.smooth.from, slot.smooth.to)} razem, {slot.smooth.count} {debutantsWord(slot.smooth.count)}
+          {slot.ownAge !== null ? <> · w samym roku <span className="font-semibold text-[var(--kv-text)]">{formatAge(slot.ownAge)}</span></> : null}
+        </div>
+      ) : null}
       {slot.names.length > 0 ? (
         <div className="mt-1 text-[12px] leading-snug text-[var(--kv-text-muted)]">
           {slot.names.slice(0, 5).join(', ')}

@@ -94,6 +94,7 @@ import { formatDate } from '@/lib/matches/display'
 import { CARDS_SINCE_NOTE, cardsCount, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import { decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
+import { pooledSums, SMOOTH_LABEL, SMOOTH_RADIUS, SMOOTH_TITLE_SUFFIX, smoothToggleTitle, smoothYears } from '@/lib/public/smoothing'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import {
   addAfterEntry,
@@ -172,9 +173,11 @@ export type CardsUi = {
   side: CardCountSide
   red: RedView
   cshow: CardsChartShow | null
+  // Wykres Wg lat: pole „Wygładź” (rok ± 2 lata; decyzja użytkownika 2026-12-22); wejście na wykres — wyłączone.
+  smooth: boolean
 }
 
-export const DEFAULT_CARDS_UI: CardsUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', side: 'poland', red: 'overview', cshow: null }
+export const DEFAULT_CARDS_UI: CardsUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', side: 'poland', red: 'overview', cshow: null, smooth: false }
 
 const CHART_SHOWS: Partial<Record<CardsView, readonly CardsChartShow[]>> = {
   year: ['perMatch', 'total'],
@@ -201,6 +204,7 @@ export function parseCardsUi(params: URLSearchParams): CardsUi {
     side: side === 'rival' || side === 'both' ? side : 'poland',
     red: red === 'points' || red === 'state' ? red : 'overview',
     cshow: CHART_SHOW_KEYS.find((key) => key === cshow) ?? null,
+    smooth: params.get('smooth') === '1',
   }
 }
 
@@ -214,6 +218,7 @@ export function writeCardsUi(params: URLSearchParams, state: CardsUi) {
   if (state.view === 'reds' && state.red !== 'overview') params.set('red', state.red)
   const shows = CHART_SHOWS[state.view]
   if (state.as === 'chart' && shows && state.cshow && shows.includes(state.cshow) && state.cshow !== shows[0]) params.set('cshow', state.cshow)
+  if (state.smooth && state.as === 'chart' && state.view === 'year') params.set('smooth', '1')
 }
 
 // ---------------------------------------------------------------------------
@@ -1533,6 +1538,9 @@ export function useMatchCardsTab({
   // inna strona); wyniki Z / R / P — `cshow=split`.
   const countPpm = view === 'count' && state.cshow !== 'split'
   const chartShow: CardsChartShow | null = chartShows ? chartShows.find((option) => option.key === state.cshow)?.key ?? chartShows[0].key : null
+  // ☑ Wygładź — wykres Wg lat (obie formy: kartki na mecz z lat rok ± 2, z sum).
+  const smoothAvailable = presentation === 'chart' && view === 'year'
+  const smoothOn = smoothAvailable && state.smooth
   // „Oznacz dekady kolorem” (KadraV2Decades.tsx, zasada „kiedy” 2026-12-18): Wszystkie — dekada meczu, Wg lat — dekada
   // roku (mecze w rozwinięciu — dekada meczu), Rekordy — dekada meczu z rekordem; widoki z wierszami bez „kiedy” i wykres
   // — pole wyszarzone (powód w dymku), mecze w rozwinięciu też bez koloru.
@@ -2046,22 +2054,37 @@ export function useMatchCardsTab({
       const first = Math.min(...years)
       const last = Math.max(...years)
       const total = chartShow === 'total'
+      // Wygładź: kartki ÷ mecze z lat rok ± 2.
+      const pooled = smoothOn
+        ? pooledSums(groups.map((group) => ({ at: Number(group.id), sums: { poland: group.values.poland ?? 0, rival: group.values.rival ?? 0, matches: group.values.matches ?? 0 } })), SMOOTH_RADIUS)
+        : null
       const slots: CardsChartSlot[] = []
       for (let year = first; years.length > 0 && year <= last; year += 1) {
         const group = byYear.get(year)
         const matches = group?.values.matches ?? 0
+        const window = group ? pooled?.get(year) : undefined
+        const smooth = window && window.sums.matches > 0
+          ? { poland: window.sums.poland / window.sums.matches, rival: window.sums.rival / window.sums.matches, from: window.from, to: window.to, matches: window.sums.matches }
+          : null
+        const own = `Polska: ${formatPerMatch(group?.values.pmPoland ?? null)} na mecz (${cardsText(group?.values.poland ?? 0)})`
+        const ownRival = `Rywale: ${formatPerMatch(group?.values.pmRival ?? null)} na mecz (${cardsText(group?.values.rival ?? 0)})`
         slots.push({
           id: String(year),
           label: String(year),
-          a: group ? (total ? group.values.pmTotal : group.values.pmPoland) ?? null : null,
-          b: group && !total ? group.values.pmRival ?? null : null,
-          lines: group
-            ? [
-                matchesText(matches),
-                `Polska: ${formatPerMatch(group.values.pmPoland ?? null)} na mecz (${cardsText(group.values.poland ?? 0)})`,
-                `Rywale: ${formatPerMatch(group.values.pmRival ?? null)} na mecz (${cardsText(group.values.rival ?? 0)})`,
-              ]
-            : ['Brak meczów'],
+          a: !group ? null : smooth ? (total ? smooth.poland + smooth.rival : smooth.poland) : (total ? group.values.pmTotal : group.values.pmPoland) ?? null,
+          b: !group || total ? null : smooth ? smooth.rival : group.values.pmRival ?? null,
+          lines: !group
+            ? ['Brak meczów']
+            : smooth
+              ? [
+                  total
+                    ? `Wygładzone (${smoothYears(smooth.from, smooth.to)}, ${matchesText(smooth.matches)}): ${formatPerMatch(smooth.poland + smooth.rival)} na mecz`
+                    : `Wygładzone (${smoothYears(smooth.from, smooth.to)}, ${matchesText(smooth.matches)}): Polska ${formatPerMatch(smooth.poland)} · rywale ${formatPerMatch(smooth.rival)} na mecz`,
+                  `W samym roku — ${matchesText(matches)}:`,
+                  own,
+                  ownRival,
+                ]
+              : [matchesText(matches), own, ownRival],
         })
       }
       return {
@@ -2090,7 +2113,7 @@ export function useMatchCardsTab({
         ],
       }))
     return { kind: 'bars' as const, mode: 'pairs' as const, slots, series, decimals: 2, average: null, time: false }
-  }, [presentation, view, scope, groups, chartShow, totals, subsData, countPpm, strengthGroups])
+  }, [presentation, view, scope, groups, chartShow, totals, subsData, countPpm, strengthGroups, smoothOn])
 
   // -------------------------------------------------------------------------
   // Zmiany stanu
@@ -2722,7 +2745,7 @@ export function useMatchCardsTab({
       : view === 'minutes'
         ? 'Kartki w przedziałach minut'
         : view === 'year'
-          ? chartShow === 'total' ? 'Kartki obu drużyn na mecz' : 'Kartki na mecz — Polska i rywale'
+          ? `${chartShow === 'total' ? 'Kartki obu drużyn na mecz' : 'Kartki na mecz — Polska i rywale'}${smoothOn ? SMOOTH_TITLE_SUFFIX : ''}`
           : 'Kartki na mecz — Polska i rywale'
     return (
       <CardsBarsChart
@@ -2772,7 +2795,7 @@ export function useMatchCardsTab({
         <KvPresentationSwitch
           active={presentation}
           options={[{ key: 'chart', title: chartTitleOf(view), desktopOnly: view === 'year' }]}
-          onChange={(next) => change(next === 'chart' ? { as: 'chart', cshow: null } : { as: 'table' })}
+          onChange={(next) => change(next === 'chart' ? { as: 'chart', cshow: null, smooth: false } : { as: 'table' })}
         />
       ) : undefined}
     />
@@ -2814,6 +2837,7 @@ export function useMatchCardsTab({
         if (option && next !== chartBarActive) change(option.patch)
       }}
       options={chartBarOptions}
+      toggles={smoothAvailable ? [{ key: 'smooth', label: SMOOTH_LABEL, title: smoothToggleTitle('kartki i mecze'), active: state.smooth, onToggle: () => change({ smooth: !state.smooth }) }] : undefined}
     />
   ) : null
 

@@ -22,15 +22,22 @@
 // słupek) — poza słupkami nałożonymi PL/rywal na mecz w latach i dekadach. Ta sama lista co tabela (filtry, szukaj), bez walkowerów.
 // Najechanie (telefon: dotknięcie) — liczby; kliknięcie (telefon: drugie dotknięcie) — tabela w tym samym widoku
 // z rozwiniętym wierszem (`onSelect`). Klawiatura: strzałki, Enter, Escape.
+// Wygładź (Wg lat, decyzja użytkownika 2026-12-22): slot z `smooth` — słupki z sum lat rok ± 2 (gole ÷ mecze z pięciu
+// lat, nie średnia lat), dymek — wygładzone i z samego roku; średnia całej listy i bramki roku — bez zmian.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { formatNumber, pluralPl } from '@/lib/public/format'
+import { SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
 
 export type GoalsChartShow = 'scored' | 'conceded' | 'diff' | 'perMatch' | 'total' | 'diffPerMatch'
 export type GoalsChartAxis = 'minutes' | 'year' | 'decade' | 'competition' | 'venue'
 export type GoalsChartData = { matches: number; scored: number; conceded: number; stoppageScored: number; stoppageConceded: number }
 // id — wiersz tabeli (`onSelect`); short — podpis osi, gdy pełny się nie mieści (dekady); data null — okres bez meczów.
-export type GoalsChartSlot = { id: string; label: string; short?: string; title?: string; data: GoalsChartData | null }
+// smooth — Wygładź: sumy z lat `from`–`to` (słupek); `data` zostaje liczbą samego roku (dymek, średnia listy).
+export type GoalsChartSlot = { id: string; label: string; short?: string; title?: string; data: GoalsChartData | null; smooth?: { data: GoalsChartData; from: number; to: number } }
+
+// Sumy na słupku: wygładzone, gdy są.
+const shown = (slot: GoalsChartSlot) => (slot.data ? slot.smooth?.data ?? slot.data : null)
 
 const SCORED = 'var(--kv-chart-win)'
 const CONCEDED = 'var(--kv-chart-loss)'
@@ -108,7 +115,8 @@ function niceDecimalStep(range: number, maxTicks: number): number {
 
 // Miejsca po przecinku podpisu podziałki: 0,25 — dwa, 0,5 — jedno, 1 — żadne.
 function stepDigits(step: number): number {
-  return step >= 1 ? 0 : Math.abs(step * 10 - Math.round(step * 10)) < 1e-9 ? 1 : 2
+  if (Math.abs(step - Math.round(step)) < 1e-9) return 0
+  return Math.abs(step * 10 - Math.round(step * 10)) < 1e-9 ? 1 : 2
 }
 
 // Słupek z zaokrąglonym końcem u góry, prosto przy osi.
@@ -195,7 +203,10 @@ export default function GoalsChart({
   // Skala: Strzelone / Stracone — wspólna (największa z obu serii); Różnica i +/− na mecz — od najniższej do najwyższej
   // wartości (oś zera tam, gdzie wypada: bez ujemnych — na dole, bez pustej połowy), z miejscem na podpisy. PL/rywal na
   // mecz i Średnia goli — od zera, podziałka co 0,5 (powyżej 3 — co 1).
-  const filled = slots.flatMap((slot) => (slot.data ? [slot.data] : []))
+  const filled = slots.flatMap((slot) => {
+    const data = shown(slot)
+    return data ? [data] : []
+  })
   const maxGoals = Math.max(1, ...filled.map((data) => Math.max(data.scored, data.conceded)))
   const diffs = filled.map((data) => (show === 'diffPerMatch' ? perMatch(data, 'diff') ?? 0 : data.scored - data.conceded))
   const maxPerMatch = totalBars
@@ -307,7 +318,7 @@ export default function GoalsChart({
   // Razem na mecz: słupek od zera; podpis osobno (`totalLabel`) — rysowany po linii średniej, z obwódką w kolorze tła,
   // żeby przerywana linia go nie przecinała.
   function totalBar(slot: GoalsChartSlot, index: number) {
-    const value = perMatch(slot.data, 'total')
+    const value = perMatch(shown(slot), 'total')
     if (value === null || value <= 0) return null
     const x = xCenter(index) - barW / 2
     const top = y(value)
@@ -318,7 +329,7 @@ export default function GoalsChart({
   }
 
   function totalLabel(slot: GoalsChartSlot, index: number) {
-    const value = perMatch(slot.data, 'total')
+    const value = perMatch(shown(slot), 'total')
     if (value === null || !valueLabels) return null
     return (
       <text
@@ -340,7 +351,7 @@ export default function GoalsChart({
   // Różnica / +/− na mecz: więcej zdobytych — w górę (zielony), więcej straconych — w dół (czerwony); zero — sam podpis
   // (przerwa 1 px od osi).
   function diffBar(slot: GoalsChartSlot, index: number) {
-    const data = slot.data
+    const data = shown(slot)
     if (!data || data.matches === 0) return null
     const perGame = show === 'diffPerMatch'
     const diff = perGame ? Number((perMatch(data, 'diff') ?? 0).toFixed(2)) : data.scored - data.conceded
@@ -363,8 +374,8 @@ export default function GoalsChart({
   // i kreska w pełnym kolorze na jego wysokości (widać ją także wtedy, gdy rywale strzelali mniej i ich słupek chowa się
   // w zielonym). Mecze bez goli obu drużyn — krótka szara kreska na osi (odróżnia je od okresu bez meczów).
   function overlayBars(slot: GoalsChartSlot, index: number) {
-    const scored = perMatch(slot.data, 'scored')
-    const conceded = perMatch(slot.data, 'conceded')
+    const scored = perMatch(shown(slot), 'scored')
+    const conceded = perMatch(shown(slot), 'conceded')
     if (scored === null || conceded === null) return null
     const x = xCenter(index) - barW / 2
     if (scored <= 0 && conceded <= 0) {
@@ -423,10 +434,12 @@ export default function GoalsChart({
     ? (xCenter(active) + slotW / 2 + 10 + tooltipWidth <= width ? xCenter(active) + slotW / 2 + 10 : Math.max(0, xCenter(active) - slotW / 2 - 10 - tooltipWidth))
     : 0
   const words = WORDS[axis]
-  const title = TITLES[axis][show] ?? ''
-  const totals = filled.reduce((sum, data) => ({ scored: sum.scored + data.scored, conceded: sum.conceded + data.conceded }), { scored: 0, conceded: 0 })
+  const title = `${TITLES[axis][show] ?? ''}${slots.some((slot) => slot.smooth) ? SMOOTH_TITLE_SUFFIX : ''}`
+  // Średnia listy i udziały w dymku — z liczb lat (bez wygładzenia).
+  const raw = slots.flatMap((slot) => (slot.data ? [slot.data] : []))
+  const totals = raw.reduce((sum, data) => ({ scored: sum.scored + data.scored, conceded: sum.conceded + data.conceded }), { scored: 0, conceded: 0 })
   // Razem na mecz: średnia całej listy (wszystkie gole ÷ wszystkie mecze — nie średnia lat).
-  const allMatches = filled.reduce((sum, data) => sum + data.matches, 0)
+  const allMatches = raw.reduce((sum, data) => sum + data.matches, 0)
   const average = totalBars && allMatches > 0 ? (totals.scored + totals.conceded) / allMatches : null
   const first = slots[0]
   const last = slots[slots.length - 1]
@@ -602,21 +615,29 @@ function SlotDetails({ slot, axis, show, totals, hint }: { slot: GoalsChartSlot;
   const games = Math.max(1, data.matches)
   const diff = (data.scored - data.conceded) / games
   const lead = (text: string) => <span className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{text}</span>
+  // Wygładź: duża liczba — z lat rok ± 2, pod nią lata i liczba samego roku.
+  const smooth = slot.smooth
+  const leadData = smooth?.data ?? data
+  const leadGames = Math.max(1, leadData.matches)
+  const leadDiff = (leadData.scored - leadData.conceded) / leadGames
   // Liczba wykresu — duża, w pierwszej linii; pozostałe — w linii pod bramkami.
   const leadLine = show === 'diffPerMatch' ? (
     <span className="inline-flex items-center gap-1.5">
-      {diff !== 0 ? <Swatch color={diff > 0 ? SCORED : CONCEDED} /> : null}+/− na mecz {lead(signedDecimal(diff))}
+      {leadDiff !== 0 ? <Swatch color={leadDiff > 0 ? SCORED : CONCEDED} /> : null}+/− na mecz {lead(signedDecimal(leadDiff))}
     </span>
   ) : show === 'total' ? (
-    <span>średnia goli w meczu {lead(formatDecimal((data.scored + data.conceded) / games))}</span>
+    <span>średnia goli w meczu {lead(formatDecimal((leadData.scored + leadData.conceded) / leadGames))}</span>
   ) : (
     // Znaki jak na wykresie: lata / dekady — słupek rywali nałożony (blady), wiersze — para słupków.
     <span className="flex flex-wrap items-center gap-x-3">
-      <span className="inline-flex items-center gap-1.5"><Swatch color={SCORED} />Polska {lead(formatDecimal(data.scored / games))}</span>
-      <span className="inline-flex items-center gap-1.5">{categorical ? <Swatch color={CONCEDED} /> : <OverlaySwatch />}rywale {lead(formatDecimal(data.conceded / games))}</span>
+      <span className="inline-flex items-center gap-1.5"><Swatch color={SCORED} />Polska {lead(formatDecimal(leadData.scored / leadGames))}</span>
+      <span className="inline-flex items-center gap-1.5">{categorical ? <Swatch color={CONCEDED} /> : <OverlaySwatch />}rywale {lead(formatDecimal(leadData.conceded / leadGames))}</span>
       <span>na mecz</span>
     </span>
   )
+  const ownLead = show === 'diffPerMatch' ? signedDecimal(diff)
+    : show === 'total' ? formatDecimal((data.scored + data.conceded) / games)
+      : `${formatDecimal(data.scored / games)} – ${formatDecimal(data.conceded / games)}`
   const rest = [
     show !== 'perMatch' ? <span key="pm">na mecz {value(formatDecimal(data.scored / games))} – {value(formatDecimal(data.conceded / games))}</span> : null,
     show !== 'diffPerMatch' ? <span key="diff">+/− na mecz {value(signedDecimal(diff))}</span> : null,
@@ -629,6 +650,11 @@ function SlotDetails({ slot, axis, show, totals, hint }: { slot: GoalsChartSlot;
         <span className="text-[var(--kv-text-muted)]">{matchesText}</span>
       </div>
       <div className="mt-0.5 text-[var(--kv-text-muted)]">{leadLine}</div>
+      {smooth ? (
+        <div className="text-[12px] text-[var(--kv-text-muted)]">
+          wygładzone: {smoothYears(smooth.from, smooth.to)} razem, {formatNumber(smooth.data.matches)} {pluralPl(smooth.data.matches, 'mecz', 'mecze', 'meczów')} · w samym roku {value(ownLead)}
+        </div>
+      ) : null}
       <div className="text-[var(--kv-text-muted)]">
         bramki {value(`${formatNumber(data.scored)}–${formatNumber(data.conceded)}`)} ({signed(data.scored - data.conceded)})
       </div>

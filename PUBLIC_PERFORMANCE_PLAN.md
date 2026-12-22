@@ -2118,4 +2118,55 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   nagłówkami Bilans / Bramki stały zmiany, rotacja i debiutanci. Teraz jak w Mecze → Wg lat: pod Pkt/mecz punkty
   z meczu (3 / 1 / 0, dymek; karne = remis), pod + / − gole Polski i rywala, Z / R / P widać z ramki wyniku. Sprawdzone
   w Edge (1440 px — kolumny równo z nagłówkami, dymek; telefon 390 px — punkty), bez błędów w konsoli.
-- tsc, eslint, vitest (331) czyste.
+- Doświadczenie składu i zmiana bramkarza (propozycje zaakceptowane przez użytkownika, ten sam dzień; „formacje
+  w czasie” odpuszczone): doświadczenie = suma występów w kadrze zawodników 1. składu przed meczem (ze wszystkich meczów,
+  bez filtrów; liczby zgodne z Piłkarzami — 550 osób, 0 różnic). Rekordy: Najbardziej doświadczony skład — 662, Andora –
+  Polska 12.11.2021 (śr. 60,2, R. Lewandowski 127); Najmniej — początki danych (bez filtrów; ciekawe z Okresem — od 2000:
+  Polska – Serbia 2008, 9 występów); Zmiana bramkarza — 106 meczów (ostatni Polska – Nowa Zelandia 2025, Grabara za
+  Drągowskiego), w tym bramkarz z ławki po czerwonej kartce za gracza z pola (Tytoń za Rybusa, ME 2012; Przyrowski za
+  Frankowskiego, 2005). Wg lat / dekad / rozgrywek — kolumna Doświadczenie (średnio: turnieje 381, eliminacje 310,
+  towarzyskie 201; dekada 2021–2030 — 456), na wykresie „Doświadczenie składu”; w rozwinięciu meczu linijka z sumą
+  i dymkiem z występami każdego, przy zmianie bramkarza dopisek. Sprawdzone w Edge (1440 px w obu motywach i 390 px:
+  szerokość karty bez zmian, bez przewijania w bok, dymki, wykresy z liczbami całkowitymi), bez błędów w konsoli.
+- Pytanie użytkownika o rotację w turniejach (bez zmian w kodzie — opinia): przy filtrze Etap „Turniej” pierwszy mecz
+  turnieju porównuje się z ostatnim meczem poprzedniego turnieju (2002 Korea — 11 względem Brazylii 1986); otwarcia
+  średnio 6,80 wobec 2,27 w dalszych meczach turnieju. Bez filtrów otwarcie porównuje się z ostatnim sparingiem (3,55),
+  przy „O stawkę” — z ostatnimi eliminacjami (4,45).
+- Doświadczenie — etap 1 (prośba użytkownika, ten sam dzień; rotację w turniejach odłożył na etap 2): w Wszystkie
+  kolumna Doświadczenie zamiast Formacji (sortowanie po formacji niewiele dawało, formacje mają własny widok; formacja
+  meczu — w rozwinięciu), nowy widok **Wg doświadczenia** — przedziały po 100 występów razem (do 99: 77 meczów,
+  1,83 pkt/mecz; 100–199: 109, 1,57; 200–299: 176, 1,64; 300–399: 115, 1,28; 400–499: 64, 1,67; 500 i więcej: 32, 1,75),
+  wykresy Punkty na mecz (średnia 1,59) i Z / R / P. Wg lat / dekad — wykres Doświadczenie wg makiety użytkownika: dwie
+  linie na zawodnika, 1. skład i zmiennicy (dekady 1981–1990: 18,1 / 10,0; 2021–2030: 41,4 / 24,5; pełne składy w danych
+  od 1980). Sprawdzone przed wdrożeniem: doświadczenie prawie nie wiąże się z wynikiem (korelacja z punktami ≈ 0; trener
+  wystawia ogranych na mecze o stawkę — w 33 z 34 lat od 1990 skład o stawkę był bardziej doświadczony niż w sparingach).
+  Makieta „wiek × doświadczenie” (mapa Pkt/mecz) — niezrobiona: na prawdziwych danych średni wiek jedenastki prawie
+  zawsze 24–30 lat, wiele pól z 1–5 meczami; czeka na decyzję (zakładka Wiek). Sprawdzone w Edge (1440 px w obu
+  motywach i 390 px: szerokość karty bez zmian, bez przewijania w bok), bez błędów w konsoli.
+- Doświadczenie — dopracowanie (uwagi i makieta użytkownika, ten sam dzień): Wg doświadczenia — bramki średnio na mecz
+  (także w Formacjach; sumy w dymkach), „Na zawodnika” zamiast „Występów” (5,3 → 50,6), nowa kolumna „% o stawkę”
+  (5 / 29 / 40 / 66 / 83 / 88% — doświadczenie idzie w parze z rodzajem meczu). Nowe wykresy: **Średnia krocząca**
+  (punkty ze 100 meczów o najbliższym doświadczeniu z pasmem niepewności ok. ±0,26: od 1,74 przy najmniej
+  doświadczonych do ok. 1,30 przy składach z ok. 300–380 występami i z powrotem powyżej średniej 1,59; dołek w tym samym
+  miejscu co przedział 300–399, 1,28) i **Przedziały w dekadach** (1981–1990: 11 / 44 / 30
+  / 14 / 1 / 0%; 2021–2030: 0 / 0 / 7 / 25 / 31 / 37%). Wg lat — pole **Wygładź** przy wykresie Doświadczenie (rok
+  ± 2 lata z sum; lib/public/smoothing.ts, 4 testy). Wygładzanie na innych kartach — później, gdzie pasuje (decyzja
+  użytkownika). Sprawdzone w Edge (1440 px w obu motywach i 390 px: szerokość karty bez zmian, dymki, pole Wygładź),
+  bez błędów w konsoli.
+- Doświadczenie — przedziały na zawodnika i porównanie rozgrywek (decyzje użytkownika, ten sam dzień): Wg
+  doświadczenia co 10 występów średnio na zawodnika (wcześniej po 100 razem): poniżej 10 — 83 mecze, 1,86 pkt/mecz;
+  10–19 — 140, 1,54; 20–29 — 178, 1,55; 30–39 — 102, 1,34; 40–49 — 53, 1,98; 50 i więcej — 17, 1,41 (średnio 24,0 na
+  zawodnika); średnia krocząca i przedziały w dekadach — też na zawodnika. Wg rozgrywek — nowy wykres Doświadczenie
+  (1. skład / zmiennicy na zawodnika): towarzyskie 18,3 / 11,3, eliminacje 28,2 / 19,5, turnieje 34,7 / 22,7, Liga
+  Narodów 39,1 / 26,6, baraże 46,6 / 25,5 (Liga Narodów i baraże — tylko ostatnie lata, gdy wszystkie składy były
+  bardziej ograne; w każdej dekadzie od 1981 kolejność ta sama: turnieje > eliminacje > towarzyskie) i Debiutanci na
+  mecz. Mapa „wiek × doświadczenie” — do zakładki Wiek (decyzja użytkownika).
+- **Wygładź na wszystkich wykresach Wg lat z liczbą na mecz albo średnią** (decyzja użytkownika, ten sam dzień;
+  copilot-instructions §28): Mecze → Pkt/mecz, Gole (trzy formy), Kartki (dwie), Skład (cztery — także zmiany, rotacja
+  i debiutanci), Frekwencja, Piłkarze → Debiuty → Średni wiek. Rok ± 2 lata z sum (`pooledSums`, nowe w
+  lib/public/smoothing.ts, 2 testy); dymek — wygładzone i z samego roku (np. Pkt/mecz 2011: 1,46 z lat 2009–2013, 68
+  meczów; w samym roku 1,79). Przy okazji: podpisy osi słupków przy kroku 2,5 zaokrąglały się do całych („3, 5, 8, 13”
+  na Debiutantach na mecz — 1921: 11 debiutantów w jednym meczu) — teraz „2,5 / 5,0 / 7,5” (CardsCharts, GoalsChart).
+  Sprawdzone w Edge (1440 px: 15 wykresów — pole, tytuł, dymek, adres; bez pola na Bilansie, Debiutantach i dekadach),
+  bez błędów w konsoli.
+- tsc, eslint, vitest (341) czyste.

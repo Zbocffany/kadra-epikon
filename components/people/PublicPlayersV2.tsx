@@ -37,6 +37,7 @@ import { buildBirthMap, type BirthMapMetric, type BirthMapPerson } from '@/lib/p
 import { findComebacks, WAR_BREAK, type ComebackGap } from '@/lib/public/players/comebacks'
 import { buildMatchExtremes, countExtremes, extremeNeighbours, isExtreme, type ExtremeKind, type MatchExtremes } from '@/lib/public/players/ageExtremes'
 import { teamShare } from '@/lib/public/players/teamShare'
+import { pooledMovingAverage, SMOOTH_LABEL, SMOOTH_RADIUS, smoothToggleTitle } from '@/lib/public/smoothing'
 import { DEFAULT_FASTEST_TARGET, FASTEST_TARGETS, fastestToGoals, isFastestTarget, type FastestGoal, type FastestTarget } from '@/lib/public/players/fastestGoals'
 import { buildDuets, buildPairs, pairKeyOf, pitchSpell, type Duet, type Pair, type PitchPlayer } from '@/lib/public/players/duets'
 import { careerDecade, careerDecades, decadeOfYear } from '@/lib/public/decades'
@@ -250,6 +251,9 @@ type UiState = MatchFilterState & {
   dgroup: DebutGrouping
   // Debiuty i pożegnania → Pożegnania: pole „Z golem” — tylko zawodnicy z golem w ostatnim meczu w kadrze.
   dgoal: boolean
+  // Debiuty → Wg lat → wykres Średni wiek: pole „Wygładź” (rok ± 2 lata; decyzja użytkownika 2026-12-22). W adresie tylko
+  // na tym wykresie; wejście na wykres — wyłączone.
+  smooth: boolean
   // Widok listy (zakładki z rankingiem; progi „>1” / „>5” — przełącznik minApps). Tylko w Występach: „1. skład”,
   // „Ławka”, „Kapitan” (własne kolumny); „>0” = co najmniej jeden występ, „0” = bez występu, ale w kadrze
   // meczowej (na ławce); tylko w Kartkach: „Bez żółtej” = co najmniej jeden występ i żadnej żółtej kartki.
@@ -587,6 +591,7 @@ function parseUiState(search: string): UiState {
     ddir: params.get('ddir') === 'asc' ? 'asc' : 'desc',
     dgroup: (['year', 'decade', 'match', 'last'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
     dgoal: params.get('dgoal') === '1',
+    smooth: params.get('smooth') === '1',
     listView: legacyAge && rawView === 'age' ? 'all' : LIST_VIEWS.find((view) => view === rawView) ?? 'all',
     keepers: params.get('gk') === 'outfield' ? 'outfield' : params.get('gk') === 'only' ? 'only' : 'all',
     // Dawne adresy `view=multi` / `view=over5` (gdy „>1” / „>5” były widokami).
@@ -632,6 +637,7 @@ function buildSearch(state: UiState): string {
   if (state.as !== 'table') params.set('as', state.as)
   if (state.mshow) params.set('mshow', state.mshow)
   if (state.cshow && state.as === 'chart') params.set('cshow', state.cshow)
+  if (state.smooth && state.as === 'chart' && state.tab === 'debuts' && state.dgroup === 'year' && state.cshow === 'age') params.set('smooth', '1')
   if (state.mgroup !== 'match') params.set('mg', state.mgroup)
   if (state.mcount !== 'all') params.set('mc', MULTI_BUCKET_PARAM[state.mcount])
   if (state.msub) params.set('sub', '1')
@@ -3004,6 +3010,9 @@ export default function PublicPlayersV2({
     : debutGrouping === 'none' || debutGrouping === 'last'
       ? playerMeaning
       : `${debutGrouping === 'year' ? 'dekada roku debiutu' : debutGrouping === 'decade' ? 'dekada wiersza' : 'dekada meczu debiutu'}; debiutanci w rozwinięciu — ${playerMeaning}`
+  // ☑ Wygładź — tylko wykres Średni wiek Wg lat (liczba debiutantów to liczba, nie średnia).
+  const debutSmoothAvailable = activeTab === 'debuts' && presentation === 'chart' && ui.dgroup === 'year' && ui.cshow === 'age'
+  const debutSmoothOn = debutSmoothAvailable && ui.smooth
   const debutChartGroups = useMemo<DebutChartGroup[]>(() => {
     if (ui.dgroup !== 'year' && ui.dgroup !== 'decade') return []
     const byStart = new Map<number, { count: number; ageSum: number; ageCount: number; names: string[] }>()
@@ -3021,10 +3030,24 @@ export default function PublicPlayersV2({
       group.names.push(getPersonDisplayName(entry.player))
       byStart.set(start, group)
     }
+    // ☑ Wygładź (Średni wiek Wg lat): suma wieku ÷ debiutanci ze znaną datą urodzenia z lat rok ± 2.
+    const pooled = debutSmoothOn
+      ? pooledMovingAverage([...byStart.entries()].map(([start, group]) => ({ at: start, sum: group.ageSum, count: group.ageCount })), SMOOTH_RADIUS)
+      : null
     return [...byStart.entries()]
-      .map(([start, group]) => ({ start, count: group.count, avgAgeDays: group.ageCount > 0 ? group.ageSum / group.ageCount : null, names: group.names }))
+      .map(([start, group]) => {
+        const window = group.ageCount > 0 ? pooled?.get(start) : undefined
+        const pooledCount = window ? [...byStart.entries()].reduce((sum, [other, item]) => (Math.abs(other - start) <= SMOOTH_RADIUS ? sum + item.ageCount : sum), 0) : 0
+        return {
+          start,
+          count: group.count,
+          avgAgeDays: group.ageCount > 0 ? group.ageSum / group.ageCount : null,
+          names: group.names,
+          smooth: window && window.value !== null ? { avgAgeDays: window.value, from: window.from, to: window.to, count: pooledCount } : undefined,
+        }
+      })
       .sort((a, b) => a.start - b.start)
-  }, [debuts, ui.dgroup])
+  }, [debuts, ui.dgroup, debutSmoothOn])
 
   // Słupek wykresu → tabela w tym samym widoku (Wg lat / Wg dekad) z rozwiniętą belką tego roku / dekady,
   // przewiniętą na środek ekranu. Filtry bez zmian. Wstecz w przeglądarce — z powrotem wykres.
@@ -5596,7 +5619,7 @@ export default function PublicPlayersV2({
             <KvPresentationSwitch
               active={presentation}
               options={[{ key: 'chart', title: DEBUT_CHART_TITLE }]}
-              onChange={(next) => update({ as: next === 'chart' ? 'chart' : 'table', cshow: null })}
+              onChange={(next) => update({ as: next === 'chart' ? 'chart' : 'table', cshow: null, smooth: false })}
             />
           ) : undefined}
           options={[
@@ -5627,6 +5650,7 @@ export default function PublicPlayersV2({
           active={ui.cshow === 'age' ? 'age' : 'count'}
           onChange={(next) => update({ cshow: next === 'age' ? 'age' : null })}
           options={DEBUT_CHART_BAR}
+          toggles={debutSmoothAvailable ? [{ key: 'smooth', label: SMOOTH_LABEL, title: smoothToggleTitle('wiek debiutantów i ich liczba'), active: ui.smooth, onToggle: () => update({ smooth: !ui.smooth }) }] : undefined}
         />
       ) : null}
 

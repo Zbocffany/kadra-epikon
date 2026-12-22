@@ -22,11 +22,14 @@
 // Wg miesięcy / Wg dni tygodnia (2026-12-13, decyzje użytkownika): ta sama belka i te same tryby, oś stała — 12 miesięcy
 // / 7 dni (od stycznia / od poniedziałku; brak meczów — puste miejsce), także na telefonie; Pkt/mecz jako słupki z przerywaną
 // średnią — kolejność miesięcy nie jest zmianą w czasie, linia sugerowałaby trend.
+// Wygładź (Pkt/mecz Wg lat, decyzja użytkownika 2026-12-22): grupa z `smooth` — linia i kropki pokazują punkty z lat
+// rok ± 2 (sumy, nie średnia lat), dymek — wygładzone i z samego roku; średnia całej listy bez zmian.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { MONTH_NAMES, WEEKDAY_NAMES } from '@/lib/public/matches/periods'
 import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, type CompetitionKind } from '@/components/matches/competitionKinds'
+import { SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
 
 export type MatchesChartShow = 'balance' | 'updown' | 'ppm' | 'competitions'
 // Oś: lata / dekady (ciągła oś czasu) albo miesiące / dni tygodnia (stały cykl).
@@ -45,7 +48,12 @@ export type MatchesChartGroup = {
   // Punkty Polski na mecz; null — brak meczu z wynikiem.
   ppm: number | null
   kinds: Record<CompetitionKind, number>
+  // Wygładź: Pkt/mecz z lat `from`–`to` (mecze z wynikiem — `matches`).
+  smooth?: { ppm: number | null; from: number; to: number; matches: number }
 }
+
+// Liczba Pkt/mecz na wykresie: wygładzona, gdy jest.
+const plottedPpm = (group: MatchesChartGroup | null | undefined) => (group ? (group.smooth ? group.smooth.ppm : group.ppm) : null)
 
 type Segment = { key: string; label: string; value: number; color: string }
 // short — podpis osi, gdy pełna nazwa się nie mieści (miesiące, dni tygodnia).
@@ -238,9 +246,9 @@ export default function MatchesChart({
   const average = decided ? points / decided : null
   const linePath = ppmMode && !ppmBars
     ? slots.reduce((path, slot, index) => {
-        const value = slot.group?.ppm ?? null
+        const value = plottedPpm(slot.group)
         if (value === null) return path
-        const previous = index > 0 ? slots[index - 1].group?.ppm ?? null : null
+        const previous = index > 0 ? plottedPpm(slots[index - 1].group) : null
         return `${path}${previous === null ? 'M' : 'L'}${xCenter(index).toFixed(1)},${y(value).toFixed(1)}`
       }, '')
     : ''
@@ -390,7 +398,8 @@ export default function MatchesChart({
   const words = PERIOD_WORDS[grouping]
   const first = slots[0]
   const last = slots[slots.length - 1]
-  const title = show === 'balance' ? BALANCE_TITLES[grouping] : updown ? UPDOWN_TITLES[grouping] : TITLES[show]
+  const smoothed = ppmMode && groups.some((group) => group.smooth)
+  const title = show === 'balance' ? BALANCE_TITLES[grouping] : updown ? UPDOWN_TITLES[grouping] : `${TITLES[show]}${smoothed ? SMOOTH_TITLE_SUFFIX : ''}`
 
   return (
     <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-1 pt-2 sm:px-3">
@@ -451,7 +460,7 @@ export default function MatchesChart({
                 ) : null}
                 {ppmBars ? null : <path d={linePath} fill="none" stroke="var(--kv-chart-mark)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
                 {ppmBars ? null : slots.map((slot, index) => {
-                  const value = slot.group?.ppm ?? null
+                  const value = plottedPpm(slot.group)
                   if (value === null) return null
                   const isActive = active === index
                   return (
@@ -540,6 +549,25 @@ function SlotDetails({ slot, grouping, show, hint }: { slot: Slot; grouping: Mat
   }
   const matchesText = `${formatNumber(group.matches)} ${pluralPl(group.matches, 'mecz', 'mecze', 'meczów')}`
   const balance = `${group.wins}-${group.draws}-${group.losses}`
+  const smooth = show === 'ppm' ? group.smooth : undefined
+  if (smooth) {
+    return (
+      <>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{smooth.ppm === null ? '–' : formatPpm(smooth.ppm)}</span>
+          <span className="text-[var(--kv-text-muted)]">pkt/mecz · {period}, wygładzone</span>
+        </div>
+        <div className="mt-0.5 text-[var(--kv-text-muted)]">
+          {smoothYears(smooth.from, smooth.to)} razem · {formatNumber(smooth.matches)} {pluralPl(smooth.matches, 'mecz', 'mecze', 'meczów')}
+        </div>
+        <div className="text-[var(--kv-text-muted)]">
+          w samym roku <span className="font-semibold tabular-nums text-[var(--kv-text)]">{group.ppm === null ? '–' : formatPpm(group.ppm)}</span> · {matchesText} · bilans{' '}
+          <span className="font-semibold tabular-nums text-[var(--kv-text)]">{balance}</span>
+        </div>
+        {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
+      </>
+    )
+  }
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-2">

@@ -9,9 +9,12 @@
 // Ta sama lista co tabela (filtry, szukaj, pole „Z meczami bez kibiców”). Lata / dekady bez meczów — puste miejsce na
 // osi. Najechanie (telefon: dotknięcie) — liczby; kliknięcie słupka (telefon: drugie dotknięcie) — tabela w tym samym
 // widoku z rozwiniętym wierszem tego roku / dekady (`onSelect`). Klawiatura: strzałki i Enter. Bez filtra z wykresu.
+// Wygładź (Wg lat, decyzja użytkownika 2026-12-22): grupa z `smooth` — słupek pokazuje średnią z lat rok ± 2 (widzowie
+// ÷ mecze z pięciu lat, nie średnia średnich), dymek — wygładzoną i z samego roku.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { formatNumber, pluralPl } from '@/lib/public/format'
+import { SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
 
 export type AttendanceChartGroup = {
   // Rok albo pierwszy rok dekady.
@@ -21,7 +24,12 @@ export type AttendanceChartGroup = {
   matches: number
   // Mecz z największą liczbą widzów (do dymka): „Polska – Anglia, 12.10.2012”.
   top: { label: string; attendance: number } | null
+  // Wygładź: średnia z lat `from`–`to` (`matches` — mecze z liczbą widzów).
+  smooth?: { average: number; from: number; to: number; matches: number }
 }
+
+// Liczba na słupku: wygładzona, gdy jest.
+const plotted = (group: AttendanceChartGroup) => group.smooth?.average ?? group.average
 
 export type AttendanceChartTone = 'home' | 'away' | 'all'
 
@@ -110,7 +118,7 @@ export default function AttendanceChart({
   const plotBottom = plotTop + plotH
   const height = plotBottom + AXIS_BAND
 
-  const maxValue = Math.max(1, ...groups.map((group) => group.average))
+  const maxValue = Math.max(1, ...groups.map(plotted))
   const tickStep = niceStep(maxValue, narrow ? 4 : 5)
   const yMax = Math.ceil(maxValue / tickStep) * tickStep
   const ticks: number[] = []
@@ -185,7 +193,7 @@ export default function AttendanceChart({
     <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-1 pt-2 sm:px-3">
       {/* Tytuł z nazwą serii (jedna seria — bez legendy; kolor słupka = wybrane miejsce). */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Średnio widzów na meczu</span>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Średnio widzów na meczu{groups.some((group) => group.smooth) ? SMOOTH_TITLE_SUFFIX : ''}</span>
         <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--kv-text-muted)]">
           <span aria-hidden className="h-2.5 w-2.5 rounded-[2px]" style={{ background: FILL[tone] }} />
           {series}
@@ -225,7 +233,7 @@ export default function AttendanceChart({
             {slots.map((slot, index) => {
               if (!slot.group) return null
               const x = xCenter(index) - barW / 2
-              const top = y(slot.group.average)
+              const top = y(plotted(slot.group))
               const h = plotBottom - top
               return (
                 <g key={slot.start}>
@@ -236,7 +244,7 @@ export default function AttendanceChart({
                   )}
                   {valueLabels ? (
                     <text x={xCenter(index)} y={top - 6} textAnchor="middle" className="fill-[var(--kv-text-muted)] text-[11px] font-semibold tabular-nums">
-                      {thousands(slot.group.average)}
+                      {thousands(plotted(slot.group))}
                     </text>
                   ) : null}
                 </g>
@@ -285,9 +293,15 @@ function SlotDetails({ slot, grouping, hint }: { slot: Slot; grouping: 'year' | 
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{group ? formatNumber(group.average) : 'Brak meczów'}</span>
-        {group ? <span className="text-[var(--kv-text-muted)]">widzów średnio na meczu</span> : null}
+        <span className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{group ? formatNumber(Math.round(plotted(group))) : 'Brak meczów'}</span>
+        {group ? <span className="text-[var(--kv-text-muted)]">widzów średnio na meczu{group.smooth ? ', wygładzone' : ''}</span> : null}
       </div>
+      {group?.smooth ? (
+        <div className="text-[var(--kv-text-muted)]">
+          {smoothYears(group.smooth.from, group.smooth.to)} razem · {formatNumber(group.smooth.matches)} {pluralPl(group.smooth.matches, 'mecz', 'mecze', 'meczów')} · w samym roku{' '}
+          <span className="font-semibold tabular-nums text-[var(--kv-text)]">{formatNumber(group.average)}</span>
+        </div>
+      ) : null}
       <div className="text-[var(--kv-text-muted)]">
         {grouping === 'decade' ? `Dekada ${slot.label}` : `Rok ${slot.label}`}
         {group ? ` · ${formatNumber(group.matches)} ${pluralPl(group.matches, 'mecz', 'mecze', 'meczów')}` : ''}
