@@ -31,11 +31,12 @@ export const PUBLIC_DATASETS = {
   // danych. Pobierany dopiero po otwarciu mapy (nie ma go w PAGE_DATASETS).
   countries: { format: 1 },
   // Podsumowanie meczu (migracja 093): gole po kolei (minuta, drużyna, rodzaj, strzelec) i wynik do przerwy — zakładki
-  // Wyniki, Gole i Kartki karty Mecze. Pobierany dopiero na tych zakładkach (nie ma go w PAGE_DATASETS); później
-  // debiutanci. Format 2 (094): asystent przy golu i niewykorzystane rzuty karne w meczu. Format 3 (095): kolejność
+  // Wyniki, Gole, Kartki i Skład karty Mecze. Pobierany dopiero na tych zakładkach (nie ma go w PAGE_DATASETS).
+  // Format 2 (094): asystent przy golu i niewykorzystane rzuty karne w meczu. Format 3 (095): kolejność
   // zdarzeń, kartki zawodników, zmiany, wyjściowe składy i sędzia główny z krajem. Format 4 (096): minuta wejścia
-  // ukaranego zmiennika i minuta zejścia wchodzącego (Kartki → Zmiennicy).
-  'match-summary': { format: 4 },
+  // ukaranego zmiennika i minuta zejścia wchodzącego (Kartki → Zmiennicy). Format 5 (100): wyjściowy skład Polski
+  // (pozycje, kapitan) i nazwiska przy zmianach Polski (Skład).
+  'match-summary': { format: 5 },
 } as const satisfies Record<string, { format: number }>
 
 export type PublicDatasetName = keyof typeof PUBLIC_DATASETS

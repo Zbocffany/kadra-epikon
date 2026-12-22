@@ -4,7 +4,7 @@
 // przebieg niesie też kartki, zmiany, wyjściowe składy i sędziego — zakładka Kartki (lib/public/matches/cards.ts).
 
 import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
-import type { MatchSummary, SummaryCard, SummaryGoal, SummaryMiss, SummaryReferee, SummarySub } from '@/lib/public/matches/summary'
+import type { MatchSummary, SummaryCard, SummaryGoal, SummaryLineupPlayer, SummaryMiss, SummaryReferee, SummarySub } from '@/lib/public/matches/summary'
 import { matchRegularEnd } from '@/lib/matches/length'
 
 export type ResultState = 'lead' | 'draw' | 'trail'
@@ -62,6 +62,8 @@ export type MatchFlow = {
   // Zawodnicy wyjściowego składu Polski i rywala (0 — brak składu w danych).
   startersFor: number
   startersAgainst: number
+  // Wyjściowy skład Polski z pozycjami i opaską (format 5, migracja 100; pusta lista — brak składu w danych).
+  lineup: SummaryLineupPlayer[]
   referee: SummaryReferee | null
   // Długość meczu w minutach bez doliczonego czasu: 90, z dogrywką 120, złoty gol — minuta gola, mecz przerwany (wynik
   // z boiska, migracja 098) — minuta przerwania (do minut w przewadze i na boisku).
@@ -142,6 +144,7 @@ export function matchFlow(match: PublicMatch, summary: MatchSummary | undefined)
     subs: summary.subs.map((sub) => ({ ...sub, polish: sub.side === side })),
     startersFor: side === 1 ? summary.starters[0] : summary.starters[1],
     startersAgainst: side === 1 ? summary.starters[1] : summary.starters[0],
+    lineup: summary.lineup,
     referee: summary.referee,
     length: goldenGoal > 90 ? Math.min(goldenGoal, regularEnd) : regularEnd,
   }

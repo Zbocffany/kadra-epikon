@@ -15,14 +15,15 @@ Zmiennicy i Liczba kartek z linią Pkt/mecz; wysłane 2026-12-17). 2026-12-17 po
 od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut i Wynik przy kartce — kronika; wysłane
 2026-12-17). Tego samego dnia **Piłkarze → Gole → Duety** (Kto komu · Razem, progi >1 / >3 gole — kronika; wysłane
 2026-12-17). Tego samego dnia **Oznacz dekady kolorem** na kartach osób (pole w sekcji Okres — kronika), 2026-12-18
-rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). Teraz Skład (punkt 1b); pary z bilansem i grupy zawodników (punkt 1c) oraz porządek w stadionach
+rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). **Mecze → Skład** zrobione 2026-12-22 (migracja 100
+nałożona; po przeglądzie użytkownika wysłane 2026-12-22; kronika). Teraz zakładka Wiek (punkt 1b); pary z bilansem i grupy zawodników (punkt 1c) oraz porządek w stadionach
 z nazwami historycznymi (punkt 1d) — dopiero po zakończeniu karty Mecze.
 
 ## Najbliżej
 
 ### 1. Przebudowa kart na wzór Piłkarzy
 
-Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (została zakładka Skład —
+Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (została zakładka Wiek —
 punkt 1b; po zakończeniu karty — pary i grupy zawodników, punkt 1c) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
 użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
@@ -59,23 +60,22 @@ Karta **Kraje** — uwagi zebrane wcześniej:
 
 Sędziowie — otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
 
-### 1b. Mecze — zakładka Skład (Gole i Kartki zrobione; ustalenia 2026-12-09; szczegóły każdej — tabela 9 punktów)
+### 1b. Mecze — zakładka Wiek (Gole, Kartki i Skład zrobione; ustalenia 2026-12-09; szczegóły każdej — tabela 9 punktów)
 
 Zasada: wiersz = mecz (albo okres, który sumuje mecze); rekordy meczów i trendy w czasie — osoby, rywale i miejsca
 mają własne karty. **Turnieje (edycje MŚ / ME, eliminacje) — nie tutaj, będą gdzie indziej**; **Serie — osobna karta**.
 Decyzje użytkownika 2026-12-09.
 
 - ~~**Gole**~~ (2026-12-16, kronika; strzelcy w wierszu — tak), ~~**Kartki**~~ (2026-12-16, kronika; od 1970; sędzia
-  — w rozwinięciu, bo kolumna nie zmieściła się w szerokości karty), **Skład** (zawodnicy, zmiany, debiutanci —
-  „Debiutanci” wcześniej odłożone) — zakres potwierdzony, zawartość do ustalenia w tabeli. Wiersz meczu wszędzie: druga
+  — w rozwinięciu, bo kolumna nie zmieściła się w szerokości karty), ~~**Skład**~~ (2026-12-22, kronika; zmiany,
+  rotacja składu, debiutanci, formacje — uwagi testerów; migracja 100). Wiersz meczu wszędzie: druga
   linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie ustalane osobno dla każdej zakładki.
-- **Wiek** — do decyzji: osobna zakładka (jak Wiek u Piłkarzy, Trenerów, Sędziów) czy kolumny w Składzie.
+- **Wiek** — osobna zakładka (decyzja użytkownika 2026-12-22: jak Wiek u Piłkarzy, Trenerów, Sędziów — spójność z resztą).
 - Dane: zbiór „podsumowanie meczu” (`match-summary`, migracje 093–096 — gole po kolei ze strzelcami i asystami,
   niewykorzystane karne, wynik do przerwy; od 095 kartki zawodników, zmiany bez nazwisk, wyjściowe składy, sędzia;
-  od 096 wejście ukaranego zmiennika i zejście wchodzącego) rośnie razem z zakładkami: debiutanci, wiek składu.
-  Format 4: ok. 87 KB br, 0,25 s (kronika 2026-12-16). Pełne składy
-  z nazwiskami tylko tam, gdzie widok ich potrzebuje (wtedy zbiór piłkarzy) — przy Składzie sprawdzić, czy nazwiska
-  zmienników do `match-summary` nie wyjdą taniej.
+  od 096 wejście ukaranego zmiennika i zejście wchodzącego; od 100 — format 5 — 1. skład Polski z pozycjami i kapitanem,
+  kto wszedł i kto zszedł w zmianach Polski) rośnie razem z zakładkami: następny wiek składu. Format 5: ok. 114 KB br
+  (było 94). Daty urodzenia — ze zbioru piłkarzy albo dopisane do osób zbioru (do sprawdzenia przy Wieku).
 - **Telefon 320 px — wiersz meczu bez nazwy** (znalezione 2026-12-16 przy Kartkach): na wszystkich zakładkach Meczów
   kolumna nazwy ma 8 px — zamiast skrótu rywala jedna litera („M…”); od ok. 340 px dobrze (360 px — 48 px, bez obcięć).
   Data 66 px + wynik z flagami 92 px + kolumna zmienna 68 px nie zostawiają miejsca. Do decyzji: krótsza data poniżej

@@ -26,7 +26,7 @@ const dataset = (matches: MatchRow[]): MatchSummaryDataset => ({
   version: 1,
   people: [['p1', 'Robert', 'Lewandowski', null], ['p2', 'Piotr', 'Zieliński', null], ['k1', 'Gianluigi', 'Buffon', null]],
   countries: [],
-  matches: matches.map(([idx, htHome, htAway, goals, misses]): MatchSummaryDataset['matches'][number] => [idx, htHome, htAway, goals, misses ?? [], [], [], [11, 11], null]),
+  matches: matches.map(([idx, htHome, htAway, goals, misses]): MatchSummaryDataset['matches'][number] => [idx, htHome, htAway, goals, misses ?? [], [], [], [11, 11], null, []]),
 })
 
 describe('decodeMatchSummary', () => {

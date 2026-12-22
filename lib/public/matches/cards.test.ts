@@ -45,7 +45,7 @@ const flowOf = (home: number, away: number, parts: Parts, extra: Partial<PublicM
     version: 1,
     people: [['p1', 'Grzegorz', 'Krychowiak', null], ['r1', 'John', 'Smith', null]],
     countries: [],
-    matches: [[0, null, null, parts.goals ?? [], [], parts.cards ?? [], parts.subs ?? [], parts.starters ?? [11, 11], null]],
+    matches: [[0, null, null, parts.goals ?? [], [], parts.cards ?? [], parts.subs ?? [], parts.starters ?? [11, 11], null, []]],
   }
   return matchFlow(match(home, away, extra), decodeMatchSummary(data).get(0))!
 }

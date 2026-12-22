@@ -117,9 +117,9 @@ const SOURCES = {
       // i zejście zmienników). Bez nich błąd zamiast zapisania w cache zbioru w starym kształcie pod kluczem nowego formatu.
       if (
         !Array.isArray(summary.countries) ||
-        summary.matches.some((row) => row.length < 9 || row[3].some((goal) => goal.length < 7) || row[5].some((card) => card.length < 9) || row[6].some((sub) => sub.length < 6))
+        summary.matches.some((row) => row.length < 10 || row[3].some((goal) => goal.length < 7) || row[5].some((card) => card.length < 9) || row[6].some((sub) => sub.length < 6))
       ) {
-        throw new Error('get_public_match_summary zwraca zbiór bez kartek / zmian / wejść zmienników — nałóż migracje 095 i 096')
+        throw new Error('get_public_match_summary zwraca zbiór bez kartek / zmian / wejść zmienników / składu Polski — nałóż migracje 095, 096 i 100')
       }
       return { 'match-summary': summary }
     },

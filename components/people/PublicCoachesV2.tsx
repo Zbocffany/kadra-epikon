@@ -437,7 +437,7 @@ const SQUAD_COL: Record<'players' | 'changesPm' | 'lineupAge' | 'captains' | 'ma
     // Dawniej „Zmiany/mecz” — zmiana nazwy 2026-12-09 (decyzja użytkownika): „zmiany” kojarzyły się ze zmianami w trakcie
     // meczu (wejścia z ławki), a miara liczy przetasowanie 1. składu między meczami.
     label: 'Rotacja składu',
-    title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (w tej samej kadencji). Mniej = stabilniejszy skład. Jeden mecz — „–”.',
+    title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (w tej samej kadencji). Mniej = stabilniejszy skład. Jeden mecz — „–”. Przy filtrze Rozgrywki albo Etap — względem poprzedniego meczu trenera z wybranych rozgrywek (np. „O stawkę”: towarzyskie pomiędzy się nie liczą); pozostałe filtry tylko ukrywają mecze.',
     width: '6.5rem',
     filters: 'applied',
   },
@@ -1015,10 +1015,13 @@ type CoachExtra = {
   etDraws: number
   etLosses: number
   // Rotacja składu: zmiany w 1. składzie względem poprzedniego meczu trenera w tej samej kadencji (oba mecze
-  // z pełną jedenastką); changesByMatch — nowi w 1. składzie (id) w meczu, który ma poprzedni mecz do porównania.
+  // z pełną jedenastką; łańcuch — `rotationByMatch`); changesByMatch — nowi w 1. składzie (id) w meczu z listy, który ma
+  // poprzedni mecz do porównania.
   changes: number
   pairs: number
   changesByMatch: ReadonlyMap<number, string[]>
+  // Mecze bez porównania — powód do dymku „–” (prośba użytkownika 2026-12-22: pusta komórka nie mówiła dlaczego).
+  rotationGaps: ReadonlyMap<number, RotationGap>
   // Wiek 1. składu: suma dni i liczba zawodników (z datą urodzenia) ze wszystkich meczów trenera.
   lineupAgeDays: number
   lineupAges: number
@@ -1071,38 +1074,66 @@ function isExtraTime(row: CoachRow): boolean {
   return row.match.resultType === 'EXTRA_TIME' || row.match.resultType === 'EXTRA_TIME_AND_PENALTIES' || row.match.resultType === 'GOLDEN_GOAL'
 }
 
-// tenureOf: numer meczu → kadencja trenera (tylko Polska) — zmiany w składzie liczone w obrębie jednej kadencji.
-function computeExtra(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchAgg>, rival: ReadonlyMap<number, RivalAgg>, tenureOf?: ReadonlyMap<number, string>): CoachExtra {
+// Rotacja składu: numer meczu → nowi w 1. składzie (id) względem poprzedniego meczu łańcucha w tej samej kadencji (oba
+// mecze z pełną jedenastką). chainRows — mecze trenera przechodzące tylko filtry rodzaju meczu (Rozgrywki, Etap; decyzja
+// użytkownika 2026-12-22, jak Mecze → Skład: „trzon składu krystalizuje się w meczach o stawkę”), chronologicznie;
+// pozostałe filtry tylko ukrywają mecze (`computeExtra` liczy pary z meczów listy). tenureOf: numer meczu → kadencja
+// (tylko Polska).
+// Mecz bez porównania (tylko mecze kadencji): pierwszy mecz kadencji w łańcuchu, mecz bez pełnej jedenastki w danych
+// albo poprzedni mecz łańcucha bez niej.
+type RotationGap = { kind: 'first' } | { kind: 'noLineup' } | { kind: 'prevNoLineup'; previous: PublicMatch }
+type RotationIndex = { newcomers: ReadonlyMap<number, string[]>; gaps: ReadonlyMap<number, RotationGap> }
+const NO_GAPS: ReadonlyMap<number, RotationGap> = new Map()
+
+function rotationByMatch(chainRows: readonly CoachRow[], agg: ReadonlyMap<number, MatchAgg>, tenureOf?: ReadonlyMap<number, string>): RotationIndex {
+  const newcomers = new Map<number, string[]>()
+  const gaps = new Map<number, RotationGap>()
+  let previous: { starters: ReadonlySet<string> | null; tenure: string; match: PublicMatch } | null = null
+  for (const row of chainRows) {
+    const match = agg.get(row.match.idx)
+    const tenure = tenureOf?.get(row.match.idx)
+    if (tenure === undefined) {
+      previous = null
+      continue
+    }
+    const full = match !== undefined && match.starters.length === 11
+    const sameTenure = previous !== null && previous.tenure === tenure
+    if (!full) gaps.set(row.match.idx, { kind: 'noLineup' })
+    else if (!previous || !sameTenure) gaps.set(row.match.idx, { kind: 'first' })
+    else if (!previous.starters) gaps.set(row.match.idx, { kind: 'prevNoLineup', previous: previous.match })
+    else {
+      const prior = previous.starters
+      newcomers.set(row.match.idx, match.starters.filter((id) => !prior.has(id)))
+    }
+    previous = { starters: full ? new Set(match.starters) : null, tenure, match: row.match }
+  }
+  return { newcomers, gaps }
+}
+
+// rotation — z `rotationByMatch` (brak — bez rotacji).
+function computeExtra(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchAgg>, rival: ReadonlyMap<number, RivalAgg>, rotation?: RotationIndex): CoachExtra {
   const players = new Set<string>()
   const captains = new Set<string>()
   const captainCount = new Map<string, { player: PublicPlayer; matches: number; last: string }>()
   const scorerTotals = new Map<string, ScorerTotal>()
   const appearanceTotals = new Map<string, AppearanceTotal>()
   const changesByMatch = new Map<number, string[]>()
-  let previous: { starters: ReadonlySet<string>; tenure: string } | null = null
   const extra: CoachExtra = {
     cleanSheets: 0, noGoal: 0, players: 0, captains: 0, yellow: 0, red: 0, cards: 0, noCard: 0, rivalCards: 0, rivalRed: 0, penGoals: 0, penSaved: 0, penMissed: 0,
     rivalPenGoals: 0, rivalPenSaved: 0, rivalPenMissed: 0,
     shootouts: 0, soWon: 0, soLost: 0, extraTime: 0, etWins: 0, etDraws: 0, etLosses: 0,
-    changes: 0, pairs: 0, changesByMatch, mainCaptain: null, mainCaptainMatches: 0, captainMatches: 0, scorers: [],
+    changes: 0, pairs: 0, changesByMatch, rotationGaps: rotation?.gaps ?? NO_GAPS, mainCaptain: null, mainCaptainMatches: 0, captainMatches: 0, scorers: [],
     appearances: [], lineupMatches: 0, lineupAgeDays: 0, lineupAges: 0, captainList: [],
   }
   for (const row of rows) {
     if (row.match.finalScore !== null && row.goalsAgainst === 0) extra.cleanSheets += 1
     if (row.match.finalScore !== null && row.goalsFor === 0) extra.noGoal += 1
     const match = agg.get(row.match.idx)
-    const tenure = tenureOf?.get(row.match.idx)
-    if (match && tenure !== undefined && match.starters.length === 11) {
-      if (previous && previous.tenure === tenure) {
-        const prior = previous.starters
-        const newcomers = match.starters.filter((id) => !prior.has(id))
-        extra.changes += newcomers.length
-        extra.pairs += 1
-        changesByMatch.set(row.match.idx, newcomers)
-      }
-      previous = { starters: new Set(match.starters), tenure }
-    } else {
-      previous = null
+    const newcomers = rotation?.newcomers.get(row.match.idx)
+    if (newcomers) {
+      extra.changes += newcomers.length
+      extra.pairs += 1
+      changesByMatch.set(row.match.idx, newcomers)
     }
     if (match) {
       for (const id of match.players) players.add(id)
@@ -1611,7 +1642,7 @@ const ELEVEN_WORDS = { prevLabel: 'Poprzednia kadencja', nextLabel: 'Następna k
 type ElevenTenure = { tenure: CoachTenure; rows: CoachRow[] }
 const SQUAD_CHART_TITLE = 'rotacja składu (zmiany w 1. składzie z meczu na mecz) albo średni wiek 1. składu — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const SQUAD_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
-  { key: 'changes', label: 'Rotacja składu', title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja)' },
+  { key: 'changes', label: 'Rotacja składu', title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja; przy filtrze Rozgrywki albo Etap — poprzedniego meczu z wybranych rozgrywek)' },
   { key: 'age', label: 'Wiek składu', title: 'Średni wiek zawodników 1. składu w dniu meczu (kropka) i zakres od najmłodszego do najstarszego składu (kreska)' },
 ]
 const AGE_CHART_TITLE = 'wiek trenera albo długość kadencji — kadencje chronologicznie, w całości (wybór w pasku „Na wykresie”)'
@@ -1905,6 +1936,11 @@ export default function PublicCoachesV2({
 
   const filterOptions = useMemo(() => buildMatchFilterOptions(modeMatches, filters, perspective), [modeMatches, filters, perspective])
   const allowed = useMemo(() => allowedMatches(catalog, filters, perspective), [catalog, filters, perspective])
+  // Rotacja składu: łańcuch porównań — tylko filtry rodzaju meczu (Rozgrywki, Etap); bez nich — wszystkie mecze trenera.
+  const chainAllowed = useMemo(
+    () => (filters.comp.length || filters.stage.length ? allowedMatches(catalog, { ...EMPTY_MATCH_FILTERS, comp: filters.comp, stage: filters.stage }, perspective) : null),
+    [catalog, filters.comp, filters.stage, perspective],
+  )
   // Kartki: pusta lista, bo filtry kończą się przed 1970 r. — wtedy wyjaśnienie zamiast „Brak trenerów…”.
   const noCardMatches = activeTab === 'cards' && !anyCardMatch(catalog, allowed)
   const noEntriesMessage = noCardMatches ? NO_CARD_MATCHES_MESSAGE : 'Brak trenerów pasujących do filtrów.'
@@ -2022,7 +2058,7 @@ export default function PublicCoachesV2({
         debuts: activeTab === 'squad'
           ? filteredRows.flatMap((row) => (debutsByMatch.get(row.match.idx) ?? []).map((debut) => ({ ...debut, row })))
           : [],
-        extra: computeExtra(filteredRows, matchAgg, rivalByMatch, tenureIndex.get(coach.id)),
+        extra: computeExtra(filteredRows, matchAgg, rivalByMatch, rotationByMatch(chainAllowed ? modeRows.filter((row) => chainAllowed[row.match.idx] === 1) : modeRows, matchAgg, tenureIndex.get(coach.id))),
         dual,
       })
     }
@@ -2039,7 +2075,7 @@ export default function PublicCoachesV2({
       || b.stats.matches - a.stats.matches
       || POLISH_COLLATOR.compare(displayName(a.coach), displayName(b.coach))
     )
-  }, [activeTab, modeCoaches, allowed, numbers, substituteOnly, rivalNumbers, ui.mode, isPoland, query, sortKey, sortDir, view, minApps, nationality, debutsByMatch, matchAgg, rivalByMatch, tenureIndex, alsoPlayerView, dualPlayerById])
+  }, [activeTab, modeCoaches, allowed, numbers, substituteOnly, rivalNumbers, ui.mode, isPoland, query, sortKey, sortDir, view, minApps, nationality, debutsByMatch, matchAgg, rivalByMatch, tenureIndex, chainAllowed, alsoPlayerView, dualPlayerById])
 
   // Wpis trenera po id (rozwinięcie: zmiany w składzie, główny kapitan) i zawodnicy po id (nazwiska nowych w składzie).
   const entryByCoach = useMemo(() => new Map(entries.map((entry) => [entry.coach.id, entry])), [entries])
@@ -2366,12 +2402,22 @@ export default function PublicCoachesV2({
     const squadAll = activeTab === 'squad' && view === 'all'
     const newcomers = squadAll ? entryByCoach.get(coach.id)?.extra.changesByMatch.get(row.match.idx) : undefined
     const lineupAge = squadAll && agg && agg.starterAges > 0 ? agg.starterAgeDays / agg.starterAges / DAYS_PER_YEAR : null
-    const changesCell = newcomers ? (
+    const rotationGap = squadAll && !newcomers ? entryByCoach.get(coach.id)?.extra.rotationGaps.get(row.match.idx) : undefined
+    const gapTitle = !rotationGap
+      ? undefined
+      : rotationGap.kind === 'first'
+        ? `Pierwszy mecz kadencji${chainAllowed ? ' w wybranych rozgrywkach' : ''} — brak porównania`
+        : rotationGap.kind === 'noLineup'
+          ? 'Brak pełnego 1. składu w danych — brak porównania'
+          : `Poprzedni mecz trenera${chainAllowed ? ' z wybranych rozgrywek' : ''} (${rotationGap.previous.homeTeamName} – ${rotationGap.previous.awayTeamName}, ${formatDate(rotationGap.previous.date)}) bez pełnego 1. składu w danych — brak porównania`
+    const changesCell = rotationGap ? (
+      <span className="whitespace-nowrap text-[var(--kv-text-subtle)]" data-tooltip={gapTitle}>–</span>
+    ) : newcomers ? (
       <span
         className="whitespace-nowrap text-[var(--kv-text-muted)]"
         data-tooltip={newcomers.length === 0
-          ? 'Ten sam 1. skład co w poprzednim meczu trenera'
-          : `Rotacja składu — względem poprzedniego meczu trenera nowi w 1. składzie: ${newcomers.length} (${newcomers.map((id) => { const player = playerById.get(id); return player ? displayName(player) : '?' }).join(', ')})`}
+          ? `Ten sam 1. skład co w poprzednim meczu trenera${chainAllowed ? ' z wybranych rozgrywek' : ''}`
+          : `Rotacja składu — względem poprzedniego meczu trenera${chainAllowed ? ' z wybranych rozgrywek' : ''} nowi w 1. składzie: ${newcomers.length} (${newcomers.map((id) => { const player = playerById.get(id); return player ? displayName(player) : '?' }).join(', ')})`}
       >
         <span className="font-semibold text-[var(--kv-text)]">{newcomers.length}</span>
         <span className="md:hidden"> zm.</span>
@@ -2753,7 +2799,7 @@ export default function PublicCoachesV2({
           {
             key: 'changes',
             label: 'Rotacja składu',
-            description: 'Średnio ilu zawodników z wyjściowej jedenastki nie zaczynało poprzedniego meczu tego samego trenera (w tej samej kadencji; oba mecze z pełną jedenastką)',
+            description: 'Średnio ilu zawodników z wyjściowej jedenastki nie zaczynało poprzedniego meczu tego samego trenera (w tej samej kadencji; oba mecze z pełną jedenastką; przy filtrze Rozgrywki albo Etap — poprzedniego meczu z wybranych rozgrywek)',
             ...both((group, name) => valueOf(group.pairs > 0 ? group.changes / group.pairs : null, 2, `${name}: ${count(group.changes, 'zmiana', 'zmiany', 'zmian')} w 1. składzie w ${count(group.pairs, 'parze', 'parach', 'parach')} kolejnych meczów`, true)),
           },
         ],

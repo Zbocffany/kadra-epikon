@@ -511,9 +511,16 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Kapitanowie; Debiuty — mecze z debiutami, nazwiska pod meczem.
 - Rotacja składu (2026-12-02; do 2026-12-09 „Zmiany/mecz” — nazwa zmieniona na prośbę użytkownika, bo kojarzyła się ze
   zmianami w trakcie meczu): ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera;
-  średnia z par kolejnych meczów (wg filtrów) w tej samej kadencji (`buildPolandTenures`), oba z pełną jedenastką.
+  średnia z par kolejnych meczów w tej samej kadencji (`buildPolandTenures`), oba z pełną jedenastką. Łańcuch par
+  (`rotationByMatch`, decyzja użytkownika 2026-12-22, jak Mecze → Skład) — tylko filtry rodzaju meczu (Rozgrywki,
+  Etap: „O stawkę” porównuje mecz z poprzednim meczem o stawkę, towarzyskie pomiędzy się nie liczą); rok, miejsce,
+  rywal i konfederacja tylko ukrywają mecze (wcześniej filtr rywala czy miejsca zmieniał porównanie).
   Nie zależy od liczby meczów (w odróżnieniu od „zawodnicy / mecze”), liczy tylko 1. skład (liczba zmienników zależy
   od przepisów epoki). Jeden mecz — „–” (na końcu). Pierwsze kliknięcie — od najmniejszej (najstabilniejszy skład).
+  Mecz w rozwinięciu bez porównania — „–” z dymkiem (prośba użytkownika 2026-12-22, wcześniej pusta komórka): pierwszy
+  mecz kadencji (przy filtrze Rozgrywki / Etap — w wybranych rozgrywkach), brak pełnego 1. składu w danych albo
+  poprzedni mecz bez niego (`RotationGap`). Dwie kadencje (Piechniczek 1981–1986, 1996–1997) — przerwa między nimi nie
+  jest porównywana, średnia łączy pary z obu.
   Ramka: średnia ważona parami meczów. Uwaga: przy 1–2 meczach Rotacja składu i Z opaską są przypadkowe — przełącznik „>5”.
 - Później: oś czasu kadencji (wykres).
 
@@ -1901,3 +1908,43 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   z tym samym rozwiniętym wierszem).
 - W kartach `.kadra-v2` nie używać `text-white` ani `bg/text/border-neutral-*` (jasny motyw je nadpisuje) — kolory
   na boisku jako wartości (`text-[#ffffff]`, zmienne `--kv-pitch-*`).
+
+## 27) Mecze → Skład (migracja 100, uwagi testerów, decyzje użytkownika 2026-12-22)
+
+- Zakładka karty Mecze po Kartkach (ikonka `LineupIcon`), cała w `components/matches/MatchSquadTab.tsx` (jak Kartki:
+  stan w adresie `parseSquadUi` / `writeSquadUi`, `UiState.squad`); liczenie — `lib/public/matches/squad.ts` (czyste
+  funkcje, testy obok). Wiek składu będzie osobną zakładką (spójność z resztą).
+- Dane: zbiór „podsumowanie meczu” w formacie 5 (migracja 100): krotka meczu — na końcu 1. skład Polski
+  `[osoba, pozycja 1 BR / 2 OBR / 3 POM / 4 NAP / 0, kapitan]`; zmiana Polski — na końcu kto zszedł i kto wszedł (zmiana
+  rywala bez osób). Pola dopisane na końcu krotek — stary kod czyta zbiór bez zmian. Kolejność w linii — alfabetycznie
+  (baza nie ma numerów ani kolejności w składzie).
+- Pojęcia jak u Trenerów: „Zmiany” — zmiany w trakcie meczu, „Rotacja składu” — ilu z 1. składu nie zaczynało
+  poprzedniego meczu (0 — ten sam skład, 11 — cały nowy; oba mecze z pełną jedenastką). Poprzedni mecz — w łańcuchu
+  meczów przechodzących tylko filtry rodzaju meczu (Rozgrywki, Etap; `squadChain` w PublicMatchesV2): „trzon składu
+  krystalizuje się w meczach o stawkę, w towarzyskich sprawdza się drugi skład”. Pozostałe filtry i szukaj tylko
+  ukrywają wiersze. Dymek zawsze nazywa mecz porównania; pierwszy mecz nowego trenera — „nowy trener” (bez granicy
+  kadencji — to statystyka reprezentacji, granica zostaje u Trenerów; tylko gdy obaj trenerzy są znani — mecz bez
+  wpisanego trenera to brak danych, nie zmiana). Debiutant — pierwszy mecz na boisku (1. skład albo
+  z ławki) ze wszystkich rozegranych meczów, bez filtrów. Formacja — jak w Jedenastce (11 w 1. składzie, jeden bramkarz,
+  znane pozycje). Zmiana w przerwie — zapisana w 46. minucie.
+- Widoki (pasek „Pokaż”, spójnie z Golami i Kartkami): Wszystkie (Formacja · Zmiany w meczu: Polska · Rywal · Rotacja ·
+  Debiutanci; rozwinięcie — 1. skład linia po linii z kapitanem i debiutantami, zmiany Polski ▲ wszedł / ▼ zszedł,
+  minuty zmian rywala, kto doszedł i kto wypadł), Rekordy (10 wierszy, rozwinięcie — mecze najbliżej rekordu; rotacja
+  — po uwagach użytkownika 2026-12-22 nie wartość „11” / „0”, tylko liczba meczów z całym nowym i z tym samym składem
+  (w kolumnie Mecz ostatni taki, rozwinięcie — wszystkie; bez takiego meczu „Brak; najwięcej N nowych — K meczów”
+  i te mecze w rozwinięciu) oraz najdłuższa seria tym samym składem — kolejne mecze listy z rotacją 0 względem
+  poprzedniego meczu listy, `sameLineupRuns`; mecz ukryty filtrem przerywa serię), Wg minut
+  (przedziały po 15 minut, przerwa i dogrywka osobno), Wg lat / Wg dekad / Wg rozgrywek (Mecze ·
+  Zawodnicy · Formacja najczęstsza · Zmiany na mecz · Rotacja średnio · Debiutanci razem i na mecz; lata, dekady
+  i rozgrywki — skrót „Jedenastka →” do Mecze → Jedenastka tej grupy), Formacje (mecze, % meczów, Z R P, Pkt/mecz,
+  bramki, ostatnio; rozwinięcie — mecze formacji: wynik w ramce, pod Pkt/mecz punkty z meczu 3 / 1 / 0 z dymkiem,
+  pod Bramkami gole Polski i rywala, pod Ostatnio pusto; telefon — punkty albo gole wg kolumny zmiennej; uwaga
+  użytkownika 2026-12-22: wcześniej pod nagłówkami bilansu stały zmiany i rotacja — „nie wiadomo, co pokazują”). Bez Dom / wyjazd (decyzja użytkownika 2026-12-22: zmiany i rotacja prawie nie zależą od miejsca
+  meczu; różnice robi udział meczów towarzyskich) — `view=venue` otwiera Wszystkie.
+- Wykresy (tylko z ikonki, zawsze z belką „Na wykresie”): Wszystkie — mecze wg liczby zmian (Polska w górę, rywal w dół;
+  `CardCountChart` z Kartek, bez kliknięcia); Wg lat (tylko komputer) / Wg dekad — Zmiany na mecz (słupki nałożone) ·
+  Rotacja składu · Debiutanci na mecz (słupki i średnia; prośba testerów „debiuty na mecz wg lat”); Wg minut, Wg
+  rozgrywek — Polska i rywal obok siebie; Formacje — Z / R / P (100%). Kolory Polska / rywal jak w Golach — zieleń
+  i czerwień (`--kv-chart-win` / `--kv-chart-loss`; nałożony rywal — krycie czerwieni z Goli i kreska), jedna liczba —
+  `--kv-chart-mark`; uwaga użytkownika 2026-12-22: szary rywal na zieleni dawał wyblakły słupek. Kartki zostają przy
+  szarym rywalu (czerwień myliłaby się z czerwoną kartką) — `CardsChartSeries.overlayOpacity`, `CardCountChart.colors`.

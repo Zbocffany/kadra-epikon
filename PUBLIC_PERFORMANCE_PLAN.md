@@ -2075,3 +2075,47 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   teraz tylko z klawiatury; stuknięcie w puste boisko chowa kartę. W danych: „Slawomir Peszko” bez „ł” (SQL
   przekazany użytkownikowi).
 - tsc, eslint, vitest (322) czyste.
+
+## [2026-12-22] Mecze → Skład (migracja 100, uwagi testerów)
+
+- Nowa zakładka karty Mecze po Kartkach (zasady — instrukcje, sekcja 27): zmiany w meczu, rotacja składu
+  (stabilność), debiutanci, formacje; widoki Wszystkie · Rekordy · Wg minut · Wg lat · Wg dekad · Wg rozgrywek ·
+  Dom / wyjazd · Formacje, wykresy z ikonki (w tym „debiuty na mecz wg lat” — prośba testerów). Decyzje użytkownika:
+  z migracją (nazwiska w składzie i zmianach), rotacja z uwzględnieniem filtrów („trzon składu krystalizuje się
+  w meczach o stawkę”) — łańcuch porównań tylko z filtrów Rozgrywki i Etap, reszta filtrów tylko ukrywa wiersze; widoki
+  spójnie z Golami i Kartkami. Wiek — osobna zakładka, później.
+- Migracja 100: `get_public_match_summary` w formacie 5 — 1. skład Polski (osoba, pozycja, kapitan) na końcu krotki
+  meczu, kto zszedł i kto wszedł na końcu zmiany Polski. Próba na bazie tylko do odczytu (ciało funkcji, EXPLAIN —
+  koszt ok. 3083, 2,6 s): 573 mecze, każdy 11 Polaków z jednym bramkarzem, 569 kapitanów; 2163 zmiany Polski, 2162
+  z nazwiskiem wchodzącego (jedna bez — tak w bazie); pola 0–8 identyczne z obecnym zbiorem; osoby 2236 → 2464;
+  ok. 114 KB br (było 94).
+- Trenerzy → Zawodnicy → Rotacja składu — ta sama zasada łańcucha (`rotationByMatch`): przy „O stawkę” porównanie
+  z poprzednim meczem trenera o stawkę; rok, miejsce, rywal tylko ukrywają mecze; granica kadencji zostaje. Przy
+  okazji: przykłady na żywych danych — bez filtrów 4,70, O stawkę 3,63 (Piechniczek 3,54 → 3,00, Nawałka 5,18 → 2,89).
+- Liczby (cała historia): zmiany na mecz Polska 3,77, rywale 3,58; rotacja 4,80 (O stawkę 3,86); w przerwie 27%
+  zmian Polski; najczęściej 61–75 minuta; 10 formacji, 4-4-2 w 287 z 573 meczów; 19 meczów z całym nowym składem
+  (np. Włochy – Polska 2020 po towarzyskim z Ukrainą), 16 z tym samym.
+- Sprawdzone w Edge z podstawionym zbiorem z próby migracji (ta sama wersja danych 49559): wszystkie widoki przy
+  1440 px w obu motywach (bez przewijania w bok, tabele w szerokości karty), rozwinięcia, dymki, skrót „Jedenastka →”
+  (rok 2026 → Mecze → Jedenastka 2026), filtry O stawkę i rok, wszystkie wykresy z belką „Na wykresie”, telefon 390 px;
+  bez błędów w konsoli. Po przeglądzie zrzutów: nazwiska w składzie bez łamania w środku (telefon), kafelek
+  „Najwięcej zmian Polski” (był „Najwięcej zmian” z liczbą Polski, a wiersz o tej nazwie — obu drużyn).
+- Po przeglądzie (uwagi użytkownika, ten sam dzień): Rekordy — zamiast „Największa rotacja 11” i „Ten sam skład 0”
+  liczba meczów: Cały nowy skład 19 (ostatni Włochy – Polska 2020), Ten sam skład 16 (Polska – Finlandia 2025); przy
+  O stawkę cały nowy 0 — „Brak; najwięcej 10 nowych — 3 mecze” i te mecze w rozwinięciu. Nowy wiersz Najdłuższa seria
+  tym samym składem: 4 mecze, styczeń 1984 (Indie, Chiny, Argentyna, Chiny); O stawkę — 2 mecze, 8 razy. Rywal na
+  wykresach na czerwono (jak w Golach), widok Dom / wyjazd usunięty. Przy okazji: „nowy trener” tylko przy dwóch znanych
+  trenerach — Polska – Argentyna 17.01.1984 jest jedynym rozegranym meczem bez wpisanego trenera (w serii z 1984
+  pokazywało się „nowy trener” między meczami z tym samym składem).
+- Trenerzy → Zawodnicy → Wszyscy (pytanie użytkownika o dwie kadencje): mecz bez porównania w rozwinięciu — „–”
+  z dymkiem zamiast pustej komórki: pierwszy mecz kadencji (Piechniczek: 25.03.1981 i 02.06.1996; przy O stawkę —
+  02.05.1981 i 09.10.1996), brak pełnego 1. składu albo poprzedni mecz bez niego. Sprawdzone w Edge.
+- Po nałożeniu 100 (2026-12-22, użytkownik): funkcja ma skład; zbiór z serwera — wersja 49559, 573 mecze, 2464
+  osoby, pola meczów identyczne z próbą (różnią się tylko kraje sędziów, których próba nie liczyła), każdy mecz
+  z 11 Polakami i jednym bramkarzem. W Edge na prawdziwych danych: Skład (Wszystkie, Rekordy, Wg lat z O stawkę,
+  Formacje, rozwinięcie), Wyniki, Gole, Kartki i Trenerzy → Kartki wczytują się bez błędów.
+- Formacje — rozwinięcie formacji (uwaga użytkownika: „nie wiadomo zupełnie, co pokazują te podwiersze”): pod
+  nagłówkami Bilans / Bramki stały zmiany, rotacja i debiutanci. Teraz jak w Mecze → Wg lat: pod Pkt/mecz punkty
+  z meczu (3 / 1 / 0, dymek; karne = remis), pod + / − gole Polski i rywala, Z / R / P widać z ramki wyniku. Sprawdzone
+  w Edge (1440 px — kolumny równo z nagłówkami, dymek; telefon 390 px — punkty), bez błędów w konsoli.
+- tsc, eslint, vitest (331) czyste.

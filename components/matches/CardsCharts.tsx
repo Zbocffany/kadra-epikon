@@ -17,8 +17,11 @@
 //   na 90 minut, Polska i rywale jeden pod drugim, nazwa i liczba nad każdym słupkiem.
 // - CardCountChart — Mecze wg liczby kartek (widok Wszystkie; wcześniej „Kartki w meczu” — mylił się z widokiem
 //   o tej nazwie, dziś Liczba kartek): w ilu meczach Polska dostała 0, 1, 2… kartek (słupki w górę) i w ilu tyle dostał
-//   rywal (słupki w dół); kliknięcie słupka — widok Liczba kartek z rozwiniętym wierszem.
+//   rywal (słupki w dół); kliknięcie słupka — widok Liczba kartek z rozwiniętym wierszem. Także Skład → Wszystkie
+//   (Mecze wg liczby zmian; `words`, `verb`, bez kliknięcia — `onSelect` pominięte).
 // Kolory jak u Trenerów (Kartki): Polska — zieleń wykresów (`--kv-chart-mark`), rywal — szarość (`--kv-chart-draw`);
+// Skład podaje własne (zieleń i czerwień jak w Golach — uwaga użytkownika 2026-12-22: szarość nałożona na zieleń przy
+// prawie równych liczbach dawała wyblakły słupek): `series[].overlayOpacity`, `CardCountChart.colors`.
 // wyjściowi — szarość, zmiennicy — zieleń. Kolor z drugim znakiem: położenie (lewy / prawy słupek, w górę / w dół)
 // albo kreska na słupku nałożonym (bez osobnego znaku dla daltonistów — decyzja użytkownika 2026-12-20), i z legendą. Najechanie (telefon: dotknięcie) — liczby; kliknięcie (telefon: drugie
 // dotknięcie) — tabela (`onSelect`). Klawiatura: strzałki, Enter, Escape.
@@ -36,7 +39,8 @@ export type CardsChartMode = 'pairs' | 'overlay' | 'line' | 'total'
 // na ilu meczach stoi wartość. `selectable: false` — kolumna bez tabeli do otwarcia (np. „11 na 11” przy Czerwonych):
 // dymek bez „Kliknij…”, kliknięcie nic nie robi.
 export type CardsChartSlot = { id: string; label: string; short?: string; note?: string; noteShort?: string; a: number | null; b: number | null; lines: string[]; selectable?: boolean }
-export type CardsChartSeries = { label: string; color: string }
+// overlayOpacity — krycie słupka nałożonego (druga seria `overlay`); domyślnie krycie szarości.
+export type CardsChartSeries = { label: string; color: string; overlayOpacity?: string }
 
 const PAD_LEFT = 40
 const PAD_RIGHT = 10
@@ -108,10 +112,10 @@ function Swatch({ series }: { series: CardsChartSeries }) {
   return <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: series.color }} />
 }
 
-function OverlaySwatch({ color }: { color: string }) {
+function OverlaySwatch({ color, opacity = OVERLAY_OPACITY }: { color: string; opacity?: string }) {
   return (
     <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="shrink-0">
-      <path d={roundedTop(0, 0, 10, 10, 3)} style={{ fill: color, fillOpacity: OVERLAY_OPACITY }} />
+      <path d={roundedTop(0, 0, 10, 10, 3)} style={{ fill: color, fillOpacity: opacity }} />
       <path d={capPath(0, 0, 10, 10, 3)} fill="none" stroke={color} strokeWidth={CAP} />
     </svg>
   )
@@ -123,7 +127,7 @@ function Legend({ series, overlay = false }: { series: readonly CardsChartSeries
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]">
       {series.map((item, index) => (
         <span key={item.label} className="inline-flex items-center gap-1.5">
-          {overlay && index === 1 ? <OverlaySwatch color={item.color} /> : <Swatch series={item} />}
+          {overlay && index === 1 ? <OverlaySwatch color={item.color} opacity={item.overlayOpacity} /> : <Swatch series={item} />}
           {item.label}
         </span>
       ))}
@@ -274,7 +278,7 @@ export function CardsBarsChart({
         {slot.a > 0 ? shape(slot.a, { fill: series[0].color }) : null}
         {slot.b > 0 ? (
           <>
-            {shape(slot.b, { fill: series[1].color, fillOpacity: OVERLAY_OPACITY })}
+            {shape(slot.b, { fill: series[1].color, fillOpacity: series[1].overlayOpacity ?? OVERLAY_OPACITY })}
             <path d={capPath(x, rivalTop, barW, Math.max(1, plotBottom - rivalTop), r)} fill="none" stroke={series[1].color} strokeWidth={CAP} />
           </>
         ) : null}
@@ -524,10 +528,20 @@ export function CardCountChart({
   buckets,
   matches,
   onSelect,
+  title = 'Mecze według liczby kartek — Polska i rywal',
+  words = CARD_WORDS,
+  verb = 'dostali',
+  colors = { poland: CARDS_POLAND_COLOR, rival: CARDS_RIVAL_COLOR },
 }: {
   buckets: readonly CardCountBucket[]
   matches: number
-  onSelect: (side: 'poland' | 'rival', key: string) => void
+  // Bez `onSelect` — słupki bez kliknięcia (sam dymek).
+  onSelect?: (side: 'poland' | 'rival', key: string) => void
+  title?: string
+  // Odmiana jednostki („kartka, kartki, kartek”) i czasownik („w ilu meczach Polska i rywal dostali…”).
+  words?: readonly [string, string, string]
+  verb?: string
+  colors?: { poland: string; rival: string }
 }) {
   const { boxRef, width } = useWidth()
   const [active, setActive] = useState<{ index: number; side: 'poland' | 'rival' } | null>(null)
@@ -563,7 +577,7 @@ export function CardCountChart({
       return
     }
     const bucket = buckets[target.index]
-    if ((target.side === 'poland' ? bucket.poland : bucket.rival) > 0) onSelect(target.side, bucket.key)
+    if ((target.side === 'poland' ? bucket.poland : bucket.rival) > 0) onSelect?.(target.side, bucket.key)
   }
   function onKeyDown(event: KeyboardEvent<SVGSVGElement>) {
     if (buckets.length === 0) return
@@ -576,7 +590,7 @@ export function CardCountChart({
       setActive((current) => ({ index: current?.index ?? 0, side: event.key === 'ArrowUp' ? 'poland' : 'rival' }))
     } else if (event.key === 'Enter' && active) {
       const bucket = buckets[active.index]
-      if ((active.side === 'poland' ? bucket.poland : bucket.rival) > 0) onSelect(active.side, bucket.key)
+      if ((active.side === 'poland' ? bucket.poland : bucket.rival) > 0) onSelect?.(active.side, bucket.key)
     } else if (event.key === 'Escape') {
       setActive(null)
     }
@@ -585,18 +599,20 @@ export function CardCountChart({
   const details = activeBucket ? (
     <>
       <div className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]">
-        {activeBucket.label} {pluralPl(Number(activeBucket.key), ...CARD_WORDS)} w meczu
+        {activeBucket.label} {pluralPl(Number(activeBucket.key), ...words)} w meczu
       </div>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[var(--kv-text-muted)]">
-        <span className="inline-flex items-center gap-1.5"><Swatch series={{ label: 'Polska', color: CARDS_POLAND_COLOR }} />Polska: <b className="tabular-nums text-[var(--kv-text)]">{formatNumber(activeBucket.poland)}</b> {pluralPl(activeBucket.poland, ...MATCH_WORDS)}</span>
-        <span className="inline-flex items-center gap-1.5"><Swatch series={{ label: 'rywal', color: CARDS_RIVAL_COLOR }} />rywal: <b className="tabular-nums text-[var(--kv-text)]">{formatNumber(activeBucket.rival)}</b></span>
+        <span className="inline-flex items-center gap-1.5"><Swatch series={{ label: 'Polska', color: colors.poland }} />Polska: <b className="tabular-nums text-[var(--kv-text)]">{formatNumber(activeBucket.poland)}</b> {pluralPl(activeBucket.poland, ...MATCH_WORDS)}</span>
+        <span className="inline-flex items-center gap-1.5"><Swatch series={{ label: 'rywal', color: colors.rival }} />rywal: <b className="tabular-nums text-[var(--kv-text)]">{formatNumber(activeBucket.rival)}</b></span>
       </div>
       <div className="text-[12px] text-[var(--kv-text-muted)]">
         {matches ? `${Math.round((100 * activeBucket.poland) / matches)}% i ${Math.round((100 * activeBucket.rival) / matches)}% z ${formatNumber(matches)} ${pluralPl(matches, ...MATCH_WORDS)}` : null}
       </div>
-      <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">
-        {`${touch || narrow ? 'Dotknij ponownie' : 'Kliknij'} ${active?.side === 'rival' ? 'szarego słupka' : 'zielonego słupka'}, aby zobaczyć te mecze (widok Liczba kartek)`}
-      </div>
+      {onSelect ? (
+        <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">
+          {`${touch || narrow ? 'Dotknij ponownie' : 'Kliknij'} ${active?.side === 'rival' ? 'szarego słupka' : 'zielonego słupka'}, aby zobaczyć te mecze (widok Liczba kartek)`}
+        </div>
+      ) : null}
     </>
   ) : null
   const tooltipWidth = 290
@@ -607,8 +623,8 @@ export function CardCountChart({
   return (
     <div className={FRAME_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Mecze według liczby kartek — Polska i rywal</span>
-        <Legend series={[{ label: 'Polska (w górę)', color: CARDS_POLAND_COLOR }, { label: 'rywal (w dół)', color: CARDS_RIVAL_COLOR }]} />
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
+        <Legend series={[{ label: 'Polska (w górę)', color: colors.poland }, { label: 'rywal (w dół)', color: colors.rival }]} />
       </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         {buckets.length > 0 ? (
@@ -618,7 +634,7 @@ export function CardCountChart({
             className="block touch-manipulation select-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--kv-green-bright)]"
             role="group"
             tabIndex={0}
-            aria-label={`Mecze według liczby kartek: w ilu meczach Polska i rywal dostali 0, 1, 2 i więcej kartek (${formatNumber(matches)} ${pluralPl(matches, ...MATCH_WORDS)}). Strzałki w lewo i w prawo — liczba kartek, w górę i w dół — Polska albo rywal, Enter — mecze w tabeli.`}
+            aria-label={`${title}: w ilu meczach Polska i rywal ${verb} 0, 1, 2 i więcej ${words[2]} (${formatNumber(matches)} ${pluralPl(matches, ...MATCH_WORDS)}). Strzałki w lewo i w prawo — liczba ${words[2]}, w górę i w dół — Polska albo rywal${onSelect ? ', Enter — mecze w tabeli' : ''}.`}
             onPointerDown={(event) => setTouch(event.pointerType !== 'mouse')}
             onPointerMove={(event) => {
               if (event.pointerType !== 'mouse') return
@@ -629,7 +645,7 @@ export function CardCountChart({
             onClick={onClick}
             onKeyDown={onKeyDown}
             onBlur={() => setActive(null)}
-            style={{ cursor: active && !touch ? 'pointer' : undefined }}
+            style={{ cursor: active && !touch && onSelect ? 'pointer' : undefined }}
           >
             {active ? (
               <rect x={PAD_LEFT + active.index * slotW} y={active.side === 'poland' ? TOP_BAND : zero} width={slotW} height={half} fill="var(--kv-chart-grid)" />
@@ -648,8 +664,8 @@ export function CardCountChart({
               const down = scale(bucket.rival)
               return (
                 <g key={bucket.key}>
-                  {bucket.poland > 0 ? <path d={roundedTop(x, zero - 1 - up, barW, Math.max(1, up), 4)} fill={CARDS_POLAND_COLOR} /> : null}
-                  {bucket.rival > 0 ? <path d={roundedBottom(x, zero + 1, barW, Math.max(1, down), 4)} fill={CARDS_RIVAL_COLOR} /> : null}
+                  {bucket.poland > 0 ? <path d={roundedTop(x, zero - 1 - up, barW, Math.max(1, up), 4)} fill={colors.poland} /> : null}
+                  {bucket.rival > 0 ? <path d={roundedBottom(x, zero + 1, barW, Math.max(1, down), 4)} fill={colors.rival} /> : null}
                   {slotW >= 22 ? (
                     <>
                       <text x={xCenter(index)} y={zero - 1 - up - 5} textAnchor="middle" className="fill-[var(--kv-text-muted)] text-[11px] font-semibold tabular-nums">{bucket.poland}</text>
@@ -675,7 +691,7 @@ export function CardCountChart({
       </div>
       {narrow ? (
         <div className="min-h-[7.5rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
-          {details ?? <div className="pt-1 text-[var(--kv-text-subtle)]">Dotknij słupka — tu pojawi się, w ilu meczach Polska i rywal dostali tyle kartek; drugie dotknięcie otwiera te mecze w tabeli.</div>}
+          {details ?? <div className="pt-1 text-[var(--kv-text-subtle)]">{`Dotknij słupka — tu pojawi się, w ilu meczach Polska i rywal ${verb} tyle ${words[2]}${onSelect ? '; drugie dotknięcie otwiera te mecze w tabeli' : ''}.`}</div>}
         </div>
       ) : null}
     </div>

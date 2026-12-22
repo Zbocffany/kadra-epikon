@@ -49,6 +49,11 @@
 // (migracja 095 — kartki, zmiany, sędzia). Cała zakładka — components/matches/MatchCardsTab.tsx (stan w adresie, widoki,
 // ramka, wykresy); tu tylko filtry, szukaj i układ karty. Części wiersza meczu wspólne z tą kartą — matchTableParts.tsx.
 //
+// Zakładka Skład (2026-12-22, propozycja zaakceptowana przez użytkownika): skład Polski, zmiany, rotacja składu
+// i debiutanci — ten sam zbiór w formacie 5 (migracja 100 — 1. skład Polski, kto wszedł i kto zszedł). Cała zakładka —
+// components/matches/MatchSquadTab.tsx, jak Kartki. Rotacja: każdy mecz z poprzednim meczem przechodzącym filtry
+// rodzaju meczu (Rozgrywki, Etap; `squadChain`) — pozostałe filtry i szukaj tylko ukrywają wiersze.
+//
 // Zasada całego serwisu (decyzja użytkownika 2026-12-16, uwaga testerów): nowy widok — inna tabela (zakładka, tryb,
 // przycisk „Pokaż” i belki pod nim, kliknięcie wykresu prowadzące do innego widoku) — zaczyna się od tabeli; wykres albo
 // mapę otwiera ikona, wybór nie jest zapamiętywany. Filtry, szukaj, pola wyboru, sortowanie i belki „Na wykresie” /
@@ -60,7 +65,7 @@ import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import { GoalIcon, MissedPenaltyIcon, SavedPenaltyIcon, YellowCardIcon } from '@/components/icons'
-import { PeopleIcon, PitchIcon, ScoreboardIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { LineupIcon, PeopleIcon, PitchIcon, ScoreboardIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { kvPresentationLabel, KvPresentationSwitch, useKvDesktop, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import type { MapMetric, MapRegion, MapRow } from '@/components/kadra-v2/KvMapRegions'
 import type { WorldMapFrame } from '@/components/kadra-v2/KvWorldMap'
@@ -72,6 +77,7 @@ import type { GoalsChartAxis, GoalsChartShow, GoalsChartSlot } from '@/component
 import type { GoalCountBucket, GoalKindKey, GoalListChartShow } from '@/components/matches/GoalListCharts'
 import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, competitionKindOf, type CompetitionKind } from '@/components/matches/competitionKinds'
 import { CARDS_VIEWS, DEFAULT_CARDS_UI, parseCardsUi, useMatchCardsTab, writeCardsUi, type CardsUi, type CardsView } from '@/components/matches/MatchCardsTab'
+import { DEFAULT_SQUAD_UI, parseSquadUi, SQUAD_VIEWS, useMatchSquadTab, writeSquadUi, type SquadUi, type SquadView } from '@/components/matches/MatchSquadTab'
 import {
   dateValue,
   formatPerMatch,
@@ -136,6 +142,7 @@ import {
   cascadeVenueSelection,
   countActiveMatchFilters,
   EMPTY_MATCH_FILTERS,
+  makeMatchPredicate,
   readMatchFilters,
   teamNameFor,
   writeMatchFilters,
@@ -177,7 +184,7 @@ import { displayName, shortDisplayName } from '@/lib/public/people'
 // ---------------------------------------------------------------------------
 
 type Mode = 'played' | 'upcoming'
-type Tab = 'matches' | 'attendance' | 'results' | 'goals' | 'cards'
+type Tab = 'matches' | 'attendance' | 'results' | 'goals' | 'cards' | 'squad'
 // Wyniki: grupy według wyniku do przerwy, pierwszego gola i wyniku końcowego.
 type ResultGrouping = 'halftime' | 'firstgoal' | 'scores'
 // Grupowanie: lata, dekady, miesiące, dni tygodnia, rozgrywki (Mecze), miejsce meczu (Frekwencja) — Dom / Wyjazd /
@@ -224,6 +231,8 @@ const TAB_VIEWS: Record<Tab, readonly View[]> = {
   goals: ['none', 'records', 'minutes', 'year', 'decade', 'competition', 'venue', 'cleansheets', 'blanks', 'pens', 'owngoals'],
   // Kartki — własne widoki i stan (`UiState.cards`, MatchCardsTab); tu tylko „na start”.
   cards: ['none'],
+  // Skład — tak samo (`UiState.squad`, MatchSquadTab).
+  squad: ['none'],
 }
 // Gole → Szczególne (decyzja użytkownika 2026-12-16): w pasku „Pokaż” jeden przycisk (klucz Czystych kont), pod nim
 // belka z czterema widokami, podpisana jego nazwą — jak Zmiany wyniku. Adresy bez zmian (`view=cleansheets|blanks|pens|owngoals`).
@@ -324,6 +333,8 @@ type UiState = MatchFilterState & {
   mshow: MatchMapShow
   // Zakładka Kartki: widok, sortowanie, belki i forma (te same nazwy parametrów, czytane tylko na tej zakładce).
   cards: CardsUi
+  // Zakładka Skład — tak samo.
+  squad: SquadUi
 }
 
 // Mapa frekwencji (Dom / wyjazd → Mapa; decyzje użytkownika 2026-12-09): pasek „Na mapie” wybiera, które mecze są na
@@ -474,7 +485,7 @@ function parseUiState(search: string): UiState {
     ...filters,
     mode: params.get('mode') === 'upcoming' || legacyPeriod === 'upcoming' ? 'upcoming' : 'played',
     // Dogrywki / Po karnych / Walkowery ze starego adresu zakładki Mecze — zakładka Wyniki.
-    tab: rawTab === 'attendance' ? 'attendance' : rawTab === 'goals' ? 'goals' : rawTab === 'cards' ? 'cards' : rawTab === 'results' || MOVED_TO_RESULTS.includes(view) ? 'results' : 'matches',
+    tab: rawTab === 'attendance' ? 'attendance' : rawTab === 'goals' ? 'goals' : rawTab === 'cards' ? 'cards' : rawTab === 'squad' ? 'squad' : rawTab === 'results' || MOVED_TO_RESULTS.includes(view) ? 'results' : 'matches',
     q: params.get('q') ?? '',
     view,
     sort: asSortKey(params.get('sort')),
@@ -494,6 +505,7 @@ function parseUiState(search: string): UiState {
     csplit: COMPETITION_SPLIT_KEYS.find((key) => key === params.get('csplit')) ?? 'joint',
     pshow: COMPETITION_CHART_SHOW_KEYS.find((key) => key === params.get('pshow')) ?? 'matches',
     cards: parseCardsUi(params),
+    squad: parseSquadUi(params),
   }
 }
 
@@ -503,8 +515,9 @@ function buildSearch(state: UiState): string {
   if (state.tab !== 'matches') params.set('tab', state.tab)
   if (state.q.trim()) params.set('q', state.q.trim())
   writeMatchFilters(params, state)
-  if (state.tab === 'cards') {
-    writeCardsUi(params, state.cards)
+  if (state.tab === 'cards' || state.tab === 'squad') {
+    if (state.tab === 'cards') writeCardsUi(params, state.cards)
+    else writeSquadUi(params, state.squad)
     const search = params.toString()
     return search ? `?${search}` : ''
   }
@@ -1384,8 +1397,9 @@ const VIEW_SORT_KEYS: Record<Tab, Partial<Record<View, readonly SortKey[]>>> = {
     // Rekordy — stała kolejność wierszy, bez sortowania.
     records: [],
   },
-  // Kartki — sortowanie w MatchCardsTab.
+  // Kartki i Skład — sortowanie w MatchCardsTab / MatchSquadTab.
   cards: {},
+  squad: {},
 }
 
 // Kolejność na start: data ▼ (najnowsze); Frekwencja → Wszystkie — Widzowie ▼ (rekordy na górze), Dom / wyjazd,
@@ -2609,8 +2623,9 @@ export default function PublicMatchesV2({
   // Rozwinięte okresy z pełną listą osób („Pokaż wszystkich”).
   const [fullGroups, setFullGroups] = useState<Set<string>>(() => new Set())
   // Wyniki i Gole: przebiegi meczów (zbiór „podsumowanie meczu”) — dopiero na tych zakładkach, z katalogiem tej samej wersji.
-  // Kartki — ten sam zbiór w formacie 3 (kartki, zmiany, wyjściowe składy, sędziowie; migracja 095).
-  const wantsSummary = ui.mode !== 'upcoming' && (ui.tab === 'results' || ui.tab === 'goals' || ui.tab === 'cards')
+  // Kartki — ten sam zbiór w formacie 3 (kartki, zmiany, wyjściowe składy, sędziowie; migracja 095), Skład — w formacie 5
+  // (1. skład Polski, kto wszedł i kto zszedł; migracja 100).
+  const wantsSummary = ui.mode !== 'upcoming' && (ui.tab === 'results' || ui.tab === 'goals' || ui.tab === 'cards' || ui.tab === 'squad')
   const summaryState = usePublicDatasets(SUMMARY_DATASETS, version, wantsSummary)
   const flows = useMemo<ReadonlyMap<number, MatchFlow>>(
     () => (summaryState.data ? matchFlows(decodeMatchCatalog(summaryState.data['match-catalog']), decodeMatchSummary(summaryState.data['match-summary'])) : NO_FLOWS),
@@ -2663,6 +2678,7 @@ export default function PublicMatchesV2({
   // Dom / wyjazd (Mecze, Frekwencja, Gole): przyciski filtra miejsca nieaktywne (widok sam dzieli mecze według miejsca) —
   // wybór zostaje w adresie i wraca w innym widoku, ale tu nie zawęża meczów, pigułek ani licznika filtrów.
   const cardsTab = tab === 'cards'
+  const squadTab = tab === 'squad'
   const venueTypeOff = view === 'venue' || (cardsTab && ui.cards.view === 'venue')
   // Gole → Wg minut: przedziały tabeli z paska „W tabeli” (wykres — zawsze po 15 minut).
   const minuteSplit: MinuteSplit = goalsTab && view === 'minutes' && ui.mins === 'halves' && ui.as !== 'chart' ? 'halves' : 'fifteen'
@@ -3305,6 +3321,42 @@ export default function PublicMatchesV2({
     resetKey: listHref,
   })
 
+  // Zakładka Skład (MatchSquadTab): mecze z zakresu filtrów i szukaj; debiutanci — ze wszystkich rozegranych meczów,
+  // rotacja — względem poprzedniego meczu przechodzącego tylko filtry rodzaju meczu (Rozgrywki, Etap; decyzja użytkownika
+  // 2026-12-22: „trzon składu krystalizuje się w meczach o stawkę”) — rok, miejsce, rywal czy szukaj porównania nie zmieniają.
+  const squadKindFiltered = filters.comp.length > 0 || filters.stage.length > 0
+  const squadChain = useMemo(() => {
+    if (!squadTab) return playedMatches
+    if (filters.comp.length === 0 && filters.stage.length === 0) return playedMatches
+    const predicate = makeMatchPredicate({ ...EMPTY_MATCH_FILTERS, comp: filters.comp, stage: filters.stage }, 'poland')
+    return playedMatches.filter(predicate)
+  }, [squadTab, playedMatches, filters.comp, filters.stage])
+  const squadView = useMatchSquadTab({
+    active: squadTab,
+    decades: decadesStored,
+    state: ui.squad,
+    onChange: (patch, push) => update({ squad: { ...ui.squad, ...patch } }, push),
+    matches: searched,
+    allMatches: playedMatches,
+    chain: squadChain,
+    chainLabel: squadKindFiltered ? 'poprzedniego meczu z wybranych rozgrywek' : 'poprzedniego meczu reprezentacji',
+    flows,
+    numbers: matchNumbers,
+    pending: !summaryState.data,
+    error: summaryState.error,
+    matchHref,
+    // Skrót „Jedenastka →” w rozwiniętym roku / dekadzie / rozgrywkach: zakładka Mecze, ten sam widok, Jedenastka tej grupy.
+    onEleven: (grouping, id) => {
+      setOpenGroups(new Set())
+      setOpenMatch(null)
+      update({ tab: 'matches', view: grouping, as: 'eleven', eg: id, csplit: 'joint', sort: null, dir: 'desc', show: null, squad: DEFAULT_SQUAD_UI }, true)
+      kvScrollToEleven()
+    },
+    desktop,
+    resetKey: listHref,
+  })
+  const ownTab = cardsTab ? cardsView : squadTab ? squadView : null
+
   // „Oznacz dekady kolorem” (KadraV2Decades.tsx, zasada „kiedy” — decyzja użytkownika 2026-12-18): wiersz meczu — dekada
   // meczu, wiersz roku / dekady — jego dekada, osoby okresu w rozwinięciu (W tabeli: Strzelcy, Występy, Bramkarze,
   // Trenerzy) — dekada osoby ze wszystkich meczów, bez filtrów (jak na kartach osób), Rekordy — dekada meczu z rekordem.
@@ -3312,15 +3364,15 @@ export default function PublicMatchesV2({
   // koloru; tak samo Najbliższe (cała lista w dekadzie 2021–2030, która jest bez koloru), wykres i mapa. Kartki — powód
   // i opis z MatchCardsTab.
   const decadeLessRows = minuteView ? 'przedziały minut' : DECADE_LESS_ROWS[grouping]
-  const decadesReason = cardsTab
-    ? cardsView.decadesReason
+  const decadesReason = ownTab
+    ? ownTab.decadesReason
     : upcoming
       ? 'Najbliższe mecze są w dekadzie 2021–2030, która jest bez koloru'
       : kvDecadesReason(presentation) ?? (decadeLessRows ? kvDecadesRowsReason(decadeLessRows) : undefined)
   const decadesOn = decadesStored && !decadesReason
   const periodGrouping = grouping === 'year' || grouping === 'decade'
-  const decadesMeaning = cardsTab
-    ? cardsView.decadesMeaning
+  const decadesMeaning = ownTab
+    ? ownTab.decadesMeaning
     : recordsView
       ? 'dekada meczu z rekordem; w rozwinięciu — dekada każdego meczu'
       : periodGrouping
@@ -4849,6 +4901,7 @@ export default function PublicMatchesV2({
       { key: 'results' as const, label: 'Wyniki', icon: (cls: string) => <ScoreboardIcon className={cls} /> },
       { key: 'goals' as const, label: 'Gole', icon: (cls: string) => <GoalIcon className={cls} /> },
       { key: 'cards' as const, label: 'Kartki', icon: (cls: string) => <YellowCardIcon className={cls} />, keepIconColors: true },
+      { key: 'squad' as const, label: 'Skład', icon: (cls: string) => <LineupIcon className={cls} /> },
       { key: 'attendance' as const, label: 'Frekwencja', icon: (cls: string) => <PeopleIcon className={cls} /> },
     ]),
   ]
@@ -4880,7 +4933,7 @@ export default function PublicMatchesV2({
   ].filter(Boolean).join(' · ')
 
   const record = attendanceStats?.record ?? null
-  const stats: CardStats = cardsTab ? cardsView.stats : recordsStats ?? viewStats ?? resultsStats ?? goalsStats ?? (subsetStats?.kind === 'extra'
+  const stats: CardStats = ownTab ? ownTab.stats : recordsStats ?? viewStats ?? resultsStats ?? goalsStats ?? (subsetStats?.kind === 'extra'
     ? [
         { value: formatNumber(subsetStats.totalMatches), label: 'Dogrywki', title: 'Mecze z dogrywką (bez walkowerów)', filters: 'applied' },
         { value: `${subsetStats.wins}-${subsetStats.draws}-${subsetStats.losses}`, label: 'Z-R-P', title: 'Zwycięstwa – remisy – porażki w meczach z dogrywką (rozstrzygnięte w karnych — remisy)', filters: 'applied' },
@@ -4919,7 +4972,7 @@ export default function PublicMatchesV2({
     <KvCardLayout
       title="Mecze reprezentacji Polski"
       shortTitle="Mecze"
-      view={cardsTab ? { label: cardsView.label, isDefault: cardsView.isDefault } : { label: viewLabel, isDefault: view === defaultView && !withEmpty && presentation === 'table' }}
+      view={ownTab ? { label: ownTab.label, isDefault: ownTab.isDefault } : { label: viewLabel, isDefault: view === defaultView && !withEmpty && presentation === 'table' }}
       activeFilters={activeFilterChips(appliedFilters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       modeLabel={upcoming ? 'Najbliższe' : 'Rozegrane'}
       modeSwitch={
@@ -4929,7 +4982,7 @@ export default function PublicMatchesV2({
           onChange={(mode) => {
             setOpenGroups(new Set())
             setOpenMatch(null)
-            update({ mode, tab: mode === 'upcoming' ? 'matches' : ui.tab, sort: null, dir: 'desc', show: null, cards: DEFAULT_CARDS_UI, ...leaveFormPatch() }, true)
+            update({ mode, tab: mode === 'upcoming' ? 'matches' : ui.tab, sort: null, dir: 'desc', show: null, cards: DEFAULT_CARDS_UI, squad: DEFAULT_SQUAD_UI, ...leaveFormPatch() }, true)
           }}
           options={[
             { key: 'played', label: 'Rozegrane' },
@@ -4959,16 +5012,18 @@ export default function PublicMatchesV2({
         setOpenGroups(new Set())
         setOpenMatch(null)
         // Widok zostaje, jeśli jest na nowej zakładce (Wszystkie / Wg lat / Wg dekad); inaczej — widok na start zakładki.
-        // Kartki mają własne widoki (`ui.cards.view`) — te same nazwy przechodzą w obie strony (Wg lat, Rekordy…).
-        const current: string = cardsTab ? ui.cards.view : view
+        // Kartki i Skład mają własne widoki (`ui.cards.view`, `ui.squad.view`) — te same nazwy przechodzą w obie strony
+        // (Wg lat, Rekordy…).
+        const current: string = cardsTab ? ui.cards.view : squadTab ? ui.squad.view : view
         const cardsNext: CardsView = next === 'cards' && (CARDS_VIEWS as readonly string[]).includes(current) ? (current as CardsView) : 'none'
-        const viewNext: View = next !== 'cards' && (TAB_VIEWS[next] as readonly string[]).includes(current) ? (current as View) : 'none'
-        update({ tab: next, view: viewNext, cards: { ...DEFAULT_CARDS_UI, view: cardsNext }, sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
+        const squadNext: SquadView = next === 'squad' && (SQUAD_VIEWS as readonly string[]).includes(current) ? (current as SquadView) : 'none'
+        const viewNext: View = next !== 'cards' && next !== 'squad' && (TAB_VIEWS[next] as readonly string[]).includes(current) ? (current as View) : 'none'
+        update({ tab: next, view: viewNext, cards: { ...DEFAULT_CARDS_UI, view: cardsNext }, squad: { ...DEFAULT_SQUAD_UI, view: squadNext }, sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
       }}
       tabsAriaLabel="Zakładki karty meczów"
       activeFilterCount={activeFilterCount}
     >
-      {cardsTab ? cardsView.content : (<>
+      {ownTab ? ownTab.content : (<>
       {/* Pasek „Pokaż” zawsze — także w Najbliższych (sam „Wszystkie”: zaplanowanych meczów jest kilka, bez grup i
           podzbiorów), żeby przełączenie Rozegrane / Najbliższe nie przesuwało tabeli (decyzja użytkownika 2026-12-09). */}
       <KvViewBar

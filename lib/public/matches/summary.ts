@@ -1,12 +1,13 @@
-// Podsumowanie meczu (`match-summary`, get_public_match_summary, migracje 093–096) — gole po kolei z asystami, wynik do
-// przerwy, niewykorzystane rzuty karne, kartki zawodników, zmiany, liczba zawodników wyjściowego składu i sędzia główny.
-// Zakładki Meczów Wyniki, Gole i Kartki; później dojdą debiutanci (nowy format). Mecz wskazany numerem z katalogu (idx);
-// mecze liczone do statystyk, bez walkowerów.
+// Podsumowanie meczu (`match-summary`, get_public_match_summary, migracje 093–096, 100) — gole po kolei z asystami, wynik
+// do przerwy, niewykorzystane rzuty karne, kartki zawodników, zmiany (Polski — z nazwiskami), liczba zawodników
+// wyjściowego składu, sędzia główny i wyjściowy skład Polski. Zakładki Meczów Wyniki, Gole, Kartki i Skład. Mecz wskazany
+// numerem z katalogu (idx); mecze liczone do statystyk, bez walkowerów.
 
 import type { Side } from '@/lib/public/matches/catalog'
+import type { PlayerPosition } from '@/lib/public/players/players'
 
 // [id, first_name, last_name, nickname] — strzelcy goli obu drużyn (także samobójczych), asystenci, wykonawcy
-// i bramkarze niewykorzystanych karnych, ukarani zawodnicy i sędziowie.
+// i bramkarze niewykorzystanych karnych, ukarani zawodnicy, sędziowie, wyjściowy skład Polski i obaj uczestnicy jej zmian.
 export type MatchSummaryPersonTuple = [string, string | null, string | null, string | null]
 // [nazwa, kod FIFA] — kraje sędziów w dniu meczu.
 export type MatchSummaryCountryTuple = [string, string | null]
@@ -22,13 +23,18 @@ export type MatchSummaryMissTuple = [number | null, number, Side, number, number
 //  w składzie), kolejność, minuta i doliczona minuta wejścia ukaranego zmiennika (format 4, 096; null — nie zmiennik)].
 export type MatchSummaryCardTuple = [number | null, number, Side, number, number, number, number, number | null, number | null]
 // Zmiana (format 3): [minuta, doliczona, strona, kto zszedł (0 z wyjściowego składu, 1 zmiennik, 2 nieznany), kolejność,
-//  minuta zejścia wchodzącego — zmieniony albo z czerwoną kartką (format 4, 096; null — grał do końca)].
-export type MatchSummarySubTuple = [number | null, number, Side, number, number, number | null]
+//  minuta zejścia wchodzącego — zmieniony albo z czerwoną kartką (format 4, 096; null — grał do końca), zszedł, wszedł
+//  (format 5, 100 — numery w `people`, -1 = nie wpisany; tylko zmiany Polski, zmiana rywala ma 6 pól)].
+export type MatchSummarySubTuple = [number | null, number, Side, number, number, number | null, number?, number?]
+// Zawodnik wyjściowego składu Polski (format 5, 100): [osoba, pozycja (1 bramkarz, 2 obrońca, 3 pomocnik, 4 napastnik,
+//  0 brak), kapitan (1 = opaska)].
+export type MatchSummaryLineupTuple = [number, number, number]
 // [matchIdx, do przerwy gospodarz, do przerwy gość (null = nie wpisany), gole po kolei, niewykorzystane karne po kolei,
-//  kartki po kolei, zmiany, [wyjściowy skład gospodarza, gościa], [sędzia, kraj sędziego (-1 = nieznany)] | null].
+//  kartki po kolei, zmiany, [wyjściowy skład gospodarza, gościa], [sędzia, kraj sędziego (-1 = nieznany)] | null,
+//  wyjściowy skład Polski].
 // Format 2 (094): asystent przy golu i niewykorzystane karne. Format 3 (095): kolejność zdarzeń, kartki, zmiany,
 // wyjściowe składy i sędzia. Format 4 (096): minuta (z doliczoną) wejścia ukaranego zmiennika i minuta zejścia
-// wchodzącego.
+// wchodzącego. Format 5 (100): wyjściowy skład Polski (pozycje, kapitan) i nazwiska przy zmianach Polski.
 export type MatchSummaryTuple = [
   number,
   number | null,
@@ -39,6 +45,7 @@ export type MatchSummaryTuple = [
   MatchSummarySubTuple[],
   [number, number],
   [number, number] | null,
+  MatchSummaryLineupTuple[],
 ]
 
 export type MatchSummaryDataset = {
@@ -94,7 +101,19 @@ export type SummaryCard = {
 }
 export type SubOffRole = 'starter' | 'sub' | 'unknown'
 // `exit` — minuta, w której wchodzący opuścił boisko (zmieniony albo z czerwoną kartką); null — grał do końca meczu.
-export type SummarySub = { minute: number | null; extra: number; side: Side; offRole: SubOffRole; order: number; exit: number | null }
+// `off` / `on` — kto zszedł i kto wszedł (tylko zmiany Polski; rywal i brak w danych — null).
+export type SummarySub = {
+  minute: number | null
+  extra: number
+  side: Side
+  offRole: SubOffRole
+  order: number
+  exit: number | null
+  off: SummaryPerson | null
+  on: SummaryPerson | null
+}
+// Zawodnik wyjściowego składu Polski: pozycja (null — brak w danych) i opaska kapitana.
+export type SummaryLineupPlayer = { person: SummaryPerson; position: PlayerPosition | null; captain: boolean }
 export type SummaryReferee = { person: SummaryPerson; country: SummaryCountry | null }
 export type MatchSummary = {
   htHome: number | null
@@ -106,6 +125,9 @@ export type MatchSummary = {
   // Zawodnicy wyjściowego składu: [gospodarz, gość] (0 — brak składu w danych).
   starters: [number, number]
   referee: SummaryReferee | null
+  // Wyjściowy skład Polski (pusta lista — brak składu w danych); kolejność: linia (bramkarz, obrońcy, pomocnicy,
+  // napastnicy, bez pozycji), w linii — jak w zbiorze (lineupLines w squad.ts sortuje po nazwisku).
+  lineup: SummaryLineupPlayer[]
 }
 
 const GOAL_KINDS: readonly GoalKind[] = ['goal', 'penalty', 'own']
@@ -113,6 +135,7 @@ const MISS_KINDS: readonly MissKind[] = ['saved', 'missed']
 const CARD_KINDS: readonly CardKind[] = ['yellow', 'second', 'red']
 const ON_PITCH: readonly CardOnPitch[] = ['starter', 'sub', 'off', 'unknown']
 const OFF_ROLES: readonly SubOffRole[] = ['starter', 'sub', 'unknown']
+const LINEUP_POSITIONS: readonly (PlayerPosition | null)[] = [null, 'GK', 'DEF', 'MID', 'ATT']
 const decoded = new WeakMap<MatchSummaryDataset, Map<number, MatchSummary>>()
 
 // Podsumowania po numerze meczu z katalogu (dekodowanie raz na obiekt zbioru).
@@ -123,7 +146,7 @@ export function decodeMatchSummary(dataset: MatchSummaryDataset): Map<number, Ma
   const countries = dataset.countries.map(([name, fifa_code]): SummaryCountry => ({ name, fifa_code }))
   const summaries = new Map<number, MatchSummary>()
   const person = (index: number) => (index >= 0 ? people[index] ?? null : null)
-  for (const [matchIdx, htHome, htAway, goals, misses, cards, subs, starters, referee] of dataset.matches) {
+  for (const [matchIdx, htHome, htAway, goals, misses, cards, subs, starters, referee, lineup] of dataset.matches) {
     const refereePerson = referee ? person(referee[0]) : null
     summaries.set(matchIdx, {
       htHome,
@@ -157,16 +180,22 @@ export function decodeMatchSummary(dataset: MatchSummaryDataset): Map<number, Ma
         entered: entered ?? null,
         enteredExtra: enteredExtra ?? 0,
       })),
-      subs: subs.map(([minute, extra, side, offRole, order, exit]): SummarySub => ({
+      subs: subs.map(([minute, extra, side, offRole, order, exit, off, on]): SummarySub => ({
         minute,
         extra,
         side,
         offRole: OFF_ROLES[offRole] ?? 'unknown',
         order,
         exit: exit ?? null,
+        off: person(off ?? -1),
+        on: person(on ?? -1),
       })),
       starters,
       referee: referee && refereePerson ? { person: refereePerson, country: referee[1] >= 0 ? countries[referee[1]] ?? null : null } : null,
+      lineup: (lineup ?? []).flatMap(([index, position, captain]): SummaryLineupPlayer[] => {
+        const player = person(index)
+        return player ? [{ person: player, position: LINEUP_POSITIONS[position] ?? null, captain: captain === 1 }] : []
+      }),
     })
   }
   decoded.set(dataset, summaries)

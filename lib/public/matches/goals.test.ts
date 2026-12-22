@@ -15,7 +15,7 @@ const flowOf = (home: number, away: number, goals: MatchSummaryGoalTuple[], miss
     version: 1,
     people: [['p1', 'Robert', 'Lewandowski', null], ['p2', 'Piotr', 'Zieliński', null], ['r1', 'John', 'Smith', null], ['n1', 'Edson', 'Nascimento', 'Pelé']],
     countries: [],
-    matches: [[0, null, null, goals, misses, [], [], [11, 11], null]],
+    matches: [[0, null, null, goals, misses, [], [], [11, 11], null, []]],
   }
   return matchFlow(match(home, away, polandSide), decodeMatchSummary(data).get(0))!
 }
