@@ -12,7 +12,8 @@ import { KvDivider } from '@/components/kadra-v2/KadraV2Parts'
 import { KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
 import { KvExpandChevron } from '@/components/kadra-v2/KadraV2Expand'
 import { KV_HEAD_HEIGHT, KV_RESPONSIVE_GRID, KV_TONE_CLASS, type KvTone } from '@/components/kadra-v2/KadraV2Table'
-import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, scheduledCountdownLabel, shouldShowMatchLevel } from '@/lib/matches/display'
+import { formatDate, scheduledCountdownLabel } from '@/lib/matches/display'
+import { matchCompetitionLabel, matchCompetitionTooltip } from '@/lib/public/matches/editions'
 import { formatNumber } from '@/lib/public/format'
 import { scoreTooltip, type PublicMatch } from '@/lib/public/matches/catalog'
 import type { ResultState } from '@/lib/public/matches/results'
@@ -204,8 +205,7 @@ export function MatchLeadCells({
   expandable?: boolean
   open?: boolean
 }) {
-  const competition = getCompetitionDisplay(match.competitionName)
-  const competitionLabel = `${competition.label}${shouldShowMatchLevel(match.competitionName, match.levelName) ? ` / ${match.levelName}` : ''}`
+  const competitionLabel = matchCompetitionLabel(match)
   const details = [competitionLabel, match.venueCityName].filter(Boolean).join(' · ')
   // Telefon, wąska kolumna nazwy: sam skrót rywala (null — mecz bez Polski, zawsze obie drużyny).
   const rivalFifa = match.polandSide === 1 ? match.awayFifa ?? match.awayTeamName : match.polandSide === 2 ? match.homeFifa ?? match.homeTeamName : null
@@ -228,7 +228,7 @@ export function MatchLeadCells({
           </span>
           {rivalFifa ? <span className="block truncate text-[15px] font-bold @min-[3.75rem]:hidden">{rivalFifa}</span> : null}
         </span>
-        <span className="block truncate text-[12px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
+        <span className="block truncate text-[12px] text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={matchCompetitionTooltip(match)}>
           {!numberSlot ? null : number !== null ? (
             <span className="font-semibold text-[var(--kv-text)]" data-tooltip-info="Numer meczu reprezentacji (od pierwszego w historii)">
               nr {formatNumber(number)}

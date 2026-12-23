@@ -203,10 +203,9 @@ export default function GoalsChart({
   // Skala: Strzelone / Stracone — wspólna (największa z obu serii); Różnica i +/− na mecz — od najniższej do najwyższej
   // wartości (oś zera tam, gdzie wypada: bez ujemnych — na dole, bez pustej połowy), z miejscem na podpisy. PL/rywal na
   // mecz i Średnia goli — od zera, podziałka co 0,5 (powyżej 3 — co 1).
-  const filled = slots.flatMap((slot) => {
-    const data = shown(slot)
-    return data ? [data] : []
-  })
+  // Skala z liczb samych okresów, także przy ☑ Wygładź: liczba wygładzona to średnia ważona lat z okna, więc nie wychodzi poza ich zakres — pole zmienia słupki, nie oś (uwaga
+  // użytkownika 2026-12-22).
+  const filled = slots.flatMap((slot) => (slot.data ? [slot.data] : []))
   const maxGoals = Math.max(1, ...filled.map((data) => Math.max(data.scored, data.conceded)))
   const diffs = filled.map((data) => (show === 'diffPerMatch' ? perMatch(data, 'diff') ?? 0 : data.scored - data.conceded))
   const maxPerMatch = totalBars

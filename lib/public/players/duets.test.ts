@@ -14,7 +14,7 @@ const match = (idx: number, date: string, polandSide: Side = 1): M => ({ idx, da
 const goal = (minute: number | null, scorer: SummaryPerson | null, assist: SummaryPerson | null, kind: GoalKind = 'goal', side: Side = 1): SummaryGoal =>
   ({ minute, extra: 0, side, kind, scorer, assist, order: 0 })
 const summary = (goals: SummaryGoal[]): MatchSummary =>
-  ({ htHome: null, htAway: null, goals, misses: [], cards: [], subs: [], starters: [11, 11], referee: null, lineup: [] })
+  ({ htHome: null, htAway: null, goals, misses: [], cards: [], subs: [], starters: [11, 11], referee: null, lineup: [], rivalXi: null })
 
 describe('buildDuets', () => {
   const matches = [match(0, '2020-01-01'), match(1, '2019-06-01', 2), match(2, '2021-03-01')]

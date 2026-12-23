@@ -127,8 +127,10 @@ export default function DebutsChart({
   for (let value = 0; value <= countMax + 1e-9; value += countStep) countTicks.push(value)
   const yCount = (value: number) => countBottom - (value / countMax) * panelH
 
-  // Skala wieku (bez zera — linia; co najmniej 4 lata zakresu).
-  const ages = slots.map((slot) => slot.age).filter((age): age is number => age !== null)
+  // Skala wieku (bez zera — linia; co najmniej 4 lata zakresu) — ze średnich samych lat, także przy ☑ Wygładź:
+  // liczba wygładzona to średnia ważona lat z okna, więc nie wychodzi poza ich zakres — pole zmienia słupki, nie oś (uwaga
+  // użytkownika 2026-12-22).
+  const ages = slots.map((slot) => slot.ownAge).filter((age): age is number => age !== null)
   let ageLo = ages.length ? Math.floor(Math.min(...ages)) : 20
   let ageHi = ages.length ? Math.ceil(Math.max(...ages)) : 30
   if (ageHi - ageLo < 4) {

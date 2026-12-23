@@ -64,6 +64,8 @@ export type MatchFlow = {
   startersAgainst: number
   // Wyjściowy skład Polski z pozycjami i opaską (format 5, migracja 100; pusta lista — brak składu w danych).
   lineup: SummaryLineupPlayer[]
+  // Średni wiek 1. składu rywala w dniu meczu (dni; format 6, migracja 102); null — brak w danych.
+  rivalXi: number | null
   referee: SummaryReferee | null
   // Długość meczu w minutach bez doliczonego czasu: 90, z dogrywką 120, złoty gol — minuta gola, mecz przerwany (wynik
   // z boiska, migracja 098) — minuta przerwania (do minut w przewadze i na boisku).
@@ -145,6 +147,7 @@ export function matchFlow(match: PublicMatch, summary: MatchSummary | undefined)
     startersFor: side === 1 ? summary.starters[0] : summary.starters[1],
     startersAgainst: side === 1 ? summary.starters[1] : summary.starters[0],
     lineup: summary.lineup,
+    rivalXi: summary.rivalXi,
     referee: summary.referee,
     length: goldenGoal > 90 ? Math.min(goldenGoal, regularEnd) : regularEnd,
   }

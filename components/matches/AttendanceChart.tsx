@@ -118,7 +118,9 @@ export default function AttendanceChart({
   const plotBottom = plotTop + plotH
   const height = plotBottom + AXIS_BAND
 
-  const maxValue = Math.max(1, ...groups.map(plotted))
+  // Skala ze średnich samych lat, także przy ☑ Wygładź: liczba wygładzona to średnia ważona lat z okna, więc nie wychodzi poza ich zakres — pole zmienia słupki, nie oś (uwaga
+  // użytkownika 2026-12-22).
+  const maxValue = Math.max(1, ...groups.map((group) => group.average))
   const tickStep = niceStep(maxValue, narrow ? 4 : 5)
   const yMax = Math.ceil(maxValue / tickStep) * tickStep
   const ticks: number[] = []

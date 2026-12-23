@@ -8,7 +8,7 @@ const RIV = person('riv')
 const goal = (minute: number | null, scorer: SummaryPerson | null, extra = 0, kind: GoalKind = 'goal', order = 0): SummaryGoal =>
   ({ minute, extra, side: 1, kind, scorer, assist: null, order })
 const summary = (goals: SummaryGoal[]): MatchSummary =>
-  ({ htHome: null, htAway: null, goals, misses: [], cards: [], subs: [], starters: [11, 11], referee: null, lineup: [] })
+  ({ htHome: null, htAway: null, goals, misses: [], cards: [], subs: [], starters: [11, 11], referee: null, lineup: [], rivalXi: null })
 const at = (minute: number, extra = 0): GoalClock => ({ minute, extra })
 
 describe('minutesBetween', () => {

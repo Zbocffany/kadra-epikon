@@ -2115,6 +2115,14 @@ export function useMatchCardsTab({
     return { kind: 'bars' as const, mode: 'pairs' as const, slots, series, decimals: 2, average: null, time: false }
   }, [presentation, view, scope, groups, chartShow, totals, subsData, countPpm, strengthGroups, smoothOn])
 
+  // Skala wykresu Wg lat z liczb samych lat, także przy ☑ Wygładź: liczba wygładzona to średnia ważona lat z okna, więc nie wychodzi poza ich zakres — pole zmienia słupki, nie oś (uwaga
+  // użytkownika 2026-12-22).
+  const yearScaleMax = useMemo(() => {
+    if (!smoothAvailable || view !== 'year') return null
+    const total = chartShow === 'total'
+    return Math.max(0, ...groups.map((group) => (total ? group.values.pmTotal ?? 0 : Math.max(group.values.pmPoland ?? 0, group.values.pmRival ?? 0))))
+  }, [smoothAvailable, view, chartShow, groups])
+
   // -------------------------------------------------------------------------
   // Zmiany stanu
   // -------------------------------------------------------------------------
@@ -2757,6 +2765,7 @@ export function useMatchCardsTab({
         average={chartData.average}
         averageLabel={view === 'subs' ? '1. skład' : undefined}
         time={chartData.time}
+        scaleMax={yearScaleMax}
         touchWord={countPpm ? 'punktu' : view === 'year' ? 'roku' : view === 'minutes' || view === 'subs' ? 'przedziału' : 'kolumny'}
         selectWhat={countPpm ? 'mecze z taką liczbą kartek Polaków' : view === 'year' ? 'mecze z tego roku' : view === 'minutes' ? 'mecze z kartką w tym przedziale' : view === 'subs' ? 'mecze z kartką zmiennika' : 'te mecze'}
         onSelect={(id) => (countPpm ? openFromChart(`count-${id}`, { side: 'poland' }) : openFromChart(view === 'subs' ? 'subs-subs' : `${view}-${id}`))}

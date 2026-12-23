@@ -8,8 +8,9 @@ export const PUBLIC_DATASETS = {
   // Wspólny katalog meczów: słowniki + krotki meczów; inne zbiory wskazują mecze jego numerami.
   // Format 2 (069): kraje rozegrania z kodem FIFA. Format 3 (070): kraj rywala, jego następca i konfederacja rywala.
   // Format 4 (086): miasto z województwem i dzisiejszym krajem (mapa Frekwencji). Format 5 (098): minuta przerwania
-  // meczu, w którym zaliczono wynik z boiska (długość meczu, minuty gry, notka przy wyniku).
-  'match-catalog': { format: 5 },
+  // meczu, w którym zaliczono wynik z boiska (długość meczu, minuty gry, notka przy wyniku). Format 6 (101): rok edycji
+  // MŚ / ME / LN (rotacja „w edycji”, druga linijka wiersza meczu).
+  'match-catalog': { format: 6 },
   // Piłkarze Polski / rywali: osoby + fakty (występy) z numerami meczów z katalogu.
   'players-poland': { format: 1 },
   'players-rivals': { format: 1 },
@@ -35,8 +36,9 @@ export const PUBLIC_DATASETS = {
   // Format 2 (094): asystent przy golu i niewykorzystane rzuty karne w meczu. Format 3 (095): kolejność
   // zdarzeń, kartki zawodników, zmiany, wyjściowe składy i sędzia główny z krajem. Format 4 (096): minuta wejścia
   // ukaranego zmiennika i minuta zejścia wchodzącego (Kartki → Zmiennicy). Format 5 (100): wyjściowy skład Polski
-  // (pozycje, kapitan) i nazwiska przy zmianach Polski (Skład).
-  'match-summary': { format: 5 },
+  // (pozycje, kapitan) i nazwiska przy zmianach Polski (Skład). Format 6 (102): średni wiek 1. składu rywala
+  // (Wiek → Polska a rywale).
+  'match-summary': { format: 6 },
 } as const satisfies Record<string, { format: number }>
 
 export type PublicDatasetName = keyof typeof PUBLIC_DATASETS

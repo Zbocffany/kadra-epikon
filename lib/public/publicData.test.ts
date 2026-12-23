@@ -90,6 +90,18 @@ describe('decodeMatchCatalog', () => {
     expect([scoreTooltip(matches[0]), scoreTooltip(matches[1]), scoreTooltip(matches[2])]).toEqual([undefined, 'Karne 4:5', 'Mecz zakończony walkowerem'])
   })
 
+  it('rok edycji (format 6, 101); starszy format — mecz bez edycji', () => {
+    const euro = tuple({ 0: 'm-euro', 1: '2021-06-14' })
+    euro[23] = null
+    euro[24] = null
+    euro[25] = null
+    euro[26] = null
+    euro[27] = 2020
+    const [match] = decodeMatchCatalog({ ...catalog, matches: [euro] })
+    expect(match.editionYear).toBe(2020)
+    expect(matches[0].editionYear).toBeNull()
+  })
+
   it('liczy wynik z perspektywy strony (karne = remis)', () => {
     expect(outcomeForSide(matches[0], 1)).toBe('W')
     expect(outcomeForSide(matches[0], 2)).toBe('L')
@@ -278,7 +290,7 @@ describe('loadPublicDatasets — spójność wersji', () => {
     expect(data['match-catalog'].version).toBe(8)
     expect(data['players-poland'].version).toBe(8)
     expect(requested).toEqual([
-      '/api/public/data/match-catalog?v=7&f=5',
+      '/api/public/data/match-catalog?v=7&f=6',
       '/api/public/data/players-poland?v=7&f=1',
       '/api/public/data/players-poland?v=8&f=1',
     ])

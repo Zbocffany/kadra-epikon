@@ -27,7 +27,8 @@ import {
   type KvColumn,
   type KvSortDir,
 } from '@/components/kadra-v2/KadraV2Table'
-import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
+import { formatDate } from '@/lib/matches/display'
+import { matchCompetitionLabel, matchCompetitionTooltip } from '@/lib/public/matches/editions'
 import {
   allowedMatches,
   buildMatchFilterOptions,
@@ -194,8 +195,6 @@ function PlaceMatchesList({ matches, mode }: { matches: readonly PublicMatch[]; 
   return (
     <>
       {[...matches].reverse().map((match) => {
-        const competition = getCompetitionDisplay(match.competitionName)
-        const showLevel = shouldShowMatchLevel(match.competitionName, match.levelName)
         return (
           <SmartPrefetchLink
             key={match.id}
@@ -205,8 +204,8 @@ function PlaceMatchesList({ matches, mode }: { matches: readonly PublicMatch[]; 
             <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.date)}</span>
             <span className="truncate font-semibold">{match.homeTeamName} – {match.awayTeamName}</span>
             <span className="flex justify-center"><KvScoreWithFlags match={match} outcome={outcomeForSide(match, match.polandSide)} /></span>
-            <span className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden" data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}>
-              {competition.label}{showLevel ? ` / ${match.levelName}` : ''}
+            <span className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden" data-tooltip={matchCompetitionTooltip(match)}>
+              {matchCompetitionLabel(match)}
             </span>
             <span className="truncate text-right text-[12px] text-[var(--kv-text-muted)] max-lg:hidden">
               {mode === 'cities' ? match.venueStadiumName ?? '' : match.venueCityName ?? ''}

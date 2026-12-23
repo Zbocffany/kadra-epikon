@@ -2,7 +2,8 @@
 
 // Karta Trenerzy (Kadra V2) na wspólnym szkielecie KvCardLayout — według wzoru karty Piłkarze (sekcje 7 i 18 dokumentacji).
 // Polska: Ogólne (bilans, numer trenera) · Kadencje (do 2026-12-20 „Chronologia”; kadencje i zastępstwa) · Bramki (na mecz, czyste konta) ·
-// Zawodnicy (zawodnicy i kapitanowie; widok Debiuty — debiut = pierwszy występ, przy wspólnym prowadzeniu każdemu) ·
+// Zawodnicy (zawodnicy i kapitanowie; widok Debiuty — debiut = pierwszy występ, przy wspólnym prowadzeniu każdemu; widok
+// Zmiennicy — gole i asysty wchodzących z ławki i punkty z ich goli) ·
 // Kartki (widoki Polska / Polska a rywal; tylko mecze od 31 maja 1970 r.) · Karne i ET (karne Polski, karne rywala, dogrywki i serie) · Wiek.
 // Rywale: Ogólne (widok „Wg reprezentacji”) · Bramki · Wiek; Nr — kolejność pierwszego meczu przeciw Polsce. Trener po obu
 // stronach (Santos) — u rywali mała flaga Polski, u Polski dopisek w dymku nazwiska.
@@ -31,7 +32,7 @@ import type { CoachDebutItem } from '@/components/people/CoachDebutsChart'
 import CountryFlag from '@/components/CountryFlag'
 import ClockIcon from '@/components/icons/ClockIcon'
 import { CalendarIcon, PeopleIcon, PersonIcon, PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { GoalIcon, MissedPenaltyIcon, PenaltyGoalIcon, RedCardIcon, SavedPenaltyIcon, YellowCardIcon } from '@/components/icons'
+import { AssistIcon, GoalIcon, MissedPenaltyIcon, PenaltyGoalIcon, RedCardIcon, SavedPenaltyIcon, YellowCardIcon } from '@/components/icons'
 import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvElevenLoading, KvElevenShortcut, KvExpandChevron, KvExpansion, KvExpansionActions, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion, kvScrollToEleven } from '@/components/kadra-v2/KadraV2Expand'
@@ -57,7 +58,8 @@ import {
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, kvPersonDecades, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
 import { careerDecades } from '@/lib/public/decades'
-import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
+import { formatDate } from '@/lib/matches/display'
+import { editionPhaseLabel, matchCompetitionLabel, matchCompetitionTooltip, rotationEditionKey } from '@/lib/public/matches/editions'
 import {
   allowedMatches,
   buildMatchFilterOptions,
@@ -72,6 +74,7 @@ import {
 } from '@/lib/public/filters/matchFilters'
 import { scoreTooltip, teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import { polandGlobalStats } from '@/lib/public/matches/stats'
+import { BENCH_EFFECTS, BENCH_OUTCOME_WORDS, benchResult, type BenchEffect, type BenchResult } from '@/lib/public/matches/squad'
 import {
   coachStats,
   compareRowsChronologically,
@@ -102,10 +105,10 @@ type Tab = 'general' | 'chronology' | 'goals' | 'squad' | 'cards' | 'decide' | '
 type SortDir = 'asc' | 'desc'
 // Widok = zestaw kolumn albo grupowanie (jak Występy w Piłkarzach): Rywale → Ogólne „Wg reprezentacji”;
 // Bramki — „Bilans” / „Atak” / „Obrona” / „Strzelcy” (Polska); Zawodnicy — „Wszyscy” / „Ulubieni” / „Kapitanowie” /
-// „Debiuty”; Kartki — „Polska” / „Polska a rywal”; Karne i ET — „Karne Polski” / „Karne rywala” / „Dogrywki i serie”.
+// „Debiuty” / „Zmiennicy”; Kartki — „Polska” / „Polska a rywal”; Karne i ET — „Karne Polski” / „Karne rywala” / „Dogrywki i serie”.
 // Ogólne → „Też piłkarz” (Polska i Rywale, 2026-12-14): trenerzy, którzy byli też piłkarzami po tej samej stronie.
 // Kadencje → „Pierwszy mecz” (2026-12-21, uwaga testerów): pierwszy mecz każdego trenera na ławce Polski.
-type View = 'all' | 'firstMatch' | 'byteam' | 'alsoPlayer' | 'balance' | 'attack' | 'defense' | 'scorers' | 'favorites' | 'captains' | 'debuts' | 'own' | 'rival' | 'penalties' | 'against' | 'extratime'
+type View = 'all' | 'firstMatch' | 'byteam' | 'alsoPlayer' | 'balance' | 'attack' | 'defense' | 'scorers' | 'favorites' | 'captains' | 'debuts' | 'subs' | 'own' | 'rival' | 'penalties' | 'against' | 'extratime'
 // Przełączniki (łączą się z każdym widokiem): Polacy / Zagraniczni (kraj reprezentowany trenera; tylko Polska → Ogólne),
 // próg meczów „>1” / „>5” (tylko Polska).
 type Nationality = 'all' | 'polish' | 'foreign'
@@ -123,6 +126,8 @@ type SortKey =
   | 'topScorer' | 'scorerCount' | 'topGoals' | 'topShare'
   | 'players' | 'changesPm' | 'lineupAge' | 'captains' | 'mainCaptain' | 'captainShare'
   | 'favorite' | 'favApps' | 'favShare'
+  // Zmiennicy: gole i asysty wchodzących z ławki, część goli drużyny, punkty z ich goli.
+  | 'benchGoals' | 'benchAssists' | 'benchShare' | 'benchPoints'
   | 'yellow' | 'red' | 'cardsPm' | 'noCard' | 'cards' | 'rivalCards' | 'cardsDiff' | 'rivalRed'
   | 'penTaken' | 'penGoals' | 'penSaved' | 'penMissed' | 'penRate'
   | 'rpenTaken' | 'rpenGoals' | 'rpenSaved' | 'rpenMissed' | 'rpenRate'
@@ -134,7 +139,7 @@ type SortKey =
 const SORT_KEYS: readonly SortKey[] = [
   'number', 'matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm', 'winPct', 'start', 'days', 'fmComp', 'birth', 'age', 'span',
   'debutants', 'debutGoals', 'debutsPerMatch', 'scoredPm', 'concededPm', 'totalPm', 'cleanSheets', 'noGoal', 'scorerCount', 'topGoals', 'topShare', 'players', 'changesPm', 'lineupAge', 'captains', 'captainShare',
-  'favApps', 'favShare', 'yellow', 'red', 'cardsPm', 'noCard', 'cards', 'rivalCards', 'cardsDiff', 'rivalRed', 'penTaken', 'penGoals', 'penSaved', 'penMissed', 'penRate', 'rpenTaken', 'rpenGoals', 'rpenSaved', 'rpenMissed', 'rpenRate', 'shootouts', 'soWon', 'soLost',
+  'favApps', 'favShare', 'benchGoals', 'benchAssists', 'benchShare', 'benchPoints', 'yellow', 'red', 'cardsPm', 'noCard', 'cards', 'rivalCards', 'cardsDiff', 'rivalRed', 'penTaken', 'penGoals', 'penSaved', 'penMissed', 'penRate', 'rpenTaken', 'rpenGoals', 'rpenSaved', 'rpenMissed', 'rpenRate', 'shootouts', 'soWon', 'soLost',
   'extraTime', 'etWins', 'etDraws', 'etLosses', 'pMatches', 'pGoals', 'pPpm', 'dMatches', 'dPpm',
 ]
 
@@ -181,10 +186,11 @@ function viewOptionsOf(mode: Mode, tab: Tab): Array<{ key: View; label: string; 
   if (tab === 'general') return [{ key: 'all', label: 'Wszyscy' }, alsoPlayer]
   if (tab === 'squad') {
     return [
-      { key: 'all', label: 'Wszyscy', title: 'Zawodnicy w meczach trenera i rotacja składu (zmiany w 1. składzie z meczu na mecz)' },
+      { key: 'all', label: 'Wszyscy', title: 'Zawodnicy w meczach trenera i rotacja składu (nowi w 1. składzie z meczu na mecz)' },
       { key: 'favorites', label: 'Ulubieni', title: 'Ulubiony zawodnik trenera — najczęściej grający w jego meczach — i w ilu procentach meczów zagrał; po rozwinięciu wszyscy zawodnicy' },
       { key: 'captains', label: 'Kapitanowie', title: 'Kapitanowie w meczach trenera: ilu różnych, główny kapitan i w ilu meczach nosił opaskę' },
       { key: 'debuts', label: 'Debiuty', title: 'Zawodnicy, którzy zadebiutowali w reprezentacji w meczach trenera' },
+      { key: 'subs', label: 'Zmiennicy', title: 'Gole i asysty zawodników, którzy weszli z ławki w meczach trenera, i ile punktów dały ich gole (wynik meczu a wynik bez nich); po rozwinięciu — mecze' },
     ]
   }
   // Bramki (2026-12-08, wariant wybrany przez użytkownika): zamiast jednego szerokiego widoku — Bilans, Atak, Obrona.
@@ -256,6 +262,9 @@ type UiState = MatchFilterState & {
   eg: string | null
   // Wykres Ogólnych — „Na wykresie” (`cshow`): bilans meczów Z / R / P (domyślnie), Pkt/mecz, Polacy a zagraniczni.
   cshow: ChartShow
+  // ☑ „Rotacja w edycji” (Polska → Zawodnicy → Wszyscy, `rot=ed`): mecz MŚ / ME / LN z poprzednim meczem trenera
+  // tej samej edycji i fazy, towarzyski i IO — z poprzednim meczem trenera (zawsze w tej samej kadencji).
+  rotEd: boolean
 }
 
 // Ogólne: matches / ppm / versus; Zawodnicy → Wszyscy: changes / age.
@@ -264,7 +273,7 @@ type ChartShow = 'matches' | 'ppm' | 'versus' | 'changes' | 'age' | 'coachAge' |
 const CHART_SHOWS: readonly ChartShow[] = ['matches', 'ppm', 'versus', 'changes', 'age', 'coachAge', 'tenure']
 
 const TABS: readonly Tab[] = ['general', 'chronology', 'goals', 'squad', 'cards', 'decide', 'age']
-const VIEWS: readonly View[] = ['all', 'firstMatch', 'byteam', 'alsoPlayer', 'balance', 'attack', 'defense', 'scorers', 'favorites', 'captains', 'debuts', 'own', 'rival', 'penalties', 'against', 'extratime']
+const VIEWS: readonly View[] = ['all', 'firstMatch', 'byteam', 'alsoPlayer', 'balance', 'attack', 'defense', 'scorers', 'favorites', 'captains', 'debuts', 'subs', 'own', 'rival', 'penalties', 'against', 'extratime']
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
@@ -296,6 +305,7 @@ function parseUiState(search: string): UiState {
     as: params.get('as') === 'chart' ? 'chart' : params.get('as') === 'eleven' ? 'eleven' : 'table',
     eg: params.get('eg') || null,
     cshow: CHART_SHOWS.find((key) => key === params.get('cshow')) ?? 'matches',
+    rotEd: params.get('rot') === 'ed',
   }
 }
 
@@ -317,6 +327,7 @@ function buildSearch(state: UiState): string {
   if (state.as === 'eleven' && state.eg) params.set('eg', state.eg)
   // Tryb wykresu tylko przy wykresie — tabela go nie pamięta (nowy widok i ikonka zaczynają od trybu na start).
   if (state.as === 'chart' && state.cshow !== 'matches') params.set('cshow', state.cshow)
+  if (state.rotEd && state.mode === 'poland' && state.tab === 'squad' && state.view === 'all') params.set('rot', 'ed')
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -437,7 +448,7 @@ const SQUAD_COL: Record<'players' | 'changesPm' | 'lineupAge' | 'captains' | 'ma
     // Dawniej „Zmiany/mecz” — zmiana nazwy 2026-12-09 (decyzja użytkownika): „zmiany” kojarzyły się ze zmianami w trakcie
     // meczu (wejścia z ławki), a miara liczy przetasowanie 1. składu między meczami.
     label: 'Rotacja składu',
-    title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (w tej samej kadencji). Mniej = stabilniejszy skład. Jeden mecz — „–”. Przy filtrze Rozgrywki albo Etap — względem poprzedniego meczu trenera z wybranych rozgrywek (np. „O stawkę”: towarzyskie pomiędzy się nie liczą); pozostałe filtry tylko ukrywają mecze.',
+    title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (w tej samej kadencji). Mniej = stabilniejszy skład. Jeden mecz — „–”. Z polem „Rotacja w edycji” (pasek Pokaż) mecz MŚ, ME albo Ligi Narodów — względem poprzedniego meczu trenera z tej samej edycji (eliminacje z barażami i turniej osobno), towarzyski i IO — względem poprzedniego meczu trenera. Filtry tylko ukrywają mecze.',
     width: '6.5rem',
     filters: 'applied',
   },
@@ -526,6 +537,30 @@ const SCORER_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Bramki', columns: [
 const SQUAD_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Zawodnicy', columns: [SQUAD_COL.players] }, { label: '1. skład', columns: [SQUAD_COL.changesPm, SQUAD_COL.lineupAge] }]
 const FAVORITE_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: '', columns: [FAVORITE_COL.favorite, FAVORITE_COL.favApps, FAVORITE_COL.favShare] }]
 const CAPTAIN_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Kapitanowie', columns: [SQUAD_COL.captains] }, { label: '', columns: [SQUAD_COL.mainCaptain, SQUAD_COL.captainShare] }]
+// Zmiennicy (2026-12-22, „nos do zmian” — decyzja użytkownika): gole i asysty zawodników, którzy weszli z ławki (jak
+// Piłkarze → Gole → Z ławki i Mecze → Skład → Zmiennicy), część goli drużyny i punkty z ich goli — wynik meczu a wynik
+// bez nich (karne = remis; lib/public/matches/squad.ts → benchResult).
+const BENCH_COL: Record<'benchGoals' | 'benchAssists' | 'benchShare' | 'benchPoints', CoachColumn> = {
+  benchGoals: { key: 'benchGoals', label: 'Gole', short: 'Gole zm.', title: 'Gole zawodników, którzy weszli z ławki (także z karnych, bez samobójczych)', width: '4rem', filters: 'applied' },
+  benchAssists: { key: 'benchAssists', label: 'Asysty', short: 'Asysty zm.', title: 'Asysty zawodników, którzy weszli z ławki', width: '4.5rem', filters: 'applied' },
+  benchShare: {
+    key: 'benchShare',
+    label: '% goli',
+    short: '% goli zm.',
+    title: 'Jaką część goli drużyny za trenera strzelili zmiennicy (gole drużyny z wyników — także samobóje rywali)',
+    width: '5rem',
+    filters: 'applied',
+  },
+  benchPoints: {
+    key: 'benchPoints',
+    label: 'Pkt',
+    short: 'Pkt zm.',
+    title: 'Punkty dzięki golom zmienników — wynik meczu a wynik bez ich goli (np. bez nich 1:1, z nimi 2:1 = +2 pkt; karne = remis). W dymku — w ilu meczach co zmieniły',
+    width: '4rem',
+    filters: 'applied',
+  },
+}
+const BENCH_GROUPS: StatGroup[] = [MATCHES_GROUP, { label: 'Zmiennicy', columns: [BENCH_COL.benchGoals, BENCH_COL.benchAssists, BENCH_COL.benchShare, BENCH_COL.benchPoints] }]
 const CARD_GROUPS: StatGroup[] = [CARD_MATCHES_GROUP, { label: 'Kartki Polski', columns: [CARD_COL.yellow, CARD_COL.red, CARD_COL.cardsPm] }, { label: '', columns: [CARD_COL.noCard] }]
 const CARD_RIVAL_GROUPS: StatGroup[] = [
   CARD_MATCHES_GROUP,
@@ -580,7 +615,7 @@ const ALSO_PLAYER_GROUPS: Record<Mode, StatGroup[]> = { poland: alsoPlayerGroups
 function groupsOf(tab: Tab, view: View, mode: Mode): StatGroup[] {
   if (tab === 'general' && view === 'alsoPlayer') return ALSO_PLAYER_GROUPS[mode]
   if (tab === 'goals') return view === 'scorers' ? SCORER_GROUPS : view === 'attack' ? ATTACK_GROUPS : view === 'defense' ? DEFENSE_GROUPS : BALANCE_GOALS_GROUPS
-  if (tab === 'squad') return view === 'debuts' ? DEBUT_GROUPS : view === 'captains' ? CAPTAIN_GROUPS : view === 'favorites' ? FAVORITE_GROUPS : SQUAD_GROUPS
+  if (tab === 'squad') return view === 'subs' ? BENCH_GROUPS : view === 'debuts' ? DEBUT_GROUPS : view === 'captains' ? CAPTAIN_GROUPS : view === 'favorites' ? FAVORITE_GROUPS : SQUAD_GROUPS
   if (tab === 'cards') return view === 'rival' ? CARD_RIVAL_GROUPS : CARD_GROUPS
   if (tab === 'decide') return view === 'extratime' ? DECIDER_GROUPS : view === 'against' ? RIVAL_PENALTY_GROUPS : PENALTY_GROUPS
   return BALANCE_GROUPS
@@ -597,7 +632,7 @@ function sortSpecOf(mode: Mode, tab: Tab, view: View): SortSpec {
     : tab === 'goals'
       ? (view === 'scorers' ? 'topGoals' : view === 'attack' ? 'scored' : view === 'defense' ? 'conceded' : 'diff')
       : tab === 'squad'
-        ? (view === 'debuts' ? 'debutants' : view === 'captains' ? 'captains' : view === 'favorites' ? 'favApps' : 'players')
+        ? (view === 'subs' ? 'benchPoints' : view === 'debuts' ? 'debutants' : view === 'captains' ? 'captains' : view === 'favorites' ? 'favApps' : 'players')
         : tab === 'cards'
           ? (view === 'rival' ? 'cardsDiff' : 'yellow')
           : view === 'extratime' ? 'extraTime' : view === 'against' ? 'rpenTaken' : 'penTaken'
@@ -607,7 +642,7 @@ function sortSpecOf(mode: Mode, tab: Tab, view: View): SortSpec {
 // Telefon: kolumna stała Mecze + zmienna — na start główna liczba zakładki / widoku.
 function companionOf(tab: Tab, view: View): SortKey {
   if (tab === 'goals') return view === 'scorers' ? 'topShare' : view === 'attack' ? 'scoredPm' : view === 'defense' ? 'concededPm' : 'diff'
-  if (tab === 'squad') return view === 'debuts' ? 'debutants' : view === 'captains' ? 'captains' : view === 'favorites' ? 'favShare' : 'players'
+  if (tab === 'squad') return view === 'subs' ? 'benchPoints' : view === 'debuts' ? 'debutants' : view === 'captains' ? 'captains' : view === 'favorites' ? 'favShare' : 'players'
   if (tab === 'cards') return view === 'rival' ? 'cardsDiff' : 'yellow'
   if (tab === 'decide') return view === 'extratime' ? 'extraTime' : view === 'against' ? 'rpenTaken' : 'penTaken'
   return view === 'alsoPlayer' ? 'dMatches' : 'ppm'
@@ -671,7 +706,7 @@ const POKAZ_LABELS: Record<SortKey, string> = {
   topGoals: 'Gole (najlepszego strzelca)',
   topShare: '% goli (najlepszego strzelca)',
   players: 'Zawodnicy (ilu różnych zagrało)',
-  changesPm: 'Rotacja składu (zmiany w 1. składzie z meczu na mecz)',
+  changesPm: 'Rotacja składu (nowi w 1. składzie z meczu na mecz)',
   lineupAge: 'Wiek składu (średni wiek 1. składu)',
   captains: 'Kapitanowie (ilu różnych)',
   mainCaptain: 'Główny kapitan',
@@ -679,6 +714,10 @@ const POKAZ_LABELS: Record<SortKey, string> = {
   favorite: 'Ulubiony zawodnik',
   favApps: 'Występy (ulubionego zawodnika)',
   favShare: '% meczów (ulubionego zawodnika)',
+  benchGoals: 'Gole zm. (gole zmienników)',
+  benchAssists: 'Asysty zm. (asysty zmienników)',
+  benchShare: '% goli zm. (część goli drużyny)',
+  benchPoints: 'Pkt zm. (punkty z goli zmienników)',
   yellow: 'Żółte',
   red: 'Czerwone (kartki Polski)',
   cardsPm: 'Kartki/mecz (kartki Polski na mecz)',
@@ -980,7 +1019,16 @@ type MatchAgg = {
   penGoals: number
   penSaved: number
   penMissed: number
+  // Zmiennicy z golem albo asystą (weszli z ławki — isStarting === false) i ich gole / asysty razem.
+  bench: BenchPlayer[]
+  benchGoals: number
+  benchAssists: number
 }
+
+type BenchPlayer = { player: PublicPlayer; goals: number; assists: number }
+// Zmiennicy w rozwinięciu — jeden wiersz na mecz z golem albo asystą zmiennika; result — wynik bez ich goli (null — bez
+// goli zmienników albo bez wyniku meczu).
+type BenchMatch = { row: CoachRow; players: BenchPlayer[]; goals: number; assists: number; result: BenchResult | null }
 
 // Rywal w meczu (zbiór piłkarzy rywali): kartki — żółte (także druga żółta), czerwone (także za drugą żółtą),
 // bezpośrednie czerwone; karne w czasie gry — gole, obronione (przez bramkarza Polski), spudłowane.
@@ -1015,11 +1063,12 @@ type CoachExtra = {
   etDraws: number
   etLosses: number
   // Rotacja składu: zmiany w 1. składzie względem poprzedniego meczu trenera w tej samej kadencji (oba mecze
-  // z pełną jedenastką; łańcuch — `rotationByMatch`); changesByMatch — nowi w 1. składzie (id) w meczu z listy, który ma
-  // poprzedni mecz do porównania.
+  // z pełną jedenastką; mecz po meczu albo w edycji — `rotationByMatch`); changesByMatch — nowi w 1. składzie (id)
+  // w meczu z listy, który ma mecz do porównania; comparedWith — z którym (i faza edycji w trybie „w edycji”).
   changes: number
   pairs: number
   changesByMatch: ReadonlyMap<number, string[]>
+  comparedWith: ReadonlyMap<number, RotationCompared>
   // Mecze bez porównania — powód do dymku „–” (prośba użytkownika 2026-12-22: pusta komórka nie mówiła dlaczego).
   rotationGaps: ReadonlyMap<number, RotationGap>
   // Wiek 1. składu: suma dni i liczba zawodników (z datą urodzenia) ze wszystkich meczów trenera.
@@ -1038,6 +1087,13 @@ type CoachExtra = {
   // place — miejsce wg samych występów; lineupMatches — mecze trenera z wpisanym składem (mianownik „% meczów”).
   appearances: AppearanceTotal[]
   lineupMatches: number
+  // Zmiennicy: gole i asysty wchodzących z ławki, punkty z ich goli, w ilu meczach co zmieniły (BenchEffect) i mecze
+  // z golem albo asystą zmiennika (od najnowszego).
+  benchGoals: number
+  benchAssists: number
+  benchPoints: number
+  benchEffects: Record<BenchEffect, number>
+  benchMatches: BenchMatch[]
 }
 
 type ScorerTotal = { player: PublicPlayer; goals: number; competitive: number; place: number }
@@ -1074,40 +1130,53 @@ function isExtraTime(row: CoachRow): boolean {
   return row.match.resultType === 'EXTRA_TIME' || row.match.resultType === 'EXTRA_TIME_AND_PENALTIES' || row.match.resultType === 'GOLDEN_GOAL'
 }
 
-// Rotacja składu: numer meczu → nowi w 1. składzie (id) względem poprzedniego meczu łańcucha w tej samej kadencji (oba
-// mecze z pełną jedenastką). chainRows — mecze trenera przechodzące tylko filtry rodzaju meczu (Rozgrywki, Etap; decyzja
-// użytkownika 2026-12-22, jak Mecze → Skład: „trzon składu krystalizuje się w meczach o stawkę”), chronologicznie;
-// pozostałe filtry tylko ukrywają mecze (`computeExtra` liczy pary z meczów listy). tenureOf: numer meczu → kadencja
-// (tylko Polska).
-// Mecz bez porównania (tylko mecze kadencji): pierwszy mecz kadencji w łańcuchu, mecz bez pełnej jedenastki w danych
-// albo poprzedni mecz łańcucha bez niej.
-type RotationGap = { kind: 'first' } | { kind: 'noLineup' } | { kind: 'prevNoLineup'; previous: PublicMatch }
-type RotationIndex = { newcomers: ReadonlyMap<number, string[]>; gaps: ReadonlyMap<number, RotationGap> }
+// Rotacja składu: numer meczu → nowi w 1. składzie (id) względem poprzedniego meczu trenera w tej samej kadencji (oba
+// mecze z pełną jedenastką). rows — wszystkie mecze trenera w trybie (bez filtrów), chronologicznie; filtry tylko ukrywają
+// mecze (`computeExtra` liczy pary z meczów listy). edition — ☑ „Rotacja w edycji” (decyzje użytkownika 2026-12-22, jak
+// Mecze → Skład): mecz MŚ / ME / LN porównujemy z poprzednim meczem trenera z tej samej edycji i fazy (eliminacje
+// z barażami albo turniej; lib/public/matches/editions.ts), towarzyski i IO — z poprzednim meczem trenera. tenureOf:
+// numer meczu → kadencja (tylko Polska).
+// Mecz bez porównania (tylko mecze kadencji): pierwszy mecz kadencji (w edycji — pierwszy mecz trenera w fazie edycji,
+// `phase`), mecz bez pełnej jedenastki w danych albo mecz porównania bez niej.
+type RotationGap = { kind: 'first'; phase: string | null } | { kind: 'noLineup' } | { kind: 'prevNoLineup'; previous: PublicMatch }
+type RotationCompared = { previous: PublicMatch; phase: string | null }
+type RotationIndex = { newcomers: ReadonlyMap<number, string[]>; gaps: ReadonlyMap<number, RotationGap>; compared: ReadonlyMap<number, RotationCompared> }
 const NO_GAPS: ReadonlyMap<number, RotationGap> = new Map()
+const NO_COMPARED: ReadonlyMap<number, RotationCompared> = new Map()
 
-function rotationByMatch(chainRows: readonly CoachRow[], agg: ReadonlyMap<number, MatchAgg>, tenureOf?: ReadonlyMap<number, string>): RotationIndex {
+function rotationByMatch(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchAgg>, tenureOf: ReadonlyMap<number, string> | undefined, edition: boolean): RotationIndex {
   const newcomers = new Map<number, string[]>()
   const gaps = new Map<number, RotationGap>()
-  let previous: { starters: ReadonlySet<string> | null; tenure: string; match: PublicMatch } | null = null
-  for (const row of chainRows) {
+  const compared = new Map<number, RotationCompared>()
+  type Previous = { starters: ReadonlySet<string> | null; tenure: string; match: PublicMatch }
+  let previousMatch: Previous | null = null
+  const previousInPhase = new Map<string, Previous>()
+  for (const row of rows) {
     const match = agg.get(row.match.idx)
     const tenure = tenureOf?.get(row.match.idx)
     if (tenure === undefined) {
-      previous = null
+      previousMatch = null
+      previousInPhase.clear()
       continue
     }
+    const key = edition ? rotationEditionKey(row.match) : null
+    const phase = key === null ? null : editionPhaseLabel(row.match)
+    const candidate = key === null ? previousMatch : previousInPhase.get(key) ?? null
+    const previous = candidate !== null && candidate.tenure === tenure ? candidate : null
     const full = match !== undefined && match.starters.length === 11
-    const sameTenure = previous !== null && previous.tenure === tenure
     if (!full) gaps.set(row.match.idx, { kind: 'noLineup' })
-    else if (!previous || !sameTenure) gaps.set(row.match.idx, { kind: 'first' })
+    else if (!previous) gaps.set(row.match.idx, { kind: 'first', phase })
     else if (!previous.starters) gaps.set(row.match.idx, { kind: 'prevNoLineup', previous: previous.match })
     else {
       const prior = previous.starters
       newcomers.set(row.match.idx, match.starters.filter((id) => !prior.has(id)))
+      compared.set(row.match.idx, { previous: previous.match, phase })
     }
-    previous = { starters: full ? new Set(match.starters) : null, tenure, match: row.match }
+    const entry: Previous = { starters: full ? new Set(match.starters) : null, tenure, match: row.match }
+    previousMatch = entry
+    if (key !== null) previousInPhase.set(key, entry)
   }
-  return { newcomers, gaps }
+  return { newcomers, gaps, compared }
 }
 
 // rotation — z `rotationByMatch` (brak — bez rotacji).
@@ -1122,8 +1191,9 @@ function computeExtra(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchA
     cleanSheets: 0, noGoal: 0, players: 0, captains: 0, yellow: 0, red: 0, cards: 0, noCard: 0, rivalCards: 0, rivalRed: 0, penGoals: 0, penSaved: 0, penMissed: 0,
     rivalPenGoals: 0, rivalPenSaved: 0, rivalPenMissed: 0,
     shootouts: 0, soWon: 0, soLost: 0, extraTime: 0, etWins: 0, etDraws: 0, etLosses: 0,
-    changes: 0, pairs: 0, changesByMatch, rotationGaps: rotation?.gaps ?? NO_GAPS, mainCaptain: null, mainCaptainMatches: 0, captainMatches: 0, scorers: [],
+    changes: 0, pairs: 0, changesByMatch, comparedWith: rotation?.compared ?? NO_COMPARED, rotationGaps: rotation?.gaps ?? NO_GAPS, mainCaptain: null, mainCaptainMatches: 0, captainMatches: 0, scorers: [],
     appearances: [], lineupMatches: 0, lineupAgeDays: 0, lineupAges: 0, captainList: [],
+    benchGoals: 0, benchAssists: 0, benchPoints: 0, benchEffects: { lossToWin: 0, drawToWin: 0, lossToDraw: 0, winAnyway: 0, lossAnyway: 0 }, benchMatches: [],
   }
   for (const row of rows) {
     if (row.match.finalScore !== null && row.goalsAgainst === 0) extra.cleanSheets += 1
@@ -1178,6 +1248,16 @@ function computeExtra(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchA
       extra.penGoals += match.penGoals
       extra.penSaved += match.penSaved
       extra.penMissed += match.penMissed
+      if (match.bench.length > 0) {
+        const result = match.benchGoals > 0 && row.match.finalScore !== null ? benchResult(row.goalsFor, row.goalsAgainst, match.benchGoals) : null
+        extra.benchGoals += match.benchGoals
+        extra.benchAssists += match.benchAssists
+        if (result) {
+          extra.benchPoints += result.points
+          extra.benchEffects[result.effect] += 1
+        }
+        extra.benchMatches.push({ row, players: match.bench, goals: match.benchGoals, assists: match.benchAssists, result })
+      }
     }
     const rivalMatch = rival.get(row.match.idx)
     if (rivalMatch) {
@@ -1218,6 +1298,7 @@ function computeExtra(rows: readonly CoachRow[], agg: ReadonlyMap<number, MatchA
   })
   extra.mainCaptain = extra.captainList[0]?.player ?? null
   extra.mainCaptainMatches = extra.captainList[0]?.matches ?? 0
+  extra.benchMatches.sort((a, b) => b.row.match.date.localeCompare(a.row.match.date) || b.row.match.idx - a.row.match.idx)
   return extra
 }
 
@@ -1372,6 +1453,10 @@ function extraValue(entry: CoachEntry, key: SortKey): number | null | undefined 
     case 'favorite': return null
     case 'favApps': return extra.appearances[0]?.apps ?? 0
     case 'favShare': return extra.appearances.length > 0 ? perMatch(extra.appearances[0].apps, extra.lineupMatches) : null
+    case 'benchGoals': return extra.benchGoals
+    case 'benchAssists': return extra.benchAssists
+    case 'benchShare': return perMatch(extra.benchGoals, stats.scored)
+    case 'benchPoints': return extra.benchPoints
     case 'topGoals': return extra.scorers[0]?.goals ?? 0
     case 'topShare': return extra.scorers.length > 0 ? perMatch(extra.scorers[0].goals, stats.scored) : null
     case 'yellow': return extra.yellow
@@ -1413,6 +1498,52 @@ function extraValue(entry: CoachEntry, key: SortKey): number | null | undefined 
 function roleBalanceTooltip(label: string, tally: RoleTally): string {
   if (tally.matches === 0) return `${label}: brak meczów w zakresie filtrów`
   return `${label}: ${matchesPhrase(tally.matches)} — zwycięstwa ${tally.wins}, remisy ${tally.draws}, porażki ${tally.losses} (${formatNumber(tally.wins * 3 + tally.draws)} pkt)`
+}
+
+// Zmiennicy — dymek Pkt: w ilu meczach co zmieniły gole zmienników (tylko to, co się zdarzyło).
+function benchPointsTooltip(extra: CoachExtra): string {
+  const lines = BENCH_EFFECTS.filter((effect) => extra.benchEffects[effect.key] > 0).map((effect) => {
+    const count = extra.benchEffects[effect.key]
+    return `${effect.label} — ${matchesPhrase(count)}${effect.points > 0 ? ` (+${count * effect.points} pkt)` : ''}`
+  })
+  if (lines.length === 0) return 'Bez goli zmienników w zakresie filtrów — 0 pkt'
+  return `${extra.benchPoints > 0 ? `Gole zmienników dały ${extra.benchPoints} pkt` : 'Gole zmienników nie zmieniły wyników'}:\n${lines.join('\n')}`
+}
+
+// Zmiennicy w rozwinięciu: wynik bez goli zmienników i wynik meczu (gospodarz pierwszy, jak wynik meczu).
+function benchMatchSummary(group: BenchMatch): string | null {
+  const { row, result } = group
+  if (!result) return null
+  const score = (own: number) => (row.side === 2 ? `${row.goalsAgainst}:${own}` : `${own}:${row.goalsAgainst}`)
+  return `bez goli zmienników ${score(result.ownWithout)} — ${BENCH_OUTCOME_WORDS[result.outcomeWithout]}; z nimi ${score(row.goalsFor)} — ${BENCH_OUTCOME_WORDS[result.outcome]}`
+}
+
+// Komórka meczu w rozwinięciu Zmienników: gole i asysty zmienników, punkty z ich goli (telefon: bez asyst — są w linijce
+// zawodników pod spodem).
+function BenchMatchCell({ group }: { group: BenchMatch }) {
+  const summary = benchMatchSummary(group)
+  const points = group.result?.points ?? 0
+  return (
+    <>
+      {group.goals > 0 ? (
+        <span className="inline-flex shrink-0 items-center gap-0.5" data-tooltip={`Gole zmienników w tym meczu: ${group.goals}${summary ? ` — ${summary}` : ''}`}>
+          <GoalIcon className="h-4 w-4" />
+          {group.goals}
+        </span>
+      ) : null}
+      {group.assists > 0 ? (
+        <span className="inline-flex shrink-0 items-center gap-0.5 max-md:hidden" data-tooltip={`Asysty zmienników w tym meczu: ${group.assists}`}>
+          <AssistIcon className="h-4 w-4" />
+          {group.assists}
+        </span>
+      ) : null}
+      {points > 0 && summary ? (
+        <span className="shrink-0 whitespace-nowrap text-[var(--kv-text)]" data-tooltip={`${group.goals === 1 ? 'Gol zmiennika dał' : 'Gole zmienników dały'} ${points} pkt: ${summary}`}>
+          +{points}<span className="max-md:hidden"> pkt</span>
+        </span>
+      ) : null}
+    </>
+  )
 }
 
 // Komórka liczby trenera: średnie z dwoma miejscami po przecinku, skuteczność w procentach.
@@ -1499,6 +1630,11 @@ function cellOf(entry: CoachEntry, key: SortKey): ReactNode {
     const value = entryValue(entry, key, 'desc')
     return value === null ? '–' : `${Math.round(value * 100)}%`
   }
+  if (key === 'benchShare') {
+    const value = entryValue(entry, key, 'desc')
+    return value === null ? '–' : <span data-tooltip={`Gole zmienników: ${entry.extra.benchGoals} z ${entry.stats.scored} goli drużyny`}>{Math.round(value * 100)}%</span>
+  }
+  if (key === 'benchPoints') return <span data-tooltip={benchPointsTooltip(entry.extra)}>{formatNumber(entry.extra.benchPoints)}</span>
   const extra = extraValue(entry, key)
   return extra === undefined ? statCell(entry.stats, key) : formatNumber(extra ?? 0)
 }
@@ -1640,9 +1776,9 @@ const ELEVEN_WORDS = { prevLabel: 'Poprzednia kadencja', nextLabel: 'Następna k
 
 // Jedenastka kadencji: kadencja (bez zastępstw) i jej mecze w zakresie filtrów.
 type ElevenTenure = { tenure: CoachTenure; rows: CoachRow[] }
-const SQUAD_CHART_TITLE = 'rotacja składu (zmiany w 1. składzie z meczu na mecz) albo średni wiek 1. składu — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
+const SQUAD_CHART_TITLE = 'rotacja składu (nowi w 1. składzie z meczu na mecz) albo średni wiek 1. składu — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
 const SQUAD_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
-  { key: 'changes', label: 'Rotacja składu', title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja; przy filtrze Rozgrywki albo Etap — poprzedniego meczu z wybranych rozgrywek)' },
+  { key: 'changes', label: 'Rotacja składu', title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja; z polem „Rotacja w edycji” mecz MŚ / ME / LN — poprzedniego meczu trenera z tej samej edycji)' },
   { key: 'age', label: 'Wiek składu', title: 'Średni wiek zawodników 1. składu w dniu meczu (kropka) i zakres od najmłodszego do najstarszego składu (kreska)' },
 ]
 const AGE_CHART_TITLE = 'wiek trenera albo długość kadencji — kadencje chronologicznie, w całości (wybór w pasku „Na wykresie”)'
@@ -1807,7 +1943,7 @@ export default function PublicCoachesV2({
         if (!row.isPolandPlayer) continue
         let agg = result.get(row.match.idx)
         if (!agg) {
-          agg = { players: [], played: [], scorers: [], starters: [], starterAgeDays: 0, starterAges: 0, captains: [], yellow: 0, red: 0, redDirect: 0, penGoals: 0, penSaved: 0, penMissed: 0 }
+          agg = { players: [], played: [], scorers: [], starters: [], starterAgeDays: 0, starterAges: 0, captains: [], yellow: 0, red: 0, redDirect: 0, penGoals: 0, penSaved: 0, penMissed: 0, bench: [], benchGoals: 0, benchAssists: 0 }
           result.set(row.match.idx, agg)
         }
         if (row.played) {
@@ -1824,6 +1960,12 @@ export default function PublicCoachesV2({
           }
         }
         if (row.played && row.isCaptain) agg.captains.push(player)
+        // Zmiennicy: weszli z ławki (jak Piłkarze → Gole → Z ławki) i strzelili albo asystowali.
+        if (row.played && row.isStarting === false && row.goals + row.assists > 0) {
+          agg.bench.push({ player, goals: row.goals, assists: row.assists })
+          agg.benchGoals += row.goals
+          agg.benchAssists += row.assists
+        }
         agg.yellow += row.yellow + row.secondYellow
         agg.red += row.red
         agg.redDirect += Math.max(0, row.red - row.secondYellow)
@@ -1936,11 +2078,8 @@ export default function PublicCoachesV2({
 
   const filterOptions = useMemo(() => buildMatchFilterOptions(modeMatches, filters, perspective), [modeMatches, filters, perspective])
   const allowed = useMemo(() => allowedMatches(catalog, filters, perspective), [catalog, filters, perspective])
-  // Rotacja składu: łańcuch porównań — tylko filtry rodzaju meczu (Rozgrywki, Etap); bez nich — wszystkie mecze trenera.
-  const chainAllowed = useMemo(
-    () => (filters.comp.length || filters.stage.length ? allowedMatches(catalog, { ...EMPTY_MATCH_FILTERS, comp: filters.comp, stage: filters.stage }, perspective) : null),
-    [catalog, filters.comp, filters.stage, perspective],
-  )
+  // Rotacja składu: ☑ „Rotacja w edycji” — tylko Polska → Zawodnicy → Wszyscy (gdzie indziej pole pomijane).
+  const rotationEdition = ui.rotEd && isPoland && activeTab === 'squad' && view === 'all'
   // Kartki: pusta lista, bo filtry kończą się przed 1970 r. — wtedy wyjaśnienie zamiast „Brak trenerów…”.
   const noCardMatches = activeTab === 'cards' && !anyCardMatch(catalog, allowed)
   const noEntriesMessage = noCardMatches ? NO_CARD_MATCHES_MESSAGE : 'Brak trenerów pasujących do filtrów.'
@@ -2058,7 +2197,7 @@ export default function PublicCoachesV2({
         debuts: activeTab === 'squad'
           ? filteredRows.flatMap((row) => (debutsByMatch.get(row.match.idx) ?? []).map((debut) => ({ ...debut, row })))
           : [],
-        extra: computeExtra(filteredRows, matchAgg, rivalByMatch, rotationByMatch(chainAllowed ? modeRows.filter((row) => chainAllowed[row.match.idx] === 1) : modeRows, matchAgg, tenureIndex.get(coach.id))),
+        extra: computeExtra(filteredRows, matchAgg, rivalByMatch, rotationByMatch(modeRows, matchAgg, tenureIndex.get(coach.id), rotationEdition)),
         dual,
       })
     }
@@ -2072,13 +2211,38 @@ export default function PublicCoachesV2({
           : entry.extra.penGoals + entry.extra.penSaved + entry.extra.penMissed) > 0)
     return shown.sort((a, b) =>
       compareNullable(entryValue(a, sortKey, sortDir), entryValue(b, sortKey, sortDir), sortDir)
+      // Zmiennicy → Pkt: przy tych samych punktach — więcej goli zmienników.
+      || (sortKey === 'benchPoints' ? compareNullable(a.extra.benchGoals, b.extra.benchGoals, sortDir) : 0)
       || b.stats.matches - a.stats.matches
       || POLISH_COLLATOR.compare(displayName(a.coach), displayName(b.coach))
     )
-  }, [activeTab, modeCoaches, allowed, numbers, substituteOnly, rivalNumbers, ui.mode, isPoland, query, sortKey, sortDir, view, minApps, nationality, debutsByMatch, matchAgg, rivalByMatch, tenureIndex, chainAllowed, alsoPlayerView, dualPlayerById])
+  }, [activeTab, modeCoaches, allowed, numbers, substituteOnly, rivalNumbers, ui.mode, isPoland, query, sortKey, sortDir, view, minApps, nationality, debutsByMatch, matchAgg, rivalByMatch, tenureIndex, rotationEdition, alsoPlayerView, dualPlayerById])
 
   // Wpis trenera po id (rozwinięcie: zmiany w składzie, główny kapitan) i zawodnicy po id (nazwiska nowych w składzie).
   const entryByCoach = useMemo(() => new Map(entries.map((entry) => [entry.coach.id, entry])), [entries])
+
+  // Wykres Rotacja składu (Zawodnicy → Wszyscy): oś obejmuje też wartości drugiego trybu (mecz po meczu / w edycji) —
+  // pole „Rotacja w edycji” zmienia słupki, a skala zostaje (uwaga użytkownika 2026-12-22: skakała i myliła).
+  const rotationScaleMax = useMemo(() => {
+    if (presentation !== 'chart' || !isPoland || activeTab !== 'squad' || view !== 'all' || squadShow !== 'changes') return 0
+    const rowsOf = new Map(modeCoaches.map(({ coach, modeRows }) => [coach.id, modeRows]))
+    let max = 0
+    for (const entry of entries) {
+      const rows = rowsOf.get(entry.coach.id)
+      if (!rows) continue
+      const other = rotationByMatch(rows, matchAgg, tenureIndex.get(entry.coach.id), !rotationEdition)
+      let changes = 0
+      let pairs = 0
+      for (const row of entry.filteredRows) {
+        const newcomers = other.newcomers.get(row.match.idx)
+        if (!newcomers) continue
+        changes += newcomers.length
+        pairs += 1
+      }
+      if (pairs > 0) max = Math.max(max, changes / pairs)
+    }
+    return max
+  }, [presentation, isPoland, activeTab, view, squadShow, modeCoaches, entries, matchAgg, tenureIndex, rotationEdition])
 
   // Jedenastka — według kadencji (uwaga użytkownika 2026-12-21: dwie kadencje to dwie różne drużyny, np. Piechniczek
   // 1981–1986 i 1996–1997). Trenerzy z listy (te same filtry, szukaj i przełączniki), mecze kadencji w zakresie filtrów,
@@ -2403,31 +2567,36 @@ export default function PublicCoachesV2({
     const newcomers = squadAll ? entryByCoach.get(coach.id)?.extra.changesByMatch.get(row.match.idx) : undefined
     const lineupAge = squadAll && agg && agg.starterAges > 0 ? agg.starterAgeDays / agg.starterAges / DAYS_PER_YEAR : null
     const rotationGap = squadAll && !newcomers ? entryByCoach.get(coach.id)?.extra.rotationGaps.get(row.match.idx) : undefined
+    const compared = squadAll && newcomers ? entryByCoach.get(coach.id)?.extra.comparedWith.get(row.match.idx) : undefined
     const gapTitle = !rotationGap
       ? undefined
       : rotationGap.kind === 'first'
-        ? `Pierwszy mecz kadencji${chainAllowed ? ' w wybranych rozgrywkach' : ''} — brak porównania`
+        ? rotationGap.phase ? `Pierwszy mecz trenera w ${rotationGap.phase} (rotacja w edycji) — brak porównania` : 'Pierwszy mecz kadencji — brak porównania'
         : rotationGap.kind === 'noLineup'
           ? 'Brak pełnego 1. składu w danych — brak porównania'
-          : `Poprzedni mecz trenera${chainAllowed ? ' z wybranych rozgrywek' : ''} (${rotationGap.previous.homeTeamName} – ${rotationGap.previous.awayTeamName}, ${formatDate(rotationGap.previous.date)}) bez pełnego 1. składu w danych — brak porównania`
+          : `Mecz porównania (${rotationGap.previous.homeTeamName} – ${rotationGap.previous.awayTeamName}, ${formatDate(rotationGap.previous.date)}) bez pełnego 1. składu w danych — brak porównania`
+    const versus = compared
+      ? `poprzedniego meczu trenera${compared.phase ? ` w ${compared.phase}` : ''} (${compared.previous.homeTeamName} – ${compared.previous.awayTeamName}, ${formatDate(compared.previous.date)})`
+      : 'poprzedniego meczu trenera'
     const changesCell = rotationGap ? (
       <span className="whitespace-nowrap text-[var(--kv-text-subtle)]" data-tooltip={gapTitle}>–</span>
     ) : newcomers ? (
       <span
         className="whitespace-nowrap text-[var(--kv-text-muted)]"
         data-tooltip={newcomers.length === 0
-          ? `Ten sam 1. skład co w poprzednim meczu trenera${chainAllowed ? ' z wybranych rozgrywek' : ''}`
-          : `Rotacja składu — względem poprzedniego meczu trenera${chainAllowed ? ' z wybranych rozgrywek' : ''} nowi w 1. składzie: ${newcomers.length} (${newcomers.map((id) => { const player = playerById.get(id); return player ? displayName(player) : '?' }).join(', ')})`}
+          ? `Ten sam 1. skład — rotacja 0 względem ${versus}`
+          : `Rotacja składu — względem ${versus} nowi w 1. składzie: ${newcomers.length} (${newcomers.map((id) => { const player = playerById.get(id); return player ? displayName(player) : '?' }).join(', ')})`}
       >
         <span className="font-semibold text-[var(--kv-text)]">{newcomers.length}</span>
-        <span className="md:hidden"> zm.</span>
-        <span className="max-md:hidden"> {pluralPl(newcomers.length, 'zmiana', 'zmiany', 'zmian')}</span>
+        {/* „7 nowych”, nie „7 zmian” — zmiany to wejścia z ławki (decyzje użytkownika 2026-12-09 i 2026-12-22). */}
+        <span> {pluralPl(newcomers.length, 'nowy', 'nowi', 'nowych')}</span>
       </span>
     ) : null
     const tabCell: ReactNode = squadAll ? (
       <>
         {changesCell}
-        {changesCell && lineupAge !== null ? <span className="text-[var(--kv-text-subtle)]">·</span> : null}
+        {/* Telefon — bez kropki: „7 nowych” jest dłuższe od dawnego „7 zm.”, kropka zabierała nazwie meczu ok. 10 px. */}
+        {changesCell && lineupAge !== null ? <span className="text-[var(--kv-text-subtle)] max-md:hidden">·</span> : null}
         {lineupAge !== null ? (
           <span
             className="whitespace-nowrap text-[var(--kv-text-muted)]"
@@ -2799,8 +2968,8 @@ export default function PublicCoachesV2({
           {
             key: 'changes',
             label: 'Rotacja składu',
-            description: 'Średnio ilu zawodników z wyjściowej jedenastki nie zaczynało poprzedniego meczu tego samego trenera (w tej samej kadencji; oba mecze z pełną jedenastką; przy filtrze Rozgrywki albo Etap — poprzedniego meczu z wybranych rozgrywek)',
-            ...both((group, name) => valueOf(group.pairs > 0 ? group.changes / group.pairs : null, 2, `${name}: ${count(group.changes, 'zmiana', 'zmiany', 'zmian')} w 1. składzie w ${count(group.pairs, 'parze', 'parach', 'parach')} kolejnych meczów`, true)),
+            description: 'Średnio ilu zawodników z wyjściowej jedenastki nie zaczynało poprzedniego meczu tego samego trenera (w tej samej kadencji; oba mecze z pełną jedenastką; mecz po meczu)',
+            ...both((group, name) => valueOf(group.pairs > 0 ? group.changes / group.pairs : null, 2, `${name}: ${count(group.changes, 'nowy', 'nowi', 'nowych')} w 1. składzie w ${count(group.pairs, 'parze', 'parach', 'parach')} kolejnych meczów`, true)),
           },
         ],
       },
@@ -2832,7 +3001,11 @@ export default function PublicCoachesV2({
         : view === 'extratime' ? 'Brak dogrywek i serii rzutów karnych w zakresie filtrów.' : view === 'against' ? 'Brak karnych rywala w zakresie filtrów.' : 'Brak karnych Polski w zakresie filtrów.'
       return <KvPanelMessage>{empty}</KvPanelMessage>
     }
-    const groups = groupsOf(activeTab, view, ui.mode)
+    // Rotacja składu: na końcu opisu kolumny — tryb („Teraz: mecz po meczu / rotacja w edycji”).
+    const groups = groupsOf(activeTab, view, ui.mode).map((group) => (activeTab !== 'squad' || view !== 'all' ? group : {
+      ...group,
+      columns: group.columns.map((column) => (column.key === 'changesPm' ? { ...column, title: `${column.title} ${rotationEdition ? 'Teraz: rotacja w edycji.' : 'Teraz: mecz po meczu.'}` } : column)),
+    }))
     const columns = groups.flatMap((group) => group.columns)
     // Lp | Nr | Trener (okres) | grupy kolumn. Telefon: Nr | Trener | Mecze | kolumna zmienna („Według”).
     const desktop = `2.25rem 2.75rem minmax(13rem,1fr) ${groups.map((group) => groupWidth(group.columns)).join(' ')}`
@@ -2913,6 +3086,10 @@ export default function PublicCoachesV2({
     const debutValue: ((group: DebutMatch) => number) | null = sortKey === 'debutGoals'
       ? (group) => group.debuts.reduce((sum, debut) => sum + debut.goals, 0)
       : sortKey === 'debutants' || sortKey === 'debutsPerMatch' ? (group) => group.debuts.length : null
+    // Zmiennicy: sortowanie po Golach / % goli / Asystach / Pkt — na górze mecze z największą wartością.
+    const benchValue: ((group: BenchMatch) => number) | null = sortKey === 'benchGoals' || sortKey === 'benchShare'
+      ? (group) => group.goals
+      : sortKey === 'benchAssists' ? (group) => group.assists : sortKey === 'benchPoints' ? (group) => group.result?.points ?? 0 : null
     const expansion = (entry: CoachEntry) => view === 'scorers' ? (
       // Strzelcy trenera (jak ranking): miejsce, zawodnik, gole, część goli drużyny za trenera; wiersz — strona zawodnika.
       <KvExpansion
@@ -3067,6 +3244,48 @@ export default function PublicCoachesV2({
           )
         }}
         emptyText="Żaden zawodnik nie zadebiutował w meczach tego trenera (w zakresie filtrów)."
+        summary={summaryLine(hiddenSummary(entry))}
+        footer={<KvExpansionLink href={`${basePath}/${entry.coach.id}`}>Strona trenera</KvExpansionLink>}
+      />
+    ) : view === 'subs' ? (
+      // Zmiennicy trenera — jeden wiersz na mecz z golem albo asystą zmiennika (od najnowszego): mecz, gole i asysty
+      // zmienników, punkty z ich goli; pod spodem zmiennicy z golami i asystami (odnośniki do stron zawodników).
+      <KvExpansion
+        key={sortKey}
+        items={kvOrderExpansion(entry.extra.benchMatches, benchValue)}
+        itemKey={(group) => group.row.match.id}
+        renderItem={(group) => (
+          <>
+            <KvMatchLine match={group.row.match} score={<MatchScore row={group.row} />} cell={<BenchMatchCell group={group} />} />
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pb-2.5 pl-[8.75rem] pr-4 text-[13px] max-md:pl-[6.25rem] max-md:pr-2">
+              {[...group.players]
+                .sort((a, b) => b.goals - a.goals || b.assists - a.assists || POLISH_COLLATOR.compare(displayName(a.player), displayName(b.player)))
+                .map((item) => (
+                  <SmartPrefetchLink
+                    key={item.player.id}
+                    href={`${basePath}/${item.player.id}`}
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--kv-text-muted)] hover:text-[var(--kv-text)] hover:underline"
+                  >
+                    <span className="md:hidden">{shortDisplayName(item.player)}</span>
+                    <span className="max-md:hidden">{displayName(item.player)}</span>
+                    {item.goals > 0 ? (
+                      <span className="inline-flex items-center gap-0.5 text-[var(--kv-text)]" data-tooltip={`Gole z ławki: ${item.goals}`}>
+                        <GoalIcon className="h-3.5 w-3.5" />
+                        {item.goals}
+                      </span>
+                    ) : null}
+                    {item.assists > 0 ? (
+                      <span className="inline-flex items-center gap-0.5 text-[var(--kv-text)]" data-tooltip={`Asysty z ławki: ${item.assists}`}>
+                        <AssistIcon className="h-3.5 w-3.5" />
+                        {item.assists}
+                      </span>
+                    ) : null}
+                  </SmartPrefetchLink>
+                ))}
+            </div>
+          </>
+        )}
+        emptyText="Żaden zmiennik nie strzelił gola ani nie asystował w meczach tego trenera (w zakresie filtrów)."
         summary={summaryLine(hiddenSummary(entry))}
         footer={<KvExpansionLink href={`${basePath}/${entry.coach.id}`}>Strona trenera</KvExpansionLink>}
       />
@@ -3414,11 +3633,7 @@ export default function PublicCoachesV2({
   // Kadencje → Pierwszy mecz: trener i jego pierwszy mecz na ławce Polski (także w zastępstwie); bramki tego meczu
   // i cały bilans w kadrze (bez filtrów). Nr — numer trenera, „Z” — debiut w zastępstwie.
   function firstMatchCompetition(match: PublicMatch): { label: string; title: string } {
-    const competition = getCompetitionDisplay(match.competitionName)
-    return {
-      label: `${competition.label}${shouldShowMatchLevel(match.competitionName, match.levelName) ? ` / ${match.levelName}` : ''}`,
-      title: getCompetitionLevelTooltip(match.competitionName, match.levelName),
-    }
+    return { label: matchCompetitionLabel(match), title: matchCompetitionTooltip(match) }
   }
 
   function renderFirstMatchNumber(entry: FirstMatchEntry) {
@@ -3916,16 +4131,17 @@ export default function PublicCoachesV2({
       for (let tick = min; tick <= top; tick += step) ticks.push(tick)
       axis = { min, max: top, ticks, format: (value) => String(value), title: 'Lata' }
     } else {
-      const max = Math.max(0, ...bars.map((bar) => bar.up[0]?.value ?? 0))
+      // Skala wspólna dla obu trybów rotacji (`rotationScaleMax`).
+      const max = Math.max(0, rotationScaleMax, ...bars.map((bar) => bar.up[0]?.value ?? 0))
       axis = { ...niceAxis(max, [1, 2]), format: (value) => String(value), title: 'Rotacja składu (na mecz)' }
     }
     return (
       <CoachesBarsChart
-        title={age ? 'Średni wiek 1. składu · kreska: od najmłodszego do najstarszego składu' : 'Rotacja składu — zmiany w 1. składzie z meczu na mecz'}
+        title={age ? 'Średni wiek 1. składu · kreska: od najmłodszego do najstarszego składu' : `Rotacja składu — nowi w 1. składzie z meczu na mecz${rotationEdition ? ' — w edycji' : ''}`}
         bars={bars}
         axis={axis}
         average={average}
-        footer={`Trenerzy od najwcześniejszego (z lewej) — kolejność nie zależy od sortowania tabeli. Ta sama lista co tabela: działają filtry, progi i wyszukiwarka. ${age ? 'Kropka — średni wiek zawodników 1. składu w dniu meczu; kreska — od najmłodszego do najstarszego składu w meczach trenera (mecze z co najmniej 9 zawodnikami 1. składu z datą urodzenia). Oś nie zaczyna się od zera — liczy się położenie kropki.' : 'Zmiana — zawodnik 1. składu, który nie zaczynał poprzedniego meczu trenera (ta sama kadencja).'} Przerywana linia — średnia trenerów z listy. ${age ? 'Mniejsze, przygaszone kropki' : 'Węższe, przygaszone słupki'} — trenerzy tylko w zastępstwie. Kliknięcie — wiersz w tabeli.`}
+        footer={`Trenerzy od najwcześniejszego (z lewej) — kolejność nie zależy od sortowania tabeli. Ta sama lista co tabela: działają filtry, progi i wyszukiwarka. ${age ? 'Kropka — średni wiek zawodników 1. składu w dniu meczu; kreska — od najmłodszego do najstarszego składu w meczach trenera (mecze z co najmniej 9 zawodnikami 1. składu z datą urodzenia). Oś nie zaczyna się od zera — liczy się położenie kropki.' : `Nowy w składzie — zawodnik 1. składu, który nie zaczynał poprzedniego meczu trenera (ta sama kadencja${rotationEdition ? '; mecz MŚ / ME / LN — poprzedniego meczu trenera z tej samej edycji' : ''}).`} Przerywana linia — średnia trenerów z listy. ${age ? 'Mniejsze, przygaszone kropki' : 'Węższe, przygaszone słupki'} — trenerzy tylko w zastępstwie. Kliknięcie — wiersz w tabeli.`}
         onSelect={selectChartCoach}
       />
     )
@@ -4101,8 +4317,10 @@ export default function PublicCoachesV2({
           { value: playersValue(totals.players), label: 'Zawodnicy', title: 'Różni zawodnicy, którzy zagrali w meczach trenerów z listy', filters: 'applied' },
           {
             value: players ? decimal(frameTotals.changesPm) : '…',
-            label: 'Rotacja składu',
-            title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (trenerzy z listy, mecze w tej samej kadencji)',
+            label: rotationEdition ? 'Rotacja w edycji' : 'Rotacja składu',
+            title: rotationEdition
+              ? 'Rotacja składu w edycji: średnio ilu zawodników z 1. składu nie zaczynało meczu porównania — mecz MŚ / ME / LN: poprzedniego meczu trenera z tej samej edycji, towarzyski i IO: poprzedniego meczu trenera (trenerzy z listy, mecze w tej samej kadencji)'
+              : 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (trenerzy z listy, mecze w tej samej kadencji)',
             filters: 'applied',
           },
         ]
@@ -4114,6 +4332,22 @@ export default function PublicCoachesV2({
             value: !players ? '…' : frameTotals.favoriteShare === null ? '–' : `${Math.round(frameTotals.favoriteShare * 100)}%`,
             label: 'Ulubiony: % meczów',
             title: 'W ilu procentach meczów grał ulubiony zawodnik danego trenera (trenerzy z listy, ważone liczbą meczów z wpisanym składem)',
+            filters: 'applied',
+          },
+        ]
+    : activeTab === 'squad' && view === 'subs'
+      ? [
+          coachesStat,
+          {
+            value: playersValue(totals.benchGoals),
+            label: 'Gole zmienników',
+            title: `Gole zawodników, którzy weszli z ławki, w meczach trenerów z listy (każdy mecz raz); asysty zmienników: ${totals.benchAssists}`,
+            filters: 'applied',
+          },
+          {
+            value: playersValue(totals.benchPoints),
+            label: 'Punkty z ich goli',
+            title: `Punkty dzięki golom zmienników — wynik meczu a wynik bez ich goli (trenerzy z listy, każdy mecz raz). ${benchPointsTooltip(totals)}`,
             filters: 'applied',
           },
         ]
@@ -4301,12 +4535,22 @@ export default function PublicCoachesV2({
         ...(isPoland
           ? [{ key: 'gt5', label: '>5', title: 'Tylko trenerzy z więcej niż pięcioma meczami (z uwzględnieniem filtrów). Łączy się z każdym wyborem w „Pokaż”.', active: minApps === 'gt5', onToggle: () => update({ minApps: minApps === 'gt5' ? 'all' : 'gt5' }) }]
           : []),
+        ...(isPoland && activeTab === 'squad' && view === 'all'
+          ? [{
+              key: 'rotEd',
+              label: 'Rotacja w edycji',
+              title: 'Rotacja składu w obrębie edycji: mecz MŚ, ME albo Ligi Narodów porównujemy z poprzednim meczem trenera z tej samej edycji (eliminacje z barażami i turniej osobno — pierwszy mecz turnieju bez porównania), towarzyski i IO — z poprzednim meczem trenera. Zawsze w tej samej kadencji. Bez zaznaczenia — mecz po meczu',
+              active: rotationEdition,
+              onToggle: () => update({ rotEd: !rotationEdition }),
+            }]
+          : []),
       ]
 
   const viewLabel = [
     view !== defaultView || !toggleOn ? viewOptions.find((option) => option.key === view)?.label ?? null : null,
     nationality !== 'all' ? NATIONALITY_LABELS[nationality] : null,
     minApps === 'gt1' ? '>1' : minApps === 'gt5' ? '>5' : null,
+    rotationEdition ? 'Rotacja w edycji' : null,
   ].filter(Boolean).join(' · ')
 
   // -------------------------------------------------------------------------
@@ -4333,7 +4577,7 @@ export default function PublicCoachesV2({
     <KvCardLayout
       title={isPoland ? 'Trenerzy Polski' : 'Trenerzy rywali'}
       shortTitle="Trenerzy"
-      view={{ label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: view === defaultView && !toggleOn && presentation === 'table' }}
+      view={{ label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: view === defaultView && !toggleOn && !rotationEdition && presentation === 'table' }}
       activeFilters={matchFiltersDisabled ? activeFilterChips(EMPTY_MATCH_FILTERS, filterOptions, () => undefined, { q: ui.q, onClear: () => update({ q: '' }) }) : activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       modeLabel={ui.mode === 'rivals' ? 'Rywale' : 'Polska'}
       modeSwitch={

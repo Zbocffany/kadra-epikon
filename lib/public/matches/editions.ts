@@ -8,6 +8,7 @@
 // i Igrzyska Olimpijskie są bez edycji (IO: dokumentacja „Igrzyska Olimpijskie”).
 
 import type { CompetitionKey, StageKey } from '@/lib/public/matches/competition'
+import { getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
 
 export type EditionCompetitionKey = 'WORLD_CUP' | 'EURO' | 'NATIONS_LEAGUE'
 export type EditionPhase = 'QUALIFYING' | 'FINALS'
@@ -79,4 +80,18 @@ export function editionPhaseLabel(match: EditionMatch): string | null {
   if (!short) return null
   if (match.competitionKey === 'NATIONS_LEAGUE') return short
   return `${short} / ${editionPhase(match) === 'QUALIFYING' ? 'eliminacje' : 'turniej'}`
+}
+
+// Rozgrywki w wierszu meczu (druga linijka, rozwinięcia, listy miejsc — decyzja użytkownika 2026-12-22): edycja z etapem
+// („ME 2024 / Eliminacje”, „LN 2024/25 / Faza grupowa”), bez edycji — skrót jak dotąd („IO / Finał”, „Towarzyski”).
+export type MatchCompetitionInput = EditionMatch & { competitionName: string; levelName: string | null }
+
+export function matchCompetitionLabel(match: MatchCompetitionInput): string {
+  const short = editionShortName(match) ?? getCompetitionDisplay(match.competitionName).label
+  return shouldShowMatchLevel(match.competitionName, match.levelName) ? `${short} / ${match.levelName}` : short
+}
+
+// Dymek: pełna nazwa edycji z etapem („Mistrzostwa Europy 2024 - Eliminacje”).
+export function matchCompetitionTooltip(match: MatchCompetitionInput): string {
+  return getCompetitionLevelTooltip(editionFullName(match) ?? match.competitionName, match.levelName)
 }

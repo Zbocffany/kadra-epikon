@@ -55,6 +55,10 @@ const SOURCES = {
       if (catalog.matches.some((match) => match.length < 27)) {
         throw new Error('get_public_match_catalog zwraca mecze bez minuty przerwania — nałóż migrację 098')
       }
+      // Format 6 (101): rok edycji MŚ / ME / LN na końcu krotki meczu (null = mecz bez edycji).
+      if (catalog.matches.some((match) => match.length < 28)) {
+        throw new Error('get_public_match_catalog zwraca mecze bez roku edycji — nałóż migrację 101')
+      }
       return { 'match-catalog': catalog }
     },
   },
@@ -113,13 +117,14 @@ const SOURCES = {
     rpc: 'get_public_match_summary',
     split: (raw) => {
       const summary = raw as MatchSummaryDataset
-      // Format 4 wymaga migracji 095 (kolejność zdarzeń, kartki, zmiany, wyjściowe składy, sędzia) i 096 (wejście
-      // i zejście zmienników). Bez nich błąd zamiast zapisania w cache zbioru w starym kształcie pod kluczem nowego formatu.
+      // Format 6 wymaga migracji 095 (kolejność zdarzeń, kartki, zmiany, wyjściowe składy, sędzia), 096 (wejście
+      // i zejście zmienników), 100 (skład Polski) i 102 (wiek 1. składu rywala). Bez nich błąd zamiast zapisania w cache
+      // zbioru w starym kształcie pod kluczem nowego formatu.
       if (
         !Array.isArray(summary.countries) ||
-        summary.matches.some((row) => row.length < 10 || row[3].some((goal) => goal.length < 7) || row[5].some((card) => card.length < 9) || row[6].some((sub) => sub.length < 6))
+        summary.matches.some((row) => row.length < 11 || row[3].some((goal) => goal.length < 7) || row[5].some((card) => card.length < 9) || row[6].some((sub) => sub.length < 6))
       ) {
-        throw new Error('get_public_match_summary zwraca zbiór bez kartek / zmian / wejść zmienników / składu Polski — nałóż migracje 095, 096 i 100')
+        throw new Error('get_public_match_summary zwraca zbiór bez kartek / zmian / wejść zmienników / składu Polski / wieku rywala — nałóż migracje 095, 096, 100 i 102')
       }
       return { 'match-summary': summary }
     },

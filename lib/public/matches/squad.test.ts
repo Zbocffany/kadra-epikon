@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
-import { decodeMatchSummary, type MatchSummaryDataset, type MatchSummaryLineupTuple, type MatchSummarySubTuple } from '@/lib/public/matches/summary'
+import { decodeMatchSummary, type MatchSummaryDataset, type MatchSummaryGoalTuple, type MatchSummaryLineupTuple, type MatchSummarySubTuple } from '@/lib/public/matches/summary'
 import { matchFlow, type MatchFlow } from '@/lib/public/matches/results'
 import {
+  benchOf,
+  benchResult,
   debutMap,
   EXPERIENCE_BUCKETS,
   experienceBucketOf,
@@ -20,6 +22,7 @@ import {
   squadRecordValue,
   subBucketOf,
   subLine,
+  subStateOf,
 } from '@/lib/public/matches/squad'
 
 // Osoby: p0…p19 — Polacy (nazwiska A00…A19), r0 — rywal.
@@ -36,15 +39,18 @@ function lineup(ids: readonly number[], shape: [number, number, number] = [4, 4,
 const sub = (minute: number | null, off: number, on: number, extra = 0): MatchSummarySubTuple => [minute, extra, 1, 0, 0, null, off, on]
 const rivalSub = (minute: number): MatchSummarySubTuple => [minute, 0, 2, 0, 0, null]
 
-const match = (idx: number, date: string, coach: string | null = 'Trener A'): PublicMatch =>
-  ({ idx, id: `m${idx}`, date, year: Number(date.slice(0, 4)), status: 'FINISHED', resultType: 'REGULAR_TIME', polandSide: 1, homeGoals: 1, awayGoals: 0, homeTeamName: 'Polska', awayTeamName: `Rywal ${idx}`, polandCoach: coach }) as PublicMatch
+const match = (idx: number, date: string, coach: string | null = 'Trener A', edition: Partial<Pick<PublicMatch, 'competitionKey' | 'stageKey' | 'editionYear'>> = {}): PublicMatch =>
+  ({
+    idx, id: `m${idx}`, date, year: Number(date.slice(0, 4)), status: 'FINISHED', resultType: 'REGULAR_TIME', polandSide: 1, homeGoals: 1, awayGoals: 0,
+    homeTeamName: 'Polska', awayTeamName: `Rywal ${idx}`, polandCoach: coach, competitionKey: 'FRIENDLY', stageKey: 'TOURNAMENT', editionYear: null, ...edition,
+  }) as PublicMatch
 
-function flowsOf(rows: Array<{ match: PublicMatch; lineup: MatchSummaryLineupTuple[]; subs?: MatchSummarySubTuple[] }>): Map<number, MatchFlow> {
+function flowsOf(rows: Array<{ match: PublicMatch; lineup: MatchSummaryLineupTuple[]; subs?: MatchSummarySubTuple[]; goals?: MatchSummaryGoalTuple[] }>): Map<number, MatchFlow> {
   const data: MatchSummaryDataset = {
     version: 1,
     people,
     countries: [],
-    matches: rows.map((row) => [row.match.idx, null, null, [], [], [], row.subs ?? [], [row.lineup.length, 11], null, row.lineup]),
+    matches: rows.map((row) => [row.match.idx, null, null, row.goals ?? [], [], [], row.subs ?? [], [row.lineup.length, 11], null, row.lineup]),
   }
   const summaries = decodeMatchSummary(data)
   return new Map(rows.map((row) => [row.match.idx, matchFlow(row.match, summaries.get(row.match.idx))!]))
@@ -122,7 +128,7 @@ describe('doświadczenie 1. składu', () => {
     expect([players[0].person.id, players[0].caps, players[10].person.id, players[10].caps]).toEqual(['p0', 3, 'p10', 1])
     expect(experiencePerPlayer(31)).toBe('2,8')
     const squad = matchSquad(flows.get(3)!, undefined, null, { experience: experiences.get(3) })
-    expect(squadRecordValue('experienceMax', squad)).toEqual({ value: 31, text: '31', detail: 'śr. 2,8 na zawodnika; najwięcej J. A00 (3)' })
+    expect(squadRecordValue('experienceMax', squad)).toEqual({ value: 31, text: '2,8', detail: 'razem 31; najwięcej J. A00 (3)' })
     expect(squadRecordValue('experienceMin', squad)?.value).toBe(-31)
     expect(squadRecordValue('experienceMax', matchSquad(flows.get(2)!, undefined, null))).toBeNull()
   })
@@ -192,15 +198,39 @@ describe('rotacja składu', () => {
       { match: d, lineup: lineup([0, 1, 2, 3, 4, 5, 6, 7, 8, 11]) },
       { match: e, lineup: lineup(XI) },
     ])
-    const all = rotationMap([e, d, c, b, a], flows)
+    const { rotations: all, gaps } = rotationMap([e, d, c, b, a], flows)
     expect(all.get(1)?.count).toBe(2)
     expect(all.get(1)?.newcomers.map((person) => person.id)).toEqual(['p11', 'p12'])
     expect(all.get(1)?.dropped.map((person) => person.id)).toEqual(['p9', 'p10'])
     expect([all.get(1)?.newCoach, all.get(2)?.newCoach, all.get(2)?.count]).toEqual([false, true, 0])
     expect([all.has(0), all.has(3), all.has(4)]).toEqual([false, false, false])
-    // Łańcuch bez meczów b i c (np. filtr rozgrywek): e porównuje się z a.
-    const chain = rotationMap([a, e], flows)
-    expect([chain.get(4)?.count, chain.get(4)?.previous.idx, chain.get(4)?.newCoach]).toEqual([0, 0, true])
+    expect([gaps.get(0), gaps.get(3), gaps.get(4)]).toEqual([{ kind: 'first', phase: null }, { kind: 'noLineup' }, { kind: 'prevNoLineup', previous: d }])
+  })
+
+  it('w edycji: mecz MŚ / ME / LN z poprzednim meczem tej samej fazy edycji, towarzyski — z poprzednim meczem', () => {
+    const q = (idx: number, date: string, stageKey: PublicMatch['stageKey'] = 'QUALIFIERS') => match(idx, date, 'Trener A', { competitionKey: 'EURO', stageKey, editionYear: 2024 })
+    const a = q(0, '2023-09-01')
+    const f = match(1, '2023-10-01')
+    const b = q(2, '2023-11-01')
+    const p = q(3, '2024-03-21', 'PLAYOFFS')
+    const t = q(4, '2024-06-16', 'TOURNAMENT')
+    const XI2 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12]
+    const flows = flowsOf([
+      { match: a, lineup: lineup(XI) },
+      { match: f, lineup: lineup([0, 1, 2, 3, 4, 13, 14, 15, 16, 17, 18]) },
+      { match: b, lineup: lineup(XI) },
+      { match: p, lineup: lineup(XI2) },
+      { match: t, lineup: lineup(XI2) },
+    ])
+    const byMatch = rotationMap([a, f, b, p, t], flows)
+    expect([byMatch.rotations.get(2)?.previous.idx, byMatch.rotations.get(2)?.count, byMatch.rotations.get(4)?.previous.idx]).toEqual([1, 6, 3])
+    const { rotations, gaps } = rotationMap([a, f, b, p, t], flows, 'edition')
+    // Eliminacje: b porównuje się z a (towarzyski pomiędzy się nie liczy); baraż — ta sama faza co eliminacje.
+    expect([rotations.get(2)?.previous.idx, rotations.get(2)?.count, rotations.get(2)?.phase]).toEqual([0, 0, 'ME 2024 / eliminacje'])
+    expect([rotations.get(3)?.previous.idx, rotations.get(3)?.count]).toEqual([2, 1])
+    // Towarzyski — z poprzednim meczem w ogóle; pierwszy mecz turnieju — bez porównania.
+    expect([rotations.get(1)?.previous.idx, rotations.get(1)?.phase]).toEqual([0, null])
+    expect([rotations.has(4), gaps.get(4), gaps.get(0)]).toEqual([false, { kind: 'first', phase: 'ME 2024 / turniej' }, { kind: 'first', phase: 'ME 2024 / eliminacje' }])
   })
 
   it('mecz bez wpisanego trenera to nie nowy trener', () => {
@@ -208,7 +238,7 @@ describe('rotacja składu', () => {
     const b = match(1, '2020-02-01', null)
     const c = match(2, '2020-03-01')
     const flows = flowsOf([{ match: a, lineup: lineup(XI) }, { match: b, lineup: lineup(XI) }, { match: c, lineup: lineup(XI) }])
-    const all = rotationMap([a, b, c], flows)
+    const all = rotationMap([a, b, c], flows).rotations
     expect([all.get(1)?.newCoach, all.get(2)?.newCoach]).toEqual([false, false])
   })
 })
@@ -228,11 +258,104 @@ describe('serie tym samym składem', () => {
       { match: d, lineup: lineup(other) },
       { match: e, lineup: lineup(other) },
     ])
-    const rotations = rotationMap([a, b, c, d, e], flows)
+    const { rotations } = rotationMap([a, b, c, d, e], flows)
     const runs = (list: PublicMatch[]) => sameLineupRuns(list, (m) => m, (m) => rotations.get(m.idx) ?? null).map((run) => run.map((m) => m.idx))
     expect(runs([e, d, c, b, a])).toEqual([[0, 1, 2], [3, 4]])
-    // Bez meczu b (np. szukaj): a i c nie są kolejnymi meczami łańcucha — c porównuje się z b.
+    // Bez meczu b (np. szukaj): c porównuje się z b, którego nie ma na liście — seria się przerywa.
     expect(runs([a, c, d, e])).toEqual([[3, 4]])
+  })
+
+  it('w edycji towarzyski pomiędzy nie przerywa serii meczów edycji', () => {
+    const q = (idx: number, date: string) => match(idx, date, 'Trener A', { competitionKey: 'WORLD_CUP', stageKey: 'QUALIFIERS', editionYear: 2022 })
+    const a = q(0, '2021-03-25')
+    const f = match(1, '2021-06-01')
+    const b = q(2, '2021-09-02')
+    const c = q(3, '2021-09-05')
+    const flows = flowsOf([
+      { match: a, lineup: lineup(XI) },
+      { match: f, lineup: lineup([0, 1, 2, 3, 4, 13, 14, 15, 16, 17, 18]) },
+      { match: b, lineup: lineup(XI) },
+      { match: c, lineup: lineup(XI) },
+    ])
+    const { rotations } = rotationMap([a, f, b, c], flows, 'edition')
+    const runs = sameLineupRuns([a, f, b, c], (m) => m, (m) => rotations.get(m.idx) ?? null).map((run) => run.map((m) => m.idx))
+    expect(runs).toEqual([[0, 2, 3]])
+  })
+})
+
+// Gol: [minuta, doliczona, strona drużyny gola, rodzaj (0 gol, 1 karny, 2 samobójczy), strzelec, asystent, kolejność];
+// osoby — numery w `people` (p0…p19 = 0…19, rywal r0 = 20).
+const goal = (minute: number, side: 1 | 2, scorer: number, assist = -1, kind = 0, extra = 0): MatchSummaryGoalTuple => [minute, extra, side, kind, scorer, assist, 0]
+
+describe('zmiennicy', () => {
+  it('gole i asysty zmienników, wynik bez ich goli i punkty (porażka → wygrana)', () => {
+    const m = { ...match(0, '2022-06-01'), homeGoals: 2, awayGoals: 1 }
+    const flows = flowsOf([{
+      match: m,
+      lineup: lineup(XI),
+      subs: [sub(61, 9, 11), sub(64, 10, 12)],
+      goals: [goal(30, 2, 20), goal(72, 1, 11, 12), goal(85, 1, 12, -1, 1)],
+    }])
+    const bench = benchOf(flows.get(0)!, m)
+    expect(bench.goals.map((item) => [item.goal.scorer?.id, item.after])).toEqual([['p11', 11], ['p12', 21]])
+    expect(bench.assists.map((item) => item.sub.on?.id)).toEqual(['p12'])
+    expect([bench.without, bench.outcome, bench.outcomeWithout, bench.points, bench.effect]).toEqual([{ home: 0, away: 1 }, 'W', 'L', 3, 'lossToWin'])
+    const squad = matchSquad(flows.get(0)!, undefined, null, { match: m })
+    expect(squadRecordValue('benchGoals', squad)).toEqual({ value: 2, text: '2', detail: "J. A11 72', J. A12 85' (k.)" })
+    expect(squadRecordValue('benchFastest', squad)).toEqual({ value: -11, text: '11 min', detail: "J. A11 — wszedł 61', gol 72'" })
+    // Bez wyniku meczu — tylko gole i asysty.
+    expect(matchSquad(flows.get(0)!, undefined, null).bench.points).toBe(0)
+  })
+
+  it('gol z 1. składu i samobójczy rywala to nie gol zmiennika; wyjazd — wynik bez nich w kolejności gospodarz : gość', () => {
+    const m = { ...match(1, '2021-06-08'), polandSide: 2, homeTeamName: 'Rywal 1', awayTeamName: 'Polska', homeGoals: 2, awayGoals: 2 } as PublicMatch
+    const flows = flowsOf([{
+      match: m,
+      lineup: lineup(XI),
+      subs: [[80, 0, 2, 0, 0, null, 10, 11]],
+      goals: [goal(10, 1, 20), goal(20, 2, 3), goal(50, 1, 20), goal(88, 2, 11, -1, 0, 0)],
+    }])
+    const bench = benchOf(flows.get(1)!, m)
+    expect([bench.goals.length, bench.without, bench.points, bench.effect]).toEqual([1, { home: 2, away: 1 }, 1, 'lossToDraw'])
+    const own = { ...match(2, '2021-09-08'), homeGoals: 1, awayGoals: 0 }
+    const ownFlows = flowsOf([{ match: own, lineup: lineup(XI), subs: [sub(60, 10, 11)], goals: [goal(70, 1, 20, -1, 2)] }])
+    expect(benchOf(ownFlows.get(2)!, own).goals).toEqual([])
+    // Zmiennik w minucie wejścia — 0 min.
+    const fast = { ...match(3, '2019-10-13'), homeGoals: 2, awayGoals: 1 }
+    const fastFlows = flowsOf([{ match: fast, lineup: lineup(XI), subs: [sub(74, 10, 11)], goals: [goal(30, 2, 20), goal(74, 1, 11), goal(80, 1, 9)] }])
+    const fastSquad = matchSquad(fastFlows.get(3)!, undefined, null, { match: fast })
+    expect(squadRecordValue('benchFastest', fastSquad)).toEqual({ value: -0, text: '0 min', detail: "J. A11 74' — gol w minucie wejścia" })
+    expect([fastSquad.bench.points, fastSquad.bench.effect]).toEqual([2, 'drawToWin'])
+  })
+})
+
+describe('wynik bez goli zmienników (benchResult)', () => {
+  it('punkty i co zmieniły — wspólne dla Mecze → Skład i Trenerów', () => {
+    expect(benchResult(2, 1, 1)).toEqual({ ownWithout: 1, outcome: 'W', outcomeWithout: 'D', points: 2, effect: 'drawToWin' })
+    expect(benchResult(1, 1, 1)).toMatchObject({ points: 1, effect: 'lossToDraw' })
+    expect(benchResult(2, 1, 3)).toMatchObject({ ownWithout: 0, points: 3, effect: 'lossToWin' })
+    expect(benchResult(3, 0, 2)).toMatchObject({ points: 0, effect: 'winAnyway' })
+    expect(benchResult(1, 3, 1)).toMatchObject({ points: 0, effect: 'lossAnyway' })
+  })
+})
+
+describe('wynik w chwili zmiany (subStateOf)', () => {
+  it('gol w doliczonym czasie 1. połowy — przed zmianą w przerwie; ta sama minuta — wg kolejności, bez niej — gol po zmianie', () => {
+    const m = { ...match(5, '2023-03-24'), homeGoals: 3, awayGoals: 1 }
+    const flows = flowsOf([{
+      match: m,
+      lineup: lineup(XI),
+      subs: [sub(46, 9, 11), [70, 0, 1, 0, 5, null, 10, 12], sub(80, 8, 13), sub(90, 7, 14, 1)],
+      goals: [goal(45, 2, 20, -1, 0, 2), [70, 0, 1, 0, 3, -1, 4], goal(80, 1, 13), goal(90, 1, 2, -1, 0, 3)],
+    }])
+    const flow = flows.get(5)!
+    expect(flow.subs.filter((item) => item.polish).map((item) => subStateOf(flow, item))).toEqual(['trail', 'draw', 'draw', 'lead'])
+  })
+
+  it('przebieg niepewny (gole w danych niezgodne z wynikiem) — bez wyniku', () => {
+    const m = { ...match(6, '2023-06-20'), homeGoals: 2, awayGoals: 0 }
+    const flow = flowsOf([{ match: m, lineup: lineup(XI), subs: [sub(60, 9, 11)], goals: [goal(30, 1, 9)] }]).get(6)!
+    expect(subStateOf(flow, flow.subs[0])).toBeNull()
   })
 })
 
@@ -244,7 +367,7 @@ describe('rekordy', () => {
       { match: a, lineup: lineup(XI) },
       { match: b, lineup: lineup([0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12]), subs: [sub(46, 3, 13), sub(30, 4, 14, 0), rivalSub(80), rivalSub(85)] },
     ])
-    const rotation = rotationMap([a, b], flows).get(1) ?? null
+    const rotation = rotationMap([a, b], flows).rotations.get(1) ?? null
     const debuts = debutMap([a, b], flows)
     const squad = matchSquad(flows.get(1)!, debuts.get(1), rotation)
     expect(squadRecordValue('subsTotal', squad)).toEqual({ value: 4, text: '4', detail: 'Polska 2, rywal 2' })

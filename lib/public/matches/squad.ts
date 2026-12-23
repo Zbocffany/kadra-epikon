@@ -4,12 +4,13 @@
 // i opaską oraz nazwiska przy zmianach Polski (lib/public/matches/summary.ts → MatchFlow).
 //
 // Zasady (decyzje użytkownika 2026-12-22):
-// - Rotacja składu = ilu zawodników 1. składu nie zaczynało poprzedniego meczu (oba mecze z pełną jedenastką). Poprzedni
-//   mecz — w łańcuchu wyznaczonym przez filtry rodzaju meczu (Rozgrywki, Etap): przy „O stawkę” mecz porównujemy
-//   z poprzednim meczem o stawkę (towarzyskie pomiędzy się nie liczą — „trzon składu krystalizuje się w meczach
-//   o stawkę”). Pozostałe filtry (lata, miejsce, rywal, konfederacja) i szukaj tylko ukrywają wiersze — nie zmieniają,
-//   z czym mecz jest porównywany (`rotationMap` dostaje łańcuch od wywołującego). Ta sama zasada u Trenerów (tam
-//   dodatkowo w obrębie kadencji).
+// - Rotacja składu = ilu zawodników 1. składu nie zaczynało poprzedniego meczu (oba mecze z pełną jedenastką). Dwa tryby
+//   (decyzje użytkownika 2026-12-22, etap 2): „mecz po meczu” (domyślnie) — poprzedni mecz reprezentacji w ogóle;
+//   „w edycji” — mecz MŚ / ME / LN porównujemy z poprzednim meczem tej samej edycji i fazy (eliminacje z barażami albo
+//   turniej; pierwszy mecz fazy — bez porównania), towarzyski, IO i nieoficjalny — z poprzednim meczem
+//   (lib/public/matches/editions.ts). Filtry i szukaj tylko ukrywają wiersze — nie zmieniają, z czym mecz jest
+//   porównywany (dawny łańcuch z filtrów Rozgrywki / Etap zastąpiony trybem „w edycji”). Ta sama zasada u Trenerów
+//   (tam dodatkowo w obrębie kadencji).
 // - Debiutant = pierwszy mecz na boisku (1. skład albo wejście z ławki) ze wszystkich meczów liczonych do statystyk, bez
 //   filtrów — jak Piłkarze → Debiuty.
 // - Formacja = obrońcy-pomocnicy-napastnicy 1. składu (4 linie: 4-2-3-1 to 4-5-1) — tylko przy 11 zawodnikach, jednym
@@ -22,13 +23,18 @@
 // - Zmiana bramkarza (prośba użytkownika 2026-12-22) = zmiana Polski, w której zszedł bramkarz 1. składu albo wszedł
 //   bramkarz — zawodnik, który w innym meczu zaczynał w bramce (bramkarz z ławki po czerwonej kartce wchodzi za gracza
 //   z pola, np. P. Tytoń za R. Rybusa na ME 2012).
+// - Zmiennicy (widok Zmiennicy zamiast Wg minut, decyzje użytkownika 2026-12-22): gol zmiennika = gol Polaka, który w tym
+//   meczu wszedł z ławki (także z karnego, bez samobójczych) — jak Piłkarze → Gole → Z ławki; asysta zmiennika — asysta
+//   takiego zawodnika. Punkty dzięki zmiennikom = punkty Polski w meczu minus punkty bez goli zmienników (wynik po
+//   dogrywce; seria karnych = remis): remis → wygrana +2, porażka → remis +1, porażka → wygrana +3.
 
-import type { PublicMatch } from '@/lib/public/matches/catalog'
-import type { FlowSub, MatchFlow } from '@/lib/public/matches/results'
+import { goalsOfSide, otherSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import type { FlowGoal, FlowSub, MatchFlow, ResultState } from '@/lib/public/matches/results'
 import type { RecordValue } from '@/lib/public/matches/goals'
 import { formatGoalMinute, type SummaryLineupPlayer, type SummaryPerson } from '@/lib/public/matches/summary'
 import type { PlayerPosition } from '@/lib/public/players/players'
 import { comparePeopleByName, shortDisplayName } from '@/lib/public/people'
+import { editionPhaseLabel, rotationEditionKey } from '@/lib/public/matches/editions'
 
 export const FULL_XI = 11
 
@@ -111,6 +117,23 @@ export function subBucketOf(sub: { minute: number | null; extra: number }): SubB
   if (minute <= 75) return SUB_BUCKETS[5]
   if (minute <= 90) return SUB_BUCKETS[6]
   return SUB_BUCKETS[7]
+}
+
+// Wynik w chwili zmiany (Zmiennicy → Wg minut, „Kiedy Polska zmienia”; 2026-12-22): stan meczu z perspektywy Polski
+// z goli przed zmianą. Gol jest przed zmianą, gdy padł we wcześniejszej minucie (doliczony czas należy do swojej minuty:
+// 45+2′ — przed zmianą w przerwie, 46′), a w tej samej minucie i doliczonej — gdy ma wcześniejszą kolejność zdarzeń
+// (obie znane); bez kolejności — po zmianie (wejście i gol w tej samej minucie: zmiennik strzelił po wejściu). null —
+// zmiana bez minuty albo przebieg niepewny (liczba goli w danych niezgodna z wynikiem, gol bez minuty).
+export function subStateOf(flow: MatchFlow, sub: FlowSub): ResultState | null {
+  if (sub.minute === null || !flow.complete) return null
+  let diff = 0
+  for (const goal of flow.goals) {
+    if (goal.minute === null) return null
+    const before = goal.minute < sub.minute
+      || (goal.minute === sub.minute && (goal.extra < sub.extra || (goal.extra === sub.extra && goal.order > 0 && sub.order > 0 && goal.order < sub.order)))
+    if (before) diff = goal.scoreFor - goal.scoreAgainst
+  }
+  return diff > 0 ? 'lead' : diff < 0 ? 'trail' : 'draw'
 }
 
 // Pierwsza zmiana Polski w meczu (najwcześniejsza z minutą; kolejność zmian w zbiorze — po minucie).
@@ -287,33 +310,153 @@ export function debutLine(debut: DebutEntry): string {
 // Rotacja składu
 // ---------------------------------------------------------------------------
 
-// Względem poprzedniego meczu łańcucha: nowi w 1. składzie i ci, którzy z niego wypadli (po nazwisku); `newCoach` —
-// inny trener Polski niż w poprzednim meczu.
-export type Rotation = { previous: PublicMatch; count: number; newcomers: SummaryPerson[]; dropped: SummaryPerson[]; newCoach: boolean }
+// „mecz po meczu” (poprzedni mecz w ogóle) albo „w edycji” (poprzedni mecz tej samej edycji i fazy MŚ / ME / LN).
+export type RotationMode = 'match' | 'edition'
 
-// `chain` — mecze łańcucha (filtry rodzaju meczu, bez walkowerów), w dowolnej kolejności; para liczy się, gdy oba mecze
-// mają pełną jedenastkę w danych (inaczej mecz bez rotacji, a następny porównuje się z nim — też bez rotacji).
+// Względem poprzedniego meczu: nowi w 1. składzie i ci, którzy z niego wypadli (po nazwisku); `newCoach` — inny trener
+// Polski niż w poprzednim meczu; `phase` — w trybie „w edycji” faza edycji, w której porównujemy („ME 2024 / eliminacje”;
+// null — mecz bez edycji albo tryb mecz po meczu).
+export type Rotation = { previous: PublicMatch; count: number; newcomers: SummaryPerson[]; dropped: SummaryPerson[]; newCoach: boolean; phase: string | null }
+
+// Mecz bez porównania — powód do dymku „–”: pierwszy mecz (w trybie „w edycji” — pierwszy mecz fazy edycji, `phase`),
+// mecz bez pełnej jedenastki w danych albo poprzedni mecz bez niej.
+export type RotationGap = { kind: 'first'; phase: string | null } | { kind: 'noLineup' } | { kind: 'prevNoLineup'; previous: PublicMatch }
+export type RotationIndex = { rotations: Map<number, Rotation>; gaps: Map<number, RotationGap> }
+
+// `matches` — rozegrane mecze reprezentacji, w dowolnej kolejności; para liczy się, gdy oba mecze mają pełną jedenastkę
+// w danych (inaczej mecz bez rotacji, a następny porównuje się z nim — też bez rotacji).
 // Nowy trener — tylko gdy obaj są znani i się różnią (mecz bez wpisanego trenera to brak danych, nie zmiana trenera).
 function newCoachBetween(previous: PublicMatch, match: PublicMatch): boolean {
   return previous.polandCoach !== null && match.polandCoach !== null && previous.polandCoach !== match.polandCoach
 }
 
-export function rotationMap(chain: readonly PublicMatch[], flows: ReadonlyMap<number, MatchFlow>): Map<number, Rotation> {
-  const result = new Map<number, Rotation>()
-  const ordered = chain.filter((match) => flows.has(match.idx)).sort(chronological)
-  for (let index = 1; index < ordered.length; index += 1) {
-    const previous = ordered[index - 1]
-    const match = ordered[index]
-    const before = flows.get(previous.idx)
+export function rotationMap(matches: readonly PublicMatch[], flows: ReadonlyMap<number, MatchFlow>, mode: RotationMode = 'match'): RotationIndex {
+  const rotations = new Map<number, Rotation>()
+  const gaps = new Map<number, RotationGap>()
+  const ordered = matches.filter((match) => flows.has(match.idx)).sort(chronological)
+  let lastMatch: PublicMatch | null = null
+  const lastInPhase = new Map<string, PublicMatch>()
+  for (const match of ordered) {
+    const key = mode === 'edition' ? rotationEditionKey(match) : null
+    const phase = key === null ? null : editionPhaseLabel(match)
+    const previous = key === null ? lastMatch : lastInPhase.get(key) ?? null
+    lastMatch = match
+    if (key !== null) lastInPhase.set(key, match)
     const now = flows.get(match.idx)
-    if (!before || !now || !hasFullLineup(before) || !hasFullLineup(now)) continue
+    if (!now || !hasFullLineup(now)) {
+      gaps.set(match.idx, { kind: 'noLineup' })
+      continue
+    }
+    if (!previous) {
+      gaps.set(match.idx, { kind: 'first', phase })
+      continue
+    }
+    const before = flows.get(previous.idx)
+    if (!before || !hasFullLineup(before)) {
+      gaps.set(match.idx, { kind: 'prevNoLineup', previous })
+      continue
+    }
     const beforeIds = new Set(before.lineup.map((player) => player.person.id))
     const nowIds = new Set(now.lineup.map((player) => player.person.id))
     const newcomers = now.lineup.filter((player) => !beforeIds.has(player.person.id)).map((player) => player.person).sort(comparePeopleByName)
     const dropped = before.lineup.filter((player) => !nowIds.has(player.person.id)).map((player) => player.person).sort(comparePeopleByName)
-    result.set(match.idx, { previous, count: newcomers.length, newcomers, dropped, newCoach: newCoachBetween(previous, match) })
+    rotations.set(match.idx, { previous, count: newcomers.length, newcomers, dropped, newCoach: newCoachBetween(previous, match), phase })
   }
-  return result
+  return { rotations, gaps }
+}
+
+// ---------------------------------------------------------------------------
+// Zmiennicy
+// ---------------------------------------------------------------------------
+
+// `after` — minuty od wejścia do gola (doliczony czas liczony jak kolejne minuty; null — bez minuty w danych).
+export type BenchGoal = { goal: FlowGoal; sub: FlowSub; after: number | null }
+export type BenchAssist = { goal: FlowGoal; sub: FlowSub }
+export type BenchOutcome = 'W' | 'D' | 'L'
+// Co zmieniły gole zmienników: wynik bez nich → wynik meczu.
+export type BenchEffect = 'lossToWin' | 'drawToWin' | 'lossToDraw' | 'winAnyway' | 'lossAnyway'
+export type Bench = {
+  goals: BenchGoal[]
+  assists: BenchAssist[]
+  // Wynik bez goli zmienników (gole gospodarza i gościa); null — bez goli zmienników albo bez wyniku meczu.
+  without: { home: number; away: number } | null
+  outcome: BenchOutcome | null
+  outcomeWithout: BenchOutcome | null
+  // Punkty dzięki golom zmienników (0 — bez goli albo gole nie zmieniły wyniku).
+  points: number
+  effect: BenchEffect | null
+}
+
+export const BENCH_EFFECTS: ReadonlyArray<{ key: BenchEffect; label: string; short: string; points: number; title: string }> = [
+  { key: 'lossToWin', label: 'Porażka → wygrana', short: 'P → Z', points: 3, title: 'Bez goli zmienników Polska by przegrała, z nimi wygrała (+3 pkt)' },
+  { key: 'drawToWin', label: 'Remis → wygrana', short: 'R → Z', points: 2, title: 'Bez goli zmienników byłby remis, z nimi Polska wygrała (+2 pkt)' },
+  { key: 'lossToDraw', label: 'Porażka → remis', short: 'P → R', points: 1, title: 'Bez goli zmienników Polska by przegrała, z nimi zremisowała (+1 pkt)' },
+  { key: 'winAnyway', label: 'Wygrana i bez nich', short: 'Z i tak', points: 0, title: 'Polska wygrałaby także bez goli zmienników' },
+  { key: 'lossAnyway', label: 'Porażka mimo nich', short: 'P i tak', points: 0, title: 'Polska przegrała mimo goli zmienników' },
+]
+
+export const BENCH_OUTCOME_WORDS: Record<BenchOutcome, string> = { W: 'wygrana', D: 'remis', L: 'porażka' }
+
+const outcomeOf = (own: number, other: number): BenchOutcome => (own > other ? 'W' : own === other ? 'D' : 'L')
+const pointsOf = (outcome: BenchOutcome) => (outcome === 'W' ? 3 : outcome === 'D' ? 1 : 0)
+
+// Wynik bez goli zmienników: `own` / `other` — bramki Polski i rywala (wynik meczu, karne = remis), `goals` — gole
+// zmienników (> 0). Wspólne dla Mecze → Skład i Trenerzy → Zawodnicy → Zmiennicy (tam z rekordów piłkarzy).
+export type BenchResult = { ownWithout: number; outcome: BenchOutcome; outcomeWithout: BenchOutcome; points: number; effect: BenchEffect }
+
+export function benchResult(own: number, other: number, goals: number): BenchResult {
+  const outcome = outcomeOf(own, other)
+  const ownWithout = Math.max(0, own - goals)
+  const outcomeWithout = outcomeOf(ownWithout, other)
+  const effect: BenchEffect = outcome === 'W'
+    ? outcomeWithout === 'W' ? 'winAnyway' : outcomeWithout === 'D' ? 'drawToWin' : 'lossToWin'
+    : outcome === 'D' ? 'lossToDraw' : 'lossAnyway'
+  return { ownWithout, outcome, outcomeWithout, points: pointsOf(outcome) - pointsOf(outcomeWithout), effect }
+}
+
+const elapsedOf = (event: { minute: number | null; extra: number }) => (event.minute === null ? null : event.minute + event.extra)
+
+// Gole i asysty zmienników Polski w meczu; `match` — wynik (bez niego: bez wyniku bez goli i punktów).
+export function benchOf(flow: MatchFlow, match: PublicMatch | null): Bench {
+  const starters = new Set(flow.lineup.map((player) => player.person.id))
+  const entered = new Map<string, FlowSub>()
+  for (const sub of flow.subs) {
+    if (sub.polish && sub.on && !starters.has(sub.on.id) && !entered.has(sub.on.id)) entered.set(sub.on.id, sub)
+  }
+  const goals: BenchGoal[] = []
+  const assists: BenchAssist[] = []
+  for (const goal of flow.goals) {
+    if (!goal.polish) continue
+    const scorerSub = goal.kind !== 'own' && goal.scorer ? entered.get(goal.scorer.id) : undefined
+    if (scorerSub) {
+      const at = elapsedOf(goal)
+      const on = elapsedOf(scorerSub)
+      goals.push({ goal, sub: scorerSub, after: at !== null && on !== null ? Math.max(0, at - on) : null })
+    }
+    const assistSub = goal.assist ? entered.get(goal.assist.id) : undefined
+    if (assistSub) assists.push({ goal, sub: assistSub })
+  }
+  const empty: Bench = { goals, assists, without: null, outcome: null, outcomeWithout: null, points: 0, effect: null }
+  if (!match || match.homeGoals === null || match.awayGoals === null || match.polandSide === 0) return empty
+  const own = goalsOfSide(match, match.polandSide)
+  const other = goalsOfSide(match, otherSide(match.polandSide))
+  if (goals.length === 0) return { ...empty, outcome: outcomeOf(own, other) }
+  const { ownWithout, outcome, outcomeWithout, points, effect } = benchResult(own, other, goals.length)
+  return {
+    goals,
+    assists,
+    without: match.polandSide === 1 ? { home: ownWithout, away: other } : { home: other, away: ownWithout },
+    outcome,
+    outcomeWithout,
+    points,
+    effect,
+  }
+}
+
+// „J. Kamiński 72'” — strzelec gola zmiennika z minutą (karny — „(k.)”).
+export function benchGoalLine(item: BenchGoal): string {
+  const minute = item.goal.minute !== null ? ` ${formatGoalMinute(item.goal)}` : ''
+  return `${nameOf(item.goal.scorer, 'zawodnik nieznany')}${minute}${item.goal.kind === 'penalty' ? ' (k.)' : ''}`
 }
 
 // ---------------------------------------------------------------------------
@@ -335,9 +478,12 @@ export type MatchSquad = {
   // Doświadczenie 1. składu (null — skład niepełny); zmiany bramkarza Polski.
   experience: Experience | null
   keeperSubs: FlowSub[]
+  // Gole i asysty zmienników, wynik bez ich goli i punkty, które dały (widok Zmiennicy).
+  bench: Bench
 }
 
-export type MatchSquadExtras = { experience?: Experience | null; keepers?: ReadonlySet<string> }
+// match — wynik meczu (punkty dzięki zmiennikom); bez niego — tylko gole i asysty zmienników.
+export type MatchSquadExtras = { experience?: Experience | null; keepers?: ReadonlySet<string>; match?: PublicMatch | null }
 
 export function matchSquad(flow: MatchFlow, debutants: readonly DebutEntry[] | undefined, rotation: Rotation | null, extras: MatchSquadExtras = {}): MatchSquad {
   const poland = polandSubs(flow)
@@ -353,28 +499,26 @@ export function matchSquad(flow: MatchFlow, debutants: readonly DebutEntry[] | u
     rotation,
     experience: extras.experience ?? null,
     keeperSubs: keeperSubs(flow, extras.keepers ?? new Set()),
+    bench: benchOf(flow, extras.match ?? null),
   }
 }
 
-// Serie meczów tym samym składem (Rekordy, prośba użytkownika 2026-12-22): kolejne mecze listy (chronologicznie), w których
-// 1. skład był ten sam co w poprzednim meczu listy — rotacja 0 względem właśnie tego meczu (mecz ukryty filtrem lat albo
-// szukaj przerywa serię). Zwraca serie co najmniej dwóch meczów, każda od najstarszego.
+// Serie meczów tym samym składem (Rekordy, prośba użytkownika 2026-12-22): mecze listy, z których każdy następny miał
+// rotację 0 względem poprzedniego meczu serii — meczu, z którym go porównujemy (mecz po meczu: poprzedni mecz w ogóle;
+// w edycji: poprzedni mecz tej samej fazy edycji, więc towarzyskie pomiędzy serii nie przerywają). Mecz porównania ukryty
+// filtrem albo szukaj przerywa serię. Zwraca serie co najmniej dwóch meczów (od najstarszego), w kolejności końca serii;
+// w trybie „w edycji” dwie serie mogą mieć wspólny początek (towarzyski i mecz edycji po tym samym meczu).
 export function sameLineupRuns<T>(items: readonly T[], matchOf: (item: T) => PublicMatch, rotationOf: (item: T) => Rotation | null): T[][] {
   const ordered = [...items].sort((a, b) => chronological(matchOf(a), matchOf(b)))
-  const runs: T[][] = []
-  let run: T[] = []
+  const runAt = new Map<number, T[]>()
+  const extended = new Set<number>()
   for (const item of ordered) {
     const rotation = rotationOf(item)
-    const previous = run[run.length - 1]
-    if (previous !== undefined && rotation && rotation.count === 0 && rotation.previous.idx === matchOf(previous).idx) {
-      run.push(item)
-      continue
-    }
-    if (run.length > 1) runs.push(run)
-    run = [item]
+    const prior = rotation && rotation.count === 0 ? runAt.get(rotation.previous.idx) : undefined
+    if (prior && rotation) extended.add(rotation.previous.idx)
+    runAt.set(matchOf(item).idx, prior ? [...prior, item] : [item])
   }
-  if (run.length > 1) runs.push(run)
-  return runs
+  return [...runAt].filter(([idx, run]) => run.length > 1 && !extended.has(idx)).map(([, run]) => run)
 }
 
 // ---------------------------------------------------------------------------
@@ -383,7 +527,7 @@ export function sameLineupRuns<T>(items: readonly T[], matchOf: (item: T) => Pub
 
 export type SquadRecordKey =
   | 'subsTotal' | 'subsPoland' | 'subsRival' | 'fewestPoland' | 'halftime' | 'earliest' | 'keeper' | 'rotationMax' | 'rotationMin'
-  | 'experienceMax' | 'experienceMin' | 'debutants'
+  | 'experienceMax' | 'experienceMin' | 'debutants' | 'benchGoals' | 'benchFastest'
 
 const listNames = (people: readonly SummaryPerson[], max = 3) =>
   `${people.slice(0, max).map((person) => shortDisplayName(person)).join(', ')}${people.length > max ? ` i jeszcze ${people.length - max}` : ''}`
@@ -428,8 +572,9 @@ export function squadRecordValue(key: SquadRecordKey, squad: MatchSquad): Record
       // Sami debiutanci (pierwszy mecz w historii) — bez „najwięcej … (0)”.
       const detail = top.caps === 0
         ? 'cały 1. skład w debiucie'
-        : `śr. ${experiencePerPlayer(experience.total)} na zawodnika; najwięcej ${shortDisplayName(top.person)} (${top.caps})`
-      return { value: key === 'experienceMax' ? experience.total : -experience.total, text: String(experience.total), detail }
+        : `razem ${experience.total}; najwięcej ${shortDisplayName(top.person)} (${top.caps})`
+      // Średnio na zawodnika 1. składu (decyzja użytkownika 2026-12-22: wszędzie na zawodnika), razem — w dopisku.
+      return { value: key === 'experienceMax' ? experience.total : -experience.total, text: experiencePerPlayer(experience.total), detail }
     }
     case 'rotationMax':
     case 'rotationMin': {
@@ -440,5 +585,22 @@ export function squadRecordValue(key: SquadRecordKey, squad: MatchSquad): Record
     }
     case 'debutants':
       return squad.debutants.length ? { value: squad.debutants.length, text: String(squad.debutants.length), detail: listNames(squad.debutants.map((debut) => debut.person)) } : null
+    case 'benchGoals': {
+      const goals = squad.bench.goals
+      return goals.length ? { value: goals.length, text: String(goals.length), detail: goals.map(benchGoalLine).join(', ') } : null
+    }
+    case 'benchFastest': {
+      // Najmniej minut od wejścia do gola; przy remisie — pierwszy taki gol w meczu.
+      let best: BenchGoal | null = null
+      for (const item of squad.bench.goals) {
+        if (item.after !== null && (!best || item.after < (best.after ?? Infinity))) best = item
+      }
+      if (!best || best.after === null) return null
+      const entered = best.sub.minute !== null ? formatGoalMinute(best.sub) : '–'
+      const detail = best.after === 0
+        ? `${benchGoalLine(best)} — gol w minucie wejścia`
+        : `${nameOf(best.goal.scorer, 'zawodnik nieznany')} — wszedł ${entered}, gol ${best.goal.minute !== null ? formatGoalMinute(best.goal) : '–'}`
+      return { value: -best.after, text: `${best.after} min`, detail }
+    }
   }
 }

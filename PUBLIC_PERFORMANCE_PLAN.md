@@ -2182,3 +2182,131 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   Kontrola w panelu zbędna (trigger nie dopuszcza meczu o stawkę bez edycji); pole „Edycja” w formularzu admina — gdyby
   trafił się wyjątek od reguły.
 - vitest (346) czyste.
+- **Rotacja — dwa tryby, edycja w wierszu meczu, doświadczenie na zawodnika** (decyzje użytkownika 2026-12-22: „1. Ok,
+  2. Wszędzie średnio na zawodnika, 3. Dodać”; copilot-instructions §27, §12, nowy §29). Katalog meczów format 6
+  (`editionYear`). Rotacja: mecz po meczu (domyślnie) i pole „Rotacja w edycji” w pasku Pokaż — Mecze → Skład
+  (Wszystkie, Rekordy, Wg lat / dekad / rozgrywek, nowy wykres Rotacja Wg rozgrywek) i Trenerzy → Zawodnicy → Wszyscy;
+  dawny łańcuch z filtrów Rozgrywki / Etap usunięty. Liczby (cała historia): rotacja 4,80 mecz po meczu, 4,82 w edycji;
+  Wg rozgrywek w edycji / mecz po meczu — turnieje 2,27 / 2,61, eliminacje 3,77 / 3,87, baraże 3,40 / 3,80, LN 4,74 /
+  4,96, towarzyskie 5,67 / 5,67. Euro 2024 w edycji: Holandia — „–” (pierwszy mecz turnieju), Austria — 5 względem
+  Holandii; mecz po meczu Holandia — 5 względem Turcji. Najdłuższa seria tym samym składem w edycji przeskakuje
+  towarzyskie (`sameLineupRuns` po meczu porównania). Trenerzy (Wszyscy): ramka 4,69 → 4,68 w edycji. Druga linijka
+  wiersza meczu — edycja z etapem („ME 2024 / Faza grupowa”, dymek „Mistrzostwa Europy 2024 - Faza grupowa”) na
+  wszystkich kartach. Doświadczenie składu wszędzie średnio na zawodnika (Wszystkie, Rekordy — np. Andora – Polska 2021:
+  60,2, razem 662 — kolumny Wg lat / dekad / rozgrywek, rozwinięcie). Sprawdzone w Edge (1440 px i 390 px: pole, kafelek,
+  nagłówek, dymki, wykres; szerokość bez zmian), bez błędów w konsoli.
+- Skład → Wg doświadczenia: wykres „Średnia krocząca” nazywa się teraz **„Średnia punktów — wygładzona”** (nazwa
+  użytkownika — termin statystyczny nic nie mówił kibicom). Tytuł wykresu: „Średnia punktów na mecz a doświadczenie
+  1. składu — wygładzona”; dymek przycisku zwykłym zdaniem (płynna linia zamiast słupków w przedziałach).
+- Trenerzy → Zawodnicy → Wszyscy: w rozwinięciu meczu **„7 nowych”** zamiast „7 zmian” (decyzja użytkownika — „zmiany”
+  to wejścia z ławki, jak przy zmianie nazwy kolumny 2026-12-09); także tytuł widoku, opis kolumny, tytuł i stopka
+  wykresu, dymek Polacy a zagraniczni — „nowi w 1. składzie”. Telefon: bez kropki przed wiekiem składu — dłuższy
+  podpis ucinał skróty drużyn o 1–9 px (Piechniczek 20 z 71 wierszy, Nawałka 19 z 49), teraz 0.
+- **Mecze → Skład → Zmiennicy** zamiast Wg minut (decyzje użytkownika 2026-12-22 — „zapomnieliśmy o zmiennikach”;
+  propozycja „co zmiennicy zrobili na boisku”, bo proste porównania mylą: liczba zmian a wynik zależy od towarzyskich
+  i epoki, wynik przy pierwszej zmianie to prawie wynik do przerwy — mediana 46. minuta, zmiany są reakcją na wynik).
+  Belka „Zmiennicy”: Gole i asysty · Wg minut (dawna tabela). Cała historia: 131 goli zmienników (te same co Piłkarze →
+  Z ławki — 0 meczów z różnicą), 79 asyst, 149 meczów z golem albo asystą zmiennika, 77 pkt z ich goli w 43 meczach:
+  remis → wygrana 24, porażka → remis 14, porażka → wygrana 5 (np. Polska – Walia 2022: bez Kamińskiego i
+  Świderskiego 0:1 → +3); wygrana i bez nich 51, porażka mimo nich 16. Rekordy: najwięcej goli zmienników — 3 (Buksa,
+  San Marino – Polska 2021, i jeszcze 2 mecze), najszybszy — Frankowski z Macedonią Północną 2019, gol w minucie
+  wejścia. Rozwinięcie meczu — ikony gola i asysty przy zmienniku i dopisek o punktach. Sprawdzone w Edge (1440 px
+  i 390 px: belki po 40 px, bez przewijania w bok, dymki, wykres i przełączanie wykresów), bez błędów w konsoli.
+- tsc, eslint, vitest (353) czyste.
+- **Zmiennicy — etap 2** (decyzje użytkownika 2026-12-22: kolumn w Wg lat / dekad / rozgrywek nie robić; „nos do zmian”
+  u Trenerów, oś meczu i mapa — tak; copilot-instructions §12, §27). Wspólna zasada punktów `benchResult`
+  (lib/public/matches/squad.ts). **Trenerzy → Zawodnicy → Zmiennicy**: Mecze · Gole · Asysty · % goli · Pkt, z rekordów
+  piłkarzy (`isStarting === false`) — sumy zgodne z Mecze → Skład (131 / 79 / 77, 0 meczów z różnicą). Na start po Pkt:
+  Janas 12 pkt (26 goli zmienników, 26% goli drużyny), Beenhakker 10, Engel 9, Brzęczek 7, Łazarek i Michniewicz 6,
+  Sousa 5 (32% goli z ławki — najwięcej wśród trenerów z 15+ meczami), Nawałka 3 (7%), Probierz 0. **Oś meczu**
+  w rozwinięciu Mecze → Skład (`MatchTimeline`): gole i zmiany obu drużyn na osi minut, pasek — stan meczu (prowadzi /
+  remis / przegrywa), gol zmiennika — piłka z ▲; dogrywka — oś do 120'. **Kiedy Polska zmienia** (Zmiennicy → Wg minut,
+  wykres `cshow=when`, `SubTimingChart`): przedziały minut × wynik w chwili zmiany (`subStateOf`; wszystkie 2163
+  zmiany Polski mają znany wynik). Przy prowadzeniu 67% zmian po 60. minucie (61–75: 34%, 76–90+: 33%), przy remisie
+  51% (32% w przerwie), przy stracie 60%, ale częściej wcześnie w 2. połowie (47–60: 10% wobec 6% przy prowadzeniu).
+  W tabeli Wg minut — podział w dymku liczby zmian Polski (trzy kolumny nie zmieściły się obok wierszy meczów).
+  Sprawdzone w Edge (1440 px i 390 px: bez przewijania w bok, nic nie ucięte, dymki, przełączanie, kliknięcie mapy
+  otwiera przedział w tabeli).
+- tsc, eslint, vitest (356) czyste.
+- **Rotacja na wykresach — stała skala** (uwaga użytkownika 2026-12-22: „skala pionowa nie może się zmieniać w zależności
+  od kliknięcia Rotacja w edycji — to bardzo myli”). Oś obejmuje najwyższą wartość z obu trybów (mecz po meczu i w
+  edycji): Mecze → Skład → Wg lat (także z Wygładź), Wg dekad, Wg rozgrywek (`rotationScaleMax`, nowy parametr
+  `scaleMax` w `CardsBarsChart`) i Trenerzy → Zawodnicy → Wszyscy (`rotationScaleMax` w osi `CoachesBarsChart`).
+  Sprawdzone w Edge: podziałka ta sama w obu trybach na 7 wykresach (także z filtrem Okres i progiem „>5”, po kliknięciu
+  pola bez przeładowania), bez błędów w konsoli.
+- **Wygładź — stała skala na Skład → Wg lat** (decyzja użytkownika 2026-12-22: ta sama zasada co przy Rotacji). Oś
+  obejmuje liczby z polem i bez (przy Rotacji — z obu trybów, cztery kombinacje): `chartScaleMax` zamiast
+  `rotationScaleMax`; wygładzanie przeniesione z `chartData` do funkcji `periodPooled` / `periodPoint`, z których
+  liczą i słupki, i skala. Sprawdzone w Edge: podziałka ta sama z `smooth=1` i bez na wszystkich czterech wykresach
+  (Zmiany 0–6, Rotacja 0–8 we wszystkich czterech kombinacjach, Doświadczenie 0–50, Debiutanci 0–12,5; z filtrem od
+  2010 — też bez zmian). tsc, eslint, vitest (356) czyste.
+- **Wygładź — stała skala na pozostałych kartach** (decyzja użytkownika 2026-12-22 „Stała skala Wygładź — tak”). Oś
+  z liczb samych lat także przy polu (wygładzona liczba to średnia ważona lat z okna, nie wychodzi poza ich zakres):
+  Gole (`GoalsChart`), Kartki (`yearScaleMax` → `scaleMax`), Frekwencja (`AttendanceChart`), Piłkarze → Debiuty →
+  Średni wiek (`DebutsChart`, także dół osi). Przed zmianą oś kurczyła się po kliknięciu: Gole 0–3 → 0–2,5, Kartki
+  0–3 → 0–2,5, Średni wiek 15–30 → 20–26. Sprawdzone w Edge: podziałka ta sama z `smooth=1` i bez na 7 wykresach
+  (Gole — trzy, Kartki — dwa, Frekwencja, Średni wiek), bez błędów w konsoli; Pkt/mecz — oś zawsze 0–3.
+
+## [2026-12-22] Mecze → Wiek (uwagi testerów)
+
+- Uwagi testerów: zależność punktów od wieku składu, wiek 1. jedenastki i „po zmianach”, Wg lat i Wg dekad z wykresami
+  i wiekiem strzelców (bez Wg rozgrywek), Rekordy z najmłodszym i najstarszym strzelcem, z żółtą i z czerwoną kartką;
+  makieta mapy wiek × okres → Pkt/mecz. Decyzje użytkownika 2026-12-22: zamiast „wieku po zmianach” — średni wiek
+  zmienników (różnica między 1. składem a składem na koniec meczu to średnio −0,25 roku, zmiennicy są młodsi o 1,1);
+  przedziały wieku po roku ze scalonymi końcami; dekady jako kolumny mapy. Nowa zakładka **Wiek** (copilot-instructions
+  §30): Wszystkie, Rekordy, Wg lat, Wg dekad; bez migracji (przebiegi + daty urodzenia ze zbioru piłkarzy).
+- Liczby (573 mecze, wszystkie z pełnym składem i datami urodzenia): średni wiek 1. składu 26,8, zmienników 25,8.
+  Najmłodszy skład — Japonia – Polska 1981 (20,7), najstarszy — Polska – Irlandia Północna 2005 (30,2), największa
+  różnica wieku — Polska – Ukraina 2026 (19,7: Lewandowski 37, Pietuszewski 18). Najmłodszy zawodnik — Kozłowski (17 l.
+  163 dni, Andora 2021), najstarszy — Dudek (40 l. 73 dni, Liechtenstein 2013), strzelcy — Potulski (18 l. 227 dni,
+  Nigeria 2026) i Lewandowski (38 l. 42 dni, Rumunia 2026), żółta — Pietuszewski (17 l. 315 dni) i Lewandowski,
+  czerwona — Araszkiewicz (20 l. 9 dni, 1985) i Głowacki (32 l. 177 dni, 2011), kapitan — Buda (20 l. 267 dni, 1981)
+  i Dudek. Dekady (1. skład / zmiennicy / strzelcy): 1981–1990 25,8 / 24,5 / 24,9, 2021–2030 27,9 / 26,6 / 28,7.
+- Wykres Wg lat / Wg dekad — kropki z kreską od najmłodszego do najstarszego (nowy tryb `dots` w `CardsBarsChart`,
+  dół osi `scaleMin`), Wygładź na Wg lat ze stałą osią (20–32 lata dla składu, 15–40 dla strzelców z polem i bez).
+- Sprawdzone w Edge (1440 px i 390 px, ciemny i jasny motyw): wszystkie widoki, rozwinięcia, dymki tabeli i wykresu,
+  kliknięcie kropki otwiera okres w tabeli, przejście Skład → Wiek zostawia widok, bez przewijania w bok, bez błędów
+  w konsoli. tsc, eslint, vitest (367) czyste.
+
+## [2026-12-23] Mecze → Wiek → Wg wieku (wykresy punktów i mapy)
+
+- Decyzja użytkownika 2026-12-23: „zrób te wykresy w Wg wieku” — widok z krótką tabelą przedziałów (cel kliknięć
+  wykresów i map), zamiast wykresów w Wszystkie. Tabela jak Skład → Wg doświadczenia: Mecze · % meczów · % o stawkę ·
+  Z R P · Pkt/mecz · Bramki · Średni wiek (copilot-instructions §30).
+- Liczby (573 mecze): poniżej 25 lat — 63 mecze, 1,94 pkt; 25–26 — 103, 1,63; 26–27 — 132, 1,33; 27–28 — 154, 1,47;
+  28–29 — 93, 1,89; 29 i więcej — 28, 1,50. Udział meczów o stawkę rośnie z wiekiem: 10% → 25% → 43% → 59% → 72% → 61%
+  (najmłodsze składy grają głównie sparingi). Wygładzona średnia — dołek ok. 26,5–27 lat (ok. 1,2 pkt), oś 24–29 lat.
+- Mapy: Wiek a dekada (dekady z meczami: 1921–1930 … 2021–2030), Wiek a doświadczenie (wyraźna przekątna — młode składy
+  mają mało występów: 46 meczów poniżej 25 lat i 10 występów, 2,02 pkt; 28–29 lat i 40–49 występów — 34 mecze, 2,29).
+  Kliknięcie pola — przedział w tabeli z meczami tego pola („Z mapy: dekada 1991–2000 — 26 meczów z 154 …”, „Pokaż
+  wszystkie”). Kolor — stała skala 0–3; zieleń z `--kv-chart-mark` (ciemna zieleń wyników w jasnym motywie wychodziła
+  szara obok jaskrawej czerwieni).
+- `MovingAverageChart`: nowa opcja `xFromData` (oś x od danych); Skład → Wg doświadczenia bez zmian (oś od 0).
+- Sprawdzone w Edge (1440 px i 390 px, ciemny i jasny motyw): tabela, sortowanie, rozwinięcie, pięć wykresów, dymki
+  pól, kliknięcie pola obu map i „Pokaż wszystkie”, bez przewijania w bok, bez błędów w konsoli. tsc, eslint, vitest
+  (367) czyste.
+
+## [2026-12-23] Mecze → Wiek → Polska a rywale (migracja 102) i rekordy rywala
+
+- Decyzja użytkownika 2026-12-23 („zrób to wszystko, co proponujesz, włącznie z Rekordami”): nowy widok Wieku — lista
+  meczów ze średnim wiekiem obu 1. składów (bez zmienników) i różnicą, wykresy wieku obu jedenastek wg lat i dekad,
+  punkty i wyniki według różnicy wieku, 4 rekordy (najmłodszy / najstarszy skład rywala, Polska młodsza / starsza
+  o najwięcej) — copilot-instructions §30.
+- Dane: składy rywali są w bazie (572 z 574 meczów z pełną jedenastką, daty urodzenia 6229 z 6292 zawodników), ale
+  zbiory publiczne nie miały ich nazwisk ani dat. Migracja 102 (nałożona 2026-12-23) — `get_public_match_summary`
+  w formacie 6: na końcu krotki meczu średni wiek 1. składu rywala w dniach (pełna jedenastka, co najmniej 9 dat
+  urodzenia — jak Polski); jedna liczba na mecz, bez nowych tabel i indeksów. Ciało funkcji sprawdzone przed
+  nałożeniem przez EXPLAIN na produkcji (rola tylko do odczytu nie ma prawa do `person_country_on` — w kopii NULL).
+- Liczby (567 meczów z wiekiem obu jedenastek z 573): rywale średnio 26,8 jak Polska, Polska młodsza w 50% meczów.
+  Przedziały różnicy (lata po zaokrągleniu do 0,1): młodsi o 2+ — 70 meczów, 1,57 pkt, 37% o stawkę; o 1–2 — 104,
+  1,52, 39%; ±1 rok — 236, 1,49, 51%; starsi o 1–2 — 93, 1,77, 56%; o 2+ — 64, 1,75, 39%. Do 2000 r. Polska
+  młodsza od rywali (1981–1990: 25,8 wobec 26,4), od 2001 — starsza (2001–2010: 27,4 wobec 26,9). Rekordy: Grecja – Polska
+  1994 (Polska młodsza o 5,2 roku; rywal 31,0 — najstarszy skład rywala), Niemcy – Polska 2014 (starsza o 6,4;
+  rywal 21,9 — najmłodszy).
+- `CardsBarsChart`: przy osi nie od zera zapas na liczby nad najwyższą wartością liczony z zakresu osi (dawniej × 1,12
+  od zera — linie wieku z kilku lat sięgały do 30 lat); oś od zera bez zmian.
+- Sprawdzone w Edge (1440 px i 390 px, ciemny i jasny motyw): lista, kafelki i dymki, sortowanie po różnicy i wieku
+  rywala, rozwinięcie z wiekiem rywala (także w Wszystkie), cztery wykresy (Wygładź, dymki), kliknięcie dekady, roku
+  i przedziału — lista z paskiem „Z wykresu” i „Pokaż wszystkie”, 17 rekordów z rozwinięciem; na telefonie wykres
+  wg lat ukryty, bez przewijania w bok; Wyniki, Gole, Kartki i Skład na zbiorze w formacie 6 bez błędów; konsola
+  czysta. tsc, eslint, vitest (372) czyste.

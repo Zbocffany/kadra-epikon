@@ -1,6 +1,6 @@
 'use client'
 
-// Średnia krocząca zależności od liczby (Mecze → Skład → Wg doświadczenia → Średnia krocząca, 2026-12-22 — makieta
+// Średnia krocząca zależności od liczby (Mecze → Skład → Wg doświadczenia → „Średnia punktów — wygładzona”, 2026-12-22 — makieta
 // użytkownika „bez sztywnych przedziałów”, propozycja zaakceptowana): oś x — liczba (występy 1. składu w kadrze przed
 // meczem), linia — średnia y z okna kolejnych punktów (`movingAverageByX`, lib/public/smoothing.ts), jasne pasmo — zakres
 // niepewności średniej, przerywana linia — średnia całej listy. Bez kropek pojedynczych meczów (573 kropki przy 0, 1 i 3 pkt
@@ -43,6 +43,7 @@ export function MovingAverageChart({
   yMax,
   yStep,
   xStep,
+  xFromData = false,
   xCaption,
   color,
   describe,
@@ -61,6 +62,9 @@ export function MovingAverageChart({
   yMax: number
   yStep: number
   xStep: number
+  // Oś x od pierwszego punktu linii (zaokrąglonego w dół do `xStep`), nie od zera — np. wiek składu 24–29 lat
+  // (Mecze → Wiek → Wg wieku); od zera dwie trzecie wykresu byłyby puste.
+  xFromData?: boolean
   xCaption: string
   color: string
   // Linijki dymka okna: pierwsza — pogrubiona.
@@ -82,14 +86,15 @@ export function MovingAverageChart({
   const height = plotBottom + AXIS_BAND + CAPTION_BAND
   // Oś x do ostatniego punktu linii (środek ostatniego okna), nie do największego x listy — inaczej prawa część wykresu
   // stoi pusta (ostatnie okno zbiera skrajne mecze, a jego środek wypada dużo wcześniej); zakres okna podaje dymek.
-  const xHigh = Math.max(xStep, Math.ceil(Math.max(0, ...windows.map((window) => window.x)) / xStep) * xStep)
-  const x = (value: number) => PAD_LEFT + (value / xHigh) * plotW
+  const xLow = xFromData && windows.length ? Math.floor(Math.min(...windows.map((window) => window.x)) / xStep) * xStep : 0
+  const xHigh = Math.max(xLow + xStep, Math.ceil(Math.max(0, ...windows.map((window) => window.x)) / xStep) * xStep)
+  const x = (value: number) => PAD_LEFT + ((value - xLow) / (xHigh - xLow)) * plotW
   const y = (value: number) => plotBottom - (Math.min(yMax, Math.max(0, value)) / yMax) * plotH
   const yTicks: number[] = []
   for (let value = 0; value <= yMax + 1e-9; value += yStep) yTicks.push(Math.round(value * 100) / 100)
-  const xEvery = [1, 2, 5, 10].find((every) => (plotW / (xHigh / xStep)) * every >= 36) ?? 10
+  const xEvery = [1, 2, 5, 10].find((every) => (plotW / ((xHigh - xLow) / xStep)) * every >= 36) ?? 10
   const xTicks: number[] = []
-  for (let value = 0; value <= xHigh + 1e-9; value += xStep * xEvery) xTicks.push(value)
+  for (let value = xLow; value <= xHigh + 1e-9; value += xStep * xEvery) xTicks.push(value)
   const digits = yStep < 1 ? (Math.abs(yStep * 10 - Math.round(yStep * 10)) < 1e-9 ? 1 : 2) : 0
 
   const line = windows.map((window, index) => `${index === 0 ? 'M' : 'L'}${x(window.x).toFixed(1)},${y(window.mean).toFixed(1)}`).join('')
@@ -100,7 +105,7 @@ export function MovingAverageChart({
   function indexAt(clientX: number, target: SVGSVGElement): number | null {
     if (windows.length === 0) return null
     const rect = target.getBoundingClientRect()
-    const value = ((clientX - rect.left - PAD_LEFT) / plotW) * xHigh
+    const value = xLow + ((clientX - rect.left - PAD_LEFT) / plotW) * (xHigh - xLow)
     let best = 0
     for (let index = 1; index < windows.length; index += 1) {
       if (Math.abs(windows[index].x - value) < Math.abs(windows[best].x - value)) best = index

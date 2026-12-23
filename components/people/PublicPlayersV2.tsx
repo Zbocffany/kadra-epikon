@@ -48,7 +48,8 @@ import { goalSpeed, playerGoalClocks, type GoalSpeed } from '@/lib/public/player
 import { rowsOfMode, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
 import { alsoCoachCountries, alsoCoachTooltip, dualTally, type DualTally } from '@/lib/public/dualRoles'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KV_TONE_CLASS, KvBadge, kvGridStyle, KvHeadCount, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels, type KvTone } from '@/components/kadra-v2/KadraV2Table'
-import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
+import { formatDate } from '@/lib/matches/display'
+import { matchCompetitionLabel, matchCompetitionTooltip } from '@/lib/public/matches/editions'
 import {
   allowedMatches,
   buildMatchFilterOptions,
@@ -4184,8 +4185,6 @@ export default function PublicPlayersV2({
     if (!match) return null
     const isOpen = openBars.has(group.key)
     const coach = match.match.polandCoach
-    const competition = getCompetitionDisplay(match.match.competitionName)
-    const showLevel = shouldShowMatchLevel(match.match.competitionName, match.match.levelName)
     return (
       <details key={group.key} open={isOpen} className="group">
         <summary
@@ -4221,8 +4220,8 @@ export default function PublicPlayersV2({
           >
             <span className="text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{group.entries.length}</span><span className="max-md:hidden"> {debutantsWord(group.entries.length)}</span>
           </span>
-          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={getCompetitionLevelTooltip(match.match.competitionName, match.match.levelName)}>
-            {competition.label}{showLevel ? ` / ${match.match.levelName}` : ''}
+          <span className="truncate text-center text-[12px] font-semibold text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={matchCompetitionTooltip(match.match)}>
+            {matchCompetitionLabel(match.match)}
           </span>
           <span className="flex justify-center max-md:hidden"><ScoreWithFlags row={match} /></span>
           <span className="flex items-center justify-center gap-0.5" data-tooltip={`Gole debiutantów: ${group.goals}`}>

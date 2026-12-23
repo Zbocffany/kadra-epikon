@@ -15,7 +15,8 @@ export type VenueType = 'HOME' | 'AWAY' | 'NEUTRAL'
 //  polandSide, home_goals, away_goals, home_shootout_goals, away_shootout_goals, walkoverWinnerSide,
 //  cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoachNames, isStatsMatch,
 //  opponentCountryIdx, opponentSuccessorIdx, opponentFederationIdx,   ← trzy od formatu 3 (070)
-//  abandonedMinute]                                                   ← od formatu 5 (098)
+//  abandonedMinute,                                                   ← od formatu 5 (098)
+//  editionYear]                                                       ← od formatu 6 (101)
 export type MatchCatalogTuple = [
   string,
   string,
@@ -40,6 +41,7 @@ export type MatchCatalogTuple = [
   number | null,
   string | null,
   boolean,
+  (number | null)?,
   (number | null)?,
   (number | null)?,
   (number | null)?,
@@ -120,6 +122,9 @@ export type PublicMatch = {
   // Mecz przerwany, w którym zaliczono wynik z boiska: minuta przerwania (null = rozegrany do końca; od formatu 5).
   // Długość meczu i minuty gry — `matchRegularEnd` (lib/matches/length.ts).
   abandonedMinute: number | null
+  // Rok edycji MŚ / ME / LN (Euro 2020 = 2020, LN 2024/25 = 2024; od formatu 6, migracja 101); null = mecz bez edycji.
+  // Nazwy i faza — lib/public/matches/editions.ts.
+  editionYear: number | null
 }
 
 const POLAND_VENUE: Array<VenueType | null> = [null, 'HOME', 'AWAY', 'NEUTRAL']
@@ -152,7 +157,7 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       id, date, time, status, resultType, editorialStatus, competitionIdx, levelIdx, homeTeamIdx, awayTeamIdx,
       polandSide, homeGoals, awayGoals, homeShootoutGoals, awayShootoutGoals, walkoverWinnerSide,
       cityIdx, stadiumIdx, venueCountryIdx, polandVenue, attendance, polandCoach, isStatsMatch,
-      opponentCountryIdx = null, opponentSuccessorIdx = null, opponentFederationIdx = null, abandonedMinute = null,
+      opponentCountryIdx = null, opponentSuccessorIdx = null, opponentFederationIdx = null, abandonedMinute = null, editionYear = null,
     ] = row
     const competitionName = at(catalog.competitions, competitionIdx) ?? ''
     const levelName = at(catalog.levels, levelIdx)
@@ -215,6 +220,7 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       opponentSuccessorFifa: opponentSuccessor?.[2] ?? null,
       opponentFederation: opponentFederation?.[0] ?? null,
       abandonedMinute,
+      editionYear,
     }
   })
   decodedCatalogs.set(catalog, matches)

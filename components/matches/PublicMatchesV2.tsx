@@ -51,8 +51,12 @@
 //
 // Zakładka Skład (2026-12-22, propozycja zaakceptowana przez użytkownika): skład Polski, zmiany, rotacja składu
 // i debiutanci — ten sam zbiór w formacie 5 (migracja 100 — 1. skład Polski, kto wszedł i kto zszedł). Cała zakładka —
-// components/matches/MatchSquadTab.tsx, jak Kartki. Rotacja: każdy mecz z poprzednim meczem przechodzącym filtry
-// rodzaju meczu (Rozgrywki, Etap; `squadChain`) — pozostałe filtry i szukaj tylko ukrywają wiersze.
+// components/matches/MatchSquadTab.tsx, jak Kartki. Rotacja: mecz po meczu albo w edycji (pole „Rotacja w edycji”
+// w pasku Pokaż) — filtry i szukaj tylko ukrywają wiersze.
+//
+// Zakładka Wiek (2026-12-22, propozycja zaakceptowana przez użytkownika; uwagi testerów): średni wiek 1. składu,
+// zmienników i strzelców, najmłodsi i najstarsi, rekordy wieku — przebiegi (ten sam zbiór co Skład) i daty urodzenia ze
+// zbioru piłkarzy (`players-poland`, wczytywany dopiero na tej zakładce). Cała zakładka — components/matches/MatchAgeTab.tsx.
 //
 // Zasada całego serwisu (decyzja użytkownika 2026-12-16, uwaga testerów): nowy widok — inna tabela (zakładka, tryb,
 // przycisk „Pokaż” i belki pod nim, kliknięcie wykresu prowadzące do innego widoku) — zaczyna się od tabeli; wykres albo
@@ -78,6 +82,9 @@ import type { GoalCountBucket, GoalKindKey, GoalListChartShow } from '@/componen
 import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, competitionKindOf, type CompetitionKind } from '@/components/matches/competitionKinds'
 import { CARDS_VIEWS, DEFAULT_CARDS_UI, parseCardsUi, useMatchCardsTab, writeCardsUi, type CardsUi, type CardsView } from '@/components/matches/MatchCardsTab'
 import { DEFAULT_SQUAD_UI, parseSquadUi, SQUAD_VIEWS, useMatchSquadTab, writeSquadUi, type SquadUi, type SquadView } from '@/components/matches/MatchSquadTab'
+import { AGE_VIEWS, DEFAULT_AGE_UI, parseAgeUi, useMatchAgeTab, writeAgeUi, type AgeUi, type AgeView } from '@/components/matches/MatchAgeTab'
+import { birthDateIndex } from '@/lib/public/matches/age'
+import ClockIcon from '@/components/icons/ClockIcon'
 import {
   dateValue,
   formatPerMatch,
@@ -143,7 +150,6 @@ import {
   cascadeVenueSelection,
   countActiveMatchFilters,
   EMPTY_MATCH_FILTERS,
-  makeMatchPredicate,
   readMatchFilters,
   teamNameFor,
   writeMatchFilters,
@@ -185,7 +191,7 @@ import { displayName, shortDisplayName } from '@/lib/public/people'
 // ---------------------------------------------------------------------------
 
 type Mode = 'played' | 'upcoming'
-type Tab = 'matches' | 'attendance' | 'results' | 'goals' | 'cards' | 'squad'
+type Tab = 'matches' | 'attendance' | 'results' | 'goals' | 'cards' | 'squad' | 'age'
 // Wyniki: grupy według wyniku do przerwy, pierwszego gola i wyniku końcowego.
 type ResultGrouping = 'halftime' | 'firstgoal' | 'scores'
 // Grupowanie: lata, dekady, miesiące, dni tygodnia, rozgrywki (Mecze), miejsce meczu (Frekwencja) — Dom / Wyjazd /
@@ -234,6 +240,8 @@ const TAB_VIEWS: Record<Tab, readonly View[]> = {
   cards: ['none'],
   // Skład — tak samo (`UiState.squad`, MatchSquadTab).
   squad: ['none'],
+  // Wiek — tak samo (`UiState.age`, MatchAgeTab).
+  age: ['none'],
 }
 // Gole → Szczególne (decyzja użytkownika 2026-12-16): w pasku „Pokaż” jeden przycisk (klucz Czystych kont), pod nim
 // belka z czterema widokami, podpisana jego nazwą — jak Zmiany wyniku. Adresy bez zmian (`view=cleansheets|blanks|pens|owngoals`).
@@ -339,6 +347,8 @@ type UiState = MatchFilterState & {
   cards: CardsUi
   // Zakładka Skład — tak samo.
   squad: SquadUi
+  // Zakładka Wiek — tak samo.
+  age: AgeUi
 }
 
 // Mapa frekwencji (Dom / wyjazd → Mapa; decyzje użytkownika 2026-12-09): pasek „Na mapie” wybiera, które mecze są na
@@ -489,7 +499,7 @@ function parseUiState(search: string): UiState {
     ...filters,
     mode: params.get('mode') === 'upcoming' || legacyPeriod === 'upcoming' ? 'upcoming' : 'played',
     // Dogrywki / Po karnych / Walkowery ze starego adresu zakładki Mecze — zakładka Wyniki.
-    tab: rawTab === 'attendance' ? 'attendance' : rawTab === 'goals' ? 'goals' : rawTab === 'cards' ? 'cards' : rawTab === 'squad' ? 'squad' : rawTab === 'results' || MOVED_TO_RESULTS.includes(view) ? 'results' : 'matches',
+    tab: rawTab === 'attendance' ? 'attendance' : rawTab === 'goals' ? 'goals' : rawTab === 'cards' ? 'cards' : rawTab === 'squad' ? 'squad' : rawTab === 'age' ? 'age' : rawTab === 'results' || MOVED_TO_RESULTS.includes(view) ? 'results' : 'matches',
     q: params.get('q') ?? '',
     view,
     sort: asSortKey(params.get('sort')),
@@ -511,6 +521,7 @@ function parseUiState(search: string): UiState {
     smooth: params.get('smooth') === '1',
     cards: parseCardsUi(params),
     squad: parseSquadUi(params),
+    age: parseAgeUi(params),
   }
 }
 
@@ -520,9 +531,10 @@ function buildSearch(state: UiState): string {
   if (state.tab !== 'matches') params.set('tab', state.tab)
   if (state.q.trim()) params.set('q', state.q.trim())
   writeMatchFilters(params, state)
-  if (state.tab === 'cards' || state.tab === 'squad') {
+  if (state.tab === 'cards' || state.tab === 'squad' || state.tab === 'age') {
     if (state.tab === 'cards') writeCardsUi(params, state.cards)
-    else writeSquadUi(params, state.squad)
+    else if (state.tab === 'squad') writeSquadUi(params, state.squad)
+    else writeAgeUi(params, state.age)
     const search = params.toString()
     return search ? `?${search}` : ''
   }
@@ -1408,9 +1420,10 @@ const VIEW_SORT_KEYS: Record<Tab, Partial<Record<View, readonly SortKey[]>>> = {
     // Rekordy — stała kolejność wierszy, bez sortowania.
     records: [],
   },
-  // Kartki i Skład — sortowanie w MatchCardsTab / MatchSquadTab.
+  // Kartki, Skład i Wiek — sortowanie w MatchCardsTab / MatchSquadTab / MatchAgeTab.
   cards: {},
   squad: {},
+  age: {},
 }
 
 // Kolejność na start: data ▼ (najnowsze); Frekwencja → Wszystkie — Widzowie ▼ (rekordy na górze), Dom / wyjazd,
@@ -2616,6 +2629,8 @@ export default function PublicMatchesV2({
     (ui.tab === 'matches' && ui.as !== 'chart' && (ui.view === 'year' || ui.view === 'decade')
       && (ui.gshow === 'scorers' || ui.gshow === 'apps' || ui.gshow === 'keepers'))
     || (ui.tab === 'goals' && ui.view === 'cleansheets')
+    // Wiek: daty urodzenia zawodników.
+    || ui.tab === 'age'
   )
   const playersState = usePublicDatasets(PLAYER_DATASETS, version, wantsPlayers)
   const playerIndex = useMemo(
@@ -2635,8 +2650,8 @@ export default function PublicMatchesV2({
   const [fullGroups, setFullGroups] = useState<Set<string>>(() => new Set())
   // Wyniki i Gole: przebiegi meczów (zbiór „podsumowanie meczu”) — dopiero na tych zakładkach, z katalogiem tej samej wersji.
   // Kartki — ten sam zbiór w formacie 3 (kartki, zmiany, wyjściowe składy, sędziowie; migracja 095), Skład — w formacie 5
-  // (1. skład Polski, kto wszedł i kto zszedł; migracja 100).
-  const wantsSummary = ui.mode !== 'upcoming' && (ui.tab === 'results' || ui.tab === 'goals' || ui.tab === 'cards' || ui.tab === 'squad')
+  // (1. skład Polski, kto wszedł i kto zszedł; migracja 100); Wiek — tak samo jak Skład.
+  const wantsSummary = ui.mode !== 'upcoming' && (ui.tab === 'results' || ui.tab === 'goals' || ui.tab === 'cards' || ui.tab === 'squad' || ui.tab === 'age')
   const summaryState = usePublicDatasets(SUMMARY_DATASETS, version, wantsSummary)
   const flows = useMemo<ReadonlyMap<number, MatchFlow>>(
     () => (summaryState.data ? matchFlows(decodeMatchCatalog(summaryState.data['match-catalog']), decodeMatchSummary(summaryState.data['match-summary'])) : NO_FLOWS),
@@ -2690,6 +2705,7 @@ export default function PublicMatchesV2({
   // wybór zostaje w adresie i wraca w innym widoku, ale tu nie zawęża meczów, pigułek ani licznika filtrów.
   const cardsTab = tab === 'cards'
   const squadTab = tab === 'squad'
+  const ageTab = tab === 'age'
   const venueTypeOff = view === 'venue' || (cardsTab && ui.cards.view === 'venue')
   // Gole → Wg minut: przedziały tabeli z paska „W tabeli” (wykres — zawsze po 15 minut).
   const minuteSplit: MinuteSplit = goalsTab && view === 'minutes' && ui.mins === 'halves' && ui.as !== 'chart' ? 'halves' : 'fifteen'
@@ -3337,16 +3353,8 @@ export default function PublicMatchesV2({
     resetKey: listHref,
   })
 
-  // Zakładka Skład (MatchSquadTab): mecze z zakresu filtrów i szukaj; debiutanci — ze wszystkich rozegranych meczów,
-  // rotacja — względem poprzedniego meczu przechodzącego tylko filtry rodzaju meczu (Rozgrywki, Etap; decyzja użytkownika
-  // 2026-12-22: „trzon składu krystalizuje się w meczach o stawkę”) — rok, miejsce, rywal czy szukaj porównania nie zmieniają.
-  const squadKindFiltered = filters.comp.length > 0 || filters.stage.length > 0
-  const squadChain = useMemo(() => {
-    if (!squadTab) return playedMatches
-    if (filters.comp.length === 0 && filters.stage.length === 0) return playedMatches
-    const predicate = makeMatchPredicate({ ...EMPTY_MATCH_FILTERS, comp: filters.comp, stage: filters.stage }, 'poland')
-    return playedMatches.filter(predicate)
-  }, [squadTab, playedMatches, filters.comp, filters.stage])
+  // Zakładka Skład (MatchSquadTab): mecze z zakresu filtrów i szukaj; debiutanci, doświadczenie i rotacja — ze wszystkich
+  // rozegranych meczów (rotacja mecz po meczu albo w edycji — pole w pasku Pokaż; filtry porównania nie zmieniają).
   const squadView = useMatchSquadTab({
     active: squadTab,
     decades: decadesStored,
@@ -3354,8 +3362,6 @@ export default function PublicMatchesV2({
     onChange: (patch, push) => update({ squad: { ...ui.squad, ...patch } }, push),
     matches: searched,
     allMatches: playedMatches,
-    chain: squadChain,
-    chainLabel: squadKindFiltered ? 'poprzedniego meczu z wybranych rozgrywek' : 'poprzedniego meczu reprezentacji',
     flows,
     numbers: matchNumbers,
     pending: !summaryState.data,
@@ -3371,7 +3377,29 @@ export default function PublicMatchesV2({
     desktop,
     resetKey: listHref,
   })
-  const ownTab = cardsTab ? cardsView : squadTab ? squadView : null
+
+  // Zakładka Wiek (MatchAgeTab): mecze z zakresu filtrów i szukaj; daty urodzenia — zbiór piłkarzy.
+  const birthDates = useMemo(
+    () => (ageTab && playersState.data ? birthDateIndex(playersState.data['players-poland']) : null),
+    [ageTab, playersState.data]
+  )
+  const ageView = useMatchAgeTab({
+    active: ageTab,
+    decades: decadesStored,
+    state: ui.age,
+    onChange: (patch, push) => update({ age: { ...ui.age, ...patch } }, push),
+    matches: searched,
+    allMatches: playedMatches,
+    flows,
+    births: birthDates,
+    numbers: matchNumbers,
+    pending: !summaryState.data || !playersState.data,
+    error: summaryState.error ?? playersState.error,
+    matchHref,
+    desktop,
+    resetKey: listHref,
+  })
+  const ownTab = cardsTab ? cardsView : squadTab ? squadView : ageTab ? ageView : null
 
   // „Oznacz dekady kolorem” (KadraV2Decades.tsx, zasada „kiedy” — decyzja użytkownika 2026-12-18): wiersz meczu — dekada
   // meczu, wiersz roku / dekady — jego dekada, osoby okresu w rozwinięciu (W tabeli: Strzelcy, Występy, Bramkarze,
@@ -4950,6 +4978,7 @@ export default function PublicMatchesV2({
       { key: 'goals' as const, label: 'Gole', icon: (cls: string) => <GoalIcon className={cls} /> },
       { key: 'cards' as const, label: 'Kartki', icon: (cls: string) => <YellowCardIcon className={cls} />, keepIconColors: true },
       { key: 'squad' as const, label: 'Skład', icon: (cls: string) => <LineupIcon className={cls} /> },
+      { key: 'age' as const, label: 'Wiek', icon: (cls: string) => <ClockIcon className={cls} /> },
       { key: 'attendance' as const, label: 'Frekwencja', icon: (cls: string) => <PeopleIcon className={cls} /> },
     ]),
   ]
@@ -5030,7 +5059,7 @@ export default function PublicMatchesV2({
           onChange={(mode) => {
             setOpenGroups(new Set())
             setOpenMatch(null)
-            update({ mode, tab: mode === 'upcoming' ? 'matches' : ui.tab, sort: null, dir: 'desc', show: null, cards: DEFAULT_CARDS_UI, squad: DEFAULT_SQUAD_UI, ...leaveFormPatch() }, true)
+            update({ mode, tab: mode === 'upcoming' ? 'matches' : ui.tab, sort: null, dir: 'desc', show: null, cards: DEFAULT_CARDS_UI, squad: DEFAULT_SQUAD_UI, age: DEFAULT_AGE_UI, ...leaveFormPatch() }, true)
           }}
           options={[
             { key: 'played', label: 'Rozegrane' },
@@ -5060,13 +5089,14 @@ export default function PublicMatchesV2({
         setOpenGroups(new Set())
         setOpenMatch(null)
         // Widok zostaje, jeśli jest na nowej zakładce (Wszystkie / Wg lat / Wg dekad); inaczej — widok na start zakładki.
-        // Kartki i Skład mają własne widoki (`ui.cards.view`, `ui.squad.view`) — te same nazwy przechodzą w obie strony
-        // (Wg lat, Rekordy…).
-        const current: string = cardsTab ? ui.cards.view : squadTab ? ui.squad.view : view
+        // Kartki, Skład i Wiek mają własne widoki (`ui.cards.view`, `ui.squad.view`, `ui.age.view`) — te same nazwy
+        // przechodzą w obie strony (Wg lat, Rekordy…).
+        const current: string = cardsTab ? ui.cards.view : squadTab ? ui.squad.view : ageTab ? ui.age.view : view
         const cardsNext: CardsView = next === 'cards' && (CARDS_VIEWS as readonly string[]).includes(current) ? (current as CardsView) : 'none'
         const squadNext: SquadView = next === 'squad' && (SQUAD_VIEWS as readonly string[]).includes(current) ? (current as SquadView) : 'none'
-        const viewNext: View = next !== 'cards' && next !== 'squad' && (TAB_VIEWS[next] as readonly string[]).includes(current) ? (current as View) : 'none'
-        update({ tab: next, view: viewNext, cards: { ...DEFAULT_CARDS_UI, view: cardsNext }, squad: { ...DEFAULT_SQUAD_UI, view: squadNext }, sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
+        const ageNext: AgeView = next === 'age' && (AGE_VIEWS as readonly string[]).includes(current) ? (current as AgeView) : 'none'
+        const viewNext: View = next !== 'cards' && next !== 'squad' && next !== 'age' && (TAB_VIEWS[next] as readonly string[]).includes(current) ? (current as View) : 'none'
+        update({ tab: next, view: viewNext, cards: { ...DEFAULT_CARDS_UI, view: cardsNext }, squad: { ...DEFAULT_SQUAD_UI, view: squadNext }, age: { ...DEFAULT_AGE_UI, view: ageNext }, sort: null, dir: 'desc', show: null, ...leaveFormPatch() }, true)
       }}
       tabsAriaLabel="Zakładki karty meczów"
       activeFilterCount={activeFilterCount}

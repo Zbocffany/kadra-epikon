@@ -16,7 +16,9 @@ od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut
 2026-12-17). Tego samego dnia **Piłkarze → Gole → Duety** (Kto komu · Razem, progi >1 / >3 gole — kronika; wysłane
 2026-12-17). Tego samego dnia **Oznacz dekady kolorem** na kartach osób (pole w sekcji Okres — kronika), 2026-12-18
 rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). **Mecze → Skład** zrobione 2026-12-22 (migracja 100
-nałożona; po przeglądzie użytkownika wysłane 2026-12-22; kronika). Teraz zakładka Wiek (punkt 1b); pary z bilansem i grupy zawodników (punkt 1c) oraz porządek w stadionach
+nałożona; po przeglądzie użytkownika wysłane 2026-12-22; kronika). **Mecze → Wiek** — Wszystkie, Rekordy, Wg lat,
+Wg dekad zrobione 2026-12-22, Wg wieku z wykresami punktów i dwiema mapami — 2026-12-23, Polska a rywale z rekordami rywala
+(migracja 102) — 2026-12-23 (kronika; czeka na przegląd); pary z bilansem i grupy zawodników (punkt 1c) oraz porządek w stadionach
 z nazwami historycznymi (punkt 1d) — dopiero po zakończeniu karty Mecze.
 
 ## Najbliżej
@@ -80,16 +82,25 @@ Decyzje użytkownika 2026-12-09.
   **Ustalone 2026-12-22:** dwa tryby — mecz po meczu (domyślnie, poprzedni mecz w ogóle) i pole „Rotacja w edycji”
   na pasku Pokaż (granica: edycja + faza; towarzyskie i IO — z poprzednim meczem); filtry tylko ukrywają wiersze
   (stary łańcuch po filtrach znika); oznaczenie w kafelku, tytule wykresu i dymkach. Edycje w bazie — ~~migracja
-  101~~ (nałożona, kronika), nazwy — lib/public/matches/editions.ts. Zostało: format 6 katalogu, tryby w Składzie
-  i u Trenerów, dokumentacja.
+  101~~ (nałożona, kronika), nazwy — lib/public/matches/editions.ts. ~~Format 6 katalogu, tryby w Składzie i u Trenerów,
+  edycja w drugiej linijce wiersza meczu, doświadczenie wszędzie na zawodnika~~ (2026-12-22, kronika; §27, §12, §29).
+  Na później: pole „Edycja” w formularzu admina (tylko gdy trafi się wyjątek od reguły); edycja na stronie meczu
+  (stare funkcje lib/db — dziś znaczki „Mistrzostwa Europy” i „Faza grupowa”, bez roku edycji).
 - ~~**Wygładź na pozostałych kartach**~~ (2026-12-22, decyzja użytkownika „do wszystkich wykresów, w których ma to
   zastosowanie”; zasady — copilot-instructions §28, kronika). Otwarte: średnia krocząca (`movingAverageByX`) na innych
   kartach — tam, gdzie wynik zależy od liczby bez sztywnych przedziałów (najpierw propozycje dla użytkownika).
+- ~~**Skład → Zmiennicy**~~ (2026-12-22, zamiast Wg minut; kronika, §27). Decyzje użytkownika 2026-12-22: kolumn
+  „Gole zmienników” / „Pkt z ich goli” w Wg lat / dekad / rozgrywek — nie robić; zrobione: ~~„nos do zmian” u Trenerów~~
+  (Zawodnicy → Zmiennicy, §12), ~~oś meczu w rozwinięciu~~ i ~~mapa „Kiedy Polska zmienia”~~ (§27). Możliwe później:
+  czerwone kartki i karne na osi meczu, wykres u Trenerów → Zmiennicy (tylko po propozycji dla użytkownika).
 - **Wiek** — osobna zakładka (decyzja użytkownika 2026-12-22: jak Wiek u Piłkarzy, Trenerów, Sędziów — spójność z resztą).
-  Mapa „wiek × doświadczenie” (makieta użytkownika 2026-12-22: średni wiek jedenastki × doświadczenie → Pkt/mecz,
-  Zwycięstwa %) — **w tej zakładce** (decyzja użytkownika 2026-12-22); doświadczenie średnio na zawodnika (jak Wg
-  doświadczenia); na danych wiek prawie zawsze 24–30 lat, wiele pól z 1–5 meczami — przedziały dobrać tak, żeby pola nie
-  były puste (kronika).
+  ~~Wszystkie, Rekordy, Wg lat, Wg dekad~~ (2026-12-22), ~~Wg wieku — Punkty na mecz, Wyniki Z/R/P, Średnia punktów —
+  wygładzona, mapy Wiek a dekada i Wiek a doświadczenie~~ (2026-12-23; kronika, §30 — czeka na przegląd i wysłanie).
+  ~~Polska a rywale — lista meczów z wiekiem obu jedenastek i różnicą, wykresy wg lat / dekad i według różnicy wieku,
+  4 rekordy rywala~~ (2026-12-23, migracja 102; kronika, §30 — czeka na przegląd i wysłanie).
+  ~~Mapa „wiek × doświadczenie”~~ (makieta użytkownika 2026-12-22) — zrobiona 2026-12-23 jako Wg wieku → Wiek
+  a doświadczenie: Pkt/mecz i liczba meczów w polu, % zwycięstw w dymku; przedziały wieku po roku, doświadczenie jak
+  w Składzie (co 10 występów na zawodnika).
 - Dane: zbiór „podsumowanie meczu” (`match-summary`, migracje 093–096 — gole po kolei ze strzelcami i asystami,
   niewykorzystane karne, wynik do przerwy; od 095 kartki zawodników, zmiany bez nazwisk, wyjściowe składy, sędzia;
   od 096 wejście ukaranego zmiennika i zejście wchodzącego; od 100 — format 5 — 1. skład Polski z pozycjami i kapitanem,

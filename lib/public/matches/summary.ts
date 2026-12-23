@@ -1,7 +1,7 @@
-// Podsumowanie meczu (`match-summary`, get_public_match_summary, migracje 093–096, 100) — gole po kolei z asystami, wynik
-// do przerwy, niewykorzystane rzuty karne, kartki zawodników, zmiany (Polski — z nazwiskami), liczba zawodników
-// wyjściowego składu, sędzia główny i wyjściowy skład Polski. Zakładki Meczów Wyniki, Gole, Kartki i Skład. Mecz wskazany
-// numerem z katalogu (idx); mecze liczone do statystyk, bez walkowerów.
+// Podsumowanie meczu (`match-summary`, get_public_match_summary, migracje 093–096, 100, 102) — gole po kolei z asystami,
+// wynik do przerwy, niewykorzystane rzuty karne, kartki zawodników, zmiany (Polski — z nazwiskami), liczba zawodników
+// wyjściowego składu, sędzia główny, wyjściowy skład Polski i średni wiek 1. składu rywala. Zakładki Meczów Wyniki, Gole,
+// Kartki, Skład i Wiek. Mecz wskazany numerem z katalogu (idx); mecze liczone do statystyk, bez walkowerów.
 
 import type { Side } from '@/lib/public/matches/catalog'
 import type { PlayerPosition } from '@/lib/public/players/players'
@@ -31,10 +31,12 @@ export type MatchSummarySubTuple = [number | null, number, Side, number, number,
 export type MatchSummaryLineupTuple = [number, number, number]
 // [matchIdx, do przerwy gospodarz, do przerwy gość (null = nie wpisany), gole po kolei, niewykorzystane karne po kolei,
 //  kartki po kolei, zmiany, [wyjściowy skład gospodarza, gościa], [sędzia, kraj sędziego (-1 = nieznany)] | null,
-//  wyjściowy skład Polski].
+//  wyjściowy skład Polski, średni wiek 1. składu rywala (dni; null — brak)].
 // Format 2 (094): asystent przy golu i niewykorzystane karne. Format 3 (095): kolejność zdarzeń, kartki, zmiany,
 // wyjściowe składy i sędzia. Format 4 (096): minuta (z doliczoną) wejścia ukaranego zmiennika i minuta zejścia
-// wchodzącego. Format 5 (100): wyjściowy skład Polski (pozycje, kapitan) i nazwiska przy zmianach Polski.
+// wchodzącego. Format 5 (100): wyjściowy skład Polski (pozycje, kapitan) i nazwiska przy zmianach Polski. Format 6
+// (102): średni wiek 1. składu rywala w dniu meczu — tylko pełna jedenastka i co najmniej 9 zawodników z datą urodzenia
+// (jak Polski — lib/public/matches/age.ts), średnia z tych, którzy ją mają.
 export type MatchSummaryTuple = [
   number,
   number | null,
@@ -46,6 +48,7 @@ export type MatchSummaryTuple = [
   [number, number],
   [number, number] | null,
   MatchSummaryLineupTuple[],
+  (number | null)?,
 ]
 
 export type MatchSummaryDataset = {
@@ -128,6 +131,9 @@ export type MatchSummary = {
   // Wyjściowy skład Polski (pusta lista — brak składu w danych); kolejność: linia (bramkarz, obrońcy, pomocnicy,
   // napastnicy, bez pozycji), w linii — jak w zbiorze (lineupLines w squad.ts sortuje po nazwisku).
   lineup: SummaryLineupPlayer[]
+  // Średni wiek 1. składu rywala w dniu meczu (dni; format 6, migracja 102); null — niepełny skład albo mniej niż
+  // 9 dat urodzenia.
+  rivalXi: number | null
 }
 
 const GOAL_KINDS: readonly GoalKind[] = ['goal', 'penalty', 'own']
@@ -146,7 +152,7 @@ export function decodeMatchSummary(dataset: MatchSummaryDataset): Map<number, Ma
   const countries = dataset.countries.map(([name, fifa_code]): SummaryCountry => ({ name, fifa_code }))
   const summaries = new Map<number, MatchSummary>()
   const person = (index: number) => (index >= 0 ? people[index] ?? null : null)
-  for (const [matchIdx, htHome, htAway, goals, misses, cards, subs, starters, referee, lineup] of dataset.matches) {
+  for (const [matchIdx, htHome, htAway, goals, misses, cards, subs, starters, referee, lineup, rivalXi] of dataset.matches) {
     const refereePerson = referee ? person(referee[0]) : null
     summaries.set(matchIdx, {
       htHome,
@@ -196,6 +202,7 @@ export function decodeMatchSummary(dataset: MatchSummaryDataset): Map<number, Ma
         const player = person(index)
         return player ? [{ person: player, position: LINEUP_POSITIONS[position] ?? null, captain: captain === 1 }] : []
       }),
+      rivalXi: rivalXi ?? null,
     })
   }
   decoded.set(dataset, summaries)

@@ -14,7 +14,10 @@
 //   · `total` — słupki jednej liczby (Wg lat: kartki obu drużyn na mecz; Zmiennicy → Po wejściu: kartki zmienników na
 //     90 minut w przedziałach po 5 minut od wejścia) i przerywana linia odniesienia (średnia listy; pierwszy skład);
 //   · `lines` — dwie linie z kółkami (Skład → Wg lat / Wg dekad: doświadczenie 1. składu i zmienników na zawodnika;
-//     makieta użytkownika 2026-12-22): druga seria przerywana, liczby — wyższa nad kółkiem, niższa pod nim.
+//     makieta użytkownika 2026-12-22): druga seria przerywana, liczby — wyższa nad kółkiem, niższa pod nim;
+//   · `dots` — kropki bez linii (Wiek → Wg lat / Wg dekad, 2026-12-22, jak Trenerzy → Wiek składu): kropka pierwszej
+//     serii z pionową kreską od `low` do `high` (od najmłodszego do najstarszego składu), druga seria — sama kropka;
+//     bez liczb przy kropkach (w dymku). Oś nie od zera (`scaleMin`) — przy kropce liczy się położenie, nie długość.
 // - LineupCompareChart — Zmiennicy → Pierwszy skład / zmiennicy (szkic użytkownika 2026-12-16): poziome słupki kartek
 //   na 90 minut, Polska i rywale jeden pod drugim, nazwa i liczba nad każdym słupkiem.
 // - CardCountChart — Mecze wg liczby kartek (widok Wszystkie; wcześniej „Kartki w meczu” — mylił się z widokiem
@@ -34,13 +37,25 @@ import { formatNumber, pluralPl } from '@/lib/public/format'
 export const CARDS_POLAND_COLOR = 'var(--kv-chart-mark)'
 export const CARDS_RIVAL_COLOR = 'var(--kv-chart-draw)'
 
-export type CardsChartMode = 'pairs' | 'overlay' | 'line' | 'total' | 'lines'
+export type CardsChartMode = 'pairs' | 'overlay' | 'line' | 'total' | 'lines' | 'dots'
 // Kolumna osi: `a` / `b` — wartości dwóch serii (forma `total` — tylko `a`); null — brak danych (rok bez meczów,
 // przedział bez minut gry). `lines` — linijki dymka pod nazwą kolumny.
 // `note` / `noteShort` — druga linijka pod osią (np. liczba meczów punktu: „164 mecze” / „164”), żeby było widać,
 // na ilu meczach stoi wartość. `selectable: false` — kolumna bez tabeli do otwarcia (np. „11 na 11” przy Czerwonych):
-// dymek bez „Kliknij…”, kliknięcie nic nie robi.
-export type CardsChartSlot = { id: string; label: string; short?: string; note?: string; noteShort?: string; a: number | null; b: number | null; lines: string[]; selectable?: boolean }
+// dymek bez „Kliknij…”, kliknięcie nic nie robi. `low` / `high` — zakres pierwszej serii (forma `dots`: kreska).
+export type CardsChartSlot = {
+  id: string
+  label: string
+  short?: string
+  note?: string
+  noteShort?: string
+  a: number | null
+  b: number | null
+  low?: number | null
+  high?: number | null
+  lines: string[]
+  selectable?: boolean
+}
 // overlayOpacity — krycie słupka nałożonego (druga seria `overlay`); domyślnie krycie szarości.
 export type CardsChartSeries = { label: string; color: string; overlayOpacity?: string }
 
@@ -137,13 +152,24 @@ function LineSwatch({ color, dashed }: { color: string; dashed: boolean }) {
   )
 }
 
-// `overlay` — druga seria to słupek nałożony (próbka: półprzezroczysty z kreską); `lines` — odcinki linii.
-function Legend({ series, overlay = false, lines = false }: { series: readonly CardsChartSeries[]; overlay?: boolean; lines?: boolean }) {
+// Kropka (forma `dots`; pierwsza seria — z kreską zakresu).
+const RANGE_OPACITY = 0.5
+function DotSwatch({ color, range }: { color: string; range: boolean }) {
+  return (
+    <svg aria-hidden width="10" height="14" viewBox="0 0 10 14" className="shrink-0">
+      {range ? <line x1={5} x2={5} y1={0} y2={14} stroke={color} strokeWidth={2} strokeOpacity={RANGE_OPACITY} /> : null}
+      <circle cx={5} cy={7} r={3.5} fill={color} />
+    </svg>
+  )
+}
+
+// `overlay` — druga seria to słupek nałożony (próbka: półprzezroczysty z kreską); `lines` — odcinki linii; `dots` — kropki.
+function Legend({ series, overlay = false, lines = false, dots = false }: { series: readonly CardsChartSeries[]; overlay?: boolean; lines?: boolean; dots?: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]">
       {series.map((item, index) => (
         <span key={item.label} className="inline-flex items-center gap-1.5">
-          {lines ? <LineSwatch color={item.color} dashed={index === 1} /> : overlay && index === 1 ? <OverlaySwatch color={item.color} opacity={item.overlayOpacity} /> : <Swatch series={item} />}
+          {dots ? <DotSwatch color={item.color} range={index === 0} /> : lines ? <LineSwatch color={item.color} dashed={index === 1} /> : overlay && index === 1 ? <OverlaySwatch color={item.color} opacity={item.overlayOpacity} /> : <Swatch series={item} />}
           {item.label}
         </span>
       ))}
@@ -162,6 +188,8 @@ export function CardsBarsChart({
   average = null,
   averageLabel = 'średnio',
   time = false,
+  scaleMax = null,
+  scaleMin = null,
   touchWord,
   selectWhat,
   onSelect,
@@ -179,6 +207,12 @@ export function CardsBarsChart({
   averageLabel?: string
   // Oś czasu (lata) — podpisy co kilka lat.
   time?: boolean
+  // Najwyższa wartość, którą oś ma objąć, choć nie ma jej na wykresie (Mecze → Skład → Wg lat / dekad / rozgrywek:
+  // wartości z Wygładź i bez, Rotacja — też drugiego trybu; pola zmieniają słupki, nie skalę — uwagi użytkownika 2026-12-22).
+  scaleMax?: number | null
+  // Formy `dots`, `line`, `lines`: najniższa wartość, którą oś ma objąć — oś zaczyna się pod nią, nie od zera (Wiek: oś
+  // od ok. 20 lat; przy kropkach i liniach liczy się położenie). null — oś od zera.
+  scaleMin?: number | null
   // Telefon: „Dotknij {roku}”.
   touchWord: string
   // Dymek: „Kliknij, aby zobaczyć {mecze z tego roku}”; null — kliknięcie wraca do tabeli bez rozwinięcia.
@@ -194,6 +228,7 @@ export function CardsBarsChart({
   const total = mode === 'total'
   const single = mode === 'line'
   const twoLines = mode === 'lines'
+  const dots = mode === 'dots'
   const narrow = width < 640
   const plotH = narrow ? 210 : 270
   const plotW = Math.max(width - PAD_LEFT - ((total || single) && average !== null ? PAD_RIGHT_AVERAGE : PAD_RIGHT), 40)
@@ -205,18 +240,27 @@ export function CardsBarsChart({
   const height = plotBottom + AXIS_BAND + (notes ? NOTE_BAND : 0)
   const xCenter = (index: number) => PAD_LEFT + (index + 0.5) * slotW
 
-  const values = slots.flatMap((slot) => (total || single ? [slot.a] : [slot.a, slot.b])).filter((value): value is number => value !== null)
+  const values = slots
+    .flatMap((slot) => (total || single ? [slot.a] : dots ? [slot.a, slot.b, slot.low ?? null, slot.high ?? null] : [slot.a, slot.b]))
+    .filter((value): value is number => value !== null)
   const filled = slots.some((slot) => slot.a !== null || slot.b !== null)
-  const valueLabels = slotW >= (decimals > 0 ? 34 : 22)
+  const valueLabels = !dots && slotW >= (decimals > 0 ? 34 : 22)
   const pairBarW = Math.max(4, Math.min(MAX_PAIR_BAR, ((narrow ? 0.86 : 0.6) * slotW - PAIR_GAP) / 2))
   const pairLabels = valueLabels && pairBarW + PAIR_GAP >= (decimals > 0 ? 30 : 18)
   const barW = Math.min(MAX_BAR, Math.max(1, slotW - Math.min(2, slotW * 0.25) - (slotW > 24 ? slotW * 0.3 : 0)))
-  const max = Math.max(decimals > 0 ? 0.1 : 1, ...values) * (valueLabels ? 1.12 : 1)
-  const tickStep = niceStep(max, narrow ? 4 : 5, decimals === 0)
-  const yHigh = Math.ceil(max / tickStep - 1e-9) * tickStep
+  const top = Math.max(decimals > 0 ? 0.1 : 1, ...values, scaleMax ?? 0)
+  // Oś nie od zera — tylko kropki i linie (słupki zawsze od zera).
+  const floorAxis = scaleMin !== null && (dots || single || twoLines)
+  const low = floorAxis ? Math.min(scaleMin ?? 0, ...values) : 0
+  // Miejsce na liczby nad najwyższą wartością — 12% wysokości osi (od zera: jak dawniej, × 1,12; oś od `low` — z zakresu,
+  // inaczej Wiek → Polska a rywale z kilku lat sięgał do 30 lat przy składach 25–28).
+  const max = valueLabels ? top + (top - low) * 0.12 : top
+  const tickStep = niceStep(max - low, narrow ? 4 : 5, decimals === 0)
+  const yLow = floorAxis ? Math.floor(low / tickStep + 1e-9) * tickStep : 0
+  const yHigh = Math.max(yLow + tickStep, Math.ceil(max / tickStep - 1e-9) * tickStep)
   const ticks: number[] = []
-  for (let value = 0; value <= yHigh + 1e-9; value += tickStep) ticks.push(Math.round(value * 1000) / 1000)
-  const y = (value: number) => plotBottom - (value / yHigh) * plotH
+  for (let value = yLow; value <= yHigh + 1e-9; value += tickStep) ticks.push(Math.round(value * 1000) / 1000)
+  const y = (value: number) => plotBottom - ((value - yLow) / (yHigh - yLow)) * plotH
   const text = (value: number) => (decimals > 0 ? formatDecimal(value, decimals) : formatNumber(value))
 
   const labelEvery = time ? [1, 2, 5, 10, 20, 50].find((every) => slotW * every >= 34) ?? 50 : 1
@@ -324,7 +368,7 @@ export function CardsBarsChart({
     <div className={FRAME_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
-        {total || single ? null : <Legend series={series} overlay={overlay} lines={twoLines} />}
+        {total || single ? null : <Legend series={series} overlay={overlay} lines={twoLines} dots={dots} />}
       </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         {slots.length > 0 && filled ? (
@@ -355,6 +399,20 @@ export function CardsBarsChart({
 
             {overlay ? (
               slots.map(overlayBars)
+            ) : dots ? (
+              slots.map((slot, index) => {
+                const r = active === index ? markR + 1.5 : markR
+                const x = xCenter(index)
+                return (
+                  <g key={slot.id}>
+                    {slot.low != null && slot.high != null && slot.high > slot.low ? (
+                      <line x1={x} x2={x} y1={y(slot.high)} y2={y(slot.low)} stroke={series[0].color} strokeWidth={2} strokeOpacity={RANGE_OPACITY} strokeLinecap="round" />
+                    ) : null}
+                    {slot.b !== null && series[1] ? <circle cx={x} cy={y(slot.b)} r={r} fill={series[1].color} stroke="var(--kv-row-bg)" strokeWidth={1.5} /> : null}
+                    {slot.a !== null ? <circle cx={x} cy={y(slot.a)} r={r} fill={series[0].color} stroke="var(--kv-row-bg)" strokeWidth={1.5} /> : null}
+                  </g>
+                )
+              })
             ) : twoLines ? (
               <>
                 <path d={linePath('a')} fill="none" stroke={series[0].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />

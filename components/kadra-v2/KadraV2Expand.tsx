@@ -17,7 +17,8 @@ import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import { ChevronDownIcon, LineupIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { infoTooltip } from '@/components/kadra-v2/KadraV2Tooltip'
 import { KvShowMore } from '@/components/kadra-v2/KadraV2Layout'
-import { formatDate, getCompetitionDisplay, getCompetitionLevelTooltip, shouldShowMatchLevel } from '@/lib/matches/display'
+import { formatDate } from '@/lib/matches/display'
+import { matchCompetitionLabel, matchCompetitionTooltip } from '@/lib/public/matches/editions'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 
 export const KV_EXPAND_PAGE = 10
@@ -152,8 +153,6 @@ export function KvElevenShortcut({ onClick, title, label = 'Jedenastka' }: { onC
 // Mecz w rozwinięciu — jedna linijka: data · mecz (telefon: skróty FIFA) · wynik · rozgrywki (od lg) · komórka zakładki.
 // Telefon: wynik na końcu, o stałej szerokości (ramki wyników jedna pod drugą), komórka zakładki tuż przed nim.
 export function KvMatchLine({ match, score, cell }: { match: PublicMatch; score: ReactNode; cell: ReactNode }) {
-  const competition = getCompetitionDisplay(match.competitionName)
-  const showLevel = shouldShowMatchLevel(match.competitionName, match.levelName)
   return (
     <SmartPrefetchLink
       href={`/matches/${match.id}`}
@@ -167,9 +166,9 @@ export function KvMatchLine({ match, score, cell }: { match: PublicMatch; score:
       <span className="flex justify-center max-md:order-last max-md:justify-end">{score}</span>
       <span
         className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden"
-        data-tooltip={getCompetitionLevelTooltip(match.competitionName, match.levelName)}
+        data-tooltip={matchCompetitionTooltip(match)}
       >
-        {competition.label}{showLevel ? ` / ${match.levelName}` : ''}
+        {matchCompetitionLabel(match)}
       </span>
       <span className="flex items-center justify-end gap-1.5 text-[13px] font-semibold tabular-nums">{cell}</span>
     </SmartPrefetchLink>

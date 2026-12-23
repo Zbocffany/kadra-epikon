@@ -256,6 +256,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   komunikat „nałóż migracje 095 i 096”): na końcu krotki kartki minuta i doliczona minuta wejścia ukaranego zmiennika
   (na boisku = 1, inaczej null), na końcu krotki zmiany minuta zejścia wchodzącego (zmieniony albo czerwona / druga
   żółta; null — grał do końca). Ok. 0,25 s (EXPLAIN ANALYZE), 87 KB br. Później dojdą debiutanci (nowy format).
+  Format 5 (migracja 100) — §27. Format 6 (migracja 102, 2026-12-23 — Wiek → Polska a rywale; komunikat „nałóż migracje
+  095, 096, 100 i 102”): na końcu krotki meczu średni wiek 1. składu rywala w dniu meczu (dni, całe; null — niepełna
+  jedenastka albo mniej niż 9 dat urodzenia), liczony w SQL — zbiory publiczne nie mają nazwisk ani dat urodzenia
+  rywali (`MatchSummary.rivalXi` → `MatchFlow.rivalXi` → `MatchAge.rival` / `gap`).
 - Każda funkcja SQL zbioru zwraca `version` (wersja public cache z tej samej migawki). Zbiory łączone w przeglądarce
   muszą mieć tę samą wersję — `loadPublicDatasets` sam dociąga brakujące w nowszej wersji.
 - Zmiana kształtu zbioru = podbicie jego `format` w rejestrze (nowy adres, stare odpowiedzi nie trafią do nowego kodu).
@@ -456,7 +460,15 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   kapitanów (miejsce ex aequo wg meczów z opaską, „C” + liczba, % meczów; wiersz → strona zawodnika; 2026-12-08 zamiast
   listy meczów); Debiuty — Mecze · Debiutanci · Gole (w meczu debiutu) · Na mecz, rozwinięcie — jeden wiersz na mecz
   (liczba debiutantów i ich gole), pod spodem nazwiska z golami (odnośniki do zawodników; 2026-12-08 zamiast wiersza
-  na debiutanta z powtarzanym meczem); Kartki (2026-12-08; kartki = żółte z drugą żółtą + bezpośrednie czerwone) →
+  na debiutanta z powtarzanym meczem); Zmiennicy (2026-12-22, „nos do zmian” — decyzja użytkownika; `view=subs`) — Mecze ·
+  Zmiennicy: Gole · Asysty · % goli (część goli drużyny za trenera, gole drużyny z wyników jak % goli w Strzelcach) · Pkt
+  (punkty dzięki golom zmienników — wynik meczu a wynik bez ich goli, `benchResult` w lib/public/matches/squad.ts, ta
+  sama zasada co Mecze → Skład → Zmiennicy; dymek — w ilu meczach porażka → wygrana, remis → wygrana itd.), na start
+  ▼ po Pkt (remis — więcej goli zmienników); dane z rekordów piłkarzy Polski (`isStarting === false`, jak Piłkarze →
+  Gole → Z ławki; sumy zgodne z Mecze → Skład: 131 goli, 79 asyst, 77 pkt); kafelki Trenerzy · Gole zmienników · Punkty
+  z ich goli (każdy mecz raz); rozwinięcie — mecze z golem albo asystą zmiennika (gole, asysty — na telefonie tylko
+  w linijce zawodników, „+2 pkt” z dymkiem „bez goli zmienników 1:1 — remis; z nimi 2:1 — wygrana”), pod spodem
+  zmiennicy z ikonami goli i asyst; bez wykresu i Jedenastki; Kartki (2026-12-08; kartki = żółte z drugą żółtą + bezpośrednie czerwone) →
   Polska — Mecze · Żółte (z drugą żółtą) · Czerwone · Kartki/mecz · Bez kartki (% meczów bez kartki Polski, liczba
   w dymku; jak Czyste konta), domyślnie po Żółtych; → Polska a rywal — Mecze · Kartki: Polska · Rywal · +/− (Polska minus
   rywal, ze znakiem, bez koloru) · Czerwone: Polska · Rywal, domyślnie po +/− (od największej — Polska z największą
@@ -484,7 +496,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   przegrane w dymkach); Wiek — Trenerzy · Najmłodszy (w 1. meczu) · Najstarszy (w ostatnim; 2026-12-03, jak zakładka Wiek
   w Piłkarzach — nazwisko, data i rywal w dymku). Sumy z różnych meczów: każdy mecz raz (wspólne prowadzenie).
 - Telefon: Nr · nazwisko · Mecze (stała) · zmienna z „Według” (na start: Ogólne — Pkt/mecz, Bramki — +/− · + · − (Bilans · Atak · Obrona, jak sortowanie domyślne),
-  Zawodnicy — Zawodnicy, Ulubieni — % meczów, Kapitanowie — Kapitanowie, Debiuty — Debiutanci, Kartki — Żółte / +/− (Polska / Polska a rywal), Karne Polski / Karne rywala / Dogrywki i serie — Karne / Karne / Dogrywki);
+  Zawodnicy — Zawodnicy, Ulubieni — % meczów, Kapitanowie — Kapitanowie, Debiuty — Debiutanci, Zmiennicy — Pkt zm., Kartki — Żółte / +/− (Polska / Polska a rywal), Karne Polski / Karne rywala / Dogrywki i serie — Karne / Karne / Dogrywki);
   Wiek — Wiek (stała) · zmienna; Kadencje — Nr · nazwisko · Mecze · Długość (lata i dni, oba dni włącznie); Pierwszy mecz — Nr ·
   nazwisko · wynik · zmienna (na start Pkt/mecz w kadrze). Pozostałe liczby — linijka
   nad meczami w rozwinięciu.
@@ -508,18 +520,25 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   rywala, tylko mecze z karnym rywala), „dogrywka” (telefon „dogr.”) / „złoty gol” z wynikiem po dogrywce w dymku i „karne 5:4”
   (zielone — wygrana, czerwone — przegrana) (Dogrywki i serie).
   W widokach z kartkami i karnymi — tylko mecze ze zdarzeniem. Własne rozwinięcia (ranking, nie mecze): Strzelcy, Ulubieni,
-  Kapitanowie; Debiuty — mecze z debiutami, nazwiska pod meczem.
+  Kapitanowie; Debiuty — mecze z debiutami, nazwiska pod meczem; Zmiennicy — mecze z golem albo asystą zmiennika,
+  zmiennicy pod meczem.
 - Rotacja składu (2026-12-02; do 2026-12-09 „Zmiany/mecz” — nazwa zmieniona na prośbę użytkownika, bo kojarzyła się ze
   zmianami w trakcie meczu): ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera;
-  średnia z par kolejnych meczów w tej samej kadencji (`buildPolandTenures`), oba z pełną jedenastką. Łańcuch par
-  (`rotationByMatch`, decyzja użytkownika 2026-12-22, jak Mecze → Skład) — tylko filtry rodzaju meczu (Rozgrywki,
-  Etap: „O stawkę” porównuje mecz z poprzednim meczem o stawkę, towarzyskie pomiędzy się nie liczą); rok, miejsce,
-  rywal i konfederacja tylko ukrywają mecze (wcześniej filtr rywala czy miejsca zmieniał porównanie).
+  średnia z par kolejnych meczów w tej samej kadencji (`buildPolandTenures`), oba z pełną jedenastką. Pary
+  (`rotationByMatch`, decyzje użytkownika 2026-12-22, jak Mecze → Skład): mecz po meczu albo z polem „Rotacja
+  w edycji” w pasku Pokaż Zawodnicy → Wszyscy (`UiState.rotEd`, `rot=ed`): mecz MŚ / ME / LN z poprzednim meczem
+  trenera z tej samej edycji i fazy (§29), towarzyski i IO — z poprzednim meczem trenera; zawsze w tej samej kadencji.
+  Filtry tylko ukrywają mecze (dawny łańcuch z filtrów Rozgrywki / Etap usunięty). Tryb — w kafelku, nagłówku karty,
+  tytule wykresu i opisie kolumny; dymek wartości nazywa mecz porównania (`CoachExtra.comparedWith`).
+  Wykres Rotacja składu — oś wspólna dla obu trybów (`rotationScaleMax`: najwyższa wartość także z drugiego trybu;
+  uwaga użytkownika 2026-12-22 — skala skakała przy kliknięciu „Rotacja w edycji” i myliła); pole zmienia słupki, nie oś.
   Nie zależy od liczby meczów (w odróżnieniu od „zawodnicy / mecze”), liczy tylko 1. skład (liczba zmienników zależy
   od przepisów epoki). Jeden mecz — „–” (na końcu). Pierwsze kliknięcie — od najmniejszej (najstabilniejszy skład).
+  Mecz w rozwinięciu — „7 nowych” (1 nowy, 2 nowi; decyzja użytkownika 2026-12-22, wcześniej „7 zmian” — myliło się
+  ze zmianami z ławki); tytuły i dymki też „nowi w 1. składzie”, nie „zmiany”.
   Mecz w rozwinięciu bez porównania — „–” z dymkiem (prośba użytkownika 2026-12-22, wcześniej pusta komórka): pierwszy
-  mecz kadencji (przy filtrze Rozgrywki / Etap — w wybranych rozgrywkach), brak pełnego 1. składu w danych albo
-  poprzedni mecz bez niego (`RotationGap`). Dwie kadencje (Piechniczek 1981–1986, 1996–1997) — przerwa między nimi nie
+  mecz kadencji (w edycji — pierwszy mecz trenera w fazie edycji), brak pełnego 1. składu w danych albo mecz porównania
+  bez niego (`RotationGap`). Dwie kadencje (Piechniczek 1981–1986, 1996–1997) — przerwa między nimi nie
   jest porównywana, średnia łączy pary z obu.
   Ramka: średnia ważona parami meczów. Uwaga: przy 1–2 meczach Rotacja składu i Z opaską są przypadkowe — przełącznik „>5”.
 - Później: oś czasu kadencji (wykres).
@@ -1919,20 +1938,25 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   rywala bez osób). Pola dopisane na końcu krotek — stary kod czyta zbiór bez zmian. Kolejność w linii — alfabetycznie
   (baza nie ma numerów ani kolejności w składzie).
 - Pojęcia jak u Trenerów: „Zmiany” — zmiany w trakcie meczu, „Rotacja składu” — ilu z 1. składu nie zaczynało
-  poprzedniego meczu (0 — ten sam skład, 11 — cały nowy; oba mecze z pełną jedenastką). Poprzedni mecz — w łańcuchu
-  meczów przechodzących tylko filtry rodzaju meczu (Rozgrywki, Etap; `squadChain` w PublicMatchesV2): „trzon składu
-  krystalizuje się w meczach o stawkę, w towarzyskich sprawdza się drugi skład”. Pozostałe filtry i szukaj tylko
-  ukrywają wiersze. Dymek zawsze nazywa mecz porównania; pierwszy mecz nowego trenera — „nowy trener” (bez granicy
+  meczu porównania (0 — ten sam skład, 11 — cały nowy; oba mecze z pełną jedenastką). Dwa tryby (decyzje użytkownika
+  2026-12-22, etap 2 — zamiast dawnego łańcucha z filtrów Rozgrywki / Etap): mecz po meczu (domyślnie, poprzedni mecz
+  reprezentacji) i pole „Rotacja w edycji” w pasku Pokaż (`SquadUi.rotEd`, adres `rot=ed`; widoki z rotacją —
+  Wszystkie, Rekordy, Wg lat / dekad / rozgrywek): mecz MŚ / ME / LN — z poprzednim meczem tej samej edycji i fazy
+  (§29; eliminacje z barażami i turniej osobno, pierwszy mecz fazy — „–”), towarzyski i IO — z poprzednim meczem
+  (`rotationMap(matches, flows, mode)` → `{ rotations, gaps }`). Filtry i szukaj tylko ukrywają wiersze. Tryb widać
+  w kafelku („Rotacja w edycji”), nagłówku karty, tytule wykresu („— w edycji”), na końcu opisu kolumny („Teraz: …”)
+  i w dymkach wartości (faza edycji). Dymek zawsze nazywa mecz porównania, „–” — powód (`RotationGap`: pierwszy mecz /
+  pierwszy mecz fazy edycji, brak pełnego składu, mecz porównania bez niego); pierwszy mecz nowego trenera — „nowy trener” (bez granicy
   kadencji — to statystyka reprezentacji, granica zostaje u Trenerów; tylko gdy obaj trenerzy są znani — mecz bez
   wpisanego trenera to brak danych, nie zmiana). Debiutant — pierwszy mecz na boisku (1. skład albo
   z ławki) ze wszystkich rozegranych meczów, bez filtrów. Formacja — jak w Jedenastce (11 w 1. składzie, jeden bramkarz,
   znane pozycje). Zmiana w przerwie — zapisana w 46. minucie.
 - Doświadczenie 1. składu (prośba użytkownika 2026-12-22) — suma występów w reprezentacji zawodników 1. składu przed
   meczem (występ = mecz na boisku: 1. skład albo z ławki; debiutant — 0), ze wszystkich rozegranych meczów, bez filtrów
-  (`experienceMap`; liczby zgodne z Piłkarzami — sprawdzone: 550 osób, 0 różnic). W Wszystkie, Rekordach i kolumnach
-  Wg lat / dekad / rozgrywek — suma (średnio na zawodnika — w dymku i dopisku); widok Wg doświadczenia i wykresy — średnio
-  na zawodnika (wykresy, bo zmienników w meczu jest różna liczba; przedziały — decyzja użytkownika 2026-12-22: „lepiej wg
-  średniej na piłkarza”). Doświadczenie zmienników (`Experience.bench`) — występy przed meczem Polaków, którzy weszli
+  (`experienceMap`; liczby zgodne z Piłkarzami — sprawdzone: 550 osób, 0 różnic). Wszędzie średnio na zawodnika
+  1. składu (decyzja użytkownika 2026-12-22 „wszędzie średnio na zawodnika”; wcześniej Wszystkie, Rekordy i kolumny
+  Wg lat / dekad / rozgrywek pokazywały sumę) — suma w dymku i dopisku; grupy trzymają średnią sumę (sortowanie, wykresy),
+  `formatValue` dzieli przez 11. Doświadczenie zmienników (`Experience.bench`) — występy przed meczem Polaków, którzy weszli
   z ławki (spoza 1. składu, każdy raz). Przedziały Wg doświadczenia — co 10 występów średnio na zawodnika („poniżej 10”,
   „10–19” … „50 i więcej”; liczone z sumy liczbami całkowitymi: 10–19 = razem 110–219; `EXPERIENCE_BUCKETS`,
   `experienceBucketOf`; wcześniej po 100 razem). Zmiana bramkarza — zmiana Polski, w której
@@ -1943,14 +1967,32 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   dawało, formacje mają własny widok; dymek — na zawodnika i występy każdego; rozwinięcie — 1. skład linia po linii
   z formacją, kapitanem i debiutantami, zmiany Polski ▲ wszedł / ▼ zszedł
   z dopiskiem „zmiana bramkarza”, minuty zmian rywala, kto doszedł i kto wypadł, doświadczenie 1. składu — występy
-  każdego w dymku), Rekordy (13 wierszy, rozwinięcie — mecze najbliżej rekordu; zmiana bramkarza — liczba meczów,
+  każdego w dymku), Rekordy (15 wierszy, rozwinięcie — mecze najbliżej rekordu; zmiana bramkarza — liczba meczów,
   rozwinięcie — wszystkie z minutą; najbardziej i najmniej doświadczony skład — bez filtrów „najmniej” to początki
   historii, ciekawe z filtrem Okres; sam debiut całej jedenastki — dopisek „cały 1. skład w debiucie”; rotacja
   — po uwagach użytkownika 2026-12-22 nie wartość „11” / „0”, tylko liczba meczów z całym nowym i z tym samym składem
   (w kolumnie Mecz ostatni taki, rozwinięcie — wszystkie; bez takiego meczu „Brak; najwięcej N nowych — K meczów”
-  i te mecze w rozwinięciu) oraz najdłuższa seria tym samym składem — kolejne mecze listy z rotacją 0 względem
-  poprzedniego meczu listy, `sameLineupRuns`; mecz ukryty filtrem przerywa serię), Wg minut
-  (przedziały po 15 minut, przerwa i dogrywka osobno), Wg lat / Wg dekad / Wg rozgrywek (Mecze ·
+  i te mecze w rozwinięciu) oraz najdłuższa seria tym samym składem — mecze listy, z których każdy następny ma rotację
+  0 względem meczu porównania z serii, `sameLineupRuns`; mecz porównania ukryty filtrem przerywa serię, w edycji
+  towarzyskie pomiędzy — nie; od 2026-12-22 także Najwięcej goli zmienników i Najszybszy gol zmiennika — minuty od
+  wejścia do gola, 0 min = gol w minucie wejścia), Zmiennicy (zamiast Wg minut — decyzja użytkownika 2026-12-22; belka
+  „Zmiennicy”: Gole i asysty na start, Wg minut — dawna tabela: przedziały po 15 minut, przerwa i dogrywka osobno; stary
+  adres `view=minutes` otwiera Zmiennicy → Wg minut). Gole i asysty — mecze z golem albo asystą zmiennika Polski:
+  Gole · Asysty · Bez nich (wynik bez goli zmienników, gospodarz : gość) · Pkt (ile punktów dały ich gole: remis →
+  wygrana +2, porażka → remis +1, porażka → wygrana +3; karne = remis); kolejność ▼ od najwięcej punktów; kafelki —
+  Gole zmienników · Asysty zmienników · Punkty z ich goli. Gol zmiennika — jak Piłkarze → Gole → Z ławki (gol Polaka,
+  który wszedł z ławki, także z karnego, bez samobójczych; sumy obu kart sprawdzone — te same mecze), `benchOf`
+  w lib/public/matches/squad.ts (punkty — `benchResult`, wspólne z Trenerzy → Zawodnicy → Zmiennicy); tylko Polska
+  (rywale bez nazwisk przy zmianach). Wg minut — dymek liczby zmian Polski: ile przy prowadzeniu, remisie i stracie
+  (`subStateOf`; trzy kolumny się nie mieściły — wiersze meczów w rozwinięciu potrzebowały 73 rem przy 61 rem karty,
+  2026-12-22). Rozwinięcie meczu (każdy widok): na górze **Oś meczu** (`MatchTimeline`, propozycja zaakceptowana
+  2026-12-22) — gole i zmiany obu drużyn na osi minut, Polska nad osią, rywal pod nią; pasek osi — stan meczu
+  z perspektywy Polski (prowadzi zieleń / remis szarość / przegrywa czerwień, kolory wykresów `--kv-chart-*`, legenda
+  słowami); gol zmiennika — piłka ze strzałką ▲, zmiany w tej samej minucie — jeden znaczek z liczbą, znaczki na siebie
+  nachodzące — piętro wyżej; doliczony czas tuż za końcem połowy; przerwa i początek dogrywki — kreski na osi; dymki:
+  gol (strzelec, asysta, wynik po golu, minuty od wejścia zmiennika), zmiany (kto za kogo), odcinki paska (od–do,
+  wynik); bez zdarzeń z minutą — bez osi. Pod osią: przy zmienniku ikona gola i asysty z minutą, pod zmianami „Gole
+  zmienników dały 3 pkt — bez nich 0:1 (porażka)”. Wg lat / Wg dekad / Wg rozgrywek (Mecze ·
   Zawodnicy · Formacja najczęstsza · Doświadczenie (średnio na mecz; przed kolumnami zmian, bo mecze w otwartej grupie
   mają kolumny od „Zmian na mecz” — doświadczenie meczu jest w jego rozwinięciu; szerokość karty bez zmian) · Zmiany na
   mecz · Rotacja średnio · Debiutanci razem i na mecz; lata, dekady
@@ -1969,20 +2011,33 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   `CardCountChart` z Kartek, bez kliknięcia); Wg lat (tylko komputer) / Wg dekad — Zmiany na mecz (słupki nałożone) ·
   Rotacja składu · Doświadczenie (makieta użytkownika 2026-12-22: dwie linie na zawodnika — 1. skład ciągła zieleń,
   zmiennicy przerywany błękit, para `--kv-chart-home` / `--kv-chart-away`; `CardsBarsChart` forma `lines`) ·
-  Debiutanci na mecz (słupki i średnia; prośba testerów „debiuty na mecz wg lat”); Wg minut — Polska i rywal obok
-  siebie; Wg rozgrywek — belka „Na wykresie”: Zmiany na mecz (Polska i rywal obok siebie) · Doświadczenie (1. skład
+  Debiutanci na mecz (słupki i średnia; prośba testerów „debiuty na mecz wg lat”); Zmiennicy — belka „Zmiennicy”
+  na wykresie znika (jak Kartki → Czerwone), „Na wykresie”: Co zmieniły ich gole (pięć słupków: porażka → wygrana,
+  remis → wygrana, porażka → remis, wygrana i bez nich, porażka mimo nich — mecze z golem zmiennika; kliknięcie wraca
+  do tabeli) · Zmiany wg minut (Polska i rywal obok siebie) · **Kiedy Polska zmienia** (`cshow=when`, mapa
+  zaakceptowana przez użytkownika 2026-12-22, `SubTimingChart`): siatka przedziały minut × wynik w chwili zmiany
+  (Polska prowadziła / remis / przegrywała — z goli przed zmianą; gol w doliczonym czasie 1. połowy przed zmianą
+  w przerwie, ta sama minuta — wg kolejności zdarzeń, bez niej gol po zmianie, `subStateOf`); kolumna = 100% zmian
+  Polski przy tym wyniku, kolor jak siatka wyników w Wynikach (barwa wyniku, mocniej = większa część), liczby
+  w dymkach; kliknięcie — przedział w tabeli Wg minut (cała historia: przy prowadzeniu 67% zmian po 60. minucie, przy
+  remisie 51%); Wg rozgrywek — belka „Na wykresie”: Zmiany na mecz (Polska i rywal obok siebie) · Doświadczenie (1. skład
   i zmiennicy obok siebie, na zawodnika, kolory jak linie Wg lat; prośba użytkownika 2026-12-22 „czy na turniejach są
-  większe doświadczenia niż w towarzyskich”) · Debiutanci na mecz (słupki i średnia); bez rotacji — etap 2; Wg
+  większe doświadczenia niż w towarzyskich”) · Rotacja składu (słupki i średnia; od etapu 2 — z polem „Rotacja w edycji”
+  stabilność składu w turniejach i eliminacjach; oś Rotacji — Wg lat, Wg dekad i Wg rozgrywek — wspólna dla obu trybów,
+  `chartScaleMax` → `CardsBarsChart scaleMax`; uwaga użytkownika 2026-12-22: pole „Rotacja w edycji” nie może
+  zmieniać skali) · Debiutanci na mecz (słupki i średnia); Wg
   doświadczenia — Punkty na mecz (słupki i średnia, pod osią liczba meczów;
-  „średnia punktów w zależności od doświadczenia” — prośba użytkownika) · Wyniki Z / R / P (100%) · Średnia krocząca
-  (makieta użytkownika 2026-12-22 „bez sztywnych przedziałów”: punkty ze 100 meczów o najbliższym doświadczeniu —
+  „średnia punktów w zależności od doświadczenia” — prośba użytkownika) · Wyniki Z / R / P (100%) · Średnia punktów —
+  wygładzona (nazwa użytkownika zamiast „Średnia krocząca”, która nic nie mówiła kibicom; makieta użytkownika 2026-12-22 „bez sztywnych przedziałów”: punkty ze 100 meczów o najbliższym doświadczeniu —
   `movingAverageByX`, okno `movingWindowSize` — 100, przy krótszej liście co piąty mecz, co najmniej 10; jasne pasmo —
   zakres niepewności 1,96 × błąd standardowy; przerywana — średnia listy; bez kropek meczów — 573 kropki przy 0, 1 i 3 pkt
   zlewały się w paski; oś x — średnio na zawodnika, do środka ostatniego okna; `MovingAverageChart`, kliknięcie — przedział tego miejsca
   w tabeli) · Przedziały w dekadach (100% w dekadzie — ile meczów zagrał skład z każdego przedziału, odcienie zieleni od
   bladej do pełnej; dopisek — mecze i średnie doświadczenie dekady; `ShareSplitChart` w ResultsCharts, bez kliknięcia);
   Formacje — Z / R / P (100%). Wg lat — pole „Wygładź” przy wszystkich czterech wykresach (§28; sumy: zmiany ÷ mecze,
-  nowi w 1. składzie ÷ mecze z porównaniem — `rotationRaw`, występy ÷ zawodnicy — `experienceRaw`, debiutanci ÷ mecze).
+  nowi w 1. składzie ÷ mecze z porównaniem — `rotationRaw`, występy ÷ zawodnicy — `experienceRaw`, debiutanci ÷ mecze;
+  `periodPooled` / `periodPoint`); oś obejmuje liczby z polem i bez — kliknięcie zmienia słupki, nie skalę
+  (`chartScaleMax`, uwaga użytkownika 2026-12-22).
   Kolory Polska / rywal jak w Golach — zieleń
   i czerwień (`--kv-chart-win` / `--kv-chart-loss`; nałożony rywal — krycie czerwieni z Goli i kreska), jedna liczba —
   `--kv-chart-mark`; uwaga użytkownika 2026-12-22: szary rywal na zieleni dawał wyblakły słupek. Kartki zostają przy
@@ -1998,10 +2053,17 @@ z dziesięcioma. Decyzja użytkownika: „Dodaj Wygładź do wszystkich wykresó
   Gole → PL/rywal na mecz, Średnia goli, Śr. +/− na mecz (`GoalsChartSlot.smooth` — sumy goli i meczów, wykres sam
   liczy z nich liczby); Kartki → PL/rywal na mecz, Razem na mecz; Skład → Zmiany na mecz, Rotacja składu, Doświadczenie,
   Debiutanci na mecz; Frekwencja (widzowie ÷ mecze z liczbą widzów — `MatchGroup.attCount`); Piłkarze → Debiuty → Wg lat
-  → Średni wiek (suma wieku ÷ debiutanci ze znaną datą urodzenia). Nie: liczby (Bilans, Zwycięstwa / porażki,
+  → Średni wiek (suma wieku ÷ debiutanci ze znaną datą urodzenia); Mecze → Wiek → Wiek składu i Wiek strzelców (suma
+  wieku ÷ składy, wejścia z ławki, gole — §30; kreska od najmłodszego do najstarszego — zawsze z samego roku). Nie: liczby (Bilans, Zwycięstwa / porażki,
   Rozgrywki, Debiutanci), udziały 100%, Wg dekad (dekada już wygładza), osie bez czasu (rozgrywki, minuty, przedziały).
 - Rok bez danych wykresu (bez meczów, bez rotacji, bez pełnego składu) — bez liczby; lata bez danych nie wchodzą do sum
   ani do zakresu lat w dymku. Średnia całej listy (przerywana linia) — bez zmian, z liczb lat.
+- Skala stała na wszystkich wykresach z polem (uwaga użytkownika 2026-12-22 — skala skakała przy kliknięciu i myliła;
+  decyzja „tak” dla wszystkich kart): oś liczona z liczb samych lat także przy ☑ Wygładź — liczba wygładzona to średnia
+  ważona lat z okna, więc nie wychodzi poza ich zakres; pole zmienia słupki, nie oś. Gole — `GoalsChart` (skala
+  z `slot.data`), Frekwencja — `AttendanceChart` (`group.average`), Kartki — `yearScaleMax` → `CardsBarsChart scaleMax`,
+  Piłkarze → Średni wiek — `DebutsChart` (`slot.ownAge`), Skład — `chartScaleMax` (z polem i bez; Rotacja — też drugi
+  tryb), Wiek — `scaleMin` / `scaleMax` z liczb i kresek samych lat; Pkt/mecz — oś zawsze 0–3.
 - Dymek: najpierw liczba wygładzona z latami i liczbą meczów („wygładzone: lata 2003–2007 razem, 72 mecze”), potem liczba
   samego roku; tytuł wykresu z dopiskiem „; wygładzone (rok ± 2 lata)” (`SMOOTH_TITLE_SUFFIX`).
 - Adres: `smooth=1` tylko na takim wykresie (Mecze, Gole, Frekwencja — `UiState.smooth`; Kartki — `CardsUi.smooth`;
@@ -2010,3 +2072,96 @@ z dziesięcioma. Decyzja użytkownika: „Dodaj Wygładź do wszystkich wykresó
 - Kod: lib/public/smoothing.ts — `pooledSums` (kilka sum naraz), `pooledMovingAverage` (jeden stosunek), `SMOOTH_RADIUS`,
   `SMOOTH_LABEL`, `smoothToggleTitle(what)` (dymek pola: z czego liczona jest liczba), `smoothYears`; tam też
   `movingAverageByX` (średnia krocząca bez sztywnych przedziałów — Skład → Wg doświadczenia).
+
+## 29) Edycje MŚ, ME i Ligi Narodów (migracja 101, decyzje użytkownika 2026-12-22)
+
+- Baza: `tbl_Competition_Editions` (rozgrywki + oficjalny rok; unikalne) i `tbl_Matches.edition_id`. Euro 2020 = rok 2020
+  (finały w 2021), Liga Narodów 2024/25 = 2024. Jedna edycja = eliminacje, baraże i turniej finałowy. Towarzyskie,
+  Nieoficjalne i Igrzyska Olimpijskie — bez edycji (IO: §23; baza to wykaz meczów uznanych za oficjalne, więc mecz po
+  nieuznanym meczu porównuje się z poprzednim uznanym — to nie luka w danych).
+- Reguła `competition_edition_year` (SQL): eliminacje i baraże MŚ / ME — najbliższy rok turnieju nie wcześniejszy niż rok
+  meczu (MŚ 1930, 1934, 1938, 1950 + 4n; ME 1960 + 4n), turniej — rok meczu (wyjątek: finały ME 2021 = ME 2020), Liga
+  Narodów — rok parzysty. Trigger `trg_tbl_Matches_edition`: puste pole albo zmiana rozgrywek / etapu / daty bez zmiany
+  edycji — wylicza (dopisuje edycję do słownika); edycja innych rozgrywek niż mecz — błąd. Kontrola w panelu zbędna;
+  pole „Edycja” w formularzu admina — dopiero gdy trafi się wyjątek od reguły.
+- W bazie tylko rozgrywki i rok — nazwy buduje kod (lib/public/matches/editions.ts): skróty jak `getCompetitionDisplay`
+  („ME 2024”, „MŚ 2022”, „LN 2024/25”), pełne nazwy („Mistrzostwa Europy 2024”, „Liga Narodów 2024/25”), dopełniacz.
+  Faza edycji (`editionPhase`): eliminacje z barażami albo turniej; Liga Narodów — jedna faza. `rotationEditionKey` —
+  granica rotacji „w edycji” (§27, Trenerzy §12).
+- Katalog meczów format 6: `PublicMatch.editionYear` (ostatnie pole krotki).
+- Wiersz meczu (druga linijka na listach meczów, rozwinięcia kart, listy krajów i miejsc, Pierwszy mecz trenerów;
+  decyzja użytkownika 2026-12-22): edycja z etapem — `matchCompetitionLabel` („ME 2024 / Eliminacje”, „LN 2024/25 / Faza
+  grupowa”; bez edycji jak dotąd — „IO / Finał”, „Towarzyski”), dymek — `matchCompetitionTooltip` („Mistrzostwa Europy
+  2024 - Eliminacje”). Wąska kolumna rozgrywek w liście kraju na mapie Meczów (`competitionShortOf`) — bez roku.
+
+## 30) Mecze → Wiek (uwagi testerów, decyzje użytkownika 2026-12-22)
+
+Zakładka po Składzie (ikona zegara), moduł components/matches/MatchAgeTab.tsx (jak Skład — §27: stan w adresie
+`parseAgeUi` / `writeAgeUi`, `UiState.age`, `useMatchAgeTab` → `ownTab`). Dane: przebiegi (zbiór „podsumowanie
+meczu” — 1. skład i zmiany; od formatu 6, migracja 102 — także średni wiek 1. składu rywala) i daty urodzenia Polaków ze
+zbioru piłkarzy (`players-poland`, wczytywany na tej zakładce — `birthDateIndex`). Liczenie —
+lib/public/matches/age.ts (`matchAge`, `ageRecordHits`, `GAP_BUCKETS`).
+
+- Wiek zawsze w dniu meczu (`ageOn`). Średni wiek 1. składu (`MatchAge.xi`) — tylko pełna jedenastka i co najmniej 9
+  zawodników z datą urodzenia (`MIN_AGED_STARTERS`); różnica wieku w składzie — gdy znani wszyscy. Najmłodszy /
+  najstarszy na boisku (1. skład i z ławki) — gdy znani wszyscy grający, inaczej „–” z dymkiem. Zmiennicy (decyzja
+  użytkownika zamiast „wieku po zmianach” — ten różni się od 1. składu o ćwierć roku) — średni wiek tych, którzy weszli
+  z ławki; w okresie każde wejście osobno. Strzelcy — każdy gol Polaka osobno (także z karnego; bez samobójczych rywali
+  i goli bez strzelca). Kapitan — z opaską od początku meczu. Czerwona kartka — także za dwie żółte.
+- Format: średnie „26,9” (lata z jednym miejscem; w kafelku i dymkach „26,9 l.”), osoba co do dnia „18 l. 227 dni”
+  (`formatAge`; telefon „18 l. 227 d.”). Dymek średniej meczu — kto i ile miał lat (od najstarszego).
+- Widoki (pasek „Pokaż”; bez Wg rozgrywek — decyzja użytkownika): **Wszystkie** — Średni wiek: 1. skład · Zmiennicy,
+  Na boisku: Najmłodszy · Najstarszy; rozwinięcie — 1. skład linia po linii z wiekiem każdego (co do dnia w dymku),
+  najmłodszy i najstarszy na boisku, różnica wieku, zmiennicy z minutą wejścia, strzelcy i kartki z wiekiem co do dnia.
+  **Rekordy** (17 wierszy, stała kolejność; kafelki: Najmłodszy skład · Najstarszy skład · Najmłodszy strzelec) —
+  najmłodszy i najstarszy 1. skład, największa różnica wieku w składzie, najmłodszy i najstarszy 1. skład rywala,
+  Polska młodsza / starsza o najwięcej (2026-12-23; wartość — różnica średniego wieku w latach, w dopisku wiek obu
+  składów), najmłodszy i najstarszy zawodnik, strzelec, z żółtą, z czerwoną, kapitan; rozwinięcie — 10 meczów najbliżej rekordu, osoba raz (w swoim rekordowym meczu; remis
+  — nowszy mecz wyżej, „+2” przy wartości — tyle samo w innych meczach). **Wg lat / Wg dekad** — Mecze · Średni wiek: 1. skład (średnia z meczów) · Zmiennicy ·
+  Strzelcy · 1. skład: Najmłodszy · Najstarszy (skład okresu); rozwinięcie — mecze z wiekiem. **Wg wieku** (2026-12-23,
+  decyzja użytkownika „zrób te wykresy w Wg wieku” — krótka tabela jako cel kliknięć wykresów, jak Skład → Wg
+  doświadczenia) — przedziały średniego wieku 1. składu po roku, końce razem (`AGE_BUCKETS`: poniżej 25, 25–26 … 28–29,
+  29 i więcej; wszystkie, pusty — bez rozwinięcia): Mecze · % meczów · % o stawkę · Z R P · Pkt/mecz · Bramki + − (na
+  mecz) · Średni wiek; kolejność na start ▲ od najmłodszych; mecz w rozwinięciu — jego punkty, gole i średni wiek;
+  „Oznacz dekady kolorem” wyszarzone (wiersze bez „kiedy”).
+- Sortowanie: pierwsze kliknięcie wieku — od najmłodszych (▲), Najstarszy i Mecze — od największych.
+- Wykres Wg lat / Wg dekad (`CardsBarsChart mode="dots"`, belka „Na wykresie”): **Wiek składu** — kropka 1. składu
+  z kreską od najmłodszego do najstarszego składu okresu i kropka zmienników; **Wiek strzelców** — kropka z kreską od
+  najmłodszego do najstarszego strzelca. Kropki zamiast słupków — przy wieku 25–28 lat słupki od zera wyglądałyby tak
+  samo (jak Trenerzy → Wiek składu). Oś nie od zera (`scaleMin`), stała przy ☑ Wygładź (§28). Kliknięcie — okres
+  otwarty w tabeli.
+- Wykresy Wg wieku (belka „Na wykresie”): **Punkty na mecz** (słupki i średnia listy) · **Wyniki (Z / R / P)** (100%) ·
+  **Średnia punktów — wygładzona** (`MovingAverageChart` z `xFromData` — oś x od pierwszego miejsca linii, nie od zera;
+  okno 100 meczów o najbliższym wieku) · **Wiek a dekada** i **Wiek a doświadczenie** (mapy — `AgeMapChart`; makieta
+  testerów i decyzja użytkownika: wiersze — przedziały wieku, najstarsze u góry; kolumny — dekady z meczami albo
+  wszystkie przedziały doświadczenia `EXPERIENCE_BUCKETS`, doświadczenie ze wszystkich meczów bez filtrów, jak w
+  Składzie). Pole mapy: Pkt/mecz i liczba meczów; kolor na stałej skali 0–3 — czerwień (`--kv-chart-loss`), szarość
+  remisu w połowie (1,5), zieleń wykresów (`--kv-chart-mark`; ciemna zieleń wyników w jasnym motywie wychodziła szara);
+  odcień rośnie z pierwiastkiem odległości od środka, siła koloru najwyżej 70% — napis zawsze kolorem tekstu strony.
+  Dymek pola — mecze, Z-R-P, % zwycięstw, bramki, średni wiek. Kliknięcie słupka, odcinka albo linii — przedział
+  w tabeli; kliknięcie pola mapy — przedział tylko z meczami tego pola i pasek „Z mapy: dekada 1991–2000 — 26 meczów
+  z 154 w tym przedziale wieku · Pokaż wszystkie” (stan tylko na stronie, bez adresu; znika przy zwinięciu przedziału
+  i zmianie widoku).
+- **Polska a rywale** (2026-12-23, propozycja zaakceptowana przez użytkownika: „lista meczów ze średnim wiekiem 11, bez
+  zmienników, i wykres różnic w wieku”; migracja 102) — mecze z wiekiem obu jedenastek (zasada jak dla Polski: pełna
+  jedenastka, co najmniej 9 dat urodzenia; bez zmienników — jedenastka na jedenastkę; mecze bez wieku którejś —
+  poza porównaniem): Średni wiek 1. składu: Polska · Rywal · Różnica („−2,3” — Polska młodsza o 2,3 roku; jedno miejsce,
+  zero bez znaku, zdanie w dymku); kolejność na start — od najnowszych, pierwsze kliknięcie wieku i różnicy — ▲ (różnica:
+  od meczów, w których Polska była młodsza o najwięcej); rozwinięcie — jak w Wszystkie, z wiekiem rywala i różnicą.
+  Kafelki: Mecze · Średnia różnica · Polska młodsza (% meczów; różnica po zaokrągleniu do 0,1 roku, jak na ekranie).
+  Wykres (belka „Na wykresie”): **Średni wiek wg lat** (`CardsBarsChart mode="lines"`: Polska — zieleń wykresów,
+  rywale — szarość, linia przerywana; ☑ Wygładź z sum lat — §28; tylko na komputerze, na telefonie belka zaczyna się od
+  dekad) · **Średni wiek wg dekad** (`mode="dots"`: dwie kropki połączone kreską — `low` / `high` = niższa i wyższa
+  z dwóch średnich) · **Punkty a różnica wieku** (słupki, średnia listy) · **Wyniki a różnica wieku** (100%; w wierszu
+  pkt/mecz i % o stawkę — wiek rywala zależy od rangi meczu: w sparingach rywale częściej grają młodzieżą). Przedziały
+  różnicy (`GAP_BUCKETS`, lata po zaokrągleniu do 0,1): młodsi o 2 lata i więcej · o 1–2 · podobny wiek (±1 rok) ·
+  starsi o 1–2 · o 2 i więcej. Osie wieku — z liczb samych okresów (`scaleMin` / `scaleMax`; `CardsBarsChart` przy
+  osi nie od zera bierze zapas na liczby z zakresu osi, nie od zera). Kliknięcie roku, dekady albo przedziału — lista
+  tylko z tymi meczami i pasek „Z wykresu: {rok, dekada albo przedział} — N meczów z M · Pokaż wszystkie” (stan tylko na stronie;
+  znika przy zmianie widoku i przejściu na wykres).
+- Na dane z 2026-12-22 (573 mecze): wszystkie z pełnym składem i datami urodzenia; średni wiek 1. składu 26,8, zmienników
+  25,8 (młodsi w 406 z 568 meczów ze zmianami); związek wieku składu z punktami prawie żaden (r = −0,04), z
+  doświadczeniem silny (r = 0,76). Polska a rywale (2026-12-23): 567 meczów z wiekiem obu jedenastek, rywale średnio
+  26,8 jak Polska (różnica 0,0), Polska młodsza w 50% meczów; przedziały różnicy 70 · 104 · 236 · 93 · 64 mecze,
+  1,57 · 1,52 · 1,49 · 1,77 · 1,75 pkt (średnio 1,58). Rekordy: Polska młodsza o 5,2 roku (Grecja 1994, rywal 31,0 —
+  najstarszy skład rywala), starsza o 6,4 (Niemcy 2014, rywal 21,9 — najmłodszy).
