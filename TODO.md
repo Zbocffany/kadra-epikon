@@ -31,7 +31,7 @@ Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → ~~**Mecze
 karta **Serie** (decyzja użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Decyzje użytkownika
 2026-12-23: karta Kraje przemianowana na **Rywale** (odpowiada na pytanie „z kim”; dokumentacja §14) i **Kluby przed
 Rywalami** — część statystyk według krajów może przejść do Klubów (kraj klubu), ale „na razie nic na sztywno — wyjdzie
-w praniu”. **Kluby → Ogólne** przebudowane 2026-12-23 (kronika, dokumentacja §16; niewysłane): migracja 104 nałożona przez
+w praniu”. **Kluby → Ogólne** przebudowane 2026-12-23 (kronika, dokumentacja §16; wysłane 2026-12-23, 3abd940): migracja 104 nałożona przez
 użytkownika 2026-12-23 i sprawdzona (Edge); po uwagach dodane w szczegółach kraju na mapie zakładki Kluby / Zawodnicy,
 rozwijane kluby (zawodnicy z występami i golami) i dymek „kluby, które w dniu meczu były w innym kraju”; czeka na przegląd. Rywale w menu zostają w grupie „Miejsca” (decyzja
 użytkownika 2026-12-23: „na razie nie przenoś”). Dalej w Klubach: mapa Polski klubów według województw (dane są od 104), kolejne
