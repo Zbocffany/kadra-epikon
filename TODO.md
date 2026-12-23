@@ -151,7 +151,9 @@ duplikaty miast (São Paulo, Valletta, Widyń i inne) i klubu Sao Paulo FC.
   Red Bull Arena połączona z Zentralstadion Leipzig; lista ze źródłami — kronika) — wykonany przez użytkownika
   i sprawdzony w Edge. Po uwagach: dopisek „· 1 dawna nazwa” / „· stary stadion” zamiast „w tym …” (Stadiony i Kluby)
   i części jak w Krajach w karcie Stadiony — zrobione. ~~Bydgoszcz~~ — okres „Bydgoski Stadion Miejski” usunięty
-  (SQL wykonany przez użytkownika 2026-12-23). **Zostało**: przegląd w adminie i wysłanie (commit, push). Decyzje 2026-12-23 przy D: Heysel = ten sam stadion ze zmianą nazwy; karta Stadiony — krótka nazwa także
+  (SQL wykonany przez użytkownika 2026-12-23). Wysłane 2026-12-23 (4bf41b7, razem z kartkami
+  w Okrągłych liczbach). **Zostało**: przegląd w adminie przez użytkownika (strona stadionu — Krótka nazwa i Dawne
+  nazwy; Kontrole → Stadiony) — panel wymaga logowania, Edge go nie sprawdzi. Decyzje 2026-12-23 przy D: Heysel = ten sam stadion ze zmianą nazwy; karta Stadiony — krótka nazwa także
   na komputerze. Lubin wyjaśniony: „Stadion GOS-u” to stary obiekt (1985–2008), zbudowany od podstaw na nowo — dwa
   wpisy zostają.
 - **Szkic planu 2026-12-23** (w rozmowie: A porządek w danych → B migracja okresów nazw jak 071, katalog format 7 →
