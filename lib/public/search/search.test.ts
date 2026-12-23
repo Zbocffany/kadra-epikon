@@ -19,7 +19,7 @@ const dataset: SearchIndexDataset = {
     ['s-nar', 'Stadion Narodowy', 'Warszawa', 'POL', 60],
     ['s-ama', 'Stadion Amiki', 'Wronki', 'POL', 1],
     ['s-sla', 'Stadion Śląski', 'Chorzów', 'POL', 50],
-    ['s-sp', 'Stadio San Paolo', 'Neapol', 'ITA', 1],
+    ['s-sp', 'Stadio Diego Armando Maradona', 'Neapol', 'ITA', 1, 'Stadio San Paolo'],
   ],
 }
 
@@ -57,6 +57,12 @@ describe('wyszukiwarka', () => {
       ['k-legia', null],
       ['k-legia-w', null],
     ])
+  })
+
+  it('stadiony po dawnej nazwie (format 3, 103), po mieście — bez informacji o dawnej nazwie', () => {
+    expect(searchEntries(entries, 'san paolo')[0].hits[0]).toMatchObject({ id: 's-sp', label: 'Stadio Diego Armando Maradona', matchedFormer: 'Stadio San Paolo' })
+    expect(searchEntries(entries, 'neapol')[0].hits[0]).toMatchObject({ id: 's-sp', matchedFormer: null })
+    expect(searchEntries(entries, 'maradona')[0].hits[0]).toMatchObject({ id: 's-sp', matchedFormer: null })
   })
 
   it('wszystkie dopasowania grupy, od najważniejszych (waga = mecze), potem alfabetycznie', () => {

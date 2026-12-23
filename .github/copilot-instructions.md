@@ -557,6 +557,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Od 097 zbiór ma też rywali Polski urodzonych w Polsce (Piłkarze → Rywale → „Urodzeni w Polsce”); zakładka Urodzeni
   i mapa biorą tylko reprezentantów Polski (`buildBirthEntries`, mapa tylko w trybie Polska), więc nic się tu nie zmienia.
 - Pokaż (widoki): Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).
+- Stadion w wierszu (od 103, §32): obecna krótka nazwa, obok miasto i szary dopisek „· 1 dawna nazwa” / „· 2 dawne
+  nazwy” / „· stary stadion” (decyzja 2026-12-23 zamiast „w tym …”, które się nie mieściło); pełna nazwa i dawne nazwy
+  z latami — w dymku. Rozwinięcie jak w Krajach (`VenueRow.parts`, `splitVenueParts`): przy więcej niż jednej części
+  belki kolejnych nazw z dnia meczu (najnowsza na górze, „· stary stadion” przy uwadze) z bilansem i meczami pod spodem;
+  jedna część — sama lista meczów. Pole „Szukaj” także po krótkiej i dawnej nazwie.
 
 ## 14) Kraje (karta V2, migracja 070)
 
@@ -602,7 +607,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   w składzie (`club_team_id`), a bez wpisu — okres gry z `tbl_Person_Team_Periods` z dnia meczu (jak strona meczu).
   Występy i gole NIE są liczone w tym zbiorze — karta łączy go z faktami piłkarzy (`players-poland` / `players-rivals`)
   po (osoba, numer meczu), więc liczby zgadzają się z kartą Piłkarze.
-- Dawne nazwy: wiersz klubu pokazuje „w tym …” dla nazw z meczów na liście; wyszukiwanie po obecnej i dawnych nazwach.
+- Dawne nazwy: wiersz klubu pokazuje szary dopisek „1 dawna nazwa” / „2 dawne nazwy” dla nazw z meczów na liście,
+  pełna lista z latami w dymku (`ClubRow.formerNameYears`; jak w karcie Stadiony, 2026-12-23); wyszukiwanie po obecnej
+  i dawnych nazwach. Kraje zostają przy „w tym …” (nazwy krajów są krótkie).
 - „Konfederacja rywala” działa jak wszędzie (rywal Polski w meczu): w trybie Rywale wybiera zawodników reprezentacji
   z tej konfederacji, niezależnie od ligi ich klubu. Filtr po kraju klubu („Kraj klubu”) — osobna sekcja, na razie brak.
 
@@ -622,7 +629,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   podaje `--kv-nav-offset` na `<html>` — przyklejone elementy kart stoją pod nią (patrz sekcja 18).
 - Wyszukiwarka (`SiteSearch.tsx`, `lib/public/search/`): zbiór `search-index` (`get_public_search_index`) wczytywany
   przy pierwszym otwarciu (`loadCurrentPublicDatasets` — belka nie zna wersji strony), szukanie w przeglądarce
-  po początkach słów, bez polskich znaków, w dowolnej kolejności; kluby także po dawnych nazwach, stadiony po mieście.
+  po początkach słów, bez polskich znaków, w dowolnej kolejności; kluby i stadiony (format 3, 103) także po dawnych
+  nazwach („dawniej: …” w podpowiedzi), stadiony po mieście.
   Podpowiedzi: osoba = nazwisko (rok urodzenia) + flagi reprezentowanych krajów + funkcje mniejszym drukiem.
   Skrót klawiszowy „/”; Esc zamyka; strzałki + Enter.
 - Liczba podpowiedzi (074): `searchEntries` zwraca wszystkie dopasowania grupy, okienko pokazuje od razu
@@ -1767,8 +1775,11 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
 - Zakładki = co liczymy; „Pokaż” = miara. Cztery zakładki od 2026-12-15 (decyzja użytkownika: „Rywale i miejsca”
   mieszały „z kim” i „gdzie”; brakowało „kto strzelił Polsce 100. gola”). Każda odpowiada na jedno pytanie:
   * Mecze (`games`; do 2026-12-15 „Mecze i gole” — krótsza nazwa mieści na telefonie 390 px trzy zakładki i „+1”) —
-    Mecze · Zwycięstwa · Gole. Mecze / Zwycięstwa: Nr · Mecz · Trener · Sędzia (pytanie testerów); Gole: strzelec
-    N-tego gola (089; „samobójczy”, bez danych „–”);
+    Mecze · Zwycięstwa · Gole · Żółte kartki · Czerwone kartki. Mecze / Zwycięstwa: Nr · Mecz · Trener · Sędzia (pytanie
+    testerów); Gole: strzelec N-tego gola (089; „samobójczy”, bez danych „–”); kartki Polski (2026-12-23): ukarany
+    N-tą kartką z ikoną (żółta / druga żółta / czerwona, minuta w dymku, na telefonie w rozwinięciu) — liczone jak
+    Mecze → Kartki (żółte = Y + 2Y, czerwone = 2Y + R, tylko zawodnicy, od 31 maja 1970 r.), kolejność w meczu ze
+    zbioru `match-summary` (`polandCardsOf`);
   * Ludzie (`people`) — Reprezentanci (debiut = pierwszy mecz na boisku) · Strzelcy (pierwszy gol dla Polski;
     w meczu w kolejności goli z 089) · Trenerzy Polski (także zastępstwa — jak Nr w Trenerach) · Sędziowie;
     kolumna Wiek w dniu pierwszego meczu. Numery zgodne z Nr w Trenerach, Sędziach i Debiutach (sprawdzone 2026-12-15);
@@ -1787,8 +1798,10 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   wiersz (do 2026-12-15 dwa wiersze: 1. i 10., numery w grupie kolejne).
 - Drugi pasek „Co ile”: Co 10 · Co 50 · Co 100 (`co`) — to, co się sprawdza, nie równe odstępy (bez co 5 i co 25,
   2026-12-15); krok na start miary: co 100 — Mecze, Gole (obie zakładki), Reprezentanci; co 50 — Zwycięstwa, Strzelcy,
-  Sędziowie, Strzelcy rywali, Trenerzy rywali, Stadiony, Miasta; co 10 — Trenerzy Polski, Reprezentacje, Kraje. Zawsze pozycja 1. Pole wyboru „Pokaż ostatni” / „Pokaż ostatnie” (`last=1`):
-  ostatnia pozycja w danych (stan na dziś), w kolumnie Nr dopisek „ostatni”.
+  Sędziowie, Strzelcy rywali, Trenerzy rywali, Stadiony, Miasta; co 10 — Trenerzy Polski, Reprezentacje, Kraje,
+  Czerwone kartki (Żółte kartki — co 100). Zawsze pozycja 1. Pole wyboru „Pokaż ostatni” / „Pokaż ostatnie” / „Pokaż
+  ostatnią” (`last=1`; rodzaj słowa — `gender` miary): ostatnia pozycja w danych (stan na dziś), w kolumnie Nr
+  dopisek „ostatni” / „ostatnie” / „ostatnia”.
 - Filtry (decyzja z 2026-12-14): Rozgrywki, Rywal, Miejsce mówią „czego” — numeracja w ich zakresie („5. mecz
   z Niemcami”, „1. sędzia meczu z Niemcami”); Okres mówi „kiedy” — tylko zawęża listę, numer zawsze od pierwszego meczu
   w danych (`allowedMatches` bez `from` / `to` do numeracji, z nimi do listy).
@@ -1804,7 +1817,8 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   sortowania (`sortable: false`, w jednej linii z Nr). Telefon: Nr · nazwisko (Mecze: drużyny FIFA i wynik) · Rok;
   trener, sędzia, wiek w rozwinięciu (mecz + odnośnik do strony osoby lub miejsca).
 - Dane: katalog + sędziowie od razu (`PAGE_DATASETS`); `players-poland` przy Golach, Reprezentantach i Strzelcach,
-  `players-rivals` przy Golach rywali i Strzelcach rywali, `coaches` przy trenerach (`needsFromSearch` — od razu,
+  `players-rivals` przy Golach rywali i Strzelcach rywali, `coaches` przy trenerach, `match-summary` przy kartkach
+  (`needsFromSearch` — od razu,
   gdy adres tego wymaga). Gole rywali i Strzelcy rywali: `teamGoals` części rivals z 091 (bez niej strzelec
   straconego gola „–” z dymkiem o migracji, strzelcy rywali jednego meczu — jeden numer). Strzelcy: `teamGoals` z 089
   (sekcja 9; nałożona przed 2026-12-15); Reprezentanci: `subOn` z 090 (minuty wejścia z ławki; bez nich wszyscy nowi
@@ -1895,8 +1909,13 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   z napisem „zmieniono” do „Ukryj zmienione” albo odświeżenia strony (`mergeKeptRows`, `lib/admin/activityCheck.ts`),
   liczby przy listach liczą tylko osoby wciąż do sprawdzenia. Nazwa osoby otwiera ją w nowej karcie, obok wyszukiwanie
   w Transfermarkt.
-- Nowa kontrola: funkcja `get_admin_*` (STABLE, SECURITY DEFINER, tylko service_role, bez podbicia wersji cache),
-  czyste funkcje i testy w `lib/admin/`, karta na `/admin/checks` z liczbą do przejrzenia.
+- Druga: „Stadiony” (`/admin/checks/stadiums`, 103, §32): mecz w innym mieście niż jego stadion (bez szkiców PARTIAL),
+  długa nazwa bez krótkiej (obecna albo dawna, ponad 30 znaków), stadion bez meczów (z klubem, dla którego jest
+  domowy). Wiersz prowadzi do meczu albo stadionu. Liczona w kodzie (`getAdminStadiumCheck`, `lib/db/checks.ts` +
+  `buildStadiumCheck`, `lib/admin/stadiumCheck.ts`) — małe tabele, bez funkcji SQL.
+- Nowa kontrola: funkcja `get_admin_*` (STABLE, SECURITY DEFINER, tylko service_role, bez podbicia wersji cache) —
+  przy małych tabelach wystarczy odczyt w `lib/db/checks.ts` — czyste funkcje i testy w `lib/admin/`, karta na
+  `/admin/checks` z liczbą do przejrzenia.
 
 ## 26) Jedenastka — forma prezentacji `eleven` (pomysł testerów, decyzje użytkownika 2026-12-21)
 
@@ -2233,3 +2252,43 @@ ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ
   (`TournamentTick`, `TournamentLegend`, `TournamentDetails`, `markBandOf` — pas 9 px pod osią, podpisy lat niżej);
   prop `marks` w GoalsChart, MatchesChart, AttendanceChart, DebutsChart (legenda w SVG) i CardsBarsChart (gdy `time`);
   liczone raz w PublicMatchesV2 / PublicPlayersV2 (`useMemo` z katalogu meczów).
+
+## 32) Stadiony — jeden obiekt, dawne i krótkie nazwy (migracja 103, decyzje użytkownika 2026-12-20 i 2026-12-23)
+
+- Jeden obiekt = jeden wpis pod **obecną nazwą bez sponsora** (Westfalenstadion, nie Signal Iduna Park; Stadion Narodowy,
+  nie PGE Narodowy). Nazwa firmy zostaje tylko wtedy, gdy obiekt nigdy nie miał innej (Allianz Arena, Volkswagen Arena,
+  Philips Stadion; nie Red Bull Arena — w latach 2004–2010 Zentralstadion, wpis połączony z Zentralstadion Leipzig;
+  nie A. Le Coq Arena — Lillekula staadion). Nazwy sponsorskie nie trafiają też do okresów: w latach umowy mecz ma
+  oficjalną nazwę z tego czasu (Legia 2011–2014, „Pepsi Arena” — Stadion Wojska Polskiego).
+- Odbudowa: przebudowa etapami, na stadionie cały czas grano = ten sam wpis (+ okres nazwy, gdy się zmieniła — Legia,
+  Stadion Reymana, Zabrze); wyburzenie i budowa od nowa = osobny wpis (Lubin — stary Stadion GOS-u 1985–2008,
+  Dziesięciolecia → Narodowy, Lansdowne Road → Aviva, Råsunda → Nationalarenan), chyba że nowy obiekt zachował nazwę
+  (Wembley, Estadio da Luz, Lokomotiw, Widzew, Tehelne pole, Zentralstadion) — wtedy jeden wpis, a okres z obecną
+  nazwą i uwagą „stary stadion” (do ostatniego meczu lub rozbiórki starego) mówi, który to obiekt. Heysel → Stadion
+  Króla Baudouina I (przebudowa 1994–95) — decyzja użytkownika 2026-12-23: ten sam stadion ze zmianą nazwy. Przypadki
+  wątpliwe — pytać użytkownika. Miasto meczu = miasto stadionu (Solna, nie
+  Sztokholm). Nazwy obce w ASCII bez obcych znaków (Rajko Mitic), polskie egzonimy tam, gdzie są.
+- `tbl_Stadium_Name_Periods` (stadium_id, name, short_name, note, valid_from, valid_to) — jak okresy klubów (§15):
+  obie daty włącznie, puste „od” = od początku, okresy nie nachodzą (trigger), RLS admin / editor, trigger wersji cache.
+  Okres może mieć obecną nazwę — tylko po to, żeby nieść uwagę o obiekcie. `stadium_name_on(stadion, dzień)` w SQL,
+  `stadiumNamesOn` w `lib/stadiums/stadiumName.ts` (ta sama reguła). Znany tylko miesiąc lub rok zmiany —
+  `valid_to` = ostatni dzień, w którym stara nazwa na pewno obowiązywała (Łużniki 1992-02-29, Bełchatów 2014-05-31).
+  Okresy ze źródłami (etap D) — kronika 2026-12-23.
+- **Krótka nazwa** (`tbl_Stadiums.short_name` i `short_name` okresu, do 30 znaków, CHECK): wymagana przy nazwie ponad
+  30 znaków (formularze admina, Kontrole — bez CHECK w bazie). Bez miasta, które stoi obok, i bez patrona, gdy jest
+  nazwa klubu (Stadion Legii, Stadion Dyskobolii, UWC Stadium); gdy patron to cała nazwa — „Stadion im. + nazwisko”
+  (Stadion im. Krygiera). Dawna nazwa bez krótkiej = jej pełna nazwa, **nigdy dzisiejsza krótka**.
+  Krótka — tabele (karta Stadiony także na komputerze, decyzja 2026-12-23 — pełna ucinała miasto i dopisek),
+  wykresy, filtry; pełna — strona meczu i stadionu, dymki, wyszukiwarka.
+- Gdzie która nazwa: mecz (wiersz, rozwinięcie, Okrągłe liczby, strona meczu, strona miasta) — **nazwa z dnia meczu**;
+  strona meczu dopisuje „· dziś …” i uwagę o obiekcie. Grupowanie według stadionu (filtr „Stadion”, Frekwencja → Wg
+  stadionów, karta Stadiony) — obecna nazwa (krótka w wierszu i w filtrze, pełna w dymku), w karcie Stadiony dopisek
+  „· 1 dawna nazwa” / „· stary stadion” (dawne nazwy z meczów na liście w dymku) i części po rozwinięciu (§13).
+- Katalog meczów format 7: słownik `stadiums` = `[id, name, short_name, periods]`, okres
+  `[name, short_name, valid_from, valid_to, note]`; `PublicMatch`: `venueStadiumName` / `venueStadiumShortName` /
+  `venueStadiumNote` (z dnia meczu) i `venueStadiumCurrentName` / `venueStadiumCurrentShortName` (obecne).
+  Wyszukiwarka format 3 (dawne nazwy na końcu krotki stadionu, §17).
+- Admin: strona stadionu — pole „Krótka nazwa” i sekcja „Dawne nazwy” (`addStadiumNamePeriod` / `deleteStadiumNamePeriod`);
+  lista stadionów szuka też po dawnych nazwach; formularz meczu (`getAdminMatchCreateOptions(match_date)`) — stadion
+  pod nazwą z dnia meczu („Nepstadion (Budapeszt) · dziś Puskas Ferenc Stadion”), wyszukiwanie po wszystkich nazwach;
+  import meczu rozpoznaje stadion po dawnej nazwie (`DbStadium.otherNames`); kontrola „Stadiony” (§25).

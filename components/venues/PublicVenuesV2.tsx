@@ -49,6 +49,7 @@ import {
   isVenueStatsMatch,
   type VenueFlag,
   type VenueKind,
+  type VenuePart,
   type VenueRow,
   type VenueStats,
 } from '@/lib/public/venues/venues'
@@ -155,8 +156,35 @@ function compareNullable(a: number | null, b: number | null, dir: KvSortDir): nu
   return dir === 'asc' ? a - b : b - a
 }
 
+// Stadion znajduje się też po krótkiej i dawnej nazwie (103).
+// Dymek stadionu: pełna nazwa z miastem, dawne nazwy z meczów na liście (z latami) i mecze na starym obiekcie.
+function stadiumTooltip(row: VenueRow): string {
+  const lines = [row.cityName ? `${row.name}, ${row.cityName}` : row.name]
+  const former = row.history.filter((entry) => entry.name !== row.name)
+  if (former.length > 0) {
+    const list = former.map((entry) => `${entry.name} (${entry.note ? `${entry.note}, ` : ''}${formatYearRange(entry.fromYear, entry.toYear)})`)
+    lines.push(`Dawne nazwy w meczach na liście: ${list.join(', ')}`)
+  }
+  for (const entry of row.history) {
+    if (entry.name !== row.name || !entry.note) continue
+    lines.push(`${entry.note.charAt(0).toUpperCase()}${entry.note.slice(1)} w meczach na liście: ${formatYearRange(entry.fromYear, entry.toYear)}`)
+  }
+  return lines.join('\n')
+}
+
+// Dopisek przy nazwie stadionu zamiast listy „w tym …” (nie mieściła się; decyzja 2026-12-23): „1 dawna nazwa”,
+// „stary stadion” — pełna informacja w dymku.
+function stadiumHistoryLabel(row: VenueRow): string | null {
+  const count = row.formerNames.length
+  const notes = [...new Set(row.history.filter((entry) => entry.name === row.name && entry.note).map((entry) => entry.note as string))]
+  const labels = [count > 0 ? `${count} ${pluralPl(count, 'dawna nazwa', 'dawne nazwy', 'dawnych nazw')}` : null, ...notes]
+    .filter((label): label is string => Boolean(label))
+  return labels.length > 0 ? labels.join(' · ') : null
+}
+
 function venueMatchesQuery(row: VenueRow, query: string): boolean {
-  return !query || normalizeText(row.name).includes(query) || normalizeText(row.cityName ?? '').includes(query)
+  if (!query) return true
+  return [row.name, row.shortName, row.cityName ?? '', ...row.formerNames].some((name) => normalizeText(name).includes(query))
 }
 
 function sortVenueRows(rows: VenueRow[], key: SortKey, dir: KvSortDir): VenueRow[] {
@@ -429,7 +457,8 @@ export default function PublicVenuesV2({
     })
   }
 
-  function expandableRow(key: string, grid: string, cells: ReactNode, expanded: ReactNode) {
+  // wrap = false: rozwinięcie z własnymi podwierszami (części stadionu), każda lista meczów we własnym KvExpandedRows.
+  function expandableRow(key: string, grid: string, cells: ReactNode, expanded: ReactNode, wrap = true) {
     const isExpanded = expandedKey === key
     return (
       <Fragment key={key}>
@@ -449,7 +478,7 @@ export default function PublicVenuesV2({
         >
           {cells}
         </div>
-        {isExpanded ? <KvExpandedRows>{expanded}</KvExpandedRows> : null}
+        {isExpanded ? (wrap ? <KvExpandedRows>{expanded}</KvExpandedRows> : expanded) : null}
       </Fragment>
     )
   }
@@ -510,14 +539,48 @@ export default function PublicVenuesV2({
             {row.name}
           </SmartPrefetchLink>
         ) : (
-          <span className="min-w-0 truncate leading-tight" data-tooltip={row.cityName ? `${row.name}, ${row.cityName}` : row.name}>
-            <span className="text-[16px] font-bold">{row.name}</span>
+          <span className="min-w-0 truncate leading-tight" data-tooltip={stadiumTooltip(row)}>
+            {/* Krótka nazwa (103) na każdym ekranie — pełna ucinała miasto (decyzja 2026-12-23); pełna w dymku. */}
+            <span className="text-[16px] font-bold">{row.shortName}</span>
             {row.cityName ? <span className="ml-1.5 text-[13px] font-semibold text-[var(--kv-text-muted)]">{row.cityName}</span> : null}
+            {stadiumHistoryLabel(row) ? (
+              <span className="ml-1.5 text-[13px] font-semibold text-[var(--kv-text-muted)]">· {stadiumHistoryLabel(row)}</span>
+            ) : null}
           </span>
         )}
         <Flags flags={row.flags} small />
       </span>
     )
+  }
+
+  // Część stadionu (nazwa z dnia meczu, uwaga o obiekcie) — w tych samych kolumnach co wiersz, jak części kraju.
+  function venuePartRow(part: VenuePart) {
+    return (
+      <div
+        key={`part:${part.key}`}
+        className="grid min-h-[40px] items-center gap-x-3 border-t border-[var(--kv-row-border)] py-1 pl-3 pr-4"
+        style={{ gridTemplateColumns: venueGrid, backgroundColor: 'var(--kv-row-bg)', backgroundImage: 'linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade))' }}
+      >
+        <span />
+        <span className="min-w-0 truncate pl-5 leading-tight" data-tooltip={part.note ? `${part.name} — ${part.note}` : part.name}>
+          <span className="text-[15px] font-bold">{part.shortName}</span>
+          {part.note ? <span className="ml-1.5 text-[13px] font-semibold text-[var(--kv-text-muted)]">· {part.note}</span> : null}
+        </span>
+        {venueCells(part.stats)}
+        <span aria-hidden />
+      </div>
+    )
+  }
+
+  // Rozwinięcie: przy kilku nazwach (albo starym i nowym obiekcie) — części od najnowszej, każda z meczami.
+  function venueExpanded(row: VenueRow): ReactNode {
+    if (row.parts.length <= 1) return <KvExpandedRows><PlaceMatchesList matches={row.matches} mode={ui.mode} /></KvExpandedRows>
+    return [...row.parts].reverse().map((part) => (
+      <Fragment key={part.key}>
+        {venuePartRow(part)}
+        <KvExpandedRows><PlaceMatchesList matches={part.matches} mode={ui.mode} /></KvExpandedRows>
+      </Fragment>
+    ))
   }
 
   function venueRow(row: VenueRow, index: number, keyPrefix: string) {
@@ -530,7 +593,8 @@ export default function PublicVenuesV2({
         {venueCells(row.stats)}
         <span aria-hidden />
       </>,
-      <PlaceMatchesList matches={row.matches} mode={ui.mode} />
+      venueExpanded(row),
+      false
     )
   }
 

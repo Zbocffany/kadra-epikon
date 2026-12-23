@@ -3,6 +3,7 @@ import { createCityInline } from '@/app/admin/cities/actions'
 import type { AdminCountryOption } from '@/lib/db/cities'
 import type { AdminFederation } from '@/lib/db/countries'
 import CityCountryHistoryFields from './CityCountryHistoryFields'
+import { STADIUM_SHORT_NAME_MAX } from '@/lib/stadiums/stadiumName'
 
 type InlineOption = {
   id: string
@@ -144,6 +145,20 @@ export function renderCreateStadiumInlineForm({
           name="name"
           type="text"
           required
+          className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
+        />
+        <p className="text-xs text-neutral-500">Obecna nazwa, bez nazwy sponsora.</p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${scope}_stadium_short_name`} className="text-xs text-neutral-400">
+          Krótka nazwa (wymagana, gdy nazwa ma ponad {STADIUM_SHORT_NAME_MAX} znaków)
+        </label>
+        <input
+          id={`${scope}_stadium_short_name`}
+          name="short_name"
+          type="text"
+          maxLength={STADIUM_SHORT_NAME_MAX}
           className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
         />
       </div>

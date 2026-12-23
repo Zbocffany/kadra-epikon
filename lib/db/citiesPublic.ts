@@ -1,5 +1,7 @@
 import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
+import { getAllStadiumNamePeriods } from '@/lib/db/stadiums'
+import { stadiumNamesOn } from '@/lib/stadiums/stadiumName'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
 import { PUBLIC_MATCH_POSTGREST_FILTER, PUBLIC_VISIBILITY_CACHE_PART } from '@/lib/matches/visibility'
@@ -245,6 +247,13 @@ async function getAdminCityProfile(id: string): Promise<PublicCityProfile | null
 
   const stadiumIds = (cityStadiums ?? []).map((s) => s.id)
   const stadiumNameById = new Map((cityStadiums ?? []).map((s) => [s.id, s.name]))
+  // 103: przy meczu nazwa stadionu z dnia meczu.
+  const stadiumPeriods = stadiumIds.length ? await getAllStadiumNamePeriods() : new Map()
+  const stadiumNameOn = (stadiumId: string, date: string | null): string | null => {
+    const name = stadiumNameById.get(stadiumId)
+    if (!name) return null
+    return stadiumNamesOn({ name, shortName: null }, stadiumPeriods.get(stadiumId) ?? [], date).name
+  }
 
   type MatchRow = {
     id: string
@@ -342,7 +351,7 @@ async function getAdminCityProfile(id: string): Promise<PublicCityProfile | null
         home_team_fifa_code: home?.fifa_code ?? null,
         away_team_name: away?.name ?? '?',
         away_team_fifa_code: away?.fifa_code ?? null,
-        stadium_name: m.match_stadium_id ? (stadiumNameById.get(m.match_stadium_id) ?? null) : null,
+        stadium_name: m.match_stadium_id ? stadiumNameOn(m.match_stadium_id, m.match_date) : null,
       }
     })
     .sort((a, b) => {

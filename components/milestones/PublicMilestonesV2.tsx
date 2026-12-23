@@ -5,7 +5,8 @@
 // użytkownika: jedna karta zamiast „jubileuszy” rozsianych po kartach; liczby reprezentacji, nie poszczególnych osób
 // (2026-12-15 — bez „100. występu zawodnika”).
 //
-// Zakładki = co liczymy (2026-12-15): Mecze (kolejne mecze, zwycięstwa, gole Polski), Ludzie (kolejni nowi:
+// Zakładki = co liczymy (2026-12-15): Mecze (kolejne mecze, zwycięstwa, gole Polski; od 2026-12-23 także żółte
+// i czerwone kartki Polski z ukaranym), Ludzie (kolejni nowi:
 // reprezentanci, strzelcy, trenerzy Polski, sędziowie), Rywale (kolejne reprezentacje, gole rywali, nowi strzelcy
 // i trenerzy rywali), Miejsca (kolejne stadiony, miasta, kraje).
 // Pasek „Pokaż” = miara; drugi pasek „Co ile” = krok (co 10, 50, 100) i przełącznik „Pokaż ostatni”. Na liście zawsze
@@ -21,6 +22,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import { FlagIcon, NumberIcon, PeopleIcon, PitchIcon, StadiumIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { RedCardIcon, SecondYellowCardIcon, YellowCardIcon } from '@/components/icons'
 import type { KvStatsItem, KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
@@ -41,6 +43,7 @@ import {
   type KvSortDir,
 } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate } from '@/lib/matches/display'
+import { anyCardMatch, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import {
   allowedMatches,
   buildMatchFilterOptions,
@@ -53,6 +56,7 @@ import {
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
 import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { formatGoalMinute, type MatchSummary, type SummaryCard } from '@/lib/public/matches/summary'
 import {
   compareMatchesChronologically,
   countMilestones,
@@ -63,8 +67,10 @@ import {
   isMilestoneMatch,
   isMilestoneStep,
   MILESTONE_STEPS,
+  polandCardsOf,
   teamGoalScorer,
   teamGoalScorers,
+  type CardColor,
   type MilestoneStep,
   type NewCandidate,
   type TeamGoalScorer,
@@ -82,7 +88,7 @@ import { formatNumber, normalizeText, pluralPl } from '@/lib/public/format'
 
 type Tab = 'games' | 'people' | 'rivals' | 'places'
 type Measure =
-  | 'matches' | 'wins' | 'goals'
+  | 'matches' | 'wins' | 'goals' | 'yellows' | 'reds'
   | 'players' | 'scorers' | 'coaches' | 'referees'
   | 'rivals' | 'conceded' | 'rivalScorers' | 'rivalCoaches'
   | 'stadiums' | 'cities' | 'countries'
@@ -100,8 +106,13 @@ type MeasureSpec = {
   of: string
   words: Words
   step: MilestoneStep
-  // Rodzaj słowa: „Pokaż ostatni” (mecz, gol, reprezentant…) / „Pokaż ostatnie” (zwycięstwo, miasto).
-  neuter?: boolean
+  // Rodzaj słowa: „Pokaż ostatni” (mecz, gol, reprezentant…) / „Pokaż ostatnie” (zwycięstwo, miasto) / „Pokaż
+  // ostatnią” (kartka).
+  gender?: 'n' | 'f'
+  // Biernik jednostki („Dodaje na listę ostatnią żółtą kartkę”), gdy inny niż mianownik.
+  unitAcc?: string
+  // Jednostka w kolumnie Nr („100. żółta”), gdy pełna się nie mieści.
+  short?: string
 }
 
 // Pasek „Pokaż” każdej zakładki — co liczymy. `step` — krok na start: to, co się sprawdza (100. mecz, 50. sędzia,
@@ -109,8 +120,11 @@ type MeasureSpec = {
 const MEASURES: Record<Tab, readonly MeasureSpec[]> = {
   games: [
     { key: 'matches', label: 'Mecze', title: 'Kolejne mecze reprezentacji (rozegrane, bez walkowerów)', unit: 'mecz', of: 'reprezentacji', words: ['mecz', 'mecze', 'meczów'], step: 100 },
-    { key: 'wins', label: 'Zwycięstwa', title: 'Kolejne zwycięstwa reprezentacji (mecz rozstrzygnięty karnymi to remis)', unit: 'zwycięstwo', of: 'reprezentacji', words: ['zwycięstwo', 'zwycięstwa', 'zwycięstw'], step: 50, neuter: true },
+    { key: 'wins', label: 'Zwycięstwa', title: 'Kolejne zwycięstwa reprezentacji (mecz rozstrzygnięty karnymi to remis)', unit: 'zwycięstwo', of: 'reprezentacji', words: ['zwycięstwo', 'zwycięstwa', 'zwycięstw'], step: 50, gender: 'n' },
     { key: 'goals', label: 'Gole', title: 'Kolejne gole reprezentacji (także samobójcze rywali; bez serii rzutów karnych) i ich strzelcy', unit: 'gol', of: 'reprezentacji', words: ['gol', 'gole', 'goli'], step: 100 },
+    // Kartki Polski (prośba użytkownika 2026-12-23): liczone jak w Mecze → Kartki, od 31 maja 1970 r.
+    { key: 'yellows', label: 'Żółte kartki', title: 'Kolejne żółte kartki reprezentacji (także druga żółta w meczu; tylko zawodnicy, mecze od 31 maja 1970 r. — wcześniej nie było kartek) i ukarani', unit: 'żółta kartka', unitAcc: 'żółtą kartkę', short: 'żółta', of: 'reprezentacji', words: ['żółta kartka', 'żółte kartki', 'żółtych kartek'], step: 100, gender: 'f' },
+    { key: 'reds', label: 'Czerwone kartki', title: 'Kolejne czerwone kartki reprezentacji (druga żółta i bezpośrednia czerwona; tylko zawodnicy, mecze od 31 maja 1970 r.) i ukarani', unit: 'czerwona kartka', unitAcc: 'czerwoną kartkę', short: 'czerwona', of: 'reprezentacji', words: ['czerwona kartka', 'czerwone kartki', 'czerwonych kartek'], step: 10, gender: 'f' },
   ],
   people: [
     { key: 'players', label: 'Reprezentanci', title: 'Kolejni reprezentanci Polski — debiut, czyli pierwszy mecz na boisku (sama ławka się nie liczy); numer jak w Debiutach: cały 1. skład ten sam, z ławki według minuty zmiany', unit: 'reprezentant', of: 'Polski', words: ['reprezentant', 'reprezentanci', 'reprezentantów'], step: 100 },
@@ -126,7 +140,7 @@ const MEASURES: Record<Tab, readonly MeasureSpec[]> = {
   ],
   places: [
     { key: 'stadiums', label: 'Stadiony', title: 'Kolejne nowe stadiony — pierwszy mecz Polski na danym stadionie', unit: 'stadion', of: 'z meczem Polski', words: ['stadion', 'stadiony', 'stadionów'], step: 50 },
-    { key: 'cities', label: 'Miasta', title: 'Kolejne nowe miasta — pierwszy mecz Polski w danym mieście', unit: 'miasto', of: 'z meczem Polski', words: ['miasto', 'miasta', 'miast'], step: 50, neuter: true },
+    { key: 'cities', label: 'Miasta', title: 'Kolejne nowe miasta — pierwszy mecz Polski w danym mieście', unit: 'miasto', of: 'z meczem Polski', words: ['miasto', 'miasta', 'miast'], step: 50, gender: 'n' },
     { key: 'countries', label: 'Kraje', title: 'Kolejne nowe kraje — pierwszy mecz Polski w danym kraju (kraj z dnia meczu)', unit: 'kraj', of: 'z meczem Polski', words: ['kraj', 'kraje', 'krajów'], step: 10 },
   ],
 }
@@ -163,8 +177,14 @@ const DEFAULT_STEPS = Object.fromEntries(
 
 const STEP_OPTIONS = MILESTONE_STEPS.map((step) => ({ key: String(step), label: `Co ${step}`, title: `Pierwsza pozycja i co ${step}.: 1., ${step}., ${step * 2}., ${step * 3}.…` }))
 
+// „Pokaż ostatni / ostatnie / ostatnią” (biernik) — przełącznik, jego dymek i komunikaty pustej listy.
 function lastWord(spec: MeasureSpec): string {
-  return spec.neuter ? 'ostatnie' : 'ostatni'
+  return spec.gender === 'f' ? 'ostatnią' : spec.gender === 'n' ? 'ostatnie' : 'ostatni'
+}
+
+// Dopisek w kolumnie Nr i dymek: „ostatni / ostatnie / ostatnia” (mianownik).
+function lastLabel(spec: MeasureSpec): string {
+  return spec.gender === 'f' ? 'ostatnia' : spec.gender === 'n' ? 'ostatnie' : 'ostatni'
 }
 
 function firstDir(key: SortKey): KvSortDir {
@@ -174,6 +194,8 @@ function firstDir(key: SortKey): KvSortDir {
 // Odnośnik w rozwinięciu wiersza z jedną osobą.
 const PERSON_PAGE: Partial<Record<Measure, string>> = {
   goals: 'Strona zawodnika',
+  yellows: 'Strona zawodnika',
+  reds: 'Strona zawodnika',
   conceded: 'Strona zawodnika',
   players: 'Strona zawodnika',
   scorers: 'Strona zawodnika',
@@ -254,8 +276,11 @@ type PersonLike = { id: string; first_name: string | null; last_name: string | n
 type PersonRef = { person: PersonLike; flags: Flag[]; row?: PlayerRow }
 
 // Kto / co przy liczbie: osoba (odnośnik do strony), miejsce albo rywal, gol samobójczy rywala, brak w danych.
+// Kartka przy ukaranym (Mecze → Żółte / Czerwone kartki): rodzaj i opis z minutą do dymku ikony.
+type PersonCard = { kind: SummaryCard['kind']; title: string }
+
 type Subject =
-  | { kind: 'person'; id: string; name: string; short: string; flags: Flag[]; age: PersonAge | null }
+  | { kind: 'person'; id: string; name: string; short: string; flags: Flag[]; age: PersonAge | null; card?: PersonCard }
   | { kind: 'place'; name: string; note: string | null; flag: Flag | null; href: string | null; title: string | null }
   | { kind: 'own'; title: string }
   | { kind: 'unknown'; title: string }
@@ -280,8 +305,22 @@ type Entry = {
   search: string
 }
 
-function personSubject(person: PersonLike, flags: Flag[], age: PersonAge | null): Subject {
-  return { kind: 'person', id: person.id, name: displayName(person), short: shortDisplayName(person), flags, age }
+function personSubject(person: PersonLike, flags: Flag[], age: PersonAge | null, card?: PersonCard): Subject {
+  return { kind: 'person', id: person.id, name: displayName(person), short: shortDisplayName(person), flags, age, card }
+}
+
+const CARD_KIND_LABELS: Record<SummaryCard['kind'], string> = { yellow: 'Żółta kartka', second: 'Druga żółta kartka', red: 'Czerwona kartka' }
+
+// Ukarany N-tą kartką Polski: zawodnik z ikoną kartki (minuta w dymku); bez zawodnika w danych — „–”.
+function cardSubject(card: SummaryCard | undefined): Subject {
+  if (!card?.player) return { kind: 'unknown', title: 'Brak ukaranego w danych' }
+  const label = CARD_KIND_LABELS[card.kind]
+  return personSubject({ ...card.player, birth_date: null }, [], null, { kind: card.kind, title: card.minute !== null ? `${label} — ${formatGoalMinute(card)}` : label })
+}
+
+function CardIcon({ kind, className }: { kind: SummaryCard['kind']; className?: string }) {
+  const Icon = kind === 'yellow' ? YellowCardIcon : kind === 'second' ? SecondYellowCardIcon : RedCardIcon
+  return <Icon className={className} />
 }
 
 // Strzelec gola: Polski (Mecze → Gole) albo rywala (Rywale → Gole — z flagą drużyny rywala z dnia meczu).
@@ -347,7 +386,7 @@ function singleRound(refs: readonly PersonRef[] | undefined): ReadonlyArray<Read
 // ---------------------------------------------------------------------------
 
 export type MilestonesData = { matches: readonly PublicMatch[]; referees: readonly PublicReferee[] }
-export type MilestonesNeed = 'players' | 'rivalPlayers' | 'coaches'
+export type MilestonesNeed = 'players' | 'rivalPlayers' | 'coaches' | 'summary'
 
 const NO_MATCHES: readonly PublicMatch[] = []
 const NO_REFEREES: readonly PublicReferee[] = []
@@ -365,6 +404,8 @@ export default function PublicMilestonesV2({
   rivalPlayersError,
   coaches,
   coachesError,
+  summaries,
+  summariesError,
   onNeed,
   initialSearch,
 }: {
@@ -381,6 +422,9 @@ export default function PublicMilestonesV2({
   rivalPlayersError: string | null
   coaches: readonly PublicCoach[] | null
   coachesError: string | null
+  // Podsumowania meczów (kartki po kolei, migracja 095) — Mecze → Żółte / Czerwone kartki.
+  summaries: ReadonlyMap<number, MatchSummary> | null
+  summariesError: string | null
   onNeed: (what: MilestonesNeed) => void
   initialSearch: string
 }) {
@@ -415,11 +459,13 @@ export default function PublicMilestonesV2({
   const needsPlayers = measure === 'goals' || measure === 'players' || measure === 'scorers'
   const needsRivalPlayers = measure === 'conceded' || measure === 'rivalScorers'
   const needsCoaches = measure === 'coaches' || measure === 'rivalCoaches'
+  const needsSummary = measure === 'yellows' || measure === 'reds'
   useEffect(() => {
     if (needsPlayers) onNeed('players')
     if (needsRivalPlayers) onNeed('rivalPlayers')
     if (needsCoaches) onNeed('coaches')
-  }, [needsPlayers, needsRivalPlayers, needsCoaches, onNeed])
+    if (needsSummary) onNeed('summary')
+  }, [needsPlayers, needsRivalPlayers, needsCoaches, needsSummary, onNeed])
 
   const catalog = data?.matches ?? NO_MATCHES
   const referees = data?.referees ?? NO_REFEREES
@@ -514,14 +560,18 @@ export default function PublicMilestonesV2({
     if (!data) return null
     const entries: Entry[] = []
 
-    if (measure === 'matches' || measure === 'wins' || measure === 'goals' || measure === 'conceded') {
+    if (measure === 'matches' || measure === 'wins' || measure === 'goals' || measure === 'conceded' || measure === 'yellows' || measure === 'reds') {
       if (measure === 'goals' && !players) return null
       if (measure === 'conceded' && !rivalPlayers) return null
+      if ((measure === 'yellows' || measure === 'reds') && !summaries) return null
       const conceded = measure === 'conceded'
       const goalsIn = (match: PublicMatch) => goalsOfSide(match, conceded ? otherSide(match.polandSide) : match.polandSide)
       const scorersOf = conceded ? rivalTeamGoals : teamGoals
+      // Kartki Polski po kolei w meczu (żółte z drugą żółtą, czerwone z drugą żółtą; od 1970 r.).
+      const cardColor: CardColor | null = measure === 'yellows' ? 'yellow' : measure === 'reds' ? 'red' : null
+      const cardsIn = (match: PublicMatch) => (cardColor ? polandCardsOf(match, summaries?.get(match.idx), cardColor) : [])
       const unitsOf = (match: PublicMatch) =>
-        measure === 'matches' ? 1 : measure === 'wins' ? (outcomeForSide(match, match.polandSide) === 'W' ? 1 : 0) : goalsIn(match)
+        measure === 'matches' ? 1 : measure === 'wins' ? (outcomeForSide(match, match.polandSide) === 'W' ? 1 : 0) : cardColor ? cardsIn(match).length : goalsIn(match)
       const counted = countMilestones(sequence, (match) => match, unitsOf, step)
       const list = counted.milestones.map((milestone) => ({ ...milestone, isLast: milestone.n === counted.total }))
       if (showLast && counted.last && !list.some((milestone) => milestone.isLast)) list.push({ ...counted.last, isLast: true })
@@ -529,7 +579,9 @@ export default function PublicMilestonesV2({
         const { match } = milestone
         const subjects = measure === 'goals' || conceded
           ? [scorerSubject(teamGoalScorer(scorersOf, match, milestone.inMatch, goalsIn(match)), scorersOf !== null, conceded, match)]
-          : []
+          : cardColor
+            ? [cardSubject(cardsIn(match)[milestone.inMatch - 1])]
+            : []
         const referee = refereeByMatch.get(match.idx)
         entries.push({
           key: `${milestone.n}`,
@@ -642,7 +694,7 @@ export default function PublicMilestonesV2({
       if (measure === 'cities') return { kind: 'place', name: match.venueCityName ?? '?', note: null, flag, href: `/cities/${key}`, title: null }
       return { kind: 'place', name: match.venueCountryName ?? '?', note: null, flag, href: null, title: null }
     }
-  }, [data, measure, step, showLast, sequence, windowStart, shown, players, teamGoals, rivalPlayers, rivalTeamGoals, refereeByMatch, playersByMatch, rivalScorersByMatch, coachesByMatch, refereesByMatch, isPersonal])
+  }, [data, measure, step, showLast, sequence, windowStart, shown, players, teamGoals, rivalPlayers, rivalTeamGoals, summaries, refereeByMatch, playersByMatch, rivalScorersByMatch, coachesByMatch, refereesByMatch, isPersonal])
 
   // --- Wyszukiwanie i sortowanie ---
 
@@ -680,12 +732,16 @@ export default function PublicMilestonesV2({
     const lines = [`${formatNumber(entry.n)}. ${spec.unit} ${spec.of}${entry.range ? ' (ex aequo)' : ''}`]
     if (measure === 'goals') lines.push(`${entry.inMatch}. gol Polski w tym meczu`)
     if (measure === 'conceded') lines.push(`${entry.inMatch}. gol stracony w tym meczu`)
+    if (measure === 'yellows' || measure === 'reds') lines.push(`${entry.inMatch}. ${spec.unit} Polski w tym meczu`)
     if (entry.range) {
       lines.push(tieText(entry))
       const inside = entry.places.filter((place) => place !== entry.n)
       if (inside.length > 0) lines.push(`W tej grupie wypada ${inside.map((place) => `${formatNumber(place)}.`).join(' i ')} miejsce`)
     }
-    if (entry.isLast) lines.push(`${lastWord(spec) === 'ostatnie' ? 'Ostatnie' : 'Ostatni'} w danych — stan na dziś`)
+    if (entry.isLast) {
+      const label = lastLabel(spec)
+      lines.push(`${label.charAt(0).toUpperCase()}${label.slice(1)} w danych — stan na dziś`)
+    }
     return lines.join('\n')
   }
 
@@ -694,7 +750,7 @@ export default function PublicMilestonesV2({
       <span className="flex min-w-0 items-baseline gap-1.5" data-tooltip={numberTitle(entry)}>
         <span className="w-[3.25rem] shrink-0 text-right text-[16px] font-bold tabular-nums max-md:w-auto">{formatNumber(entry.n)}.</span>
         <span className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-md:hidden">
-          {entry.isLast ? lastWord(spec) : entry.range ? 'ex aequo' : spec.unit}
+          {entry.isLast ? lastLabel(spec) : entry.range ? 'ex aequo' : spec.short ?? spec.unit}
         </span>
       </span>
     )
@@ -735,6 +791,11 @@ export default function PublicMilestonesV2({
           {subject.flags.map((flag) => (
             <CountryFlag key={flag.name} fifaCode={flag.fifa} countryName={flag.name} glossy className="h-[12px] w-[18px] shrink-0 md:h-[14px] md:w-[21px]" />
           ))}
+          {subject.card ? (
+            <span className="inline-flex shrink-0" data-tooltip={subject.card.title}>
+              <CardIcon kind={subject.card.kind} className="-mx-0.5 h-4 w-4" />
+            </span>
+          ) : null}
           {end}
         </span>
       )
@@ -826,6 +887,8 @@ export default function PublicMilestonesV2({
       items.push(['Sędzia', refereeOf(entry.match)])
     }
     if (entry.age) items.push(['Wiek', formatAge(entry.age)])
+    const first = entry.subjects[0]
+    if (first?.kind === 'person' && first.card) items.push(['Kartka', first.card.title])
     const phoneSummary = items.length > 0 ? (
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] md:hidden">
         {items.map(([label, value]) => (
@@ -886,10 +949,12 @@ export default function PublicMilestonesV2({
 
   function renderList() {
     if (!computed) {
-      const loadError = needsPlayers ? playersError : needsRivalPlayers ? rivalPlayersError : needsCoaches ? coachesError : error
+      const loadError = needsPlayers ? playersError : needsRivalPlayers ? rivalPlayersError : needsCoaches ? coachesError : needsSummary ? summariesError : error
       if (loadError) return <KvPanelMessage>{`Nie udało się wczytać danych (${loadError}). Odśwież stronę.`}</KvPanelMessage>
-      return <KvPanelMessage>{needsPlayers ? 'Wczytywanie piłkarzy…' : needsRivalPlayers ? 'Wczytywanie piłkarzy rywali…' : needsCoaches ? 'Wczytywanie trenerów…' : 'Wczytywanie…'}</KvPanelMessage>
+      return <KvPanelMessage>{needsPlayers ? 'Wczytywanie piłkarzy…' : needsRivalPlayers ? 'Wczytywanie piłkarzy rywali…' : needsCoaches ? 'Wczytywanie trenerów…' : needsSummary ? 'Wczytywanie kartek…' : 'Wczytywanie…'}</KvPanelMessage>
     }
+    // Kartki: filtry kończą się przed 1970 r. — wyjaśnienie zamiast „Brak pozycji” (zasada wszystkich kart).
+    if (needsSummary && !query && !anyCardMatch(milestoneMatches, shown)) return <KvPanelMessage>{NO_CARD_MATCHES_MESSAGE}</KvPanelMessage>
     if (entries.length === 0) {
       return (
         <KvPanelMessage>
@@ -907,7 +972,7 @@ export default function PublicMilestonesV2({
     const matchColumn: KvHeadColumn = {
       key: 'match',
       label: 'Mecz',
-      title: measure === 'goals' || measure === 'conceded' ? 'Mecz, w którym padła liczba (data, drużyny, wynik)' : 'Mecz, w którym pozycja pojawiła się pierwszy raz (data, drużyny, wynik)',
+      title: measure === 'goals' || measure === 'conceded' || needsSummary ? 'Mecz, w którym padła liczba (data, drużyny, wynik)' : 'Mecz, w którym pozycja pojawiła się pierwszy raz (data, drużyny, wynik)',
       sortable: false,
       filters: 'applied',
     }
@@ -1106,7 +1171,7 @@ export default function PublicMilestonesV2({
           {
             key: 'last',
             label: `Pokaż ${lastWord(spec)}`,
-            title: `Dodaje na listę ${lastWord(spec)} ${spec.unit} w danych — stan na dziś (np. ile już jest i ile brakuje do kolejnej okrągłej liczby)`,
+            title: `Dodaje na listę ${lastWord(spec)} ${spec.unitAcc ?? spec.unit} w danych — stan na dziś (np. ile już jest i ile brakuje do kolejnej okrągłej liczby)`,
             active: showLast,
             onToggle: () => update({ last: !showLast }),
           },

@@ -3,6 +3,7 @@
 import { requireAdminAccess } from '@/lib/auth/admin'
 import { getAdminMatchDetails } from '@/lib/db/matches'
 import { fetchAllRows } from '@/lib/db/pagination'
+import { getAllStadiumNamePeriods } from '@/lib/db/stadiums'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import {
   buildImportPreview,
@@ -52,7 +53,7 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
   type PersonRow = { id: string; first_name: string | null; last_name: string | null; nickname: string | null; birth_date: string | null; birth_city_id: string | null }
   type IdName = { id: string; name: string | null }
 
-  const [peopleRows, personCountries, countries, cityRows, clubRows, clubNames, stadiumRows, teamRows, matchRows, participantsCount, eventsCount] =
+  const [peopleRows, personCountries, countries, cityRows, clubRows, clubNames, stadiumRows, stadiumPeriods, teamRows, matchRows, participantsCount, eventsCount] =
     await Promise.all([
       fetchAllRows<PersonRow>((from, to) =>
         supabase.from('tbl_People').select('id, first_name, last_name, nickname, birth_date, birth_city_id').order('id').range(from, to)
@@ -75,6 +76,7 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
       fetchAllRows<IdName & { stadium_city_id: string | null }>((from, to) =>
         supabase.from('tbl_Stadiums').select('id, name, stadium_city_id').order('id').range(from, to)
       ),
+      getAllStadiumNamePeriods(),
       fetchAllRows<{ id: string; club_id: string | null }>((from, to) =>
         supabase.from('tbl_Teams').select('id, club_id').not('club_id', 'is', null).order('id').range(from, to)
       ),
@@ -141,7 +143,12 @@ export async function analyzeMatchImport(matchId: string, text: string): Promise
       )
     }
   }
-  const stadiums = stadiumRows.map((s) => ({ id: s.id, name: s.name ?? '', cityId: s.stadium_city_id }))
+  const stadiums = stadiumRows.map((s) => ({
+    id: s.id,
+    name: s.name ?? '',
+    cityId: s.stadium_city_id,
+    otherNames: (stadiumPeriods.get(s.id) ?? []).map((period) => period.name),
+  }))
 
   // Występy (z klubem) tylko dla zawodników dopasowanych pewnie — do porównania klubu z sąsiednimi meczami.
   const indexed = indexPeople(people)

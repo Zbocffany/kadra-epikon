@@ -18,6 +18,7 @@ const catalog: MatchCatalogDataset = {
   countries: [['c-pl', 'Polska', 'POL'], ['c-su', 'ZSRR', 'URS'], ['c-ru', 'Rosja', 'RUS']],
   cities: [['city-waw', 'Warszawa'], ['city-mow', 'Moskwa']],
   stadiums: [['st-nar', 'Narodowy'], ['st-luz', 'Łużniki'], ['st-dyn', 'Dynamo']],
+  // Format 7 (103) w osobnym teście: krótkie i dawne nazwy stadionów.
   teams: [['Polska', 'POL'], ['Rosja', 'RUS']],
   competitions: [],
   levels: [],
@@ -55,6 +56,53 @@ describe('miejsca meczów', () => {
   it('stadiony znają swoje miasto', () => {
     const rows = buildVenueRows(venueMatches, 'stadiums')
     expect(rows.map((row) => [row.name, row.cityName])).toEqual([['Narodowy', 'Warszawa'], ['Dynamo', 'Moskwa'], ['Łużniki', 'Moskwa']])
+  })
+
+  it('stadiony: obecna nazwa, krótka i dawne nazwy z meczów na liście (format 7, 103)', () => {
+    const withPeriods: MatchCatalogDataset = {
+      ...catalog,
+      stadiums: [
+        ['st-nar', 'Stadion Narodowy im. Kazimierza Górskiego', 'Stadion Narodowy', null],
+        ['st-luz', 'Łużniki', null, [['Centralny Stadion im. Lenina', 'Stadion Lenina', null, '1992-07-23', null]]],
+        ['st-dyn', 'Dynamo'],
+      ],
+      matches: [...catalog.matches, match('m5', '1983-10-09', { 8: 1, 9: 0, 10: 2, 16: 1, 17: 1, 18: 1, 19: 2 })],
+    }
+    const decoded = decodeMatchCatalog(withPeriods)
+    expect(decoded[5]).toMatchObject({
+      venueStadiumName: 'Centralny Stadion im. Lenina',
+      venueStadiumShortName: 'Stadion Lenina',
+      venueStadiumCurrentName: 'Łużniki',
+      venueStadiumCurrentShortName: 'Łużniki',
+    })
+    expect(decoded[2]).toMatchObject({ venueStadiumName: 'Łużniki', venueStadiumShortName: 'Łużniki' })
+    const rows = buildVenueRows(decoded.filter(isVenueStatsMatch), 'stadiums')
+    expect(rows.map((row) => [row.name, row.shortName, row.formerNames])).toEqual([
+      ['Stadion Narodowy im. Kazimierza Górskiego', 'Stadion Narodowy', []],
+      ['Dynamo', 'Dynamo', []],
+      ['Łużniki', 'Łużniki', ['Centralny Stadion im. Lenina']],
+    ])
+    const luzniki = rows.find((row) => row.key === 'st-luz')
+    expect(luzniki?.history).toEqual([{ name: 'Centralny Stadion im. Lenina', note: null, fromYear: 1983, toYear: 1983 }])
+    expect(luzniki?.parts.map((part) => [part.name, part.shortName, part.note, part.stats.matches, part.stats.fromYear])).toEqual([
+      ['Centralny Stadion im. Lenina', 'Stadion Lenina', null, 1, 1983],
+      ['Łużniki', 'Łużniki', null, 1, 2005],
+    ])
+    expect(rows.find((row) => row.key === 'st-nar')?.parts).toHaveLength(1)
+    expect(buildVenueRows(decoded.filter(isVenueStatsMatch), 'cities').every((row) => row.parts.length === 0 && row.history.length === 0)).toBe(true)
+  })
+
+  it('stadiony: stary i nowy obiekt pod tą samą nazwą — dwie części, w historii tylko uwaga (103)', () => {
+    const withNote: MatchCatalogDataset = {
+      ...catalog,
+      stadiums: [['st-nar', 'Narodowy'], ['st-luz', 'Łużniki', null, [['Łużniki', null, null, '2013-01-01', 'stary stadion']]], ['st-dyn', 'Dynamo']],
+      matches: [...catalog.matches, match('m5', '2018-06-14', { 8: 1, 9: 0, 10: 2, 16: 1, 17: 1, 18: 2, 19: 2 })],
+    }
+    const rows = buildVenueRows(decodeMatchCatalog(withNote).filter(isVenueStatsMatch), 'stadiums')
+    const luzniki = rows.find((row) => row.key === 'st-luz')
+    expect(luzniki?.formerNames).toEqual([])
+    expect(luzniki?.history).toEqual([{ name: 'Łużniki', note: 'stary stadion', fromYear: 2005, toYear: 2005 }])
+    expect(luzniki?.parts.map((part) => [part.note, part.stats.matches])).toEqual([['stary stadion', 1], [null, 1]])
   })
 
   it('wg krajów: Moskwa raz pod ZSRR, raz pod Rosją', () => {

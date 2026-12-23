@@ -67,6 +67,7 @@ describe('karta Kluby', () => {
     const legia = rows.find((row) => row.club.id === 'c-legia')
     expect(legia?.stats).toEqual({ players: 2, matches: 2, appearances: 3, goals: 3 })
     expect(legia?.formerNames).toEqual(['CWKS Warszawa'])
+    expect(legia?.formerNameYears).toEqual([{ name: 'CWKS Warszawa', fromYear: 1955, toYear: 1955 }])
     expect(legia?.players.map((entry) => [entry.player.last_name, entry.appearances, entry.goals])).toEqual([['Alfa', 2, 1], ['Beta', 1, 2]])
     expect(rows.find((row) => row.club.id === 'c-lech')?.stats).toEqual({ players: 1, matches: 1, appearances: 1, goals: 0 })
     expect(rows.find((row) => row.club.id === 'c-bvb')).toBeUndefined()

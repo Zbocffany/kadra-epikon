@@ -49,6 +49,9 @@ export default function StadiumsSearchTable({ stadiums }: { stadiums: AdminStadi
             >
               {stadium.name ?? '-'}
             </Link>
+            {stadium.former_names?.length ? (
+              <span className="ml-2 self-center text-xs text-neutral-500">dawniej: {stadium.former_names.join(', ')}</span>
+            ) : null}
             {stadium.city_name && (
               <div className="pointer-events-none absolute bottom-full left-0 z-50 mb-1.5 whitespace-nowrap rounded-md border border-neutral-500 bg-black px-2 py-1 text-[11px] font-bold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover/stadium:opacity-100">
                 {stadium.city_name}
@@ -112,7 +115,7 @@ export default function StadiumsSearchTable({ stadiums }: { stadiums: AdminStadi
       emptyMessage="Brak stadionów w bazie danych."
       emptySearchMessage="Brak stadionów pasujących do wyszukiwanej frazy."
       getPrimaryText={(stadium) => stadium.name}
-      getSecondaryTexts={(stadium) => [stadium.city_name, stadium.country_name]}
+      getSecondaryTexts={(stadium) => [stadium.city_name, stadium.country_name, ...(stadium.former_names ?? [])]}
       filterConfig={{
         label: '',
         allLabel: 'Wszystkie kraje',

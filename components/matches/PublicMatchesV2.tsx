@@ -805,10 +805,11 @@ function namedSlot(match: PublicMatch, grouping: 'country' | 'stadium'): GroupSl
   const flag = fifa ? { fifa, name: countryName } : null
   if (grouping === 'country') return { id: countryKeyOf(match), label: countryName, order: 0, flag }
   const city = match.venueCityName ?? 'bez miasta'
+  // Grupa = stadion pod obecną nazwą (103): w wierszu krótka, w dymku pełna.
   return {
     id: stadiumKeyOf(match),
-    label: match.venueStadiumName ?? `Bez stadionu (${city})`,
-    fullName: [match.venueStadiumName, city, countryName].filter(Boolean).join(', '),
+    label: match.venueStadiumCurrentShortName ?? `Bez stadionu (${city})`,
+    fullName: [match.venueStadiumCurrentName, city, countryName].filter(Boolean).join(', '),
     order: 0,
     flag,
     sub: city,
@@ -2735,7 +2736,8 @@ export default function PublicMatchesV2({
       if (allowed[match.idx] !== 1) return false
       if (!q) return true
       const opponent = teamNameFor(match, 'opponent') ?? `${match.homeTeamName} ${match.awayTeamName}`
-      return normalizeText(opponent).includes(q) || normalizeText(match.venueCityName ?? '').includes(q) || normalizeText(match.venueStadiumName ?? '').includes(q)
+      return normalizeText(opponent).includes(q) || normalizeText(match.venueCityName ?? '').includes(q)
+        || normalizeText(match.venueStadiumName ?? '').includes(q) || normalizeText(match.venueStadiumCurrentName ?? '').includes(q)
     })
   }, [modeMatches, allowed, ui.q])
   // Wg krajów / Wg stadionów z polem „>1”: bez krajów / stadionów z jednym meczem (lista, grupy i ramka zgodne).

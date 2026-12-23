@@ -29,7 +29,7 @@ import {
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import type { PublicPlayer } from '@/lib/public/players/players'
 import { displayName, POLISH_COLLATOR } from '@/lib/public/people'
-import { formatNumber, normalizeText, pluralPl } from '@/lib/public/format'
+import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
 import { buildClubRows, groupClubsByCountry, sumClubStats, type ClubRow, type ClubStats, type PlayerClubs } from '@/lib/public/clubs/clubs'
 
 // ---------------------------------------------------------------------------
@@ -282,9 +282,13 @@ export default function PublicClubsV2({
         <SmartPrefetchLink href={`/clubs/${row.club.id}`} onClick={(event) => event.stopPropagation()} className="truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)]">
           {row.club.name}
         </SmartPrefetchLink>
-        {row.formerNames.length > 0 ? (
-          <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--kv-text-muted)]" data-tooltip={`Dawne nazwy w meczach na liście: ${row.formerNames.join(', ')}`}>
-            w tym {row.formerNames.join(', ')}
+        {/* Dopisek zamiast listy „w tym …” (nie mieściła się; decyzja 2026-12-23, jak w karcie Stadiony) — nazwy z latami w dymku. */}
+        {row.formerNameYears.length > 0 ? (
+          <span
+            className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-[var(--kv-text-muted)]"
+            data-tooltip={`Dawne nazwy w meczach na liście: ${row.formerNameYears.map((entry) => `${entry.name} (${formatYearRange(entry.fromYear, entry.toYear)})`).join(', ')}`}
+          >
+            {row.formerNameYears.length} {pluralPl(row.formerNameYears.length, 'dawna nazwa', 'dawne nazwy', 'dawnych nazw')}
           </span>
         ) : null}
       </span>

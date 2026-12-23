@@ -9,8 +9,9 @@ export const PUBLIC_DATASETS = {
   // Format 2 (069): kraje rozegrania z kodem FIFA. Format 3 (070): kraj rywala, jego następca i konfederacja rywala.
   // Format 4 (086): miasto z województwem i dzisiejszym krajem (mapa Frekwencji). Format 5 (098): minuta przerwania
   // meczu, w którym zaliczono wynik z boiska (długość meczu, minuty gry, notka przy wyniku). Format 6 (101): rok edycji
-  // MŚ / ME / LN (rotacja „w edycji”, druga linijka wiersza meczu).
-  'match-catalog': { format: 6 },
+  // MŚ / ME / LN (rotacja „w edycji”, druga linijka wiersza meczu). Format 7 (103): stadion z krótką nazwą i dawnymi
+  // nazwami z okresami (nazwa z dnia meczu).
+  'match-catalog': { format: 7 },
   // Piłkarze Polski / rywali: osoby + fakty (występy) z numerami meczów z katalogu.
   'players-poland': { format: 1 },
   'players-rivals': { format: 1 },
@@ -27,7 +28,8 @@ export const PUBLIC_DATASETS = {
   'player-clubs-rivals': { format: 1 },
   // Indeks nazw dla wyszukiwarki w górnej belce (migracja 073): osoby, kluby, kraje, miasta, stadiony.
   // Pobierany dopiero po otwarciu wyszukiwarki (nie ma go w PAGE_DATASETS). Format 2 (074): wagi krajów, miast, stadionów.
-  'search-index': { format: 2 },
+  // Format 3 (103): dawne nazwy stadionów.
+  'search-index': { format: 3 },
   // Wszystkie kraje z bazy — kod FIFA i nazwa (migracja 087): mapy Europy i świata nazywają po wskazaniu także kraj bez
   // danych. Pobierany dopiero po otwarciu mapy (nie ma go w PAGE_DATASETS).
   countries: { format: 1 },

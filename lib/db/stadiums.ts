@@ -1,5 +1,6 @@
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows, getPageRange, type PaginatedDbResult } from '@/lib/db/pagination'
+import type { StadiumNamePeriod } from '@/lib/stadiums/stadiumName'
 
 export type AdminStadiumListItem = {
   id: string
@@ -14,11 +15,15 @@ export type AdminStadiumListItem = {
   losses: number
   goals_for: number
   goals_against: number
+  // Dawne nazwy (103) — do wyszukiwania na liście admina; dokłada strona listy.
+  former_names?: string[]
 }
 
 export type AdminStadiumDetails = {
   id: string
   name: string | null
+  // Krótka nazwa (103); null = pełna.
+  short_name: string | null
   stadium_city_id: string | null
   city_name: string | null
   country_name: string | null
@@ -308,24 +313,72 @@ export async function getAdminStadiumOptions(): Promise<AdminStadiumOption[]> {
   return data ?? []
 }
 
+// 103: dawna nazwa stadionu z okresem (obecna = tbl_Stadiums.name).
+export type AdminStadiumNamePeriod = StadiumNamePeriod & { id: string; stadium_id: string }
+
+// Bez migracji 103 (brak tabeli okresów) — stadiony działają jak dotąd, pod obecnymi nazwami.
+function isMissingStadiumPeriods(message: string): boolean {
+  const normalized = message.toLowerCase()
+  return normalized.includes('tbl_stadium_name_periods')
+    && ['schema cache', 'does not exist', 'could not find', 'not found'].some((text) => normalized.includes(text))
+}
+
+const PERIOD_COLUMNS = 'id, stadium_id, name, short_name, valid_from, valid_to, note'
+
+export async function getStadiumNamePeriods(stadiumId: string): Promise<AdminStadiumNamePeriod[]> {
+  const supabase = createServiceRoleClient()
+  const { data, error } = await supabase
+    .from('tbl_Stadium_Name_Periods')
+    .select(PERIOD_COLUMNS)
+    .eq('stadium_id', stadiumId)
+    .order('valid_to', { ascending: true })
+
+  if (error) {
+    if (isMissingStadiumPeriods(error.message)) return []
+    throw new Error(`tbl_Stadium_Name_Periods: ${error.message}`)
+  }
+  return (data ?? []) as AdminStadiumNamePeriod[]
+}
+
+// Okresy nazw wszystkich stadionów: id stadionu → okresy od najstarszego (formularz meczu, lista admina, import, kontrole).
+export async function getAllStadiumNamePeriods(): Promise<Map<string, AdminStadiumNamePeriod[]>> {
+  const supabase = createServiceRoleClient()
+  const byStadium = new Map<string, AdminStadiumNamePeriod[]>()
+  try {
+    const periods = await fetchAllRows<AdminStadiumNamePeriod>((from, to) => supabase
+      .from('tbl_Stadium_Name_Periods')
+      .select(PERIOD_COLUMNS)
+      .order('stadium_id', { ascending: true })
+      .order('valid_to', { ascending: true })
+      .range(from, to))
+    for (const period of periods) byStadium.set(period.stadium_id, [...(byStadium.get(period.stadium_id) ?? []), period])
+  } catch (error) {
+    if (!(error instanceof Error) || !isMissingStadiumPeriods(error.message)) throw error
+  }
+  return byStadium
+}
+
 export async function getAdminStadiumDetails(
   id: string
 ): Promise<AdminStadiumDetails | null> {
   const supabase = createServiceRoleClient()
 
-  const { data: stadium, error: stadiumError } = await supabase
+  // „*”: strona meczu działa także przed migracją 103 (bez kolumny short_name).
+  const { data: stadiumRow, error: stadiumError } = await supabase
     .from('tbl_Stadiums')
-    .select('id, name, stadium_city_id')
+    .select('*')
     .eq('id', id)
     .maybeSingle()
 
   if (stadiumError) throw new Error(`tbl_Stadiums: ${stadiumError.message}`)
-  if (!stadium) return null
+  if (!stadiumRow) return null
+  const stadium = stadiumRow as { id: string; name: string | null; short_name?: string | null; stadium_city_id: string | null }
 
   if (!stadium.stadium_city_id) {
     return {
       id: stadium.id,
       name: stadium.name,
+      short_name: stadium.short_name ?? null,
       stadium_city_id: null,
       city_name: null,
       country_name: null,
@@ -347,6 +400,7 @@ export async function getAdminStadiumDetails(
   return {
     id: stadium.id,
     name: stadium.name,
+    short_name: stadium.short_name ?? null,
     stadium_city_id: stadium.stadium_city_id,
     city_name: city?.city_name ?? null,
     country_name: countryId ? (countryMap.get(countryId)?.name ?? null) : null,

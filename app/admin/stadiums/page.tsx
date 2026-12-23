@@ -6,7 +6,8 @@ import { getAdminCountriesOptions } from '@/lib/db/cities'
 import type { AdminCountryOption } from '@/lib/db/cities'
 import { getAdminCities } from '@/lib/db/clubs'
 import type { AdminCity } from '@/lib/db/clubs'
-import { getAdminStadiumsList } from '@/lib/db/stadiums'
+import { getAdminStadiumsList, getAllStadiumNamePeriods } from '@/lib/db/stadiums'
+import { STADIUM_SHORT_NAME_MAX, stadiumFormerNames } from '@/lib/stadiums/stadiumName'
 import type { AdminStadiumListItem } from '@/lib/db/stadiums'
 import { VOIVODESHIP_OPTIONS } from '@/lib/constants/voivodeships'
 import { formatCityWithFifa } from '@/lib/utils/cityLabel'
@@ -33,6 +34,23 @@ function StadiumCreateFields({ cities, countries }: { cities: AdminCity[]; count
           placeholder="np. Stadion Narodowy"
           className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500"
         />
+        <p className="text-xs text-neutral-500">Obecna nazwa, bez nazwy sponsora (Stadion Narodowy, nie PGE Narodowy).</p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="short_name" className="text-sm font-medium text-neutral-300">
+          Krótka nazwa (do {STADIUM_SHORT_NAME_MAX} znaków)
+        </label>
+        <input
+          id="short_name"
+          name="short_name"
+          type="text"
+          autoComplete="off"
+          maxLength={STADIUM_SHORT_NAME_MAX}
+          placeholder="np. Stadion Legii"
+          className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500"
+        />
+        <p className="text-xs text-neutral-500">Wymagana, gdy nazwa ma ponad {STADIUM_SHORT_NAME_MAX} znaków. Puste = pełna nazwa.</p>
       </div>
 
       <AdminSelectField
@@ -114,12 +132,17 @@ export default async function AdminStadiumsPage({ searchParams }: { searchParams
   let fetchError: string | null = null
 
   try {
-    const [fetchedStadiums, fetchedCities, fetchedCountries] = await Promise.all([
+    const [fetchedStadiums, fetchedCities, fetchedCountries, periodsByStadium] = await Promise.all([
       getAdminStadiumsList(),
       isCreateModalOpen ? getAdminCities() : Promise.resolve([]),
       isCreateModalOpen ? getAdminCountriesOptions() : Promise.resolve([]),
+      getAllStadiumNamePeriods(),
     ])
-    stadiums = fetchedStadiums
+    // 103: dawne nazwy — wyszukiwanie i podpowiedź na liście.
+    stadiums = fetchedStadiums.map((stadium) => ({
+      ...stadium,
+      former_names: stadiumFormerNames(stadium.name ?? '', periodsByStadium.get(stadium.id) ?? []),
+    }))
     cities = fetchedCities
     countries = fetchedCountries
   } catch (err) {

@@ -315,7 +315,8 @@ export function buildMatchFilterOptions(matches: Iterable<PublicMatch>, state: M
     if (state.vcountry && match.venueCountryId !== state.vcountry) continue
     if (match.venueCityId && match.venueCityName) cities.set(match.venueCityId, match.venueCityName)
     if (state.vcity && match.venueCityId !== state.vcity) continue
-    if (match.venueStadiumId && match.venueStadiumName) stadiums.set(match.venueStadiumId, match.venueStadiumName)
+    // Stadion pod obecną krótką nazwą (103) — jedna pozycja na obiekt, niezależnie od nazwy z dnia meczu.
+    if (match.venueStadiumId && match.venueStadiumCurrentShortName) stadiums.set(match.venueStadiumId, match.venueStadiumCurrentShortName)
   }
   const years: string[] = []
   for (let year = maxYear; Number.isFinite(year) && year >= minYear; year -= 1) years.push(String(year))

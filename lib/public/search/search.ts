@@ -1,6 +1,6 @@
 // Wyszukiwarka w górnej belce: indeks nazw (zbiór search-index, migracja 073) i dopasowanie w przeglądarce.
 // Dopasowanie: każde wpisane słowo musi być początkiem któregoś słowa jednej z nazw (bez polskich znaków,
-// kolejność dowolna: „urban jan” = „jan urban”). Kluby szukane także po dawnych nazwach.
+// kolejność dowolna: „urban jan” = „jan urban”). Kluby i stadiony szukane także po dawnych nazwach.
 
 import { normalizeText } from '@/lib/public/format'
 
@@ -15,8 +15,8 @@ export type SearchIndexDataset = {
   clubs: Array<[string, string, string | null, string | null, string | null, number]>
   // [id, nazwa, kod FIFA, waga = mecze w mieście + urodzeni w nim]
   cities: Array<[string, string, string | null, number]>
-  // [id, nazwa, miasto, kod FIFA, waga = mecze na stadionie]
-  stadiums: Array<[string, string, string | null, string | null, number]>
+  // [id, nazwa, miasto, kod FIFA, waga = mecze na stadionie, dawne nazwy „|” albo null (od formatu 3, migracja 103)]
+  stadiums: Array<[string, string, string | null, string | null, number, (string | null)?]>
 }
 
 export type SearchKind = 'person' | 'club' | 'country' | 'city' | 'stadium'
@@ -37,12 +37,12 @@ export type SearchEntry = {
   detail: string | null
   formerNames: string[]
   weight: number
-  // Znormalizowane nazwy: [0] = obecna, dalej dawne (kluby).
+  // Znormalizowane nazwy: [0] = obecna, dalej dawne (kluby, stadiony), u stadionu na końcu nazwa z miastem.
   names: string[]
 }
 
 export type SearchHit = SearchEntry & {
-  // Dawna nazwa, po której znaleziono klub (pokazywana w podpowiedzi).
+  // Dawna nazwa, po której znaleziono klub albo stadion (pokazywana w podpowiedzi).
   matchedFormer: string | null
 }
 
@@ -103,8 +103,8 @@ export function decodeSearchIndex(dataset: SearchIndexDataset): SearchEntry[] {
   for (const [id, name, fifa, weight] of dataset.cities) {
     entries.push(entry({ kind: 'city', id, href: `/cities/${id}`, label: name, flags: flag(fifa), weight }))
   }
-  for (const [id, name, city, fifa, weight] of dataset.stadiums) {
-    const stadium = entry({ kind: 'stadium', id, href: `/stadiums?q=${encodeURIComponent(name)}`, label: name, flags: flag(fifa), detail: city, weight })
+  for (const [id, name, city, fifa, weight, former = null] of dataset.stadiums) {
+    const stadium = entry({ kind: 'stadium', id, href: `/stadiums?q=${encodeURIComponent(name)}`, label: name, flags: flag(fifa), detail: city, formerNames: former ? former.split('|') : [], weight })
     // Stadion znajduje się też po mieście („Warszawa” → Stadion Narodowy).
     if (city) stadium.names.push(normalizeText(`${name} ${city}`))
     entries.push(stadium)
@@ -151,11 +151,12 @@ export function searchEntries(entries: readonly SearchEntry[], rawQuery: string)
     entry.names.forEach((name, index) => {
       const score = scoreName(name, query, queryWords)
       if (score === null) return
-      // Dawna nazwa liczy się trochę słabiej niż obecna.
-      const adjusted = index > 0 && entry.kind === 'club' ? score + 0.5 : score
+      // Dawna nazwa liczy się trochę słabiej niż obecna (nazwa stadionu z miastem — jak obecna).
+      const former = index > 0 ? entry.formerNames[index - 1] ?? null : null
+      const adjusted = former ? score + 0.5 : score
       if (best === null || adjusted < best) {
         best = adjusted
-        matchedFormer = index > 0 && entry.kind === 'club' ? entry.formerNames[index - 1] ?? null : null
+        matchedFormer = former
       }
     })
     if (best !== null) scored.push({ hit: { ...entry, matchedFormer }, score: best })

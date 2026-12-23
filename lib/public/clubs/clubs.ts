@@ -90,8 +90,10 @@ export type ClubPlayerEntry = {
 export type ClubRow = {
   key: string
   club: PublicClub
-  // Dawne nazwy, pod którymi klub występuje w meczach na liście (np. „CWKS Warszawa”).
+  // Dawne nazwy, pod którymi klub występuje w meczach na liście (np. „CWKS Warszawa”), od najstarszego meczu.
   formerNames: string[]
+  // Te same nazwy z latami pierwszego i ostatniego meczu pod nimi (dymek przy dopisku „1 dawna nazwa”).
+  formerNameYears: Array<{ name: string; fromYear: number; toYear: number }>
   players: ClubPlayerEntry[]
   playerIds: Set<string>
   matchIdxs: Set<number>
@@ -100,7 +102,7 @@ export type ClubRow = {
 
 // Wiersze klubów z występów zawodników (tylko mecze dozwolone przez filtry, tylko rozegrane występy).
 export function buildClubRows(players: readonly PublicPlayer[], playerClubs: PlayerClubs, allowed: Uint8Array): ClubRow[] {
-  type Acc = { club: PublicClub; names: Set<string>; byPlayer: Map<string, ClubPlayerEntry>; matchIdxs: Set<number>; appearances: number; goals: number }
+  type Acc = { club: PublicClub; names: Map<string, { fromYear: number; toYear: number }>; byPlayer: Map<string, ClubPlayerEntry>; matchIdxs: Set<number>; appearances: number; goals: number }
   const byClub = new Map<number, Acc>()
   for (const player of players) {
     for (const row of player.rows) {
@@ -109,7 +111,7 @@ export function buildClubRows(players: readonly PublicPlayer[], playerClubs: Pla
       if (!club) continue
       let acc = byClub.get(club.idx)
       if (!acc) {
-        acc = { club, names: new Set(), byPlayer: new Map(), matchIdxs: new Set(), appearances: 0, goals: 0 }
+        acc = { club, names: new Map(), byPlayer: new Map(), matchIdxs: new Set(), appearances: 0, goals: 0 }
         byClub.set(club.idx, acc)
       }
       acc.appearances += 1
@@ -120,7 +122,15 @@ export function buildClubRows(players: readonly PublicPlayer[], playerClubs: Pla
       entry.goals += row.goals
       acc.byPlayer.set(player.id, entry)
       const nameThen = clubNameOn(club.name, club.periods, row.match.date)
-      if (nameThen !== club.name) acc.names.add(nameThen)
+      if (nameThen !== club.name) {
+        const years = acc.names.get(nameThen)
+        if (years) {
+          years.fromYear = Math.min(years.fromYear, row.match.year)
+          years.toYear = Math.max(years.toYear, row.match.year)
+        } else {
+          acc.names.set(nameThen, { fromYear: row.match.year, toYear: row.match.year })
+        }
+      }
     }
   }
   return [...byClub.values()].map((acc) => {
@@ -130,7 +140,8 @@ export function buildClubRows(players: readonly PublicPlayer[], playerClubs: Pla
     return {
       key: acc.club.id,
       club: acc.club,
-      formerNames: [...acc.names],
+      formerNames: [...acc.names.entries()].sort((a, b) => a[1].fromYear - b[1].fromYear).map(([name]) => name),
+      formerNameYears: [...acc.names.entries()].sort((a, b) => a[1].fromYear - b[1].fromYear).map(([name, years]) => ({ name, ...years })),
       players: entries,
       playerIds: new Set(acc.byPlayer.keys()),
       matchIdxs: acc.matchIdxs,

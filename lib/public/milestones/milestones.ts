@@ -16,7 +16,9 @@
 // Zakres meczów podaje karta: numeracja w zakresie filtrów Rozgrywki / Rywal / Miejsce („10. mecz z Niemcami”),
 // a Okres tylko zawęża, które liczby widać (numer zawsze od pierwszego meczu w danych).
 
+import { cardsCount } from '@/lib/public/cards'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
+import type { MatchSummary, SummaryCard } from '@/lib/public/matches/summary'
 import type { PlayersDataset, PublicPlayer } from '@/lib/public/players/players'
 
 // Kroki „Co ile” — to, co się sprawdza (10., 50., 100.), nie równe odstępy (2026-12-15: bez co 5 i co 25).
@@ -202,4 +204,19 @@ export function teamGoalScorer(goals: ReadonlyMap<number, readonly TeamGoalScore
 export function teamGoalScorers(goals: ReadonlyMap<number, readonly TeamGoalScorer[]> | null, match: PublicMatch, goalsInMatch: number): readonly TeamGoalScorer[] | null {
   const scorers = goals?.get(match.idx)
   return scorers && scorers.length === goalsInMatch ? scorers : null
+}
+
+// ---------------------------------------------------------------------------
+// Kartki Polski (Mecze → Żółte kartki / Czerwone kartki; prośba użytkownika 2026-12-23)
+// ---------------------------------------------------------------------------
+
+export type CardColor = 'yellow' | 'red'
+
+// Kartki zawodników Polski w meczu po kolei (zbiór „podsumowanie meczu”, migracja 095: minuta, doliczona, kolejność
+// zdarzeń; bez minuty — na końcu). Liczenie jak w Mecze → Kartki (lib/public/matches/cards.ts): żółte = żółta + druga
+// żółta, czerwone = druga żółta + bezpośrednia czerwona — druga żółta jest więc i N-tą żółtą, i M-tą czerwoną. Tylko
+// mecze od 31 maja 1970 r. (lib/public/cards.ts — zasada wszystkich kart).
+export function polandCardsOf(match: PublicMatch, summary: MatchSummary | undefined, color: CardColor): SummaryCard[] {
+  if (!summary || match.polandSide === 0 || !cardsCount(match.date)) return []
+  return summary.cards.filter((card) => card.side === match.polandSide && (color === 'yellow' ? card.kind !== 'red' : card.kind !== 'yellow'))
 }

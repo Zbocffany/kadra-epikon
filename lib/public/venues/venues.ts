@@ -53,7 +53,16 @@ export function venueStats(matches: readonly PublicMatch[]): VenueStats {
 export type VenueRow = {
   // Id miasta albo stadionu.
   key: string
+  // Stadion: obecna nazwa i jej krótka wersja (tabela na telefonie; bez krótkiej — pełna); miasto: nazwa w obu polach.
   name: string
+  shortName: string
+  // Stadion: dawne nazwy z meczów na liście (nazwa z dnia meczu inna niż obecna, migracja 103), od najstarszego meczu.
+  formerNames: string[]
+  // Stadion: nazwy z dnia meczu inne niż obecna i mecze z uwagą o obiekcie („stary stadion”), z latami — dopisek
+  // i dymek przy nazwie. Miasto: pusta lista.
+  history: VenueNameHistory[]
+  // Stadion: kolejne okresy pod jedną nazwą i uwagą (rozwinięcie jak części kraju w karcie Kraje). Miasto: pusta lista.
+  parts: VenuePart[]
   // Dla stadionu: miasto, w którym leży.
   cityId: string | null
   cityName: string | null
@@ -64,21 +73,74 @@ export type VenueRow = {
   stats: VenueStats
 }
 
+// Część wiersza stadionu: kolejne mecze pod tą samą nazwą z dnia meczu i z tą samą uwagą o obiekcie (103).
+export type VenuePart = {
+  key: string
+  name: string
+  shortName: string
+  note: string | null
+  // Mecze chronologicznie.
+  matches: PublicMatch[]
+  stats: VenueStats
+}
+
+export type VenueNameHistory = { name: string; note: string | null; fromYear: number; toYear: number }
+
 function compareMatches(a: PublicMatch, b: PublicMatch): number {
   return a.date.localeCompare(b.date) || a.idx - b.idx
 }
 
+// Nowa część za każdym razem, gdy w kolejnych meczach zmienia się nazwa z dnia meczu albo uwaga o obiekcie.
+function splitVenueParts(sorted: readonly PublicMatch[]): VenuePart[] {
+  const parts: Array<Omit<VenuePart, 'stats'>> = []
+  for (const match of sorted) {
+    const name = match.venueStadiumName ?? match.venueStadiumCurrentName ?? '—'
+    const note = match.venueStadiumNote
+    const last = parts[parts.length - 1]
+    if (last && last.name === name && last.note === note) {
+      last.matches.push(match)
+      continue
+    }
+    parts.push({ key: `${match.idx}`, name, shortName: match.venueStadiumShortName ?? name, note, matches: [match] })
+  }
+  return parts.map((part) => ({ ...part, stats: venueStats(part.matches) }))
+}
+
+// Historia nazwy: części inne niż obecna nazwa bez uwagi, złączone po nazwie i uwadze (od pierwszego meczu).
+function venueNameHistory(parts: readonly VenuePart[], currentName: string): VenueNameHistory[] {
+  const byKey = new Map<string, VenueNameHistory>()
+  for (const part of parts) {
+    if (part.name === currentName && part.note === null) continue
+    const key = `${part.name}|${part.note ?? ''}`
+    const entry = byKey.get(key)
+    if (entry) {
+      entry.fromYear = Math.min(entry.fromYear, part.stats.fromYear)
+      entry.toYear = Math.max(entry.toYear, part.stats.toYear)
+    } else {
+      byKey.set(key, { name: part.name, note: part.note, fromYear: part.stats.fromYear, toYear: part.stats.toYear })
+    }
+  }
+  return [...byKey.values()]
+}
+
 // Wiersze miast albo stadionów z podanych meczów (mecze bez miasta / stadionu są pomijane).
 export function buildVenueRows(matches: readonly PublicMatch[], kind: VenueKind): VenueRow[] {
-  const byKey = new Map<string, { row: Omit<VenueRow, 'stats' | 'flags'>; flags: Map<string, string | null> }>()
+  const byKey = new Map<string, { row: Omit<VenueRow, 'stats' | 'flags' | 'formerNames' | 'history' | 'parts'>; flags: Map<string, string | null> }>()
   for (const match of matches) {
     const key = kind === 'cities' ? match.venueCityId : match.venueStadiumId
-    const name = kind === 'cities' ? match.venueCityName : match.venueStadiumName
+    const name = kind === 'cities' ? match.venueCityName : match.venueStadiumCurrentName
     if (!key || !name) continue
     let entry = byKey.get(key)
     if (!entry) {
       entry = {
-        row: { key, name, cityId: kind === 'stadiums' ? match.venueCityId : null, cityName: kind === 'stadiums' ? match.venueCityName : null, matches: [] },
+        row: {
+          key,
+          name,
+          shortName: (kind === 'stadiums' ? match.venueStadiumCurrentShortName : null) ?? name,
+          cityId: kind === 'stadiums' ? match.venueCityId : null,
+          cityName: kind === 'stadiums' ? match.venueCityName : null,
+          matches: [],
+        },
         flags: new Map(),
       }
       byKey.set(key, entry)
@@ -88,8 +150,14 @@ export function buildVenueRows(matches: readonly PublicMatch[], kind: VenueKind)
   }
   return [...byKey.values()].map(({ row, flags }) => {
     const sorted = [...row.matches].sort(compareMatches)
+    const parts = kind === 'stadiums' ? splitVenueParts(sorted) : []
+    const history = venueNameHistory(parts, row.name)
+    const formerNames = [...new Set(history.map((entry) => entry.name).filter((name) => name !== row.name))]
     return {
       ...row,
+      formerNames,
+      history,
+      parts,
       matches: sorted,
       flags: [...flags.entries()].map(([name, fifa]) => ({ name, fifa })),
       stats: venueStats(sorted),

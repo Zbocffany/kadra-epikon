@@ -51,7 +51,7 @@ export async function loadAdminMatchPageData(id: string): Promise<AdminMatchPage
   // Split into two sequential batches to avoid overwhelming Supabase connection
   // limits in local dev. Nie łączyć w jeden Promise.all bez re-testu limitów.
   const [options, participants, events] = await Promise.all([
-    getAdminMatchCreateOptions(),
+    getAdminMatchCreateOptions(match.match_date),
     getAdminMatchParticipants(match),
     getAdminMatchEvents(match.id),
   ])

@@ -75,6 +75,19 @@ function StadiumInlineForm({ cities }: { cities: { id: string; city_name: string
       </div>
 
       <div className="flex flex-col gap-1.5">
+        <label htmlFor="inline_stadium_short_name" className="text-xs text-neutral-400">
+          Krótka nazwa (wymagana, gdy nazwa ma ponad 30 znaków)
+        </label>
+        <input
+          id="inline_stadium_short_name"
+          name="short_name"
+          type="text"
+          maxLength={30}
+          className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
         <label htmlFor="inline_stadium_city" className="text-xs text-neutral-400">
           Miasto stadionu
         </label>

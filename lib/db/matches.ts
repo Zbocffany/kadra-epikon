@@ -2,6 +2,8 @@ import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/pagination'
 import { clubNameOn, clubOptionNames, type ClubNamePeriod } from '@/lib/clubs/clubName'
+import { stadiumOptionNames } from '@/lib/stadiums/stadiumName'
+import { getAllStadiumNamePeriods } from '@/lib/db/stadiums'
 import { getPublicCacheKey } from '@/lib/db/publicCache'
 import { isInMatchScope, isPublicMatch, isPublicStatsMatch, onlyPublicMatches, PUBLIC_VISIBILITY_CACHE_PART, type MatchScope } from '@/lib/matches/visibility'
 import { matchRegularEnd as getMatchRegularEnd } from '@/lib/matches/length'
@@ -182,6 +184,9 @@ export type AdminStadiumOption = {
   id: string
   label: string
   stadium_city_id: string | null
+  // 103: wszystkie nazwy do wyszukiwania i podpowiedź z dawnymi nazwami („dawniej: Nepstadion”).
+  searchText?: string
+  hint?: string | null
 }
 
 export type SquadRole = 'STARTING' | 'BENCH' | 'CALLED_UP'
@@ -2242,7 +2247,8 @@ export async function getAdminMatchParticipants(match: Pick<AdminMatchDetails, '
   }
 }
 
-export async function getAdminMatchCreateOptions(): Promise<{
+// matchDate: stadiony pod nazwą z dnia meczu („Nepstadion · dziś Puskas Ferenc Stadion”, 103); bez daty — obecne nazwy.
+export async function getAdminMatchCreateOptions(matchDate: string | null = null): Promise<{
   competitions: AdminCompetitionOption[]
   matchLevels: AdminMatchLevelOption[]
   teams: AdminTeamOption[]
@@ -2255,6 +2261,7 @@ export async function getAdminMatchCreateOptions(): Promise<{
     { data: competitions, error: competitionsError },
     cities,
     stadiums,
+    stadiumPeriods,
   ] = await Promise.all([
     runSelectWithRetry<AdminCompetitionOption>(async () =>
       await supabase
@@ -2280,6 +2287,7 @@ export async function getAdminMatchCreateOptions(): Promise<{
         .order('id', { ascending: true })
         .range(from, to)
     ),
+    getAllStadiumNamePeriods(),
   ])
 
   if (competitionsError) throw new Error(`tbl_Competitions: ${competitionsError.message}`)
@@ -2331,11 +2339,17 @@ export async function getAdminMatchCreateOptions(): Promise<{
         ? (cityCountryFifaMap.get(city.current_country_id) ?? null)
         : null,
     })),
-    stadiums: stadiums.map((stadium) => ({
-      id: stadium.id,
-      label: `${stadium.name}${stadium.stadium_city_id ? ` (${cityNameMap.get(stadium.stadium_city_id) ?? ''})` : ''}`,
-      stadium_city_id: stadium.stadium_city_id ?? null,
-    })),
+    stadiums: stadiums.map((stadium) => {
+      const names = stadiumOptionNames(stadium.name, stadiumPeriods.get(stadium.id) ?? [], matchDate)
+      const city = stadium.stadium_city_id ? ` (${cityNameMap.get(stadium.stadium_city_id) ?? ''})` : ''
+      return {
+        id: stadium.id,
+        label: `${names.name}${city}${names.todaySuffix ? ` · ${names.todaySuffix}` : ''}`,
+        stadium_city_id: stadium.stadium_city_id ?? null,
+        searchText: names.searchText,
+        hint: names.hint,
+      }
+    }),
   }
 }
 

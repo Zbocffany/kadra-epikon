@@ -4,6 +4,7 @@
 
 import { mapCompetitionNameToFilterKey, mapLevelNameToStageKey, type CompetitionKey, type StageKey } from '@/lib/public/matches/competition'
 import { abandonedNote } from '@/lib/matches/length'
+import { stadiumNamesOn, type StadiumNamePeriod } from '@/lib/stadiums/stadiumName'
 
 export type PublicMatchStatus = 'SCHEDULED' | 'FINISHED' | 'ABANDONED' | 'CANCELLED'
 export type PublicResultType = 'REGULAR_TIME' | 'EXTRA_TIME' | 'PENALTIES' | 'EXTRA_TIME_AND_PENALTIES' | 'GOLDEN_GOAL' | 'WALKOVER'
@@ -48,6 +49,9 @@ export type MatchCatalogTuple = [
   (number | null)?,
 ]
 
+// [name, short_name, valid_from, valid_to, note] — dawna nazwa stadionu z okresem (format 7, migracja 103).
+export type CatalogStadiumPeriod = [string, string | null, string | null, string, string | null]
+
 export type MatchCatalogDataset = {
   version: number
   // [id, name, fifa_code] — kod FIFA od formatu 2 (migracja 069); starsze odpowiedzi mają tylko [id, name].
@@ -57,7 +61,9 @@ export type MatchCatalogDataset = {
   // [id, name, voivodeship, todayCountryIdx] — dwa ostatnie od formatu 4 (086): dzisiejsze województwo (null = poza
   // Polską albo nie wpisane) i dzisiejszy kraj miasta (numer w `countries`; kraj w krotce meczu jest z dnia meczu).
   cities: Array<[string, string, (string | null)?, (number | null)?]>
-  stadiums: Array<[string, string]>
+  // [id, name, short_name, periods] — dwa ostatnie od formatu 7 (103): krótka nazwa (null = pełna) i dawne nazwy
+  // z okresami (null = brak); starsze odpowiedzi mają tylko [id, name].
+  stadiums: Array<[string, string, (string | null)?, (CatalogStadiumPeriod[] | null)?]>
   teams: Array<[string, string | null]>
   competitions: string[]
   levels: string[]
@@ -102,7 +108,14 @@ export type PublicMatch = {
   venueTodayCountryName: string | null
   venueTodayCountryFifa: string | null
   venueStadiumId: string | null
+  // Nazwa stadionu z dnia meczu (Népstadion w 1977 r.) i jej krótka wersja (bez krótkiej — pełna; od formatu 7) —
+  // do wyświetlania meczu. Uwaga o obiekcie z tego okresu (np. stary Wembley).
   venueStadiumName: string | null
+  venueStadiumShortName: string | null
+  venueStadiumNote: string | null
+  // Obecna nazwa stadionu i jej krótka wersja — do grupowania meczów według stadionu (listy, filtry).
+  venueStadiumCurrentName: string | null
+  venueStadiumCurrentShortName: string | null
   // Miejsce z perspektywy Polski (dla rywali odwrotnie — patrz venueTypeFor w filtrach).
   polandVenue: VenueType | null
   attendance: number | null
@@ -152,6 +165,13 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
   if (cached) return cached
 
   const at = <T,>(list: T[], idx: number | null): T | null => (idx === null ? null : list[idx] ?? null)
+  const stadiumPeriods = catalog.stadiums.map(([, , , periods]) => (periods ?? []).map(([name, shortName, validFrom, validTo, note]): StadiumNamePeriod => ({
+    name,
+    short_name: shortName,
+    valid_from: validFrom,
+    valid_to: validTo,
+    note,
+  })))
   const matches = catalog.matches.map((row, idx): PublicMatch => {
     const [
       id, date, time, status, resultType, editorialStatus, competitionIdx, levelIdx, homeTeamIdx, awayTeamIdx,
@@ -165,6 +185,8 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
     const away = at(catalog.teams, awayTeamIdx)
     const city = at(catalog.cities, cityIdx)
     const stadium = at(catalog.stadiums, stadiumIdx)
+    const stadiumCurrent = stadium ? { name: stadium[1], shortName: stadium[2] ?? null } : null
+    const stadiumOnDate = stadiumCurrent && stadiumIdx !== null ? stadiumNamesOn(stadiumCurrent, stadiumPeriods[stadiumIdx] ?? [], date) : null
     const venueCountry = at(catalog.countries, venueCountryIdx)
     const todayCountry = at(catalog.countries, city?.[3] ?? null) ?? venueCountry
     const opponentCountry = at(catalog.countries, opponentCountryIdx)
@@ -207,7 +229,11 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       venueTodayCountryName: todayCountry?.[1] ?? null,
       venueTodayCountryFifa: todayCountry?.[2] ?? null,
       venueStadiumId: stadium?.[0] ?? null,
-      venueStadiumName: stadium?.[1] ?? null,
+      venueStadiumName: stadiumOnDate?.name ?? null,
+      venueStadiumShortName: stadiumOnDate?.shortName ?? null,
+      venueStadiumNote: stadiumOnDate?.note ?? null,
+      venueStadiumCurrentName: stadiumCurrent?.name ?? null,
+      venueStadiumCurrentShortName: stadiumCurrent ? stadiumCurrent.shortName || stadiumCurrent.name : null,
       polandVenue: POLAND_VENUE[polandVenue] ?? null,
       attendance,
       polandCoach,

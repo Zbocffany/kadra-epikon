@@ -18,15 +18,16 @@ od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut
 rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). **Mecze → Skład** zrobione 2026-12-22 (migracja 100
 nałożona; po przeglądzie użytkownika wysłane 2026-12-22; kronika). **Mecze → Wiek** — Wszystkie, Rekordy, Wg lat,
 Wg dekad zrobione 2026-12-22, Wg wieku z wykresami punktów i dwiema mapami — 2026-12-23, Polska a rywale z rekordami rywala
-(migracja 102) — 2026-12-23 (kronika; przejrzane przez użytkownika 2026-12-23 — na razie bez uwag); pary z bilansem i grupy zawodników (punkt 1c) oraz porządek w stadionach
-z nazwami historycznymi (punkt 1d) — dopiero po zakończeniu karty Mecze.
+(migracja 102) — 2026-12-23 (kronika; przejrzane przez użytkownika 2026-12-23 — na razie bez uwag); porządek w stadionach z nazwami historycznymi
+(punkt 1d) — po zakończeniu karty Mecze; pary i grupy zawodników — po zakończeniu wszystkich kart (decyzja użytkownika
+2026-12-23; punkt w „Później”, po karcie Serie).
 
 ## Najbliżej
 
 ### 1. Przebudowa kart na wzór Piłkarzy
 
-Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (została zakładka Wiek —
-punkt 1b; po zakończeniu karty — pary i grupy zawodników, punkt 1c) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
+Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (zakładka Wiek —
+punkt 1b; po zakończeniu karty — stadiony, punkt 1d) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
 użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
 rozwijane wiersze, panel filtrów) — dokumentacja, sekcje 7 i 18.
@@ -72,7 +73,7 @@ Decyzje użytkownika 2026-12-09.
   — w rozwinięciu, bo kolumna nie zmieściła się w szerokości karty), ~~**Skład**~~ (2026-12-22, kronika; zmiany,
   rotacja składu, debiutanci, formacje — uwagi testerów; migracja 100; potem doświadczenie składu i zmiana bramkarza,
   doświadczenie w Wszystkie zamiast formacji, widok Wg doświadczenia, wykres doświadczenia 1. składu i zmienników,
-  średnia krocząca, przedziały w dekadach, Wygładź — czeka na przegląd i wysłanie). Wiersz meczu wszędzie: druga
+  średnia krocząca, przedziały w dekadach, Wygładź — wysłane 2026-12-23, 0b80fc6). Wiersz meczu wszędzie: druga
   linijka nr · rozgrywki · miasto (bez trenera i stadionu); rozwinięcie ustalane osobno dla każdej zakładki.
 - **Skład — rotacja w turniejach** (pytanie użytkownika 2026-12-22; etap 2 — po zakończeniu doświadczenia, użytkownik
   prosi o przypomnienie): przy filtrze Etap „Turniej”
@@ -95,12 +96,12 @@ Decyzje użytkownika 2026-12-09.
   dla obu form) przy Punktach na mecz w Skład → Wg doświadczenia i Wiek → Wg wieku (zamiast osobnych „Średnia punktów
   — wygładzona”) oraz przy Punktach a różnicy wieku (Polska a rywale); z nowych wykresów — tylko ~~Piłkarze → Wiek →
   Gole na mecz według wieku~~ (decyzja użytkownika 2026-12-23 — Trenerzy → pkt a wiek trenera nie). Kronika, §28, §18.
-  Czeka na przegląd i wysłanie.
+  Wysłane 2026-12-23 (0b80fc6).
 - ~~**Skład → Zmiennicy**~~ (2026-12-22, zamiast Wg minut; kronika, §27). Decyzje użytkownika 2026-12-22: kolumn
   „Gole zmienników” / „Pkt z ich goli” w Wg lat / dekad / rozgrywek — nie robić; zrobione: ~~„nos do zmian” u Trenerów~~
   (Zawodnicy → Zmiennicy, §12), ~~oś meczu w rozwinięciu~~ i ~~mapa „Kiedy Polska zmienia”~~ (§27), ~~czerwone kartki
   i niewykorzystane karne na osi meczu~~ (2026-12-23, kronika, §27), ~~wykres u Trenerów → Zmiennicy~~ (2026-12-23:
-  % goli zmienników i Punkty z ich goli; kronika, §18 — czeka na przegląd i wysłanie).
+  % goli zmienników i Punkty z ich goli; kronika, §18 — wysłane 2026-12-23, 0b80fc6).
 - **Wiek** — osobna zakładka (decyzja użytkownika 2026-12-22: jak Wiek u Piłkarzy, Trenerów, Sędziów — spójność z resztą).
   ~~Wszystkie, Rekordy, Wg lat, Wg dekad~~ (2026-12-22), ~~Wg wieku — Punkty na mecz, Wyniki Z/R/P, Średnia punktów —
   wygładzona, mapy Wiek a dekada i Wiek a doświadczenie~~ (2026-12-23; kronika, §30 — wysłane 2026-12-23, 3ac2b72).
@@ -118,29 +119,10 @@ Decyzje użytkownika 2026-12-09.
   poniżej 340 px „15.10.23”, węższa kolumna daty i odstęp 4 px; przy 320 px na skrót rywala ok. 30 px; kronika, §18).
 - ~~**Znaczniki turniejów pod osią lat**~~ (decyzja użytkownika 2026-12-23 „tak”; zrobione 2026-12-23 — ▲ przy latach
   turniejów finałowych MŚ, ME i turniejów olimpijskich, wszystkie wykresy Wg lat w Meczach i Debiuty u Piłkarzy; kronika,
-  §31 — czeka na przegląd i wysłanie).
-- Przy okazji (drobniejsze): Frekwencja —
-  % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (najdłuższa: 65 znaków — dlatego nie
+  §31 — wysłane 2026-12-23, 0b80fc6).
+- Przy okazji (drobniejsze): Frekwencja — % zapełnienia stadionu **nie będzie** (decyzja użytkownika 2026-12-23:
+  pojemności stadionów w bazie w ogóle nie będzie); porządek w nazwach stadionów (najdłuższa: 65 znaków — dlatego nie
   ma ich w drugiej linijce wiersza meczu) — razem z punktem 1d.
-
-### 1c. Piłkarze — pary i grupy zawodników: kto grał razem (pomysł użytkownika 2026-12-17; **po zakończeniu karty Mecze**)
-
-Decyzja użytkownika 2026-12-17: na później, dopiero po zakończeniu karty Mecze (zakładka Skład — punkt 1b). Przed
-robotą — ustalenia z użytkownikiem (pytania niżej).
-
-Gole par (z podania partnera, mecze razem na boisku, % goli Polski) są już w Gole → Duety → Razem (2026-12-17); tu
-zostaje bilans par i grup. Czas na boisku — `pitchSpell` (`lib/public/players/duets.ts`).
-
-Analiza przed decyzjami (2026-12-17, 525 meczów): par zawodników, którzy zagrali razem, jest ok. 12,5 tys. (liczenie
-w przeglądarce 30–75 ms); grup 3+ — eksplozja kombinacji (listy trójek i czwórek tylko od progu wspólnych meczów,
-nazwiska nie mieszczą się na telefonie). Przykłady: Lewandowski + Zieliński — 91 meczów, 44-19-28, 1,66 pkt/mecz,
-gole 164:119, 27 czystych kont; Glik + Lewandowski + Krychowiak — 71 meczów, 37-17-17, 1,80 pkt/mecz.
-
-- **Pary** — widok w Piłkarze → Ogólne (robocza nazwa „Razem”): para w wierszu, Mecze, Z / R / P, Pkt/mecz, gole
-  zdobyte / stracone, średnie, czyste konta. Do ustalenia: nazwa; gole z całego meczu czy tylko „obaj na boisku”.
-- **Grupy 3+** — propozycja: filtr „Skład” na karcie Mecze (wybrani zawodnicy grali w meczu → zwykłe liczby karty);
-  dane piłkarzy wczytywane na Meczach dopiero po użyciu filtra. Do decyzji: filtr, podbelka z listą trójek / czwórek
-  od progu wspólnych meczów, czy oba.
 
 ### 1d. Stadiony — porządek, migracja i nazwy historyczne (decyzja użytkownika 2026-12-20; **po zakończeniu karty Mecze**)
 
@@ -164,6 +146,36 @@ duplikaty miast (São Paulo, Valletta, Widyń i inne) i klubu Sao Paulo FC.
   nazwy (najdłuższa 65 znaków).
 - **Mecze bez stadionu** (stan 2026-12-20): wśród VERIFIED tylko Rosja – Polska 2022 (walkower — w porządku). Mecze
   PARTIAL to szkice z importu (zapisuje tylko miasto) — przy przeglądach pomijać, stadion dochodzi przy wprowadzaniu.
+- **Stan 2026-12-23**: ~~etap A~~ (7 nazw — SQL wykonany przez użytkownika); ~~etap B i C~~ — migracja 103 nałożona
+  i sprawdzona (baza; Edge na kopii danych z próbnymi okresami); ~~etap D~~ (10 zmian nazw, 19 krótkich, 28 okresów,
+  Red Bull Arena połączona z Zentralstadion Leipzig; lista ze źródłami — kronika) — wykonany przez użytkownika
+  i sprawdzony w Edge. Po uwagach: dopisek „· 1 dawna nazwa” / „· stary stadion” zamiast „w tym …” (Stadiony i Kluby)
+  i części jak w Krajach w karcie Stadiony — zrobione. ~~Bydgoszcz~~ — okres „Bydgoski Stadion Miejski” usunięty
+  (SQL wykonany przez użytkownika 2026-12-23). **Zostało**: przegląd w adminie i wysłanie (commit, push). Decyzje 2026-12-23 przy D: Heysel = ten sam stadion ze zmianą nazwy; karta Stadiony — krótka nazwa także
+  na komputerze. Lubin wyjaśniony: „Stadion GOS-u” to stary obiekt (1985–2008), zbudowany od podstaw na nowo — dwa
+  wpisy zostają.
+- **Szkic planu 2026-12-23** (w rozmowie: A porządek w danych → B migracja okresów nazw jak 071, katalog format 7 →
+  C admin, import, strona meczu, karty → D wpisanie okresów ze źródłami → E dokumentacja). Stan: 245 stadionów, każdy
+  z miastem, miasto meczu zawsze = miasto stadionu; w nazwach 38 ponad 25 znaków. Decyzje użytkownika 2026-12-23:
+  - Poznań: Stadion im. 22 lipca i Stadion Miejski to **różne obiekty** — nie scalać.
+  - **Bez nazw sponsorskich** — nazwa ogólna (Stadion Narodowy, nie PGE Narodowy); sponsorskie nie trafiają też do okresów.
+    Millennium Stadium i Morumbi zostają (Principality i MorumBIS to sponsorzy).
+  - **Pojemności nie będzie** w ogóle (także w migracji).
+  - **Kontrola w adminie → Kontrole**: mecz w innym mieście niż jego stadion, stadion bez meczów — tak.
+  - Red Bull Arena i Allianz Arena (bez meczów) to stadiony domowe klubów RB Lipsk i Bayern w adminie — nie są śmieciem.
+  - **Odbudowa** (decyzja 2026-12-23): przebudowa etapami, na stadionie cały czas grano = jeden obiekt (+ okres nazwy,
+    gdy zmieniła się nazwa: Legia — Stadion Wojska Polskiego, Stadion Reymana — Stadion Wisły; do potwierdzenia
+    w źródłach); wyburzenie i budowa od nowa = osobny wpis (Lubin zostaje dwoma wpisami), chyba że ta sama nazwa (Wembley).
+  - **Nazwy sponsorskie** (decyzja 2026-12-23): nazwa bez sponsora, jeśli obiekt kiedyś taką miał (Westfalenstadion,
+    Waldstadion, Arena AufSchalke, Nationalarenan); nazwa firmy zostaje, gdy innej nigdy nie było (Allianz Arena,
+    Volkswagen Arena, Philips Stadion). A. Le Coq Arena — sponsor od 2002, w etapie D → Lillekula staadion. SQL etapu A (te 4 + Belgrad „Stadion Rajko
+    Mitic” + dwa apostrofy) — w rozmowie 2026-12-23.
+  - **Krótkie nazwy** (decyzja 2026-12-23): pole przy stadionie i przy każdym okresie nazwy; obowiązkowe przy nazwach
+    ponad 30 znaków (dziś 20); stara nazwa bez krótkiej — jej pełna nazwa, nigdy dzisiejsza krótka; krótka w tabeli
+    na telefonie, wykresach, filtrach, pełna — strona meczu i stadionu, dymki, wyszukiwarka.
+  - ~~Kandydaci na okresy~~ (opracowani w etapie D): Crvena zvezda (do 2014), Łużniki (Centralny Stadion im. Lenina),
+    Hidegkuti (1921 — stadion MTK), GIEKSA Arena (Stadion GKS Bełchatów), Płock (przed imieniem Górskiego), Reymana,
+    Krzyszkowiak, Legia, Népstadion, Heysel, San Paolo, Comunale.
 
 ### 1a. Trenerzy — wykresy (propozycja 2026-12-02, do tabeli ustaleń przed wdrożeniem)
 
@@ -230,6 +242,19 @@ potem przy przebudowie kolejnych kart.
   kadry (opuszczony przerywa) czy kolejne jego występy. Odsyłacze z innych kart (pomysł użytkownika): np. Trenerzy —
   kolumna „najdłuższa seria bez porażki”, Piłkarze — „gole w kolejnych meczach”, z odnośnikiem do karty Serie.
   Wykres: „pasek formy” (mecz = kwadracik Z / R / P na osi czasu, serie zaznaczone).
+- **Piłkarze — pary i grupy zawodników: kto grał razem** (pomysł użytkownika 2026-12-17; decyzja użytkownika
+  2026-12-23: **po zakończeniu wszystkich kart**, także Serie — wcześniej „po karcie Mecze”). Przed robotą — ustalenia
+  z użytkownikiem (pytania niżej). Gole par (z podania partnera, mecze razem na boisku, % goli Polski) są już w Gole →
+  Duety → Razem (2026-12-17); tu zostaje bilans par i grup. Czas na boisku — `pitchSpell`
+  (`lib/public/players/duets.ts`). Analiza (2026-12-17, 525 meczów): par zawodników, którzy zagrali razem, jest ok.
+  12,5 tys. (liczenie w przeglądarce 30–75 ms); grup 3+ — eksplozja kombinacji (listy trójek i czwórek tylko od progu
+  wspólnych meczów, nazwiska nie mieszczą się na telefonie). Przykłady: Lewandowski + Zieliński — 91 meczów, 44-19-28,
+  1,66 pkt/mecz, gole 164:119, 27 czystych kont; Glik + Lewandowski + Krychowiak — 71 meczów, 37-17-17, 1,80 pkt/mecz.
+  - **Pary** — widok w Piłkarze → Ogólne (robocza nazwa „Razem”): para w wierszu, Mecze, Z / R / P, Pkt/mecz, gole
+    zdobyte / stracone, średnie, czyste konta. Do ustalenia: nazwa; gole z całego meczu czy tylko „obaj na boisku”.
+  - **Grupy 3+** — propozycja: filtr „Skład” na karcie Mecze (wybrani zawodnicy grali w meczu → zwykłe liczby karty);
+    dane piłkarzy wczytywane na Meczach dopiero po użyciu filtra. Do decyzji: filtr, podbelka z listą trójek / czwórek
+    od progu wspólnych meczów, czy oba.
 - **Okrągłe liczby — numer przy rzeczy w innych kartach** (2026-12-15): „500. mecz reprezentacji” w rozwinięciu
   meczu / na stronie meczu, „932. reprezentant Polski” przy piłkarzu, „10. trener Polski”, „50. sędzia” — z odnośnikiem
   do karty Okrągłe liczby; ten sam mechanizm (`lib/public/milestones`) i numeracja ex aequo (sekcja 22 — numery

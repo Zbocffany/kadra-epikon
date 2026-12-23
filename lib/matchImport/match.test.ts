@@ -241,6 +241,20 @@ describe('buildImportPreview — mecz NRD 1987 na małej bazie', () => {
     expect(f('Miasto meczu')?.mark).toBe('found')
   })
 
+  it('stadion po dawnej nazwie (103): plik z nazwą z dnia meczu trafia w stadion z okresem tej nazwy', () => {
+    const withPeriods: ImportDb = {
+      ...db,
+      stadiums: [
+        ...db.stadiums,
+        { id: 'gos', name: 'Stadion GOS', cityId: 'lub', otherNames: ['Stadion 40-lecia Powrotu Ziem Zachodnich i Północnych do Macierzy'] },
+      ],
+    }
+    const found = parsed.data ? buildImportPreview(parsed.data, parsed.warnings, withPeriods, ctx) : null
+    expect(found?.fields.find((x) => x.label === 'Stadion')?.note).toContain('stadion jest w bazie: Stadion GOS')
+    expect(found?.apply.stadiumId).toBe('gos')
+    expect(found?.apply.newStadium).toBeNull()
+  })
+
   it('liczniki i nowe miasta', () => {
     expect(preview?.counts.found).toBe(3)
     const newCities = preview?.newCities.map((c) => c.name) ?? []

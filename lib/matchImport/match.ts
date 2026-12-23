@@ -46,7 +46,8 @@ export type DbClub = { id: string; name: string; cityId: string | null; otherNam
  * bo identyfikator jest już przy klubie w bazie). Tylko sprawdzony klub trafia do bazy przy „Wybierz” / „Dodaj klub”.
  */
 export type WikidataRef = { id: string; label: string | null; isClub: boolean | null }
-export type DbStadium = { id: string; name: string; cityId: string | null }
+// otherNames — dawne nazwy stadionu (103): stara relacja pisze „Nepstadion”, w bazie jest Puskas Ferenc Stadion.
+export type DbStadium = { id: string; name: string; cityId: string | null; otherNames?: string[] }
 /** Występ zawodnika z klubem (do porównania klubu z poprzednim i następnym meczem). */
 export type DbClubAppearance = { personId: string; date: string; clubId: string | null }
 
@@ -626,7 +627,8 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
     const city = matchCity(m.stadium.city, m.stadium.country, db.cities)
     noteNewCity(city, m.stadium.city, m.stadium.country, `stadion ${m.stadium.name}`)
     const stadiums = city.cityId ? db.stadiums.filter((s) => s.cityId === city.cityId) : []
-    const exact = stadiums.filter((s) => foldText(s.name) === foldText(m.stadium?.name ?? ''))
+    const fileName = foldText(m.stadium.name)
+    const exact = stadiums.filter((s) => foldText(s.name) === fileName || (s.otherNames ?? []).some((other) => foldText(other) === fileName))
     const dbStadium = ctx.stadiumId ? db.stadiums.find((s) => s.id === ctx.stadiumId) ?? null : null
     const fileStadium = `${m.stadium.name}${m.stadium.city ? ` (${m.stadium.city})` : ''}`
     if (dbStadium) {

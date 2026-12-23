@@ -2371,3 +2371,78 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Sprawdzone w Edge (1440 i 390 px): cztery wykresy w obu formach (oś y ta sama, adres `line=1` i powrót), stare adresy
   `cshow=rolling`, rozdzielenie stanu w Polska a rywale, Wygładź na wykresach Wg lat (Skład, Wiek, Debiuty) bez zmian;
   konsola czysta. tsc, eslint, vitest (375) czyste.
+
+## [2026-12-23] Stadiony — porządek, dawne i krótkie nazwy (migracja 103)
+
+- Szkic planu (TODO 1d) i decyzje użytkownika 2026-12-23: Poznań — Stadion im. 22 lipca i Stadion Miejski to różne
+  obiekty; bez nazw sponsorskich (nazwa bez sponsora, jeśli obiekt kiedyś taką miał; nazwa firmy, gdy innej nigdy nie
+  było); odbudowa — przebudowa etapami z grą = jeden wpis, wyburzenie i budowa od nowa = osobny wpis (Lubin zostaje
+  dwoma), chyba że ta sama nazwa (Wembley); krótkie nazwy przy stadionie i przy dawnych nazwach, wymagane powyżej
+  30 znaków; pojemności stadionów w bazie nie będzie w ogóle; kontrola w adminie — tak.
+- Przegląd danych (odczyt z bazy): 245 stadionów, każdy z miastem; w meczach (bez PARTIAL) miasto meczu zawsze = miasto
+  stadionu; prawdziwych dubli brak; 20 nazw ponad 30 znaków (najdłuższa 65 — Lubin), 38 ponad 25. Red Bull Arena
+  i Allianz Arena bez meczów to stadiony domowe klubów RB Lipsk i Bayern w adminie.
+- Etap A (SQL w rozmowie, wykonany przez użytkownika 2026-12-23): 7 nazw — Signal Iduna Park → Westfalenstadion,
+  Deutsche Bank Park → Waldstadion, Veltins-Arena → Arena AufSchalke, Strawberry Arena → Nationalarenan, „Stadion Rajko
+  Mitić/Crvena Zvezda” → Stadion Rajko Mitic, dwa ozdobne apostrofy (Kirjat Eli'ezer, Dall'Ara).
+- Etap B i C — migracja 103 (`tbl_Stadiums.short_name`, `tbl_Stadium_Name_Periods` z krótką nazwą i uwagą o obiekcie,
+  `stadium_name_on`, katalog meczów format 7, wyszukiwarka format 3) i kod (§32): nazwa z dnia meczu przy meczach,
+  obecna (krótka na telefonie i w filtrze) przy grupowaniu, „w tym …” w karcie Stadiony, „· dziś …” i uwaga na stronie
+  meczu, strona miasta; admin — krótka nazwa i sekcja „Dawne nazwy” na stronie stadionu, wyszukiwanie po dawnych
+  nazwach na liście i w formularzu meczu (nazwa z dnia meczu), import po dawnej nazwie; Kontrole → Stadiony.
+  tsc, eslint, vitest (389) czyste.
+- Migracja 103 nałożona przez użytkownika 2026-12-23. Sprawdzenie: baza (tabela, funkcje, wyzwalacze, polityki,
+  katalog format 7, wyszukiwarka format 3); Edge 1440 / 390 px na kopii danych z próbnymi okresami — wyszukiwarka
+  „dawniej: …”, Miasta → mecze pod nazwą z dnia meczu, karta Stadiony „w tym …”, Frekwencja → dymek rekordu z nazwą
+  z dnia meczu, bez błędów w konsoli. Karta Stadiony: krótka nazwa także na komputerze (pełna ucinała miasto
+  i „w tym …”; decyzja użytkownika).
+- Etap D (decyzje użytkownika 2026-12-23, SQL w rozmowie; źródła: polska i angielska Wikipedia, puskas.com,
+  crvenazvezdafk.com, stadiumguide, stadiumdb). 19 krótkich nazw („Stadion im. + nazwisko”, nazwa klubu, UWC Stadium).
+  Zmiany nazw: San Paolo → Stadio Diego Armando Maradona (4.12.2020), Comunale → Stadio Olimpico Grande Torino,
+  Stadion Górnika → Stadion im. Ernesta Pohla (5.04.2004), Mielec → Stadion Miejski im. Grzegorza Lato (29.11.2023),
+  Stadio Adriatico → … Giovanni Cornacchia (22.10.2009), Estadio de Tenerife → Estadio Heliodoro Rodriguez Lopez (od
+  1950), Hidegkuti → Hungaria koruti stadion (mecz 1921 na boisku MTK zniszczonym w czasie wojny), Reymana — pełna
+  nazwa, A. Le Coq Arena → Lillekula staadion (sponsor od 2002), Ramon de Carranza → Estadio Nuevo Mirandilla
+  (24.06.2021; spór o powrót nazwy bez rozstrzygnięcia). Lipsk: Red Bull Arena (sponsor od 2010; 2004–2010
+  Zentralstadion, zbudowany w wałach starego) połączona z Zentralstadion Leipzig, klub RB Lipsk na tym wpisie.
+  20 okresów nazw: Łużniki — Centralny Stadion im. Lenina, Nepstadion (do 1.04.2002), Stadionul 23 August, Stadion
+  Crvena zvezda (do 20.12.2014), Legia — Stadion Wojska Polskiego (do 2014; „Pepsi Arena” tylko marketingowo),
+  Stadion Wisły Kraków (do 22.01.2008), Bydgoszcz — Stadion Wojska Polskiego (do 24.06.2003) i Bydgoski Stadion
+  Miejski (2008–2010), Stadion Wisły Płock (do 29.03.2004), Stadion Miejski w Szczecinie (do 25.07.2004), Stadion GKS
+  Bełchatów, Stadio Olimpico di Serravalle (do 1.09.2014), Estadio Mateo Flores (do 8.08.2016), Stadion Heysel (do
+  22.08.1995) i dawne nazwy sześciu przemianowanych. 8 uwag „stary stadion”: Wembley, Estadio da Luz, Lokomotiw,
+  Widzew, Tehelne pole, Jose Alvalade, Estadio Nacional de Costa Rica, Zentralstadion. Daty znane tylko z miesiąca
+  lub roku — ostatni dzień pewnej starej nazwy. Bez zmian: Murcja (Enrique Roca — sponsor), Kowno i Białystok
+  (przebudowa etapami), Ateny, Santa Cruz (źródła bez dat lub sprzeczne).
+- Etap D wykonany przez użytkownika 2026-12-23. Sprawdzenie: baza (28 okresów, 23 z krótką nazwą, żadna nazwa ponad
+  30 znaków bez krótkiej, 244 stadiony, klub RB Lipsk na Zentralstadion Leipzig) i Edge na prawdziwych danych — strona
+  meczu („Wembley · stary stadion”, „Stadion Heysel · dziś Stadion Króla Baudouina I”, Legia 1984 / 2011 „Stadion
+  Wojska Polskiego · dziś …”), wyszukiwarka (san paolo, heysel, wojska polskiego, lenina), karta Stadiony.
+- Karta Stadiony i Kluby (uwagi użytkownika 2026-12-23): zamiast „w tym …” (dawne nazwy się nie mieściły) szary
+  dopisek „· 1 dawna nazwa” / „· 2 dawne nazwy” / „· stary stadion”, pełna informacja z latami w dymku. Stadiony —
+  rozwinięcie jak w Krajach: belki kolejnych nazw z dnia meczu z bilansem, mecze pod spodem (`splitVenueParts`,
+  `VenueRow.parts` i `history`); jedna część — sama lista meczów. Kluby — `ClubRow.formerNameYears` (na prawdziwych
+  danych np. Ząbkovia Ząbki — Dolcan Ząbki 2014). Kraje bez zmian. tsc, eslint, vitest (390) czyste; Edge 1440 / 390 px:
+  Bruksela (Heysel 1980–1990 / Króla Baudouina I 2003–2022), Wembley, Widzew, Legia, Bydgoszcz, Ząbki — bez
+  przewijania w bok i błędów w konsoli.
+- Bydgoszcz (uwaga użytkownika): imię Zdzisława Krzyszkowiaka stadion ma od 25.06.2003 (uchwała rady miasta) do dziś;
+  „Bydgoski Stadion Miejski” (2008–2010) podaje tylko polska Wikipedia, bez dni i bez pewności, czy z patronem —
+  angielska Wikipedia i stadiumdb jej nie znają. Okres usunięty (SQL w rozmowie, wykonany przez użytkownika
+  2026-12-23; w bazie został jeden okres — „Stadion Wojska Polskiego” do 24.06.2003); mecze 2009 mają obecną nazwę.
+
+## [2026-12-23] Okrągłe liczby → Mecze — żółte i czerwone kartki Polski
+
+- Prośba użytkownika 2026-12-23: „w zakładce mecze dodaj kartki żółte i czerwone — dla PL”. Dwie miary na pasku
+  „Pokaż”: **Żółte kartki** (co 100 na start) i **Czerwone kartki** (co 10). Wiersz jak w Golach: Nr · ukarany z ikoną
+  kartki (żółta / druga żółta / czerwona; dymek z minutą) · mecz; telefon — rodzaj i minuta kartki w rozwinięciu.
+- Liczenie jak w Mecze → Kartki: żółte = żółta + druga żółta, czerwone = druga żółta + bezpośrednia czerwona (druga
+  żółta jest i N-tą żółtą, i M-tą czerwoną); tylko zawodnicy, mecze od 31 maja 1970 r. (filtry przed 1970 —
+  komunikat `NO_CARD_MATCHES_MESSAGE`). Kolejność w meczu ze zbioru „podsumowanie meczu” (095: minuta, doliczona,
+  kolejność zdarzeń) — `polandCardsOf` w `lib/public/milestones/milestones.ts` (testy); zbiór wczytywany dopiero przy
+  kartkach. Rodzaj słowa: „Pokaż ostatnią”, w kolumnie Nr „żółta” / „czerwona” i „ostatnia”.
+- Dane (wersja 49595): 721 żółtych (pierwsza Janusz Sybis 27.02.1980, 100. Leśniak 1993, 500. Mila 2014, 700.
+  Lewandowski 26.03.2026), 27 czerwonych (1. Wdowczyk 1984, 10. Kłos 1998, 20. Peszko 2010, ostatnia Krychowiak 2021;
+  prognoza „–” — w ostatnich 5 latach żadnej). Zgodne z `players-poland` (703 żółte + 18 drugich żółtych, 27 czerwonych).
+- tsc, eslint, vitest (18 w okrągłych liczbach) czyste; Edge 1440 / 390 px: oba paski 39,5 px na każdej mierze (nic nie
+  skacze), na telefonie pasek „Pokaż” chowa dwie miary pod „+2” (mechanizm jak przy zakładkach), bez przewijania w bok
+  i błędów w konsoli.

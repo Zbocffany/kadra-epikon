@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
+import type { MatchSummary, SummaryCard } from '@/lib/public/matches/summary'
 import type { PlayersDataset, PublicPlayer } from '@/lib/public/players/players'
 import {
   countMilestones,
@@ -9,6 +10,7 @@ import {
   forecastWindowStart,
   isMilestoneMatch,
   listedNumbers,
+  polandCardsOf,
   teamGoalScorer,
   teamGoalScorers,
 } from '@/lib/public/milestones/milestones'
@@ -162,5 +164,28 @@ describe('forecastMilestone', () => {
 
   it('bez nowych w oknie — bez prognozy', () => {
     expect(forecastMilestone(87, 0, 90, '2026-11-17')).toEqual({ year: null, recent: 0, perYear: 0 })
+  })
+})
+
+describe('polandCardsOf', () => {
+  const card = (minute: number, side: 1 | 2, kind: SummaryCard['kind'], id: string): SummaryCard =>
+    ({ minute, extra: 0, side, kind, player: { id, first_name: null, last_name: id, nickname: null }, onPitch: 'starter', order: 0, entered: null, enteredExtra: 0 })
+  const summary = (cards: SummaryCard[]) =>
+    ({ htHome: null, htAway: null, goals: [], misses: [], cards, subs: [], starters: [11, 11], referee: null, lineup: [], rivalXi: null }) as MatchSummary
+  // Polska gospodarzem: żółta A, żółta rywala, druga żółta A, czerwona B.
+  const cards = summary([card(10, 1, 'yellow', 'A'), card(20, 2, 'yellow', 'R'), card(60, 1, 'second', 'A'), card(80, 1, 'red', 'B')])
+  const ids = (list: SummaryCard[]) => list.map((item) => `${item.player?.id}${item.minute}`)
+
+  it('żółte = żółta + druga żółta, czerwone = druga żółta + czerwona; tylko Polska, po kolei', () => {
+    expect(ids(polandCardsOf(match(0), cards, 'yellow'))).toEqual(['A10', 'A60'])
+    expect(ids(polandCardsOf(match(0), cards, 'red'))).toEqual(['A60', 'B80'])
+    // Polska gościem — kartki drugiej strony.
+    expect(ids(polandCardsOf(match(0, 1, { polandSide: 2 }), cards, 'yellow'))).toEqual(['R20'])
+  })
+
+  it('przed 31 maja 1970 r. i bez podsumowania — brak kartek', () => {
+    expect(polandCardsOf(match(0, 1, { date: '1970-05-30' }), cards, 'yellow')).toEqual([])
+    expect(polandCardsOf(match(0, 1, { date: '1970-05-31' }), cards, 'red')).toHaveLength(2)
+    expect(polandCardsOf(match(0), undefined, 'yellow')).toEqual([])
   })
 })
