@@ -133,6 +133,11 @@ const SOURCES = {
     rpc: 'get_public_player_clubs',
     split: (raw) => {
       const data = raw as { version: number; poland: Omit<PlayerClubsDataset, 'version'>; rivals: Omit<PlayerClubsDataset, 'version'> }
+      // Format 2 wymaga migracji 104 (miasto klubu i kraj miasta w okresach) — bez niej błąd zamiast zapisania w cache
+      // zbioru w starym kształcie pod kluczem nowego formatu.
+      if (!Array.isArray(data.poland?.countries) || !Array.isArray(data.rivals?.countries)) {
+        throw new Error('get_public_player_clubs zwraca zbiór bez kraju miasta klubu w okresach — nałóż migrację 104')
+      }
       return {
         'player-clubs-poland': { version: data.version, ...data.poland },
         'player-clubs-rivals': { version: data.version, ...data.rivals },

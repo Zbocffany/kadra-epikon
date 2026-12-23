@@ -445,6 +445,7 @@ export default function KvWorldMap({
         <section ref={panelRef} className={`${PANEL} scroll-mt-28 p-3`} aria-live="polite">
           {selected ? (
             <KvMapRegionDetails
+              key={selected.key}
               region={selected}
               rowHeader={rowHeader}
               lastWidth={lastWidth}

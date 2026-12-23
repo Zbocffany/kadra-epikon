@@ -4,7 +4,7 @@
 // dokumentacji). Sędzia główny meczów Polski; bilans i bramki z perspektywy Polski (karne = remis).
 // Zakładki (szkielet uzgodniony 2026-12-08):
 // - Ogólne: bilans Polski w meczach sędziego i Pkt/mecz; widok „Wg krajów” — wiersze krajów sędziów (RFN pod „Niemcy”,
-//   ZSRR pod „Rosja”, jak na karcie Kraje; NRD osobno; `kvGroupRowClass` — otwarty kraj z tłem belki), po rozwinięciu
+//   ZSRR pod „Rosja”, jak na karcie Rywale; NRD osobno; `kvGroupRowClass` — otwarty kraj z tłem belki), po rozwinięciu
 //   sędziowie z tego kraju;
 // - Kartki i karne (2026-12-08): kartki Polski i rywala (żółte — także druga żółta; czerwone — także za drugą żółtą;
 //   tylko mecze od 31 maja 1970 r.), Kartki/mecz (obu drużyn) i karne podyktowane dla Polski i dla rywala (w czasie gry,
@@ -110,7 +110,7 @@ function viewOptionsOf(tab: Tab): Array<{ key: View; label: string; title?: stri
     {
       key: 'bycountry',
       label: 'Wg krajów',
-      title: 'Kraje sędziów — po rozwinięciu sędziowie z tego kraju (liczby kraju: mecze Polski sędziowane przez sędziów z tego kraju). RFN pod „Niemcy”, ZSRR pod „Rosja”, jak na karcie Kraje; NRD osobno',
+      title: 'Kraje sędziów — po rozwinięciu sędziowie z tego kraju (liczby kraju: mecze Polski sędziowane przez sędziów z tego kraju). RFN pod „Niemcy”, ZSRR pod „Rosja”, jak na karcie Rywale; NRD osobno',
     },
     { key: 'nonneutral', label: 'Nieneutralni', title: NON_NEUTRAL_TITLE },
   ]
@@ -304,7 +304,7 @@ function representedFlags(referee: PublicReferee): Flag[] {
   return referee.represented_country_names.map((name, index) => ({ name, fifa: referee.represented_country_fifa_codes[index] ?? null }))
 }
 
-// Kraj sędziego w meczu doliczany do następcy, jak na karcie Kraje (084): RFN → Niemcy, Czechosłowacja → Czechy;
+// Kraj sędziego w meczu doliczany do następcy, jak na karcie Rywale (084): RFN → Niemcy, Czechosłowacja → Czechy;
 // NRD i Słowacja osobno. Bez kraju w meczu — kraje osoby.
 function rowCountries(referee: PublicReferee, row: RefereeRow): Flag[] {
   return row.countryGroup ? [row.countryGroup] : representedFlags(referee)
@@ -781,7 +781,7 @@ export default function PublicRefereesV2({
     return ambiguousShortNames.has(short) ? displayName(referee) : short
   }
 
-  // Kraje sędziów do filtra — następcy jak na karcie Kraje, z krajami doliczonymi w nawiasie:
+  // Kraje sędziów do filtra — następcy jak na karcie Rywale, z krajami doliczonymi w nawiasie:
   // „Niemcy (w tym RFN)”, „Rosja (w tym ZSRR)”; NRD i Słowacja osobno. Alfabetycznie.
   const countryOptions = useMemo(() => {
     const members = new Map<string, Set<string>>()
@@ -1428,7 +1428,7 @@ export default function PublicRefereesV2({
       ]
     : [
         { value: formatNumber(summary.referees), label: 'Sędziowie', title: 'Sędziowie z co najmniej jednym meczem na liście', filters: 'applied' },
-        { value: formatNumber(summary.countries), label: 'Kraje', title: 'Kraje sędziów na liście (RFN liczona z Niemcami, ZSRR z Rosją — jak na karcie Kraje)', filters: 'applied' },
+        { value: formatNumber(summary.countries), label: 'Kraje', title: 'Kraje sędziów na liście (RFN liczona z Niemcami, ZSRR z Rosją — jak na karcie Rywale)', filters: 'applied' },
         { value: formatNumber(summary.matches), label: 'Mecze', title: 'Mecze Polski sędziowane przez sędziów z listy', filters: 'applied' },
       ]
 
@@ -1549,7 +1549,7 @@ export default function PublicRefereesV2({
             rowHeader={['Sędzia', 'Mecze', 'Pkt/mecz']}
             listName="lista sędziów"
             offMapTitle="Kraje, których nie ma na dzisiejszej mapie"
-            offMapNote="Kraj sędziego w dniu meczu nie istnieje i nie ma następcy na mapie (np. NRD — liczona osobno, jak na karcie Kraje)"
+            offMapNote="Kraj sędziego w dniu meczu nie istnieje i nie ma następcy na mapie (np. NRD — liczona osobno, jak na karcie Rywale)"
             emptyNote={activeFilterCount ? 'Brak sędziów z tego kraju w zakresie filtrów' : 'Brak sędziów z tego kraju'}
             ariaLabel="Mapa krajów sędziów"
           />

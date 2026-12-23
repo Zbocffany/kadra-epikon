@@ -133,7 +133,7 @@ const MEASURES: Record<Tab, readonly MeasureSpec[]> = {
     { key: 'referees', label: 'Sędziowie', title: 'Kolejni sędziowie meczów Polski — pierwszy mecz Polski, który sędziował (sędzia główny)', unit: 'sędzia', of: 'meczów Polski', words: ['sędzia', 'sędziowie', 'sędziów'], step: 50 },
   ],
   rivals: [
-    { key: 'rivals', label: 'Reprezentacje', title: 'Kolejne reprezentacje, z którymi grała Polska — pierwszy mecz z danym krajem (poprzednicy doliczani do następców, jak na karcie Kraje: ZSRR do Rosji)', unit: 'rywal', of: 'Polski', words: ['rywal', 'rywale', 'rywali'], step: 10 },
+    { key: 'rivals', label: 'Reprezentacje', title: 'Kolejne reprezentacje, z którymi grała Polska — pierwszy mecz z danym krajem (poprzednicy doliczani do następców, jak na karcie Rywale: ZSRR do Rosji)', unit: 'rywal', of: 'Polski', words: ['rywal', 'rywale', 'rywali'], step: 10 },
     { key: 'conceded', label: 'Gole', title: 'Kolejne gole rywali przeciw Polsce, czyli stracone przez reprezentację (także samobójcze Polaków; bez serii rzutów karnych) i ich strzelcy', unit: 'gol', of: 'stracony przez Polskę', words: ['gol', 'gole', 'goli'], step: 100 },
     { key: 'rivalScorers', label: 'Strzelcy rywali', title: 'Kolejni strzelcy goli przeciw Polsce — pierwszy gol zawodnika rywala w meczu z Polską (z karnego tak, samobójcze Polaków nie); w jednym meczu — w kolejności goli', unit: 'strzelec', of: 'przeciw Polsce', words: ['strzelec', 'strzelcy', 'strzelców'], step: 50 },
     { key: 'rivalCoaches', label: 'Trenerzy rywali', title: 'Kolejni trenerzy rywali — pierwszy mecz przeciw Polsce', unit: 'trener', of: 'rywali Polski', words: ['trener', 'trenerzy', 'trenerów'], step: 50 },

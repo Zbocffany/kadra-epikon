@@ -5,9 +5,10 @@
 // kształtu na mapie, szczegóły wybranego obszaru (trzy liczby + lista) i legenda klas. Lekki moduł (bez granic krajów) —
 // mapa województw nie pobiera mapy świata. Mapa Polski „Skąd pochodzą” (BirthMap) ma własne części (grupy zawodników).
 
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import CountryFlag from '@/components/CountryFlag'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
+import { ChevronDownIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { regionMapClassLabel, regionMapStep } from '@/lib/public/maps/mapClasses'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 
@@ -27,7 +28,15 @@ export type MapMetric = {
   lowerFirst?: boolean
 }
 
-export type MapRow = { key: string; name: string; href: string; sub?: string; values: readonly [string, string] }
+// Pozycja w rozwinięciu wiersza listy (np. zawodnik klubu): nazwa i liczby słowami („37 występów · 14 goli”).
+export type MapSubRow = { key: string; name: string; href: string; detail: string }
+
+// `children` — wiersz się rozwija (strzałka przy nazwie; mapa klubów: zawodnicy klubu).
+export type MapRow = { key: string; name: string; href: string; sub?: string; values: readonly [string, string]; children?: readonly MapSubRow[] }
+
+// Kilka list w szczegółach obszaru — zakładki nad listą (mapa klubów: Kluby / Zawodnicy). Bez nich — jedna lista
+// `rows` z nagłówkiem `rowHeader` mapy.
+export type MapList = { key: string; label: string; header: readonly [string, string, string]; rows: readonly MapRow[] }
 
 // Obszar na mapie i w panelu. Liczby i listę liczy karta (ta sama lista co tabela).
 export type MapRegion = {
@@ -47,10 +56,13 @@ export type MapRegion = {
   note?: string
   tiles: ReadonlyArray<readonly [label: string, value: string, note: string | null]>
   rows: readonly MapRow[]
+  lists?: readonly MapList[]
 }
 
 export const MAP_PAGE = 20
 export const MAP_ROWS_PAGE = 12
+// Rozwinięty wiersz listy: tyle pozycji na start i po każdym „Pokaż więcej”.
+const SUB_ROWS_PAGE = 10
 export const MAP_CAPS = 'text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]'
 export const MAP_PANEL = 'rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)]'
 
@@ -221,8 +233,10 @@ export function KvMapLegend({ metric, bounds, exact, openTop = false }: { metric
   )
 }
 
-// Szczegóły wybranego obszaru. Szeroko (kontener od 48 rem): z lewej obszar i trzy liczby, z prawej lista.
+// Szczegóły wybranego obszaru. Szeroko (kontener od 48 rem): z lewej obszar i trzy liczby, z prawej lista (przy kilku
+// listach — zakładki nad nią; wiersz z `children` rozwija się po kliknięciu, strzałka przy nazwie).
 // `lastWidth` — szerokość ostatniej kolumny listy (na start 4,5 rem; słowa, np. rozgrywki meczu — szersza).
+// Komponent z kluczem obszaru (`key`) — wybór zakładki i rozwinięte wiersze zaczynają się od nowa przy innym obszarze.
 export function KvMapRegionDetails({
   region,
   rowHeader,
@@ -240,8 +254,21 @@ export function KvMapRegionDetails({
   onBack: () => void
   flags: boolean
 }) {
-  const shown = region.rows.slice(0, visible)
+  const lists = region.lists ?? []
+  const [listKey, setListKey] = useState(lists[0]?.key ?? null)
+  const [open, setOpen] = useState<ReadonlyMap<string, number>>(() => new Map())
+  const list = lists.find((candidate) => candidate.key === listKey) ?? lists[0] ?? null
+  const rows = list ? list.rows : region.rows
+  const header = list ? list.header : rowHeader
+  const shown = rows.slice(0, visible)
   const columns: CSSProperties = { gridTemplateColumns: `minmax(0,1fr) 3rem ${lastWidth}` }
+  const toggle = (key: string) =>
+    setOpen((prev) => {
+      const next = new Map(prev)
+      if (next.has(key)) next.delete(key)
+      else next.set(key, SUB_ROWS_PAGE)
+      return next
+    })
   return (
     <div className="grid gap-x-8 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @3xl:items-start">
       <div>
@@ -263,28 +290,89 @@ export function KvMapRegionDetails({
         </dl>
       </div>
       <div>
-        <div className={`mt-3 grid gap-2 px-2 @3xl:mt-0 ${MAP_CAPS}`} style={columns}>
-          <span>{rowHeader[0]}</span>
-          <span className="text-right">{rowHeader[1]}</span>
-          <span className="truncate text-right">{rowHeader[2]}</span>
+        {lists.length > 1 ? (
+          <div className="mt-3 flex flex-wrap gap-1.5 @3xl:mt-0" role="group" aria-label={`Listy — ${region.name}`}>
+            {lists.map((candidate) => (
+              <button
+                key={candidate.key}
+                type="button"
+                aria-pressed={candidate.key === list?.key}
+                onClick={() => setListKey(candidate.key)}
+                className={`kv-side-item rounded-md px-2 py-0.5 text-[13px] font-semibold ${candidate.key === list?.key ? 'kv-side-item--active' : ''}`}
+              >
+                {candidate.label} <span className="tabular-nums text-[var(--kv-text-subtle)]">{formatNumber(candidate.rows.length)}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className={`mt-3 grid gap-2 px-2 ${lists.length > 1 ? '' : '@3xl:mt-0'} ${MAP_CAPS}`} style={columns}>
+          <span>{header[0]}</span>
+          <span className="text-right">{header[1]}</span>
+          <span className="truncate text-right">{header[2]}</span>
         </div>
         <ul className="mt-1">
-          {shown.map((row) => (
-            <li key={row.key} className="grid items-center gap-2 border-t border-[var(--kv-chart-grid)] px-2 py-1.5" style={columns}>
-              <span className="min-w-0">
-                <SmartPrefetchLink href={row.href} className="kv-name block truncate text-[15px] font-bold hover:text-[var(--kv-green-bright)]">
-                  {row.name}
-                </SmartPrefetchLink>
-                {row.sub ? <span className="block truncate text-[12px] text-[var(--kv-text-subtle)]">{row.sub}</span> : null}
-              </span>
-              <span className="text-right text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{row.values[0]}</span>
-              <span className="truncate text-right text-[15px] tabular-nums text-[var(--kv-text-muted)]">{row.values[1]}</span>
-            </li>
-          ))}
+          {shown.map((row) => {
+            const children = row.children ?? []
+            const expandable = children.length > 0
+            const childCount = open.get(row.key)
+            const isOpen = childCount !== undefined
+            const onKeyDown = (event: KeyboardEvent) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                toggle(row.key)
+              }
+            }
+            return (
+              <li key={row.key} className="border-t border-[var(--kv-chart-grid)]">
+                <div
+                  {...(expandable ? { role: 'button', tabIndex: 0, 'aria-expanded': isOpen, onClick: () => toggle(row.key), onKeyDown } : {})}
+                  className={`grid items-center gap-2 rounded-md px-2 py-1.5 ${expandable ? 'cursor-pointer hover:bg-[var(--kv-row-bg-hover)]' : ''}`}
+                  style={columns}
+                >
+                  <span className="min-w-0">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <SmartPrefetchLink href={row.href} onClick={(event) => event.stopPropagation()} className="kv-name truncate text-[15px] font-bold hover:text-[var(--kv-green-bright)]">
+                        {row.name}
+                      </SmartPrefetchLink>
+                      {expandable ? (
+                        <ChevronDownIcon className={`h-3.5 w-3.5 shrink-0 text-[var(--kv-text-subtle)] transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
+                      ) : null}
+                    </span>
+                    {row.sub ? <span className="block truncate text-[12px] text-[var(--kv-text-subtle)]">{row.sub}</span> : null}
+                  </span>
+                  <span className="text-right text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{row.values[0]}</span>
+                  <span className="truncate text-right text-[15px] tabular-nums text-[var(--kv-text-muted)]">{row.values[1]}</span>
+                </div>
+                {isOpen ? (
+                  <div className="mb-1.5 ml-3 rounded-md border-l-2 border-[var(--kv-chart-grid)] pl-3">
+                    <ul>
+                      {children.slice(0, childCount).map((child) => (
+                        <li key={child.key} className="flex items-baseline justify-between gap-3 py-0.5 text-[13px]">
+                          <SmartPrefetchLink href={child.href} className="kv-name truncate font-semibold hover:text-[var(--kv-green-bright)]">
+                            {child.name}
+                          </SmartPrefetchLink>
+                          <span className="shrink-0 tabular-nums text-[var(--kv-text-muted)]">{child.detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {children.length > childCount ? (
+                      <button
+                        type="button"
+                        onClick={() => setOpen((prev) => new Map(prev).set(row.key, childCount + SUB_ROWS_PAGE))}
+                        className="mt-0.5 text-[13px] font-semibold text-[var(--kv-green-bright)] hover:underline"
+                      >
+                        Pokaż więcej ({Math.min(SUB_ROWS_PAGE, children.length - childCount)} z {children.length - childCount})
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            )
+          })}
         </ul>
-        {region.rows.length > shown.length ? (
+        {rows.length > shown.length ? (
           <button type="button" onClick={onMore} className="kv-tab mt-2 w-full rounded-lg py-1.5 text-[14px] font-semibold">
-            Pokaż więcej ({Math.min(MAP_ROWS_PAGE, region.rows.length - shown.length)} z {region.rows.length - shown.length})
+            Pokaż więcej ({Math.min(MAP_ROWS_PAGE, rows.length - shown.length)} z {rows.length - shown.length})
           </button>
         ) : null}
       </div>

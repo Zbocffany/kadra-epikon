@@ -2446,3 +2446,34 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - tsc, eslint, vitest (18 w okrągłych liczbach) czyste; Edge 1440 / 390 px: oba paski 39,5 px na każdej mierze (nic nie
   skacze), na telefonie pasek „Pokaż” chowa dwie miary pod „+2” (mechanizm jak przy zakładkach), bez przewijania w bok
   i błędów w konsoli.
+
+## [2026-12-23] Kluby → Ogólne — przebudowa na szkielet kart V2 (migracja 104)
+
+- Prośba użytkownika 2026-12-23: „Na razie zrób Ogólne wg Twojej propozycji — i pamiętaj, że ta karta bazuje jeszcze
+  na starych mechanizmach i designie”. Karta przepisana na wzór Sędziów / Trenerów: nagłówek `KvHeadGroup` z liczbą
+  w nagłówku, Lp, „Według” na telefonie (Zawodnicy + kolumna zmienna, na start Występy), wiersze grup
+  `kvGroupRowClass`, rozwinięcie `KvExpansion` (zawodnicy klubu z latami, występami, golami, asystami; „Strona
+  klubu →”), pasek „Pokaż” z przełącznikami i ikonkami form (dokumentacja §16).
+- Nowe: kolumna Asysty; okres przy nazwie; widoki Wg lat / Wg dekad (kluby z występami z okresu, „· 84% z zagranicy”
+  w wierszu); przełączniki „>1” (więcej niż jeden zawodnik) i Polskie / Zagraniczne (tylko Polska); mapa świata
+  w Wszystkich (Kluby · Zawodnicy · Występy); wykres udziału występów w klubach zagranicznych (Polska → Wg lat /
+  Wg dekad); „Oznacz dekady kolorem” (klub — dekada z największą liczbą meczów jego zawodników).
+- Migracja 104 (`get_public_player_clubs`): miasto i województwo klubu oraz okresy kraju miasta klubu — klub polski
+  albo zagraniczny według dnia meczu (Pogoń Lwów w 1921 r. — polski; bez 104 liczony jako ukraiński). Zbiór
+  `player-clubs-*` format 2. Zapytanie z 104 sprawdzone na bazie tylko do odczytu: ok. 3 s z połączeniem,
+  785 KB JSON (obie części), 189 okresów w części Polski (296 klubów, 47 z województwem).
+- Dane (wersja 49595, przed 104): 284 kluby z 35 krajów, 550 zawodników; Legia 87 zawodników, 852 występy, Wisła 73
+  gole, Bayern 56 goli (1 zawodnik); udział zagranicy według dekad: 1981–1990 10%, 1991–2000 44%, 2001–2010 55%,
+  2011–2020 74%, 2021–2030 90% (rok 2024 — 93%, 189 z 204 występów). Rywale: 1319 klubów z 94 krajów.
+- tsc, eslint, vitest (8 testów klubów) czyste; Edge 1440 / 390 px: pasek „Pokaż” 39,5 px w każdym widoku, przy
+  wykresie i mapie (nic nie skacze), liczba w nagłówku w linii napisów kolumn, kliknięcie słupka otwiera rok w tabeli,
+  bez przewijania w bok i błędów w konsoli.
+- Migracja 104 nałożona przez użytkownika 2026-12-23 (wersja 49596): części Polski 296 klubów (295 z miastem, 47
+  z województwem, 189 okresów kraju), rywali 1326 (22 z województwem, 746 okresów). Sprawdzone w Edge: 1921 r. —
+  „0% z zagranicy” (Pogoń Lwów polska; słupek 1921 zniknął z wykresu), „Polskie” + „pogo” — Pogoń Szczecin i Pogoń
+  Lwów, dymek nazwy klubu z miastem; Jedenastka (Trenerzy, Mecze) i Mecze → Skład wczytują kluby bez błędów.
+- Po uwagach użytkownika (2026-12-23, zrzut szczegółów Hiszpanii na mapie): w szczegółach kraju zakładki Kluby /
+  Zawodnicy (Hiszpania: 14 klubów, 16 zawodników — Lewandowski 37 występów, 14 goli w FC Barcelonie), klub rozwijany
+  strzałką do listy zawodników z występami i golami; dymek „W tym kluby, które w dniu meczu były w innym kraju” przy
+  kraju (Wg krajów, mapa) i „W dniu meczu: …” przy nazwie klubu. Wspólne `KvMapRegionDetails` dostało to jako opcje
+  (`lists`, `children`) — mapa Sędziów sprawdzona bez zmian. Edge 1440 / 390: bez przewijania w bok i błędów.

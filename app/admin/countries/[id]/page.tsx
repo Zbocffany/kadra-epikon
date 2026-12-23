@@ -341,7 +341,7 @@ export default async function AdminCountryDetailsPage({
             <p className="text-xs leading-relaxed text-neutral-500">
               Obecna konfederacja to pole „Federacja” powyżej ({country.federation_short_name ?? '—'}). Tu wpisz tylko okresy,
               w których kraj należał do innej konfederacji albo do żadnej — mecze z tych dni liczą się do wpisanej konfederacji
-              (karta Kraje, filtr „Konfederacja rywala”). Obie daty włącznie; puste „od” = od początku.
+              (karta Rywale, filtr „Konfederacja rywala”). Obie daty włącznie; puste „od” = od początku.
             </p>
 
             {federationPeriods.length > 0 ? (

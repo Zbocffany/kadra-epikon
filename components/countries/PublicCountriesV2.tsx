@@ -138,8 +138,9 @@ function rowMatchesQuery(row: CountryRow, query: string): boolean {
   return !query || normalizeText(row.name).includes(query) || row.predecessors.some((name) => normalizeText(name).includes(query))
 }
 
+// Wiersz = reprezentacja rywala (karta Rywale, do 2026-12-23 „Kraje”).
 function countryWord(count: number): string {
-  return pluralPl(count, 'kraj', 'kraje', 'krajów')
+  return pluralPl(count, 'rywal', 'rywale', 'rywali')
 }
 
 // Mecze z rywalem (po rozwinięciu wiersza): od najnowszego; ramka wyniku z perspektywy Polski.
@@ -464,34 +465,34 @@ Następca: ${row.name}`}
   const tabs: KvTab<Tab>[] = [{ key: 'matches', label: 'Mecze', icon: (cls) => <PitchIcon className={cls} /> }]
 
   const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = [
-    { value: formatNumber(summary.countries), label: 'Kraje', title: 'Rywale Polski na liście (poprzednicy doliczeni do następców, np. ZSRR do Rosji)', filters: 'applied' },
+    { value: formatNumber(summary.countries), label: 'Rywale', title: 'Rywale Polski na liście (poprzednicy doliczeni do następców, np. ZSRR do Rosji)', filters: 'applied' },
     { value: formatNumber(summary.federations), label: 'Konfederacje', title: 'Konfederacje rywali (przynależność w dniu meczu)', filters: 'applied' },
     { value: formatNumber(summary.matches), label: 'Mecze', title: 'Rozegrane mecze na liście (bez walkowerów)', filters: 'applied' },
   ]
 
   return (
     <KvCardLayout
-      title="Kraje"
-      shortTitle="Kraje"
+      title="Rywale"
+      shortTitle="Rywale"
       view={{ label: ui.view === 'federations' ? 'Wg konfederacji' : 'Wszystkie', isDefault: ui.view !== 'federations' }}
       activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       statsIcon={<GlobeIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
       stats={stats}
       sidebar={
         <>
-          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: kraj…" ariaLabel="Szukaj kraju" />
+          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: rywal…" ariaLabel="Szukaj rywala" />
           <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
           <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} disabled={{ opp: 'Lista na tej karcie to rywale Polski — wybór rywala nie ma tu zastosowania' }} />
         </>
       }
       tabs={tabs}
       activeTab={ui.tab}
-      tabsAriaLabel="Zakładki karty krajów"
+      tabsAriaLabel="Zakładki karty Rywale"
       activeFilterCount={activeFilterCount}
       onTabChange={() => undefined}
     >
       <KvViewBar
-        ariaLabel="Pokaż — lista krajów"
+        ariaLabel="Pokaż — lista rywali"
         active={ui.view}
         onChange={(view) => {
           setExpandedKey(null)
@@ -503,7 +504,7 @@ Następca: ${row.name}`}
         ]}
       />
       {!data ? (
-        <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie krajów…'}</KvPanelMessage>
+        <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie rywali…'}</KvPanelMessage>
       ) : (
         renderMatchesTab()
       )}

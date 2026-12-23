@@ -26,9 +26,17 @@ Wg dekad zrobione 2026-12-22, Wg wieku z wykresami punktów i dwiema mapami — 
 
 ### 1. Przebudowa kart na wzór Piłkarzy
 
-Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → **Mecze** (zakładka Wiek —
-punkt 1b; po zakończeniu karty — stadiony, punkt 1d) → **Kraje** (razem z mapą świata) → **Kluby** → **Miasta i stadiony**, a po nich karta **Serie** (decyzja
-użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Każdą kartę przebudować raz, w całości. Przed każdą
+Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → ~~**Mecze**~~ (z punktem 1d — stadiony; wysłane
+2026-12-23) → **Kluby** → **Rywale** (do 2026-12-23 „Kraje”; razem z mapą świata) → **Miasta i stadiony**, a po nich
+karta **Serie** (decyzja użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Decyzje użytkownika
+2026-12-23: karta Kraje przemianowana na **Rywale** (odpowiada na pytanie „z kim”; dokumentacja §14) i **Kluby przed
+Rywalami** — część statystyk według krajów może przejść do Klubów (kraj klubu), ale „na razie nic na sztywno — wyjdzie
+w praniu”. **Kluby → Ogólne** przebudowane 2026-12-23 (kronika, dokumentacja §16; niewysłane): migracja 104 nałożona przez
+użytkownika 2026-12-23 i sprawdzona (Edge); po uwagach dodane w szczegółach kraju na mapie zakładki Kluby / Zawodnicy,
+rozwijane kluby (zawodnicy z występami i golami) i dymek „kluby, które w dniu meczu były w innym kraju”; czeka na przegląd. Rywale w menu zostają w grupie „Miejsca” (decyzja
+użytkownika 2026-12-23: „na razie nie przenoś”). Dalej w Klubach: mapa Polski klubów według województw (dane są od 104), kolejne
+zakładki z propozycji 2026-12-23 — Debiuty (debiutanci z klubu) i W meczu (najwięcej zawodników klubu w jednym meczu:
+Legia 8 w 1996 r.) — do tabeli 9 punktów. Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
 rozwijane wiersze, panel filtrów) — dokumentacja, sekcje 7 i 18.
 
@@ -36,29 +44,29 @@ Kolumny na telefonie pozostałych kart (propozycja z 2026-11-29 — do potwierdz
 
 | Karta / zakładka | Kolumny na telefonie |
 |---|---|
-| Kraje | kraj · Mecze · bilans |
-| Kluby | klub · Zawodnicy · Występy |
+| Rywale | rywal · Mecze · bilans |
+| ~~Kluby~~ (zrobione 2026-12-23) | klub · Zawodnicy · Występy |
 | Miasta i stadiony — Mecze / Urodzeni | nazwa · Mecze · bilans / Piłkarze · Występy |
 
-Karta **Kraje** — uwagi zebrane wcześniej:
+Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
 
-- (2026-11-30, ustalenia panelu filtrów) Sekcja „Rywal” na karcie Kraje — wyszarzona z dymkiem (kraj wybiera sama
+- (2026-11-30, ustalenia panelu filtrów) Sekcja „Rywal” na karcie Rywale — wyszarzona z dymkiem (kraj wybiera sama
   karta), nie schowana.
 - (2026-12-08) Z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek na trenera) — przy przebudowie
-  Kraje → Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski) według reprezentacji.
-- (2026-12-10, przy mapie Meczów) Podział: Mecze — „gdzie” (kraj rozegrania), Kraje — „z kim”. Mapa karty Kraje według
+  karty Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski) według reprezentacji.
+- (2026-12-10, przy mapie Meczów) Podział: Mecze — „gdzie” (kraj rozegrania), Rywale — „z kim”. Mapa karty Rywale według
   rywala (bilans z krajem niezależnie od miejsca meczu), a w szczegółach kraju podział u siebie / na wyjeździe / na
   neutralnym (np. „z Niemcami: u siebie 6-3-2, na wyjeździe 2-4-7”). 2026-12-14 (uwaga testerów): mapa „z kim” jest już
-  też w Meczach → Wszystkie → Mapa („Na mapie” Rywale · Miejsca meczów) — w Krajach może być pełniejsza (bilans na
+  też w Meczach → Wszystkie → Mapa („Na mapie” Rywale · Miejsca meczów) — w Rywalach może być pełniejsza (bilans na
   mapie, podział u siebie / na wyjeździe).
 - (2026-12-14, decyzja użytkownika po uwagach testerów) **Animacja „kolejni rywale Polski”** — w miejsce usuniętej
   z Meczów statycznej mapy „Pierwszy mecz” (rok pierwszego meczu w kolorach epok — testerzy uznali ją za nieintuicyjną).
   Mapa rywali zapełnia się rok po roku (rok pierwszego meczu z danym krajem; dawne państwa u następców jak w karcie
-  Kraje), nowi rywale danego roku — z obwódką; przycisk odtwarzania i suwak roku, podpis roku i licznik rywali; przy
+  Rywale), nowi rywale danego roku — z obwódką; przycisk odtwarzania i suwak roku, podpis roku i licznik rywali; przy
   „ograniczonym ruchu” (prefers-reduced-motion) — sam suwak. Robić po uzupełnieniu meczów 1922–1986 (dziś przed 1980
   jest jeden mecz — animacja do 1980 byłaby pusta).
 
-- (2026-12-21, decyzja użytkownika) **Jedenastka** (forma „Jedenastka”, dokumentacja §26) — przy przebudowie Kraje
+- (2026-12-21, decyzja użytkownika) **Jedenastka** (forma „Jedenastka”, dokumentacja §26) — przy przebudowie Rywali
   (Polacy przeciw rywalowi) i Kluby (zawodnicy klubu w kadrze); dziś jest w Meczach i Trenerach.
 
 Sędziowie — otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
@@ -187,7 +195,7 @@ trener) testerzy odrzucili — wolą proste porównania; przed wykresem punktowy
 
 - **Ten sam wykres punktowy**: Zawodnicy — Rotacja składu a Pkt/mecz (czy stabilny skład idzie w parze z wynikami).
 - **Mapa** — nie mapa Polski (23 trenerów, część urodzona za granicą — województwa po 0–1). Później, razem z mapą
-  świata z karty Kraje: Rywale → skąd pochodzą trenerzy rywali / bilans Polski przeciw trenerom z danego kraju.
+  świata z karty Rywale: Trenerzy → Rywale → skąd pochodzą trenerzy rywali / bilans Polski przeciw trenerom z danego kraju.
 - **„Wyścig”** (animowany ranking Meczów / Zwycięstw rok po roku) — dodatek, na końcu.
 
 ### 2. Szerokości pośrednie (tablet, wąskie okno, laptop z panelem filtrów)
@@ -200,7 +208,7 @@ potem przy przebudowie kolejnych kart.
 
 ## Później
 
-- **Formy prezentacji** (mechanizm i wzór: Piłkarze, sekcja 18): mapa świata w Krajach — razem z przebudową Krajów
+- **Formy prezentacji** (mechanizm i wzór: Piłkarze, sekcja 18): mapa świata w Rywalach — razem z przebudową Rywali
   (strony Polska i Statystyki usunięte 2026-12-14; ich mapy są w Piłkarzach i Meczach); animacja „wyścig” rankingu
   występów / goli;
   mniejsze: średni wiek wyjściowej jedenastki w czasie, wykres punktowy debiutantów (Wszyscy: data × wiek; kartki na
@@ -220,7 +228,7 @@ potem przy przebudowie kolejnych kart.
   i linijka na stronie zawodnika (`lib/public/players/ageExtremes.ts`).
   Dwie role (Piłkarze → „Też trener”, Trenerzy → „Też piłkarz”, 2026-12-14) — na później znaczek T / P i blok
   „jako piłkarz / jako trener / łącznie” na stronie osoby (`lib/public/dualRoles.ts`).
-- **Kolejne zakładki** na kartach, które mają jedną (Kraje, Kluby).
+- **Kolejne zakładki** na kartach, które mają jedną (Rywale, Kluby).
 - **Mniejsze zbiory danych i osobne wersje dla grup** (mecze / osoby / geografia / kluby; dokumentacja: Roadmapa).
   Użytkownik 2026-12-09: wczytywanie już trochę trwa — nowe statystyki mogą mieć własne zbiory („jeśli coś potrzebne,
   dorobić zbiór”), a przy okazji dzielić duże na mniejsze. Pomiar zrobiony 2026-12-15 (kronika); pierwszy nowy —
@@ -235,7 +243,7 @@ potem przy przebudowie kolejnych kart.
   wersji po kolei (jedno ciężkie zapytanie naraz). Do ustalenia: które zbiory, ile czekać.
 - **Karta „Serie”** (decyzja użytkownika 2026-12-09: osobna karta w menu — miejsce po zdjęciu „Polska” i „Statystyki”
   z górnej belki; na razie bez serii w Meczach, Piłkarzach i Trenerach). Od 2026-12-14 w menu (grupa Ciekawostki) —
-  `/streaks`, na razie pusta strona z tytułem. **Kolejność: po kartach Mecze, Kraje, Kluby, Miasta i stadiony**
+  `/streaks`, na razie pusta strona z tytułem. **Kolejność: po kartach Mecze, Kluby, Rywale, Miasta i stadiony**
   (decyzja użytkownika 2026-12-15). Zakładki Polska · Piłkarze · Trenerzy, jeden
   mechanizm liczenia; wiersz = seria (od–do, długość, „trwa nadal”), rozwinięcie — mecze serii; filtry meczów działają
   (np. bez porażki u siebie w meczach o stawkę). Rodzaje: Polska — zwycięstwa, bez porażki, porażki, bez zwycięstwa,

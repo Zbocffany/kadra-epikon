@@ -53,13 +53,14 @@ const GROUPS: Array<{ label: string; items: MenuItem[] }> = [
   {
     label: 'Miejsca',
     items: [
-      { href: '/countries', label: 'Kraje', icon: GlobeIcon },
+      // Do 2026-12-23 „Kraje” — karta odpowiada na pytanie „z kim” (wiersz = reprezentacja rywala; decyzja użytkownika).
+      { href: '/countries', label: 'Rywale', icon: GlobeIcon },
       { href: '/clubs', label: 'Kluby', icon: ShieldIcon },
       { href: '/cities', label: 'Miasta i stadiony', icon: StadiumIcon, also: ['/stadiums'] },
     ],
   },
   // Liczby z historii reprezentacji (2026-12-14: w miejscu kart Polska i Statystyki — mapy województw i rywali są
-  // na kartach Piłkarze → Urodzeni, Mecze i Kraje).
+  // na kartach Piłkarze → Urodzeni, Mecze i Rywale).
   {
     label: 'Ciekawostki',
     items: [

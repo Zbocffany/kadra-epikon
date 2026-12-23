@@ -238,6 +238,7 @@ export default function KvPolandMap({
         <section ref={panelRef} className={`${MAP_PANEL} @container scroll-mt-28 p-3`} aria-live="polite">
           {selected ? (
             <KvMapRegionDetails
+              key={selected.key}
               region={selected}
               rowHeader={rowHeader}
               visible={rowsVisible}

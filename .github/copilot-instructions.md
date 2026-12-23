@@ -127,12 +127,12 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Rozgrywki — O stawkę / Towarzyskie, Rywal — lista Reprezentacja, Miejsce — Dom / Wyjazd / Neutralny; Okres
     w całości w rozwinięciu (na kartach osób i na karcie Mecze nad nim zawsze widoczne pole „Oznacz dekady kolorem”
     — `periodPinned`, niżej). Włączony filtr z części rozwijanej → sekcja otwarta bez możliwości zwinięcia (`forceOpen`);
-  * „Rywal” (`opp`, kraj-następca jak karta Kraje — „Rosja (w tym ZSRR)”) w obu perspektywach i na każdej karcie
+  * „Rywal” (`opp`, kraj-następca jak karta Rywale — „Rosja (w tym ZSRR)”) w obu perspektywach i na każdej karcie
     (zastąpił dawny filtr `team` z trybu Rywale); konfederacje w tej samej sekcji. W trybie Rywale ta sama sekcja
     nazywa się „Reprezentacja” (`opponentTitle`) — kraj pokazanych osób;
   * stały układ w obrębie karty; między kartami zestaw sekcji może się różnić. Filtr nieaktywny na karcie / zakładce:
     `disabled` (klucz → powód) — sekcja wyszarzona z dymkiem, wartość nie zawęża (`withoutDisabled`), nie liczy się
-    do „Skasuj filtry” (np. Rywal na karcie Kraje). Same przyciski Dom / Wyjazd / Neutralny (kraj, miasto i stadion
+    do „Skasuj filtry” (np. Rywal na karcie Rywale). Same przyciski Dom / Wyjazd / Neutralny (kraj, miasto i stadion
     działają): `venueTypeDisabled` (powód) — karta podaje filtry bez `venue` (Mecze → Dom / wyjazd na zakładkach Mecze,
     Gole, Kartki i Frekwencja).
     Opis włączonych filtrów: `activeMatchFilters` (lib/public/filters).
@@ -314,7 +314,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   celowo bez przycisku, a filtr „Etap” dotyczy tylko MŚ i ME (sekcja 23).
 - „Konfederacja rywala” (`conf=UEFA,CAF`, sekcja w grupie z „Reprezentacja”): konfederacja rywala Polski z dnia meczu
   (katalog od formatu 3). Mecze z okresów „poza konfederacjami” nie pasują do żadnego przycisku. Ta sama definicja
-  co widok „Wg konfederacji” na karcie Kraje.
+  co widok „Wg konfederacji” na karcie Rywale.
 
 ### Checklista nowej karty listy (V2)
 
@@ -430,7 +430,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Przebudowa na wzór Piłkarzy (2026-12-02, ustalenia zaakceptowane). Zakładki: Polska — Ogólne · Kadencje (do 2026-12-20 „Kadencje” — zmiana użytkownika: nazwa mówi, co jest w wierszach, a tabelę można sortować po Długości i Meczach; w adresie dalej `tab=chronology`) · Bramki ·
   Zawodnicy · Kartki · Karne i ET · Wiek; Rywale — Ogólne · Bramki · Wiek (bez kartek, karnych
   i zawodników rywali; Karne i ET usunięte 2026-12-08, decyzja użytkownika — po kilka serii i dogrywek; serie, dogrywki
-  i karne rywali Polski mają trafić do karty Kraje → Rywale, TODO.md; stary `coachMode=rivals&tab=decide` → Ogólne). Pasek „Pokaż”: widok zmienia zestaw kolumn (Ogólne: Wszyscy · „Też piłkarz” — Rywale: Wszyscy · „Wg reprezentacji” · „Też piłkarz”, sekcja 18 „Dwie role”;
+  i karne rywali Polski mają trafić do karty Rywale (do 2026-12-23 „Kraje”), TODO.md; stary `coachMode=rivals&tab=decide` → Ogólne). Pasek „Pokaż”: widok zmienia zestaw kolumn (Ogólne: Wszyscy · „Też piłkarz” — Rywale: Wszyscy · „Wg reprezentacji” · „Też piłkarz”, sekcja 18 „Dwie role”;
   Bramki: Bilans · Atak · Obrona · Strzelcy (tylko Polska); Zawodnicy: Wszyscy · Ulubieni · Kapitanowie · Debiuty; Kartki: Polska · Polska a rywal; Karne i ET (tylko Polska): Karne Polski · Karne rywala · Dogrywki i serie (2026-12-08: Seria karnych i Dogrywki
   połączone — 4 serie i 3 dogrywki od 1987 r.; stary `view=shootout` → Dogrywki i serie); Kadencje: Wszystkie ·
   Pierwszy mecz (`view=firstMatch`, 2026-12-21)), przełączniki łączą się z każdym widokiem: Polacy / Zagraniczni (tylko Ogólne), progi „>1” / „>5” (Rywale bez „>5”;
@@ -559,15 +559,22 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - Pokaż (widoki): Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).
 - Stadion w wierszu (od 103, §32): obecna krótka nazwa, obok miasto i szary dopisek „· 1 dawna nazwa” / „· 2 dawne
   nazwy” / „· stary stadion” (decyzja 2026-12-23 zamiast „w tym …”, które się nie mieściło); pełna nazwa i dawne nazwy
-  z latami — w dymku. Rozwinięcie jak w Krajach (`VenueRow.parts`, `splitVenueParts`): przy więcej niż jednej części
+  z latami — w dymku. Rozwinięcie jak w Rywalach (`VenueRow.parts`, `splitVenueParts`): przy więcej niż jednej części
   belki kolejnych nazw z dnia meczu (najnowsza na górze, „· stary stadion” przy uwadze) z bilansem i meczami pod spodem;
   jedna część — sama lista meczów. Pole „Szukaj” także po krótkiej i dawnej nazwie.
 
-## 14) Kraje (karta V2, migracja 070)
+## 14) Rywale (karta V2, do 2026-12-23 „Kraje”; migracja 070)
 
+- Nazwa (decyzja użytkownika 2026-12-23): karta odpowiada na pytanie „z kim” — wiersz to reprezentacja rywala
+  (Anglia, Szkocja, Walia to osobne drużyny, ZSRR liczony z Rosją), filtry nazywają się „Rywal” i „Konfederacja
+  rywala”. Kraj w innych znaczeniach ma swoje karty: miejsce meczu — Miasta i stadiony (i Okrągłe liczby → Miejsca),
+  kraj urodzenia — Piłkarze, kraj klubu — Kluby, kraj sędziego — Sędziowie, kraj trenera — Trenerzy. Dziś bez przełącznika
+  Polska / Rywale (ten tryb na innych kartach to ludzie z drużyny rywala — piłkarze rywali zostają w Piłkarze → Rywale). Adres `/countries`, kod
+  (`components/countries`, `lib/public/countries`) i strona kraju `/countries/[id]` bez zmian; w wyszukiwarce grupa
+  „Kraje” (strona kraju). Ramka: Rywale | Konfederacje | Mecze, w nagłówku tabeli „N rywali”.
 - Karta `/countries` (`components/countries/PublicCountriesV2.tsx`, logika `lib/public/countries/`), liczona z samego
   katalogu meczów (rozegrane, statystyczne, bez walkowerów). Zakładka Mecze: Bilans Polski, Bramki Polski, Punkty na mecz
-  (`KV_POINTS_COLUMNS` — ta sama kolumna co u Trenerów). Ramka statystyk: Kraje | Konfederacje | Mecze.
+  (`KV_POINTS_COLUMNS` — ta sama kolumna co u Trenerów). Ramka statystyk: Rywale | Konfederacje | Mecze.
 - Poprzednicy doliczani do następcy wg `tbl_Successions` (ZSRR → Rosja, RFN → Niemcy, Czechosłowacja → Czechy,
   Jugosławia → Serbia i Czarnogóra → Serbia). Jedna definicja w SQL: `football_successor_of(kraj, dzień)` — używają jej
   katalog meczów, `get_poland_country_statistics` (dawna strona Statystyki — usunięta 2026-12-14, funkcja SQL została)
@@ -599,17 +606,56 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko gdy pole jest puste, nikt inny go nie ma, a Wikidata opisuje go jako ten klub (klub, kraj, nazwa). Ręcznie —
   pole „Wikidata” na stronie klubu w adminie. Kolumna nie jest publiczna.
 
-## 16) Kluby (karta V2, migracja 072)
+## 16) Kluby (karta V2, migracje 072 i 104)
 
 - Karta `/clubs` (`components/clubs/PublicClubsV2.tsx`, logika `lib/public/clubs/`). Przełącznik Polska / Rywale
-  (`clubMode=rivals`), zakładka Ogólne: Zawodnicy, Mecze, Występy, Gole; widok Wszystkie / Wg krajów (kraj klubu).
+  (`clubMode=rivals`). Od 2026-12-23 na szkielecie kart Piłkarze / Trenerzy / Sędziowie (`KvHeadGroup`,
+  `KvHeadCount`, `KvMobileSort`, `kvGroupRowClass`, `KvExpansion`; stare `KvTable` / `KvSortHeaderGroup` /
+  `<details>` usunięte z karty). Zakładka **Ogólne** (tabela 9 punktów zaakceptowana przez użytkownika 2026-12-23):
+  - kolumny Zawodnicy · Mecze · Występy · Gole · Asysty pod podpisem „Reprezentanci Polski” / „Zawodnicy rywali”,
+    na start ▼ Występy; Lp; przy nazwie flaga obecnego kraju miasta klubu, dopisek o dawnych nazwach i okres
+    w nawiasie (lata meczów z zawodnikiem klubu, wg filtrów; dymek — daty; tylko komputer; w roku widoku Wg lat bez
+    okresu). Dymek nazwy — miasto i kraj klubu (od 104);
+  - telefon: „Według” + kolumna stała Zawodnicy + zmienna (na start Występy, `show` jak w Sędziach);
+  - ramka: Kluby · Kraje · Zawodnicy (z listy);
+  - „Pokaż”: Wszystkie / Wg krajów (obecny kraj klubu) / Wg lat / Wg dekad (w okresie kluby z występami z tego okresu,
+    liczby klubu z tego okresu — `groupClubsByPeriod`; nad nazwą przycisk Rok / Dekada, na start ▼ od najnowszego,
+    bez liczby w nagłówku — jak w Debiutach). W wierszu roku / dekady (Polska) — „· 84% z zagranicy” (udział
+    występów w klubach zagranicznych, dymek z liczbami). Przełączniki (pola wyboru, łączą się z każdym widokiem):
+    „>1” — kluby z więcej niż jednym zawodnikiem (w roku / dekadzie — w tym okresie) oraz tylko Polska —
+    **Polskie / Zagraniczne** (wykluczają się nawzajem; parametr `loc=pl|foreign`);
+  - rozwinięcie — zawodnicy klubu (`ClubPlayerLine`): lata gry w kadrze jako gracz klubu, występy, gole, asysty
+    (kolejność i liczba na telefonie wg „Według”: występy, gole albo asysty), stopka „Strona klubu →”;
+  - formy (na start zawsze tabela): Wszystkie → mapa świata (`KvWorldMap`, kraje klubów, „Na mapie”: Kluby ·
+    Zawodnicy · Występy — Zawodnicy i Występy ustawiają też sortowanie tabeli). Szczegóły kraju (uwaga użytkownika
+    2026-12-23): zakładki **Kluby / Zawodnicy** nad listą (`MapRegion.lists`); klub rozwija się strzałką
+    (`MapRow.children`) — zawodnicy klubu z występami i golami („Pokaż więcej” po 10); Zawodnicy — zawodnicy klubów
+    z tego kraju wg występów (w tych klubach), z golami, latami i klubami. Obie możliwości są opcjonalne we wspólnym
+    `KvMapRegionDetails` — inne mapy bez zmian; Polska → Wg lat / Wg dekad → wykres
+    `components/clubs/ClubsForeignChart.tsx` — słupki 0–100% udziału występów w klubach zagranicznych (jedna seria,
+    bez legendy; dymek z liczbami i klubami; kliknięcie słupka — tabela z otwartym rokiem; Wg lat — znaczniki
+    turniejów). Na wykresie bez przełączników Polskie / Zagraniczne (wykres porównuje obie grupy, jak „Polacy
+    a zagraniczni” u Trenerów); Rywale — bez wykresu;
+  - „Oznacz dekady kolorem”: klub — dekada, w której jego zawodnicy rozegrali najwięcej meczów (ze wszystkich, bez
+    filtrów — `clubAppearanceYears` + `careerDecade`, jak u osób), rok / dekada — ich dekada, Wg krajów — wyszarzone.
+- **Klub polski / zagraniczny = kraj miasta klubu w dniu meczu** (migracja 104, zasady historii miast z §19): Pogoń
+  Lwów w 1921 r. to klub polski, Dynamo Kijów w 1985 — ZSRR. `clubCountryOn` / `clubLocationOn`: okres z
+  `countries` obejmujący dzień meczu (obie daty włącznie), poza okresami — obecny kraj; klub bez kraju („Brak klubu”)
+  — ani polski, ani zagraniczny (poza przełącznikami i udziałem). Flaga, „Wg krajów” i mapa — obecny kraj (jeden klub
+  = jeden wiersz), z dymkiem (decyzja użytkownika 2026-12-23): przy kraju w Wg krajów i pod nazwą kraju na mapie —
+  „W tym kluby, które w dniu meczu były w innym kraju: Pogoń Lwów (Polska, 1921)” (`ClubRow.otherCountries`,
+  `ClubCountryGroup.otherCountryClubs`; także RFN pod Niemcami), przy nazwie klubu — miasto, kraj i „W dniu meczu: …”. W trybie Rywale bez przełączników (klub „zagraniczny” zależy tam od reprezentacji zawodnika).
+- Zbiór `player-clubs-*` format 2 (104, nałożona 2026-12-23): klub `[id, nazwa, FIFA, kraj, miasto, województwo]` (województwo tylko dla
+  klubów z dzisiejszej Polski — pod przyszłą mapę Polski klubów) i `countries: [[clubIdx, FIFA, kraj, od, do]]`
+  (okresy miasta klubu z `tbl_City_Country_Periods`, tylko miasta z historią). Serwer bez pola `countries` rzuca błąd
+  „nałóż migrację 104”.
 - Klub zawodnika w meczu: zbiory `player-clubs-poland` / `player-clubs-rivals` (`get_public_player_clubs`): wpisany
   w składzie (`club_team_id`), a bez wpisu — okres gry z `tbl_Person_Team_Periods` z dnia meczu (jak strona meczu).
   Występy i gole NIE są liczone w tym zbiorze — karta łączy go z faktami piłkarzy (`players-poland` / `players-rivals`)
   po (osoba, numer meczu), więc liczby zgadzają się z kartą Piłkarze.
 - Dawne nazwy: wiersz klubu pokazuje szary dopisek „1 dawna nazwa” / „2 dawne nazwy” dla nazw z meczów na liście,
   pełna lista z latami w dymku (`ClubRow.formerNameYears`; jak w karcie Stadiony, 2026-12-23); wyszukiwanie po obecnej
-  i dawnych nazwach. Kraje zostają przy „w tym …” (nazwy krajów są krótkie).
+  i dawnych nazwach. Karta Rywale zostaje przy „w tym …” (nazwy krajów są krótkie).
 - „Konfederacja rywala” działa jak wszędzie (rywal Polski w meczu): w trybie Rywale wybiera zawodników reprezentacji
   z tej konfederacji, niezależnie od ligi ich klubu. Filtr po kraju klubu („Kraj klubu”) — osobna sekcja, na razie brak.
 
@@ -1032,7 +1078,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     **Miejsca meczów** (`venues`). Obie z miarą Mecze (naturalne przerwy; na mapie miejsc Polska jako wartość odstająca
     poza wyznaczaniem klas — legenda 1–2 · 3–4 · 5–6 · 7–9 · od 10); liczby jak w grupach tabeli (bez walkowerów —
     walkowery są na liście meczów, karne = remis).
-    Rywale: kraj rywala jak w karcie Kraje (`opponentSuccessor*` — dawne państwa u następcy, „W tym mecze z: ZSRR”);
+    Rywale: kraj rywala jak w karcie Rywale (`opponentSuccessor*` — dawne państwa u następcy, „W tym mecze z: ZSRR”);
     kraj bez następcy i kształtu (NRD) — kafelek pod listą; Polska wskazana — „Polska — na mapie jej rywale” (`emptyNote`
     jako funkcja kodu FIFA). Pole pod mapą: bilans i Pkt/mecz, liczba meczów i lata; szczegóły kraju: Mecze (w dymku
     pierwszy mecz) · Bilans (w dymku bramki) · Pkt/mecz — tu to naprawdę bilans z tym krajem.
@@ -1042,7 +1088,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     miasta od największej liczby meczów; szczegóły kraju: Mecze · Miasta (w dymku do 10 miast z liczbą meczów) ·
     Pierwszy mecz.
     Do 2026-12-14 była miara „Pierwszy mecz” (rok pierwszego meczu w kraju, stałe epoki) — testerzy uznali ją za
-    nieintuicyjną; usunięta, animacja „kolejni rywale Polski” zapisana w TODO przy Krajach. Dawne `mshow=matches` /
+    nieintuicyjną; usunięta, animacja „kolejni rywale Polski” zapisana w TODO przy Rywalach. Dawne `mshow=matches` /
     `first` — Rywale. Inne miary zostają dla innych zakładek (gole na mecz — Gole, kartki — Kartki, debiutanci — Skład).
     Lista meczów kraju od najnowszego (Mecz · Wynik · Rozgrywki — krótko: MŚ / ME, eliminacje …, baraże …, Liga Narodów,
     towarzyski; kolumna 7 rem, `lastWidth`). Filtry działają jak w tabeli (Wyjazd w panelu zdejmuje Polskę z mapy
@@ -1630,7 +1676,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (miasto w dniu urodzenia w Polsce, dziś za granicą — Lwów, Wilno; po meczach przedwojennych będzie ich więcej) i urodzeni
     za granicą — obie wg dzisiejszego kraju miasta (ten sam kraj może być w obu, np. Ukraina: Lwów 1930 i Kowel 1991);
     na końcu „brak danych” (`lib/public/players/birthMap.ts`). Rywale — bez mapy (bez ikonki).
-    Kolejne pomysły: Kraje — mapa świata (mapa rywali jest już w Meczach); animacja „wyścig” rankingu występów / goli.
+    Kolejne pomysły: Rywale — mapa świata (mapa rywali jest już w Meczach); animacja „wyścig” rankingu występów / goli.
 - Nowa zakładka / widok na telefon — co ustalić z użytkownikiem przed wdrożeniem: (1) kolumna rozpoznawcza (nazwisko,
   data, rok, mecz…); (2) kolumna stała; (3) statystyki w „Według” — pełna nazwa na liście, krótka w nagłówku;
   (4) kolumna zmienna na start i domyślna kolejność; (5) opis kolejności słowami; (6) trzy liczby paska karty;
@@ -1711,7 +1757,7 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
 - Zbiór `referees` (`get_public_referees_data`) — sędzia główny meczów Polski; logika `lib/public/referees/referees.ts`
   (bilans z perspektywy Polski, karne = remis; `numberReferees`), karta `components/people/PublicRefereesV2.tsx`.
   Szkielet V2 uzgodniony z użytkownikiem 2026-12-08 (tabela 9 punktów z sekcji 18).
-- Kraj sędziego w meczu (082) doliczany do następcy jak na karcie Kraje (084): RFN → Niemcy, ZSRR → Rosja,
+- Kraj sędziego w meczu (082) doliczany do następcy jak na karcie Rywale (084): RFN → Niemcy, ZSRR → Rosja,
   Czechosłowacja → Czechy; NRD i Słowacja osobno. Tak liczą: filtr „Kraj sędziego” (opcje „Niemcy (w tym RFN)”),
   liczba Kraje w ramce i widok „Wg krajów”.
 - Nr sędziego: kolejność pierwszego meczu Polski, który sędziował — bez filtrów, jak numer trenera rywala (ten sam
@@ -1771,7 +1817,7 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
 - Dwa rodzaje liczb: kolejne jednostki (`countMilestones` — mecz = 1, zwycięstwo = 1 / 0, gole = liczba goli; jeden
   mecz może dać kilka liczb) i kolejni nowi (`countNewGroups` — pierwsze pojawienie się rywala, stadionu, osoby).
   Mecze chronologicznie; liczy się mecz rozegrany, statystyczny, bez walkowerów (`isMilestoneMatch`, jak „Mecze”
-  w Krajach i Miastach). Wiersz = jedna liczba i mecz, w którym padła.
+  w Rywalach i Miastach). Wiersz = jedna liczba i mecz, w którym padła.
 - Zakładki = co liczymy; „Pokaż” = miara. Cztery zakładki od 2026-12-15 (decyzja użytkownika: „Rywale i miejsca”
   mieszały „z kim” i „gdzie”; brakowało „kto strzelił Polsce 100. gola”). Każda odpowiada na jedno pytanie:
   * Mecze (`games`; do 2026-12-15 „Mecze i gole” — krótsza nazwa mieści na telefonie 390 px trzy zakładki i „+1”) —
@@ -1784,7 +1830,7 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
     w meczu w kolejności goli z 089) · Trenerzy Polski (także zastępstwa — jak Nr w Trenerach) · Sędziowie;
     kolumna Wiek w dniu pierwszego meczu. Numery zgodne z Nr w Trenerach, Sędziach i Debiutach (sprawdzone 2026-12-15);
   * Rywale (`rivals`, ikona flagi) — Reprezentacje (miara `rivals`: pierwszy mecz z krajem; poprzednicy u następców
-    jak w Krajach — ZSRR = Rosja, w wierszu kraj z dnia meczu i „dziś …”; nazwa „Reprezentacje”, nie „Rywale →
+    jak w Rywalach — ZSRR = Rosja, w wierszu kraj z dnia meczu i „dziś …”; nazwa „Reprezentacje”, nie „Rywale →
     Rywale”) · Gole (miara `conceded`: strzelec N-tego gola rywali przeciw Polsce z flagą drużyny; samobójczy Polaka —
     „samobójczy”; 091; nazwa „Gole”, nie „Gole stracone” — myliła, decyzja użytkownika 2026-12-15) · Strzelcy rywali (pierwszy gol zawodnika przeciw Polsce; w meczu w kolejności goli z 091) · Trenerzy rywali;
   * Miejsca (`places`, ikona stadionu) — Stadiony · Miasta · Kraje (pierwszy mecz Polski w danym miejscu; kraj
@@ -1927,7 +1973,7 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   ten sam podział „W tabeli”); Trenerzy → Polska → Zawodnicy → Wszyscy i Ulubieni — kadencja (uwaga użytkownika
   2026-12-21: dwie kadencje to dwie drużyny — Piechniczek 1981–1986 i 1996–1997 osobno; zastępstwa bez Jedenastki — to
   nie kadencja, a 1–3 mecze to skład tych meczów, nie „najczęściej grający”). Tylko Polacy. Później:
-  Kluby (zawodnicy klubu) i Kraje / rywale.
+  Kluby (zawodnicy klubu) i Rywale.
 - Zasady liczenia: kolejność — występy, minuty, gole, asysty, alfabetycznie. Formacja = obrońcy-pomocnicy-napastnicy
   wyjściowej jedenastki (baza zna 4 linie, więc 4-2-3-1 to 4-5-1); najczęstsza w zestawie, remis — z nowszym meczem;
   liczą się mecze z 11 wyjściowymi, jednym bramkarzem i znanymi pozycjami. Pozycja zawodnika — najczęstsza w jego

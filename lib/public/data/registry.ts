@@ -23,9 +23,10 @@ export const PUBLIC_DATASETS = {
   // Format 2 (077): miasto z województwem i dzisiejszym krajem.
   'player-birthplaces': { format: 2 },
   // Klub zawodnika w meczu (karta Kluby, migracja 072): [personIdx, matchIdx, clubIdx] + kluby i ich dawne nazwy.
-  // Dwie części jak piłkarze: Polska (od razu) i rywale (po przełączeniu).
-  'player-clubs-poland': { format: 1 },
-  'player-clubs-rivals': { format: 1 },
+  // Dwie części jak piłkarze: Polska (od razu) i rywale (po przełączeniu). Format 2 (104): miasto i województwo klubu
+  // oraz kraj miasta klubu w okresach (Polskie / Zagraniczne wg dnia meczu).
+  'player-clubs-poland': { format: 2 },
+  'player-clubs-rivals': { format: 2 },
   // Indeks nazw dla wyszukiwarki w górnej belce (migracja 073): osoby, kluby, kraje, miasta, stadiony.
   // Pobierany dopiero po otwarciu wyszukiwarki (nie ma go w PAGE_DATASETS). Format 2 (074): wagi krajów, miast, stadionów.
   // Format 3 (103): dawne nazwy stadionów.
