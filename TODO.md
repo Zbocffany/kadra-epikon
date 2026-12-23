@@ -3,7 +3,7 @@
 Jedno miejsce na zadania na później. Po zrobieniu: usunąć punkt stąd i dopisać wpis do kroniki
 w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [.github/copilot-instructions.md](.github/copilot-instructions.md).
 
-Stan na 2026-12-17. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
+Stan na 2026-12-23. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
 Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-16 (kronika — wpisy 2026-12-09 …
 2026-12-16). Nowe karty: Okrągłe liczby, Serie (na razie pusta strona). **Mecze → Gole** zrobione 2026-12-16 (migracja
 094 nałożona; tego samego dnia dodane Rekordy, Wg rozgrywek, Dom / wyjazd, Samobójcze, Połowy w Wg minut oraz wykresy
@@ -18,7 +18,7 @@ od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut
 rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). **Mecze → Skład** zrobione 2026-12-22 (migracja 100
 nałożona; po przeglądzie użytkownika wysłane 2026-12-22; kronika). **Mecze → Wiek** — Wszystkie, Rekordy, Wg lat,
 Wg dekad zrobione 2026-12-22, Wg wieku z wykresami punktów i dwiema mapami — 2026-12-23, Polska a rywale z rekordami rywala
-(migracja 102) — 2026-12-23 (kronika; czeka na przegląd); pary z bilansem i grupy zawodników (punkt 1c) oraz porządek w stadionach
+(migracja 102) — 2026-12-23 (kronika; przejrzane przez użytkownika 2026-12-23 — na razie bez uwag); pary z bilansem i grupy zawodników (punkt 1c) oraz porządek w stadionach
 z nazwami historycznymi (punkt 1d) — dopiero po zakończeniu karty Mecze.
 
 ## Najbliżej
@@ -88,29 +88,38 @@ Decyzje użytkownika 2026-12-09.
   (stare funkcje lib/db — dziś znaczki „Mistrzostwa Europy” i „Faza grupowa”, bez roku edycji).
 - ~~**Wygładź na pozostałych kartach**~~ (2026-12-22, decyzja użytkownika „do wszystkich wykresów, w których ma to
   zastosowanie”; zasady — copilot-instructions §28, kronika). Otwarte: średnia krocząca (`movingAverageByX`) na innych
-  kartach — tam, gdzie wynik zależy od liczby bez sztywnych przedziałów (najpierw propozycje dla użytkownika).
+  kartach — tam, gdzie wynik zależy od liczby bez sztywnych przedziałów. Decyzja użytkownika 2026-12-23: tak, pod
+  nazwami mówiącymi, co wykres pokazuje; gdy wykres pokazuje tę samą zależność w innej formie — przełącznik na wykresie
+  zamiast osobnego wykresu. ~~Zrobione 2026-12-23~~: przyciski **Słupki / Linia** (płynna linia zamiast słupków; najpierw
+  jako pole „Wygładź”, po uwadze użytkownika, że pole robi wtedy dwie różne operacje — osobne przyciski, oś wspólna
+  dla obu form) przy Punktach na mecz w Skład → Wg doświadczenia i Wiek → Wg wieku (zamiast osobnych „Średnia punktów
+  — wygładzona”) oraz przy Punktach a różnicy wieku (Polska a rywale); z nowych wykresów — tylko ~~Piłkarze → Wiek →
+  Gole na mecz według wieku~~ (decyzja użytkownika 2026-12-23 — Trenerzy → pkt a wiek trenera nie). Kronika, §28, §18.
+  Czeka na przegląd i wysłanie.
 - ~~**Skład → Zmiennicy**~~ (2026-12-22, zamiast Wg minut; kronika, §27). Decyzje użytkownika 2026-12-22: kolumn
   „Gole zmienników” / „Pkt z ich goli” w Wg lat / dekad / rozgrywek — nie robić; zrobione: ~~„nos do zmian” u Trenerów~~
-  (Zawodnicy → Zmiennicy, §12), ~~oś meczu w rozwinięciu~~ i ~~mapa „Kiedy Polska zmienia”~~ (§27). Możliwe później:
-  czerwone kartki i karne na osi meczu, wykres u Trenerów → Zmiennicy (tylko po propozycji dla użytkownika).
+  (Zawodnicy → Zmiennicy, §12), ~~oś meczu w rozwinięciu~~ i ~~mapa „Kiedy Polska zmienia”~~ (§27), ~~czerwone kartki
+  i niewykorzystane karne na osi meczu~~ (2026-12-23, kronika, §27), ~~wykres u Trenerów → Zmiennicy~~ (2026-12-23:
+  % goli zmienników i Punkty z ich goli; kronika, §18 — czeka na przegląd i wysłanie).
 - **Wiek** — osobna zakładka (decyzja użytkownika 2026-12-22: jak Wiek u Piłkarzy, Trenerów, Sędziów — spójność z resztą).
   ~~Wszystkie, Rekordy, Wg lat, Wg dekad~~ (2026-12-22), ~~Wg wieku — Punkty na mecz, Wyniki Z/R/P, Średnia punktów —
-  wygładzona, mapy Wiek a dekada i Wiek a doświadczenie~~ (2026-12-23; kronika, §30 — czeka na przegląd i wysłanie).
+  wygładzona, mapy Wiek a dekada i Wiek a doświadczenie~~ (2026-12-23; kronika, §30 — wysłane 2026-12-23, 3ac2b72).
   ~~Polska a rywale — lista meczów z wiekiem obu jedenastek i różnicą, wykresy wg lat / dekad i według różnicy wieku,
-  4 rekordy rywala~~ (2026-12-23, migracja 102; kronika, §30 — czeka na przegląd i wysłanie).
+  4 rekordy rywala~~ (2026-12-23, migracja 102; kronika, §30 — wysłane 2026-12-23, 3ac2b72).
   ~~Mapa „wiek × doświadczenie”~~ (makieta użytkownika 2026-12-22) — zrobiona 2026-12-23 jako Wg wieku → Wiek
   a doświadczenie: Pkt/mecz i liczba meczów w polu, % zwycięstw w dymku; przedziały wieku po roku, doświadczenie jak
-  w Składzie (co 10 występów na zawodnika).
+  w Składzie (co 10 występów na zawodnika). Przegląd użytkownika 2026-12-23: „na razie jest ok, może kiedyś będą uwagi”.
 - Dane: zbiór „podsumowanie meczu” (`match-summary`, migracje 093–096 — gole po kolei ze strzelcami i asystami,
   niewykorzystane karne, wynik do przerwy; od 095 kartki zawodników, zmiany bez nazwisk, wyjściowe składy, sędzia;
   od 096 wejście ukaranego zmiennika i zejście wchodzącego; od 100 — format 5 — 1. skład Polski z pozycjami i kapitanem,
-  kto wszedł i kto zszedł w zmianach Polski) rośnie razem z zakładkami: następny wiek składu. Format 5: ok. 114 KB br
-  (było 94). Daty urodzenia — ze zbioru piłkarzy albo dopisane do osób zbioru (do sprawdzenia przy Wieku).
-- **Telefon 320 px — wiersz meczu bez nazwy** (znalezione 2026-12-16 przy Kartkach): na wszystkich zakładkach Meczów
-  kolumna nazwy ma 8 px — zamiast skrótu rywala jedna litera („M…”); od ok. 340 px dobrze (360 px — 48 px, bez obcięć).
-  Data 66 px + wynik z flagami 92 px + kolumna zmienna 68 px nie zostawiają miejsca. Do decyzji: krótsza data poniżej
-  ok. 340 px („15.10.23”), węższy wynik albo bez flag przy wyniku. Ekrany 320 px to rzadkość (stary iPhone SE).
-- Przy okazji (drobniejsze): znaczniki turniejów pod osią wykresu lat („MŚ” przy 2018) — do rozważenia; Frekwencja —
+  kto wszedł i kto zszedł w zmianach Polski; od 102 — format 6 — średni wiek 1. składu rywala) rośnie razem
+  z zakładkami. Format 5: ok. 114 KB br (było 94). Daty urodzenia Polaków (Wiek) — ze zbioru piłkarzy.
+- ~~**Telefon 320 px — wiersz meczu bez nazwy**~~ (decyzja użytkownika 2026-12-23: krótsza data; zrobione 2026-12-23 —
+  poniżej 340 px „15.10.23”, węższa kolumna daty i odstęp 4 px; przy 320 px na skrót rywala ok. 30 px; kronika, §18).
+- ~~**Znaczniki turniejów pod osią lat**~~ (decyzja użytkownika 2026-12-23 „tak”; zrobione 2026-12-23 — ▲ przy latach
+  turniejów finałowych MŚ, ME i turniejów olimpijskich, wszystkie wykresy Wg lat w Meczach i Debiuty u Piłkarzy; kronika,
+  §31 — czeka na przegląd i wysłanie).
+- Przy okazji (drobniejsze): Frekwencja —
   % zapełnienia stadionu (brak pojemności w bazie); porządek w nazwach stadionów (najdłuższa: 65 znaków — dlatego nie
   ma ich w drugiej linijce wiersza meczu) — razem z punktem 1d.
 

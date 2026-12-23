@@ -2310,3 +2310,64 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   i przedziału — lista z paskiem „Z wykresu” i „Pokaż wszystkie”, 17 rekordów z rozwinięciem; na telefonie wykres
   wg lat ukryty, bez przewijania w bok; Wyniki, Gole, Kartki i Skład na zbiorze w formacie 6 bez błędów; konsola
   czysta. tsc, eslint, vitest (372) czyste.
+
+## [2026-12-23] Telefon 320 px — krótka data; oś meczu — czerwone kartki i niewykorzystane karne
+
+- Przegląd Wieku (Wg wieku, Polska a rywale): użytkownik 2026-12-23 — „na razie jest ok, może kiedyś będą uwagi”.
+- **Krótka data poniżej 340 px** (decyzja użytkownika 2026-12-23, punkt z 2026-12-16). Pomiar w Edge przed zmianą: przy
+  320 px kolumna nazwy meczu miała 0–8 px (jedna litera albo nic), przy 340 px — 13 px, od 360 px — 33 px i więcej.
+  Skróty FIFA w Barlow Condensed 15 px mają 20–23 px, więc sama krótsza data (−16 px) dawała 22 px — „SW…”. Zrobione:
+  „15.10.23” (pełna data w dymku), ramka daty z mniejszym wcięciem (49 px zamiast 65), kolumna daty 3.125rem przez
+  zmienną `--kv-date-col-m` na korzeniu karty (`KadraV2Layout`; `MOBILE_DATE_COL` = `var(--kv-date-col-m, 4.125rem)`)
+  i odstęp między kolumnami 4 px zamiast 6 (`HEAD_CLASS`, `ROW_BASE`, tylko poniżej 340 px). Przy 320 px na skrót
+  rywala zostaje 30 px; od 340 px bez zmian. Dwucyfrowy rok jest niejednoznaczny tylko dla lat 1921–1926 / 2021–2026 —
+  dlatego pełna data w dymku. Sprawdzone w Edge (szerokość telefonu 320, 339, 341 i 360 px; Kartki, Wiek, Skład, Gole):
+  kolumny nagłówka i wierszy w tych samych miejscach, konsola czysta.
+- **Oś meczu — czerwone kartki i niewykorzystane karne** (decyzja użytkownika 2026-12-23). W rzędzie goli drużyny także
+  karny obroniony / chybiony (bez serii karnych) i czerwona / druga żółta kartka; dymek kartki mówi, czy drużyna gra
+  w osłabieniu („Polska w dziesiątkę”, „Armenia w ósemkę”), kartka poza boiskiem — „bez osłabienia drużyny”; legenda
+  tylko ze znaczkami z tego meczu. Sprawdzone w Edge (1440 i 390 px): Polska – Grecja 2012 (Szczęsny 69′, Sokratis
+  44′ — druga żółta, karny Karagunisa obroniony 71′), Armenia – Polska 2001 (Bąk 87′, Armenia trzy czerwone — w ósemkę).
+
+## [2026-12-23] Trenerzy → Zmiennicy — wykres; Wygładź zamiast osobnych wykresów; znaczniki turniejów; Piłkarze → Wiek — gole na mecz
+
+- **Trenerzy → Zawodnicy → Zmiennicy — wykres** (decyzja użytkownika „tak”, forma z propozycji): „Na wykresie” —
+  % goli zmienników (słupek = trener, przerywana — średnia listy z sum) · Punkty z ich goli (bez średniej). Trenerzy
+  chronologicznie, zastępstwa przygaszone; kliknięcie — wiersz w tabeli. Średnio 15%; najwięcej Sousa 32%, Michniewicz
+  31%, Engel 29%; punkty — Janas 12, Beenhakker 10. Ze stopki usunięte zdanie o pięciu zmianach od 2020 r. (w
+  towarzyskich wolno było więcej wcześniej — nieścisłe).
+- **Wygładź zamiast osobnego wykresu** (decyzja użytkownika: ta sama zależność w innej formie — przełącznik, nie osobny
+  wykres): „Średnia punktów — wygładzona” w Skład → Wg doświadczenia i Wiek → Wg wieku zastąpiona polem „Wygładź” przy
+  Punktach na mecz (słupki przedziałów → płynna linia ze 100 meczów); stary adres `cshow=rolling` otwiera Punkty na mecz
+  z polem. To samo pole przy Wiek → Polska a rywale → Punkty a różnica wieku (oś x ze znakiem, z lewej Polska młodsza).
+  Dymek pola — `smoothLineTitle`; `MovingAverageChart` — podpisy osi x w okrągłych miejscach (20, 25, 30) i `xFormat`.
+- **Znaczniki turniejów** (decyzja użytkownika „tak”): ▲ pod osią lat przy latach turniejów finałowych MŚ, ME
+  i turniejów olimpijskich z udziałem Polski (z wszystkich rozegranych meczów, bez filtrów; nazwa edycji z bazy — ME 2020
+  przy 2021), legenda w nagłówku, linijka w dymku roku. Wykresy Wg lat w Meczach (Mecze, Gole, Frekwencja, Kartki, Skład,
+  Wiek, Polska a rywale) i Piłkarze → Debiuty. Dziś 11 lat (1982 … 2024); 1972–1978 — gdy te mecze będą publiczne.
+- **Piłkarze → Wiek → Wszyscy — „Gole na mecz według wieku zawodnika”** (z propozycji nowych wykresów użytkownik wybrał
+  tylko ten): ta sama lista co tabela, występy w polu ze znaną datą urodzenia (bez meczów w bramce); słupki lat (poniżej
+  20 · 20 … 34 · 35 i więcej), dymek z liczbą występów, goli i najlepszym strzelcem w tym wieku; Wygładź — okno 1/12
+  listy (ok. 650 z 7,8 tys. występów; ze 100 albo 300 linia była poszarpana). Wynik: średnio 0,11 gola na mecz, lata
+  20–34 między 0,08 a 0,16 — wiek prawie bez związku; 35 i więcej — 0,22. Tylko Polska (u Rywali niepełne składy).
+- Sprawdzone w Edge (1440 i 390 px): wykres Zmienników w obu trybach; Wygładź w trzech miejscach i stary adres
+  `cshow=rolling`; znaczniki na wszystkich wykresach Wg lat (brak na dekadach), dymki; Piłkarze → Wiek — słupki, linia,
+  pole w adresie (`smooth=1`), Rywale bez wykresu, telefon bez przewijania w bok; konsola czysta. tsc, eslint,
+  vitest (375) czyste.
+
+## [2026-12-23] Słupki / Linia zamiast pola Wygładź na wykresach zależności od liczby
+
+- Uwaga użytkownika: pole „Wygładź” robiło dwie różne operacje. Przegląd w Edge wszystkich 19 wykresów z polem:
+  15 wykresów Wg lat — rok ± 2 lata (okno stałej szerokości, liczby z sum, forma i oś bez zmian); 4 wykresy zależności
+  od liczby — płynna linia (okno stałej liczby meczów z pojedynczych meczów, zmienia formę wykresu, oś i kliknięcie; oś
+  skakała: punkty 0–2,5 / 0–2,0 → 0–3, Piłkarze 0–0,3 → 0–0,20; na brzegach linia wyrównuje skrajne wartości — słupek
+  „35 i więcej” 0,22, linia kończy się przy 33 latach na ok. 0,12).
+- Decyzja użytkownika: przyciski **Słupki / Linia**. Zrobione: druga grupa przycisków po kresce w belce „Na wykresie”
+  (`KvViewBar` `forms`; wysokość belki bez zmian — 39,5 px; na telefonie wybrane zawsze widoczne, reszta pod „+N”);
+  „Wygładź” tylko na osi lat. Oś y wspólna: punkty 0–3 w obu formach (`CardsBarsChart axis`), Piłkarze — z najwyższego
+  słupka i pasma linii (0–0,30). Stan osobny od Wygładź (`line=1`; wcześniej wspólny — w Wiek → Polska a rywale ☑ przy
+  Średnim wieku wg lat przechodziło na Punkty a różnica wieku jako linia); stary `cshow=rolling` — forma Linia. Dymek
+  „Linii” — z czego liczone jest miejsce linii i ostrzeżenie o brzegach; tytuł „; płynna linia — bez przedziałów”.
+- Sprawdzone w Edge (1440 i 390 px): cztery wykresy w obu formach (oś y ta sama, adres `line=1` i powrót), stare adresy
+  `cshow=rolling`, rozdzielenie stanu w Polska a rywale, Wygładź na wykresach Wg lat (Skład, Wiek, Debiuty) bez zmian;
+  konsola czysta. tsc, eslint, vitest (375) czyste.

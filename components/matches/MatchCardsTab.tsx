@@ -96,6 +96,7 @@ import { decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { pooledSums, SMOOTH_LABEL, SMOOTH_RADIUS, SMOOTH_TITLE_SUFFIX, smoothToggleTitle, smoothYears } from '@/lib/public/smoothing'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
+import type { TournamentMarks } from '@/lib/public/matches/tournaments'
 import {
   addAfterEntry,
   addExposure,
@@ -1480,6 +1481,8 @@ type CardsTabProps = {
   desktop: boolean
   // Zmiana adresu (filtry, widok…) — „Pokaż więcej” od początku.
   resetKey: string
+  // Lata turniejów (MŚ, ME, IO) — znaczniki pod osią wykresów Wg lat (ze wszystkich rozegranych meczów).
+  marks: TournamentMarks
 }
 
 export function useMatchCardsTab({
@@ -1496,6 +1499,7 @@ export function useMatchCardsTab({
   matchHref,
   desktop,
   resetKey,
+  marks,
 }: CardsTabProps): { stats: CardStats; label: string; isDefault: boolean; content: ReactNode; decadesReason: string | undefined; decadesMeaning: string } {
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
   // Rozwinięty mecz (kartki po kolei) — jeden naraz; klucz: miejsce na liście i numer meczu.
@@ -2765,6 +2769,7 @@ export function useMatchCardsTab({
         average={chartData.average}
         averageLabel={view === 'subs' ? '1. skład' : undefined}
         time={chartData.time}
+        marks={marks}
         scaleMax={yearScaleMax}
         touchWord={countPpm ? 'punktu' : view === 'year' ? 'roku' : view === 'minutes' || view === 'subs' ? 'przedziału' : 'kolumny'}
         selectWhat={countPpm ? 'mecze z taką liczbą kartek Polaków' : view === 'year' ? 'mecze z tego roku' : view === 'minutes' ? 'mecze z kartką w tym przedziale' : view === 'subs' ? 'mecze z kartką zmiennika' : 'te mecze'}

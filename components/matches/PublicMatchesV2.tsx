@@ -159,6 +159,7 @@ import { decodeMatchCatalog, goalsOfSide, otherSide, type PublicMatch, type Venu
 import type { StageKey } from '@/lib/public/matches/competition'
 import { decadeStartForYear, monthOfDate, MONTH_NAMES, weekdayOfDate, WEEKDAY_NAMES } from '@/lib/public/matches/periods'
 import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
+import { tournamentYears } from '@/lib/public/matches/tournaments'
 import { decodePlayers } from '@/lib/public/players/players'
 import { buildBestEleven } from '@/lib/public/players/bestEleven'
 import { decodePlayerClubs } from '@/lib/public/clubs/clubs'
@@ -2690,6 +2691,8 @@ export default function PublicMatchesV2({
   )
 
   const playedMatches = useMemo(() => matches.filter((match) => match.status !== 'SCHEDULED'), [matches])
+  // Lata turniejów (MŚ, ME, IO) — znaczniki pod osią wykresów Wg lat (decyzja użytkownika 2026-12-23; bez filtrów).
+  const tournamentMarks = useMemo(() => tournamentYears(playedMatches), [playedMatches])
   const upcomingMatches = useMemo(() => matches.filter((match) => match.status === 'SCHEDULED'), [matches])
   const upcoming = ui.mode === 'upcoming'
   const modeMatches = upcoming ? upcomingMatches : playedMatches
@@ -3351,6 +3354,7 @@ export default function PublicMatchesV2({
     matchHref,
     desktop,
     resetKey: listHref,
+    marks: tournamentMarks,
   })
 
   // Zakładka Skład (MatchSquadTab): mecze z zakresu filtrów i szukaj; debiutanci, doświadczenie i rotacja — ze wszystkich
@@ -3376,6 +3380,7 @@ export default function PublicMatchesV2({
     },
     desktop,
     resetKey: listHref,
+    marks: tournamentMarks,
   })
 
   // Zakładka Wiek (MatchAgeTab): mecze z zakresu filtrów i szukaj; daty urodzenia — zbiór piłkarzy.
@@ -3398,6 +3403,7 @@ export default function PublicMatchesV2({
     matchHref,
     desktop,
     resetKey: listHref,
+    marks: tournamentMarks,
   })
   const ownTab = cardsTab ? cardsView : squadTab ? squadView : ageTab ? ageView : null
 
@@ -4847,7 +4853,7 @@ export default function PublicMatchesV2({
         : <GoalCountChart buckets={goalCounts.buckets} matches={goalCounts.matches} onSelectZero={selectZeroGoals} />
     }
     if (presentation === 'chart' && goalChartKind) {
-      return <GoalsChart axis={goalsChartAxis} slots={goalChartSlots} show={goalsChartShow} onSelect={selectGoalSlot} />
+      return <GoalsChart axis={goalsChartAxis} slots={goalChartSlots} show={goalsChartShow} onSelect={selectGoalSlot} marks={tournamentMarks} />
     }
     if (presentation === 'chart' && tab === 'matches') {
       return (
@@ -4856,6 +4862,7 @@ export default function PublicMatchesV2({
           groups={matchesChartGroups}
           show={ui.cshow}
           onSelect={selectChartPeriod}
+          marks={tournamentMarks}
         />
       )
     }
@@ -4867,6 +4874,7 @@ export default function PublicMatchesV2({
           tone={chartToneOf(filters.venue)}
           series={chartSeriesOf(filters.venue)}
           onSelect={selectChartPeriod}
+          marks={tournamentMarks}
         />
       )
     }

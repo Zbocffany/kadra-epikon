@@ -37,7 +37,9 @@ import { buildBirthMap, type BirthMapMetric, type BirthMapPerson } from '@/lib/p
 import { findComebacks, WAR_BREAK, type ComebackGap } from '@/lib/public/players/comebacks'
 import { buildMatchExtremes, countExtremes, extremeNeighbours, isExtreme, type ExtremeKind, type MatchExtremes } from '@/lib/public/players/ageExtremes'
 import { teamShare } from '@/lib/public/players/teamShare'
-import { pooledMovingAverage, SMOOTH_LABEL, SMOOTH_RADIUS, smoothToggleTitle } from '@/lib/public/smoothing'
+import { chartFormOptions, LINE_TITLE_SUFFIX, movingAverageByX, movingWindowSize, pooledMovingAverage, SMOOTH_LABEL, SMOOTH_RADIUS, smoothToggleTitle, type ChartForm, type MovingWindow, type XYPoint } from '@/lib/public/smoothing'
+import { DAYS_PER_YEAR } from '@/lib/public/matches/age'
+import type { CardsChartSlot } from '@/components/matches/CardsCharts'
 import { DEFAULT_FASTEST_TARGET, FASTEST_TARGETS, fastestToGoals, isFastestTarget, type FastestGoal, type FastestTarget } from '@/lib/public/players/fastestGoals'
 import { buildDuets, buildPairs, pairKeyOf, pitchSpell, type Duet, type Pair, type PitchPlayer } from '@/lib/public/players/duets'
 import { careerDecade, careerDecades, decadeOfYear } from '@/lib/public/decades'
@@ -62,6 +64,7 @@ import {
   type Perspective,
 } from '@/lib/public/filters/matchFilters'
 import { outcomeForSide, scoreTooltip, teamFifaOfSide, teamNameOfSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { tournamentYears } from '@/lib/public/matches/tournaments'
 import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
 import { formatGoalMinute, type MatchSummary, type SummaryGoal, type SummaryPerson } from '@/lib/public/matches/summary'
 import { anyCardMatch, cardsCount, CARDS_SINCE_NOTE, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
@@ -255,6 +258,9 @@ type UiState = MatchFilterState & {
   // Debiuty → Wg lat → wykres Średni wiek: pole „Wygładź” (rok ± 2 lata; decyzja użytkownika 2026-12-22). W adresie tylko
   // na tym wykresie; wejście na wykres — wyłączone.
   smooth: boolean
+  // Wiek → Wszyscy → wykres Gole na mecz: forma „Linia” (przyciski Słupki / Linia, `line=1`; 2026-12-23); wejście na
+  // wykres — słupki.
+  line: boolean
   // Widok listy (zakładki z rankingiem; progi „>1” / „>5” — przełącznik minApps). Tylko w Występach: „1. skład”,
   // „Ławka”, „Kapitan” (własne kolumny); „>0” = co najmniej jeden występ, „0” = bez występu, ale w kadrze
   // meczowej (na ławce); tylko w Kartkach: „Bez żółtej” = co najmniej jeden występ i żadnej żółtej kartki.
@@ -593,6 +599,7 @@ function parseUiState(search: string): UiState {
     dgroup: (['year', 'decade', 'match', 'last'] as const).find((value) => value === params.get('dgroup')) ?? 'none',
     dgoal: params.get('dgoal') === '1',
     smooth: params.get('smooth') === '1',
+    line: params.get('line') === '1',
     listView: legacyAge && rawView === 'age' ? 'all' : LIST_VIEWS.find((view) => view === rawView) ?? 'all',
     keepers: params.get('gk') === 'outfield' ? 'outfield' : params.get('gk') === 'only' ? 'only' : 'all',
     // Dawne adresy `view=multi` / `view=over5` (gdy „>1” / „>5” były widokami).
@@ -639,6 +646,7 @@ function buildSearch(state: UiState): string {
   if (state.mshow) params.set('mshow', state.mshow)
   if (state.cshow && state.as === 'chart') params.set('cshow', state.cshow)
   if (state.smooth && state.as === 'chart' && state.tab === 'debuts' && state.dgroup === 'year' && state.cshow === 'age') params.set('smooth', '1')
+  if (state.line && state.as === 'chart' && state.mode === 'poland' && state.tab === 'age' && state.listView === 'all') params.set('line', '1')
   if (state.mgroup !== 'match') params.set('mg', state.mgroup)
   if (state.mcount !== 'all') params.set('mc', MULTI_BUCKET_PARAM[state.mcount])
   if (state.msub) params.set('sub', '1')
@@ -951,6 +959,11 @@ const MATCH_GRID = 'grid grid-cols-[8.25rem_minmax(11rem,1fr)_8rem_7rem_8.5rem_6
 
 function formatNumber(value: number): string {
   return value.toLocaleString('pl-PL')
+}
+
+// Liczba na mecz z dwoma miejscami po przecinku („0,15”) — wykres Wiek → Gole na mecz.
+function perMatchText(value: number): string {
+  return value.toFixed(2).replace('.', ',')
 }
 
 // ---------------------------------------------------------------------------
@@ -2440,7 +2453,7 @@ const APPS_CHART_TITLE = 'ilu zawodników zagrało ile meczów (przedziały 1, 2
 const SPAN_CHART_TITLE = 'okres gry: pasek od debiutu do ostatniego meczu (ta sama lista i kolejność co tabela)'
 // Druga belka „Na wykresie” (2026-12-14, decyzja użytkownika po uwagach testerów): przy każdym wykresie — z wyborem,
 // gdy wykres ma dwie miary, inaczej jeden zapalony przycisk z nazwą tego, co pokazuje (jak „Wszystkie” w Najbliższych).
-type ChartBarKey = 'brackets' | 'span' | 'goals' | 'share' | 'count' | 'age'
+type ChartBarKey = 'brackets' | 'span' | 'goals' | 'share' | 'count' | 'age' | 'ageGoals'
 const APPS_CHART_BAR: ReadonlyArray<{ key: ChartBarKey; label: string; title: string }> = [
   { key: 'brackets', label: 'Zawodnicy wg liczby meczów', title: 'Ilu zawodników z listy zagrało 1 mecz, 2–5, 6–10, 11–25, 26–50, 51–99 i co najmniej 100 meczów' },
 ]
@@ -2450,6 +2463,9 @@ const SPAN_CHART_BAR: ReadonlyArray<{ key: ChartBarKey; label: string; title: st
 const SUB_GOALS_CHART_BAR: ReadonlyArray<{ key: ChartBarKey; label: string; title: string }> = [
   { key: 'goals', label: 'Gole', title: 'Gole według dekad: z 1. składu i po wejściu z ławki (% nad słupkiem)' },
   { key: 'share', label: '% z ławki', title: 'Jaka część goli dekady padła po wejściu z ławki' },
+]
+const AGE_GOALS_CHART_BAR: ReadonlyArray<{ key: ChartBarKey; label: string; title: string }> = [
+  { key: 'ageGoals', label: 'Gole na mecz', title: 'Gole na mecz według wieku zawodnika w dniu meczu — występy w polu (bez meczów w bramce)' },
 ]
 const DEBUT_CHART_BAR: ReadonlyArray<{ key: ChartBarKey; label: string; title: string }> = [
   { key: 'count', label: 'Debiutanci', title: 'Liczba debiutantów w roku / dekadzie' },
@@ -2465,6 +2481,31 @@ const SubGoalsChart = dynamic(() => import('@/components/people/SubGoalsChart'),
   ),
 })
 const SUB_GOALS_CHART_TITLE = 'gole z 1. składu i z ławki według dekad (gole wszystkich zawodników w zakresie filtrów)'
+// Wiek → Wszyscy (Polska; decyzja użytkownika 2026-12-23 — z propozycji nowych wykresów zależności od wieku tylko ten):
+// gole na mecz według wieku zawodnika w dniu meczu — przyciski Słupki / Linia: słupki lat życia (CardsBarsChart) albo
+// płynna linia bez przedziałów (MovingAverageChart; ta sama zależność w innej formie — przełącznik, nie osobny wykres),
+// oś y wspólna. Kod pobierany dopiero po wybraniu formy.
+const CardsBarsChart = dynamic(() => import('@/components/matches/CardsCharts').then((module) => module.CardsBarsChart), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie wykresu…
+    </div>
+  ),
+})
+const MovingAverageChart = dynamic(() => import('@/components/matches/MovingAverageChart').then((module) => module.MovingAverageChart), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie wykresu…
+    </div>
+  ),
+})
+const AGE_GOALS_CHART_TITLE = 'gole na mecz według wieku zawodnika w dniu meczu (występy w polu zawodników z listy, ze znaną datą urodzenia)'
+// Skrajne lata razem: poniżej 20 i 35 i więcej (pojedyncze lata na brzegach — po kilkadziesiąt występów).
+const AGE_GOALS_FIRST = 20
+const AGE_GOALS_LAST = 35
+const AGE_GOALS_COLOR = 'var(--kv-chart-mark)'
 // Widoki Debiutów z wykresem.
 const DEBUT_CHART_VIEWS: readonly DebutGrouping[] = ['year', 'decade']
 const DEBUT_CHART_TITLE = 'przy „Wg lat” i „Wg dekad”: liczba debiutantów i średni wiek'
@@ -2544,6 +2585,8 @@ export default function PublicPlayersV2({
     return ambiguousShortNames.has(short) ? getPersonDisplayName(player) : short
   }
   const catalog = data[ui.mode]?.matches ?? NO_MATCHES
+  // Lata turniejów Polski (MŚ, ME, IO) — znaczniki pod osią wykresu Debiuty → Wg lat (decyzja użytkownika 2026-12-23).
+  const tournamentMarks = useMemo(() => tournamentYears(catalog), [catalog])
   const perspective = perspectiveOf(ui.mode)
 
   useEffect(() => {
@@ -2961,9 +3004,11 @@ export default function PublicPlayersV2({
   const appsChartView = ui.mode === 'poland' && activeTab === 'apps' && (listView === 'all' || listView === 'span')
   // Gole → Z ławki (Polska): wykres goli z 1. składu i z ławki według dekad — także na telefonie (kilka dekad się mieści).
   const subGoalsView = ui.mode === 'poland' && activeTab === 'goals' && listView === 'subgoals'
+  // Wiek → Wszyscy (Polska): gole na mecz według wieku zawodnika (u Rywali składy bywają niepełne — wykresu nie ma).
+  const ageChartView = ui.mode === 'poland' && activeTab === 'age' && listView === 'all'
   const presentation: KvPresentation = ui.tab === 'debuts' && ui.mode === 'poland' && ui.as === 'chart' && debutChartView
     ? 'chart'
-    : (appsChartView && ui.as === 'chart') || (subGoalsView && ui.as === 'chart')
+    : (appsChartView || subGoalsView || ageChartView) && ui.as === 'chart'
       ? 'chart'
       : birthMapTab && ui.as === 'map' ? 'map' : 'table'
   useEffect(() => {
@@ -3627,6 +3672,81 @@ export default function PublicPlayersV2({
       : []),
     [presentation, activeTab, listView, ranking],
   )
+  // Wiek → Wszyscy, wykres „Gole na mecz”: ta sama lista co tabela — występy w polu zawodników ze znaną datą urodzenia
+  // (mecze w bramce pominięte: bramkarz goli nie strzela, a gra do starszego wieku — zaniżałby prawą część wykresu;
+  // występy bez pozycji w danych — liczone). Słupki — pełne lata w dniu meczu; Linia — okno najbliższych wiekiem
+  // występów: przy długiej liście 1/12 listy (ok. 7,8 tys. występów — okno ze 100, a nawet z 300 dawało poszarpaną linię:
+  // gole na mecz wahają się od występu do występu bardziej niż punkty), przy krótszej jak w Meczach (movingWindowSize).
+  const ageGoalsChart = useMemo(() => {
+    if (presentation !== 'chart' || !ageChartView) return null
+    type AgeBin = { apps: number; goals: number; scorers: Map<string, { player: PublicPlayer; goals: number }> }
+    const bins = new Map<number, AgeBin>()
+    const points: XYPoint[] = []
+    let goals = 0
+    for (const entry of ranking) {
+      const birth = entry.player.birth_date
+      if (!birth) continue
+      for (const row of entry.filteredRows) {
+        if (!row.played || row.position === 'GK') continue
+        const age = ageAt(birth, row.match.date)
+        if (!age) continue
+        const key = Math.min(AGE_GOALS_LAST, Math.max(AGE_GOALS_FIRST - 1, age.years))
+        const bin = bins.get(key) ?? { apps: 0, goals: 0, scorers: new Map() }
+        bin.apps += 1
+        bin.goals += row.goals
+        if (row.goals > 0) {
+          const scorer = bin.scorers.get(entry.player.id) ?? { player: entry.player, goals: 0 }
+          scorer.goals += row.goals
+          bin.scorers.set(entry.player.id, scorer)
+        }
+        bins.set(key, bin)
+        points.push({ x: (dayOf(row.match.date) - dayOf(birth)) / DAYS_PER_YEAR, y: row.goals })
+        goals += row.goals
+      }
+    }
+    const nameOf = (player: PublicPlayer) => {
+      const short = shortDisplayName(player)
+      return ambiguousShortNames.has(short) ? getPersonDisplayName(player) : short
+    }
+    const leadersLine = (bin: AgeBin): string | null => {
+      const top = Math.max(0, ...[...bin.scorers.values()].map((scorer) => scorer.goals))
+      if (top === 0) return null
+      const leaders = [...bin.scorers.values()].filter((scorer) => scorer.goals === top).map((scorer) => nameOf(scorer.player)).sort(POLISH_COLLATOR.compare)
+      if (leaders.length === 1) return `Najwięcej goli w tym wieku: ${leaders[0]} (${top})`
+      if (leaders.length <= 3) return `Najwięcej goli w tym wieku: ${leaders.join(', ')} (po ${top})`
+      return `Najwięcej goli w tym wieku: ${leaders.length} zawodników, po ${top}`
+    }
+    const slots: CardsChartSlot[] = []
+    for (let key = AGE_GOALS_FIRST - 1; key <= AGE_GOALS_LAST; key += 1) {
+      const bin = bins.get(key)
+      const leaders = bin ? leadersLine(bin) : null
+      slots.push({
+        id: String(key),
+        label: key < AGE_GOALS_FIRST ? `<${AGE_GOALS_FIRST}` : key >= AGE_GOALS_LAST ? `${AGE_GOALS_LAST}+` : String(key),
+        heading: key < AGE_GOALS_FIRST
+          ? `Poniżej ${AGE_GOALS_FIRST} lat`
+          : key >= AGE_GOALS_LAST ? `${AGE_GOALS_LAST} lat i więcej` : `${key} ${pluralPl(key, 'rok', 'lata', 'lat')}`,
+        a: bin ? bin.goals / bin.apps : null,
+        b: null,
+        lines: bin
+          ? [
+              `${perMatchText(bin.goals / bin.apps)} gola na mecz`,
+              `${formatNumber(bin.apps)} ${pluralPl(bin.apps, 'występ', 'występy', 'występów')}, ${formatNumber(bin.goals)} ${pluralPl(bin.goals, 'gol', 'gole', 'goli')}`,
+              ...(leaders ? [leaders] : []),
+            ]
+          : ['Brak występów w tym wieku'],
+      })
+    }
+    const size = points.length >= 1200 ? Math.round(points.length / 12) : movingWindowSize(points.length)
+    const windows: MovingWindow[] = points.length ? movingAverageByX(points, size) : []
+    // Oś y wspólna dla słupków i linii (przy zmianie formy nie skacze): od zera do najwyższego słupka z miejscem na liczbę
+    // nad nim albo do górnej krawędzi pasma linii; krok 0,05 przy niskich liczbach.
+    const top = Math.max(0.1, ...slots.map((slot) => (slot.a ?? 0) * 1.12), ...windows.map((window) => window.mean + window.margin))
+    const step = top <= 0.3 ? 0.05 : 0.1
+    const axis = { max: Math.round(Math.ceil(top / step - 1e-9) * step * 100) / 100, step }
+    return { slots, apps: points.length, goals, average: points.length ? goals / points.length : null, size, windows, axis }
+  }, [presentation, ageChartView, ranking, ambiguousShortNames])
+  const ageGoalsOf = ageGoalsChart && ageGoalsChart.size >= 100 && ageGoalsChart.size < 200 ? 'ze' : 'z'
   // Kliknięcie zawodnika na wykresie → tabela z rozwiniętym jego wierszem, przewiniętym na środek. Wstecz — wykres.
   function selectCareerPlayer(id: string) {
     const index = ranking.findIndex((entry) => entry.player.id === id)
@@ -5005,6 +5125,63 @@ export default function PublicPlayersV2({
     </div>
   )
 
+  // Wiek → Wszyscy: wykres „Gole na mecz” — słupki lat życia albo (forma Linia) płynna linia; kliknięcie — tabela.
+  function renderAgeGoalsChart() {
+    if (!ageGoalsChart || ageGoalsChart.apps === 0) {
+      return <KvPanelMessage>Brak występów w polu zawodników ze znaną datą urodzenia w zakresie filtrów.</KvPanelMessage>
+    }
+    const backToTable = () => update({ as: 'table' }, true)
+    const { axis } = ageGoalsChart
+    if (ui.line) {
+      const { windows, size } = ageGoalsChart
+      const years1 = (value: number) => value.toFixed(1).replace('.', ',')
+      const describe = (window: MovingWindow) => [
+        window.from === window.to ? `Występy zawodników w wieku ${years1(window.from)} l.` : `Występy zawodników w wieku ${years1(window.from)}–${years1(window.to)} l.`,
+        `${perMatchText(window.mean)} gola na mecz — średnia ${ageGoalsOf} ${formatNumber(window.count)} występów`,
+        window.margin > 0
+          ? `Zakres niepewności: ${perMatchText(Math.max(0, window.mean - window.margin))}–${perMatchText(window.mean + window.margin)}`
+          : 'Jeden występ — bez zakresu niepewności',
+      ]
+      const title = `Gole na mecz według wieku zawodnika (występy w polu)${LINE_TITLE_SUFFIX}`
+      return (
+        <MovingAverageChart
+          title={title}
+          legend={{ line: `Średnia ${ageGoalsOf} ${formatNumber(size)} występów zawodników w najbliższym wieku`, band: 'Zakres niepewności' }}
+          windows={windows}
+          average={ageGoalsChart.average}
+          yMax={axis.max}
+          yStep={axis.step}
+          xStep={1}
+          xFromData
+          xCaption="Wiek zawodnika w dniu meczu (lata)"
+          color={AGE_GOALS_COLOR}
+          describe={describe}
+          touchWord="linii"
+          selectWhat="tabelę"
+          onSelect={backToTable}
+          ariaLabel={title}
+        />
+      )
+    }
+    const title = 'Gole na mecz według wieku zawodnika (występy w polu)'
+    return (
+      <CardsBarsChart
+        title={title}
+        mode="total"
+        slots={ageGoalsChart.slots}
+        series={[{ label: 'Gole na mecz', color: AGE_GOALS_COLOR }]}
+        decimals={2}
+        average={ageGoalsChart.average}
+        time
+        axis={axis}
+        touchWord="słupka"
+        selectWhat={null}
+        onSelect={backToTable}
+        ariaLabel={title}
+      />
+    )
+  }
+
   // Strzelec i asystent: rozwinięcie — minuty goli duetu.
   function renderDuets() {
     const visible = duetRanking.slice(0, visibleCount)
@@ -5456,15 +5633,16 @@ export default function PublicPlayersV2({
         <KvViewBar<ListView>
           ariaLabel="Pokaż — lista zawodników"
           // Ikonki form tylko w widokach, w których jest wybór (wykres, mapa); w pozostałych — bez przełącznika.
-          presentation={appsChartView || birthMapTab || subGoalsView ? (
+          presentation={appsChartView || birthMapTab || subGoalsView || ageChartView ? (
             <KvPresentationSwitch
               active={presentation}
               options={[
                 ...(appsChartView ? [{ key: 'chart' as const, title: listView === 'span' ? SPAN_CHART_TITLE : APPS_CHART_TITLE }] : []),
                 ...(subGoalsView ? [{ key: 'chart' as const, title: SUB_GOALS_CHART_TITLE }] : []),
+                ...(ageChartView ? [{ key: 'chart' as const, title: AGE_GOALS_CHART_TITLE }] : []),
                 ...(birthMapTab ? [{ key: 'map' as const, title: BIRTH_MAP_TITLE }] : []),
               ]}
-              onChange={(next) => update({ as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table', cshow: null, mshow: null })}
+              onChange={(next) => update({ as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table', cshow: null, mshow: null, line: false })}
             />
           ) : undefined}
           // Przełączniki („>1”, „W polu”… — pola wyboru) łączą się z każdym widokiem: „Wszyscy” świeci się także
@@ -5593,9 +5771,18 @@ export default function PublicPlayersV2({
         <KvViewBar<ChartBarKey>
           label="Na wykresie"
           ariaLabel="Na wykresie — co pokazać"
-          active={subGoalsView ? (ui.cshow === 'share' ? 'share' : 'goals') : listView === 'span' ? 'span' : 'brackets'}
+          active={subGoalsView ? (ui.cshow === 'share' ? 'share' : 'goals') : ageChartView ? 'ageGoals' : listView === 'span' ? 'span' : 'brackets'}
           onChange={(next) => { if (subGoalsView) update({ cshow: next === 'share' ? 'share' : null }) }}
-          options={subGoalsView ? SUB_GOALS_CHART_BAR : listView === 'span' ? SPAN_CHART_BAR : APPS_CHART_BAR}
+          options={subGoalsView ? SUB_GOALS_CHART_BAR : ageChartView ? AGE_GOALS_CHART_BAR : listView === 'span' ? SPAN_CHART_BAR : APPS_CHART_BAR}
+          // Wiek: Słupki / Linia — ta sama zależność w dwóch formach.
+          forms={ageChartView && ageGoalsChart ? {
+            options: chartFormOptions(
+              'gole na mecz z występów w danym wieku (pełne lata w dniu meczu; skrajne razem — poniżej 20, 35 i więcej)',
+              `${ageGoalsOf} ${formatNumber(ageGoalsChart.size)} występów zawodników w najbliższym wieku (im dłuższa lista, tym więcej występów)`,
+            ),
+            active: ui.line ? 'line' : 'bars',
+            onChange: (next) => update({ line: (next as ChartForm) === 'line' }),
+          } : undefined}
         />
       ) : null}
       {activeTab !== 'debuts' && presentation === 'map' ? (
@@ -5663,7 +5850,7 @@ export default function PublicPlayersV2({
         debuts.length === 0 ? (
           <KvPanelMessage>{lastMatchView ? 'Brak zawodników pasujących do filtrów.' : 'Brak debiutów pasujących do filtrów.'}</KvPanelMessage>
         ) : presentation === 'chart' && (ui.dgroup === 'year' || ui.dgroup === 'decade') ? (
-          <DebutsChart grouping={ui.dgroup} groups={debutChartGroups} show={ui.cshow === 'age' ? 'age' : 'count'} onSelect={selectDebutPeriod} />
+          <DebutsChart grouping={ui.dgroup} groups={debutChartGroups} show={ui.cshow === 'age' ? 'age' : 'count'} onSelect={selectDebutPeriod} marks={ui.mode === 'poland' ? tournamentMarks : null} />
         ) : (
           <>
           <KvMobileSort
@@ -5717,6 +5904,8 @@ export default function PublicPlayersV2({
         )
       ) : ranking.length === 0 ? (
         <KvPanelMessage>{multiView ? `Brak meczów ${multiScopeText(multiView, multiBucket, multiSub)} w zakresie filtrów.` : fastestView ? `Żaden zawodnik nie strzelił ${fastestTarget} goli w zakresie filtrów.` : activeTab === 'cards' && !anyCardMatch(catalog, allowed) ? NO_CARD_MATCHES_MESSAGE : 'Brak zawodników pasujących do filtrów.'}</KvPanelMessage>
+      ) : presentation === 'chart' && ageChartView ? (
+        renderAgeGoalsChart()
       ) : presentation === 'chart' && subGoalsView ? (
         <SubGoalsChart decades={goalSplit?.decades ?? []} show={ui.cshow === 'share' ? 'share' : 'goals'} />
       ) : presentation === 'chart' && listView === 'span' ? (

@@ -4,13 +4,15 @@
 // - `movingAverageByX` — „średnia krocząca” zależności od liczby (np. punkty na mecz od doświadczenia 1. składu) bez
 //   sztywnych przedziałów: punkty po kolei według x, okno `size` kolejnych punktów („średnia ze 100 meczów
 //   o najbliższym doświadczeniu”); przy każdym oknie zakres niepewności średniej (1,96 × błąd standardowy — pasmo, w którym
-//   mieściłaby się średnia, gdyby mecze potoczyły się trochę inaczej).
+//   mieściłaby się średnia, gdyby mecze potoczyły się trochę inaczej). Na wykresach — forma „Linia” (przyciski
+//   „Słupki / Linia”, niżej), nie pole „Wygładź”.
 // - `pooledMovingAverage` — „Wygładź” na osi czasu: liczba roku z sąsiednimi latami (rok ± `radius`), liczona z sum
 //   (np. występy ÷ zawodnicy), nie jako średnia średnich — rok z dwoma meczami nie waży tyle co rok z dziesięcioma.
 // - `pooledSums` — to samo dla kilku sum naraz (np. mecze, gole Polski, gole rywali), gdy wykres sam liczy z nich
 //   liczby na mecz (GoalsChart).
 // Pole „Wygładź” (decyzja użytkownika 2026-12-22: „do wszystkich wykresów, w których ma to zastosowanie”) — wykresy Wg lat
-// z liczbą na mecz albo średnią (nie liczby meczów, bilans ani udziały); wspólne teksty poniżej (`SMOOTH_*`).
+// z liczbą na mecz albo średnią (nie liczby meczów, bilans ani udziały); wspólne teksty poniżej (`SMOOTH_*`). Tylko
+// rok ± 2 lata — jedna operacja pod jedną nazwą (uwaga użytkownika 2026-12-23).
 
 export type XYPoint = { x: number; y: number }
 
@@ -98,6 +100,34 @@ export const SMOOTH_TITLE_SUFFIX = '; wygładzone (rok ± 2 lata)'
 // Opis pola (dymek): `what` — z czego liczona jest liczba („gole i mecze”, „widzowie i mecze”).
 export function smoothToggleTitle(what: string): string {
   return `Rok ± 2 lata: ${what} z pięciu lat razem (nie średnia średnich) — wyrównuje skoki z roku na rok; w dymku także liczba z samego roku`
+}
+
+// Forma wykresu zależności od liczby — „Słupki / Linia” (decyzje użytkownika 2026-12-23: ta sama zależność w innej
+// formie — przełącznik, nie osobny wykres; potem przyciski zamiast pola „Wygładź”, które tu robiło co innego niż na osi
+// lat): słupki przedziałów albo płynna linia (`movingAverageByX`). Dwa przyciski po kresce w belce „Na wykresie”
+// (`KvViewBar` `forms`), na start słupki; oś wspólna dla obu form. Punkty na mecz w przedziałach (Skład → Wg
+// doświadczenia, Wiek → Wg wieku, Polska a rywale → Punkty a różnica wieku), Piłkarze → Wiek → Gole na mecz.
+export type ChartForm = 'bars' | 'line'
+export const LINE_TITLE_SUFFIX = '; płynna linia — bez przedziałów'
+// Oś punktów na mecz — 0–3 co 0,5 w obu formach (jak Mecze → Pkt/mecz).
+export const PPM_AXIS = { max: 3, step: 0.5 } as const
+
+// Przyciski formy: `bars` — co pokazują słupki (przedziały), `window` — z czego liczone jest miejsce linii („ze 100
+// meczów o najbliższym doświadczeniu 1. składu”).
+export function chartFormOptions(bars: string, window: string): ReadonlyArray<{ key: ChartForm; label: string; title: string }> {
+  return [
+    { key: 'bars', label: 'Słupki', title: `Słupki przedziałów: ${bars}` },
+    {
+      key: 'line',
+      label: 'Linia',
+      title: `Płynna linia bez przedziałów: każde miejsce linii to średnia ${window}; jasne pasmo — zakres niepewności średniej. Na brzegach linia wyrównuje skrajne wartości — dokładniej pokazują je słupki`,
+    },
+  ]
+}
+
+// Okno linii w Meczach (`movingWindowSize`): „ze 100 meczów o najbliższym {what} (…)”.
+export function matchWindowText(what: string): string {
+  return `ze 100 meczów o najbliższym ${what} (przy krótszej liście — z co piątego meczu listy)`
 }
 
 // „lata 2014–2018” / „rok 1921” (dymki).

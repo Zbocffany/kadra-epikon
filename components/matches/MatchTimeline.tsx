@@ -6,12 +6,15 @@
 // strzałką ▲. Zmiany w tej samej minucie — jeden znaczek z liczbą. Zdarzenia bez minuty pomijamy; doliczony czas stoi
 // tuż za końcem połowy (nie dalej niż minuta). Pasek bez stanu (szary), gdy przebieg niepewny (liczba goli w danych
 // niezgodna z wynikiem albo gol bez minuty).
+// 2026-12-23 (decyzja użytkownika): w rzędzie goli także niewykorzystane karne (obronione i chybione, bez serii karnych)
+// i czerwone kartki (czerwona i druga żółta); w dymku kartki — czy drużyna gra w osłabieniu („Polska w dziesiątkę”;
+// kartka poza boiskiem — rezerwowy albo już zmieniony — bez osłabienia). Legenda pokazuje tylko znaczki z tego meczu.
 
 import type { ReactNode } from 'react'
-import { GoalIcon, OwnGoalIcon, PenaltyGoalIcon } from '@/components/icons'
+import { GoalIcon, MissedPenaltyIcon, OwnGoalIcon, PenaltyGoalIcon, RedCardIcon, SavedPenaltyIcon, SecondYellowCardIcon } from '@/components/icons'
 import { useKvDesktop } from '@/components/kadra-v2/KadraV2Presentation'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
-import type { FlowGoal, FlowSub, MatchFlow } from '@/lib/public/matches/results'
+import type { FlowCard, FlowGoal, FlowMiss, FlowSub, MatchFlow } from '@/lib/public/matches/results'
 import type { Bench } from '@/lib/public/matches/squad'
 import { formatGoalMinute } from '@/lib/public/matches/summary'
 import { shortDisplayName } from '@/lib/public/people'
@@ -61,6 +64,21 @@ function stateOf(diff: number): State {
   return diff > 0 ? 'lead' : diff < 0 ? 'trail' : 'draw'
 }
 
+// Drużyna po n-tej czerwonej kartce na boisku.
+function shortHanded(count: number): string {
+  return count === 1 ? 'w dziesiątkę' : count === 2 ? 'w dziewiątkę' : count === 3 ? 'w ósemkę' : `w ${11 - count}`
+}
+
+// Znaczki z legendy, które pojawiają się w tym meczu.
+type Extra = 'penalty' | 'saved' | 'missed' | 'red' | 'second'
+const EXTRA_LEGEND: ReadonlyArray<{ key: Extra; label: string; Icon: typeof GoalIcon }> = [
+  { key: 'penalty', label: 'gol z karnego', Icon: PenaltyGoalIcon },
+  { key: 'saved', label: 'karny obroniony', Icon: SavedPenaltyIcon },
+  { key: 'missed', label: 'karny chybiony', Icon: MissedPenaltyIcon },
+  { key: 'red', label: 'czerwona kartka', Icon: RedCardIcon },
+  { key: 'second', label: 'druga żółta kartka', Icon: SecondYellowCardIcon },
+]
+
 export default function MatchTimeline({ flow, match, bench, rival }: { flow: MatchFlow; match: PublicMatch; bench: Bench; rival: { name: string; short: string } }) {
   const desktop = useKvDesktop()
   const length = flow.length > 0 ? flow.length : 90
@@ -96,6 +114,39 @@ export default function MatchTimeline({ flow, match, bench, rival }: { flow: Mat
     }
   }
 
+  // Niewykorzystane karne — po stronie wykonawcy.
+  const missMarker = (miss: FlowMiss, index: number): Marker | null => {
+    const pos = positionOf(miss, length)
+    if (pos === null) return null
+    const who = miss.taker ? shortDisplayName(miss.taker) : 'wykonawca nieznany'
+    const text = miss.kind === 'saved' ? `karny obroniony: ${who}${miss.keeper ? ` (obronił ${shortDisplayName(miss.keeper)})` : ''}` : `karny chybiony: ${who}`
+    const Icon = miss.kind === 'saved' ? SavedPenaltyIcon : MissedPenaltyIcon
+    return { key: `m${index}`, pos, width: ICON_PX, tooltip: `${formatGoalMinute(miss)} — ${text}`, node: <Icon className="h-4 w-4" /> }
+  }
+
+  // Czerwone kartki (czerwona i druga żółta) — po stronie ukaranego; liczba wykluczonych z boiska po kolei.
+  const sentOff = { poland: 0, rival: 0 }
+  const redMarkers: Array<{ polish: boolean; marker: Marker }> = []
+  flow.cards.forEach((card: FlowCard, index) => {
+    if (card.kind === 'yellow') return
+    const weakens = card.onPitch === 'starter' || card.onPitch === 'sub'
+    if (weakens) sentOff[card.polish ? 'poland' : 'rival'] += 1
+    const pos = positionOf(card, length)
+    if (pos === null) return
+    const who = card.player ? shortDisplayName(card.player) : 'zawodnik nieznany'
+    const what = card.kind === 'second' ? 'druga żółta kartka' : 'czerwona kartka'
+    const effect = weakens
+      ? `. ${card.polish ? 'Polska' : rival.name} ${shortHanded(sentOff[card.polish ? 'poland' : 'rival'])}`
+      : card.onPitch === 'off'
+        ? ' (poza boiskiem — bez osłabienia drużyny)'
+        : ''
+    const Icon = card.kind === 'second' ? SecondYellowCardIcon : RedCardIcon
+    redMarkers.push({
+      polish: card.polish,
+      marker: { key: `c${index}`, pos, width: ICON_PX, tooltip: `${formatGoalMinute(card)} — ${what}: ${who}${effect}`, node: <Icon className="h-4 w-4" /> },
+    })
+  })
+
   // Zmiany: w tej samej minucie — jeden znaczek z liczbą.
   const subMarkers = (subs: readonly FlowSub[], polish: boolean): Marker[] => {
     const groups = new Map<string, FlowSub[]>()
@@ -123,15 +174,25 @@ export default function MatchTimeline({ flow, match, bench, rival }: { flow: Mat
     })
   }
 
-  const polandGoals = flow.goals.map((goal, index) => (goal.polish ? goalMarker(goal, index) : null)).filter((marker): marker is Marker => marker !== null)
-  const rivalGoals = flow.goals.map((goal, index) => (goal.polish ? null : goalMarker(goal, index))).filter((marker): marker is Marker => marker !== null)
+  // Rząd przy osi: gole, niewykorzystane karne i czerwone kartki drużyny.
+  const eventsOf = (polish: boolean): Marker[] => [
+    ...flow.goals.map((goal, index) => (goal.polish === polish ? goalMarker(goal, index) : null)),
+    ...flow.misses.map((miss, index) => (miss.polish === polish ? missMarker(miss, index) : null)),
+    ...redMarkers.filter((item) => item.polish === polish).map((item) => item.marker),
+  ].filter((marker): marker is Marker => marker !== null)
   const rows = {
     polandSubs: stack(subMarkers(flow.subs, true), pxPerMinute),
-    polandGoals: stack(polandGoals, pxPerMinute),
-    rivalGoals: stack(rivalGoals, pxPerMinute),
+    polandGoals: stack(eventsOf(true), pxPerMinute),
+    rivalGoals: stack(eventsOf(false), pxPerMinute),
     rivalSubs: stack(subMarkers(flow.subs, false), pxPerMinute),
   }
   if (rows.polandSubs.placed.length + rows.polandGoals.placed.length + rows.rivalGoals.placed.length + rows.rivalSubs.placed.length === 0) return null
+  const timed = (event: Timed) => event.minute !== null
+  const extras = new Set<Extra>([
+    ...flow.goals.filter((goal) => goal.kind === 'penalty' && timed(goal)).map((): Extra => 'penalty'),
+    ...flow.misses.filter(timed).map((miss): Extra => miss.kind),
+    ...flow.cards.filter((card) => card.kind !== 'yellow' && timed(card)).map((card): Extra => (card.kind === 'second' ? 'second' : 'red')),
+  ])
 
   // Stan meczu na pasku osi — od gola do gola.
   const known = flow.complete && flow.goals.every((goal) => goal.minute !== null)
@@ -231,6 +292,12 @@ export default function MatchTimeline({ flow, match, bench, rival }: { flow: Mat
           <span className="text-[12px] font-black text-[var(--kv-green-bright)]">▲</span>
           zmiana
         </span>
+        {EXTRA_LEGEND.filter((item) => extras.has(item.key)).map(({ key, label, Icon }) => (
+          <span key={key} className="inline-flex items-center gap-1">
+            <Icon className="h-3.5 w-3.5" />
+            {label}
+          </span>
+        ))}
         {bench.goals.length > 0 ? (
           <span className="inline-flex items-center gap-1">
             <span className="relative inline-flex">

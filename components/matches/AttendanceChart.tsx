@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
+import { markBandOf, TournamentDetails, TournamentLegend, TournamentTick, type TournamentMarks } from '@/components/matches/TournamentMarks'
 
 export type AttendanceChartGroup = {
   // Rok albo pierwszy rok dekady.
@@ -75,6 +76,7 @@ export default function AttendanceChart({
   tone,
   series,
   onSelect,
+  marks = null,
 }: {
   grouping: 'year' | 'decade'
   groups: readonly AttendanceChartGroup[]
@@ -82,6 +84,8 @@ export default function AttendanceChart({
   // Nazwa serii w tytule, np. „Dom”, „Wyjazd i neutralny”, „Wszystkie mecze”.
   series: string
   onSelect: (start: number) => void
+  // Wg lat: lata turniejów (MŚ, ME, IO) — znacznik pod osią, linijka w dymku.
+  marks?: TournamentMarks | null
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
@@ -116,7 +120,9 @@ export default function AttendanceChart({
   const slotW = plotW / n
   const plotTop = TOP_BAND
   const plotBottom = plotTop + plotH
-  const height = plotBottom + AXIS_BAND
+  const markBand = grouping === 'year' ? markBandOf(marks) : 0
+  const height = plotBottom + AXIS_BAND + markBand
+  const markOf = (slot: Slot) => (markBand ? marks?.get(slot.start) : undefined)
 
   // Skala ze średnich samych lat, także przy ☑ Wygładź: liczba wygładzona to średnia ważona lat z okna, więc nie wychodzi poza ich zakres — pole zmienia słupki, nie oś (uwaga
   // użytkownika 2026-12-22).
@@ -200,6 +206,7 @@ export default function AttendanceChart({
           <span aria-hidden className="h-2.5 w-2.5 rounded-[2px]" style={{ background: FILL[tone] }} />
           {series}
         </span>
+        <TournamentLegend marks={markBand ? marks : null} />
       </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         {slots.length > 0 ? (
@@ -255,8 +262,9 @@ export default function AttendanceChart({
 
             {/* Oś czasu. */}
             <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(plotBottom) + 0.5} y2={Math.round(plotBottom) + 0.5} stroke="var(--kv-chart-grid)" />
+            {markBand ? slots.map((slot, index) => (markOf(slot) ? <TournamentTick key={`t${slot.start}`} x={xCenter(index)} axisY={plotBottom} /> : null)) : null}
             {xLabels.map(({ slot, index }) => (
-              <text key={`x${slot.start}`} x={xCenter(index)} y={plotBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
+              <text key={`x${slot.start}`} x={xCenter(index)} y={plotBottom + 16 + markBand} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
                 {grouping === 'decade' && !decadeFull ? slot.start : slot.label}
               </text>
             ))}
@@ -268,6 +276,7 @@ export default function AttendanceChart({
           <div className="kv-panel pointer-events-none absolute top-0 z-10 rounded-lg px-3 py-2 text-[13px] shadow-lg" style={{ left: tooltipLeft, width: tooltipWidth }} role="status">
             <SlotDetails
               slot={activeSlot}
+              mark={markOf(activeSlot)}
               grouping={grouping}
               hint={activeSlot.group ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć mecze z ${periodWord}` : null}
             />
@@ -278,7 +287,7 @@ export default function AttendanceChart({
       {narrow ? (
         <div className="min-h-[6.75rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
           {activeSlot ? (
-            <SlotDetails slot={activeSlot} grouping={grouping} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć mecze z ${periodWord}` : null} />
+            <SlotDetails slot={activeSlot} mark={markOf(activeSlot)} grouping={grouping} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć mecze z ${periodWord}` : null} />
           ) : (
             <div className="pt-1 text-[var(--kv-text-subtle)]">
               Dotknij {grouping === 'decade' ? 'dekady' : 'roku'} na wykresie — tu pojawią się liczby; drugie dotknięcie otwiera mecze w tabeli.
@@ -290,7 +299,7 @@ export default function AttendanceChart({
   )
 }
 
-function SlotDetails({ slot, grouping, hint }: { slot: Slot; grouping: 'year' | 'decade'; hint: string | null }) {
+function SlotDetails({ slot, mark, grouping, hint }: { slot: Slot; mark: ReturnType<TournamentMarks['get']>; grouping: 'year' | 'decade'; hint: string | null }) {
   const { group } = slot
   return (
     <>
@@ -313,6 +322,7 @@ function SlotDetails({ slot, grouping, hint }: { slot: Slot; grouping: 'year' | 
           Rekord: <span className="font-semibold tabular-nums text-[var(--kv-text)]">{formatNumber(group.top.attendance)}</span> — {group.top.label}
         </div>
       ) : null}
+      <TournamentDetails mark={mark} />
       {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
     </>
   )

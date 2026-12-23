@@ -43,8 +43,10 @@
 //   1. składu (najpierw po 100 razem — użytkownik wolał średnią na piłkarza): Mecze ·
 //   % meczów · % o stawkę · Z R P · Pkt/mecz · Bramki (średnio na mecz) · Na zawodnika (średnio; mecz w rozwinięciu —
 //   jego liczba; zamiast kolumny „Występy”, która „nic nie wnosiła” — uwaga użytkownika). Wykres — belka „Na wykresie”:
-//   Punkty na mecz (słupki i średnia) · Wyniki Z / R / P (100%) · Średnia punktów — wygładzona (nazwa użytkownika zamiast „Średnia
-//   krocząca”; punkty ze 100 meczów o najbliższym doświadczeniu z pasmem niepewności, bez sztywnych przedziałów — makieta użytkownika; MovingAverageChart) ·
+//   Punkty na mecz (przyciski Słupki / Linia — 2026-12-23: słupki przedziałów i średnia albo płynna linia: punkty ze 100
+//   meczów o najbliższym doświadczeniu z pasmem niepewności, bez sztywnych przedziałów — makieta użytkownika;
+//   MovingAverageChart; oś 0–3 w obu formach; wcześniej osobny wykres „Średnia punktów — wygładzona”, potem pole
+//   Wygładź) · Wyniki Z / R / P (100%) ·
 //   Przedziały w dekadach (100% w dekadzie — jak doświadczenie zmieniało się z latami; ShareSplitChart).
 // Kolory wykresów Polska / rywal — jak w Golach: zieleń i czerwień (rywal nałożony — bladoczerwony z kreską; uwaga
 // użytkownika 2026-12-22: szarość na zieleni przy prawie równych liczbach dawała wyblakły słupek).
@@ -104,6 +106,7 @@ import { formatDate } from '@/lib/matches/display'
 import { decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { goalsOfSide, otherSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import type { TournamentMarks } from '@/lib/public/matches/tournaments'
 import type { RecordValue } from '@/lib/public/matches/goals'
 import { decadeStartForYear } from '@/lib/public/matches/periods'
 import type { FlowSub, MatchFlow, ResultState } from '@/lib/public/matches/results'
@@ -150,6 +153,11 @@ import {
   SMOOTH_TITLE_SUFFIX,
   smoothToggleTitle,
   smoothYears,
+  chartFormOptions,
+  LINE_TITLE_SUFFIX,
+  matchWindowText,
+  PPM_AXIS,
+  type ChartForm,
   type MovingWindow,
   type PooledSums,
 } from '@/lib/public/smoothing'
@@ -164,16 +172,16 @@ import { shortDisplayName } from '@/lib/public/people'
 export type SquadView = 'none' | 'records' | 'subs' | 'minutes' | 'year' | 'decade' | 'competition' | 'experience' | 'formations'
 export const SQUAD_VIEWS: readonly SquadView[] = ['none', 'records', 'subs', 'minutes', 'year', 'decade', 'competition', 'experience', 'formations']
 // Na wykresie — Wg lat / Wg dekad: zmiany na mecz (Polska i rywale, słupki nałożone), rotacja składu, doświadczenie
-// (1. skład i zmiennicy), debiutanci na mecz; Wg doświadczenia: punkty na mecz, wyniki Z / R / P, średnia punktów —
-// wygładzona, // przedziały w dekadach.
+// (1. skład i zmiennicy), debiutanci na mecz; Wg doświadczenia: punkty na mecz (z polem Wygładź — płynna linia), wyniki
+// Z / R / P, przedziały w dekadach.
 // Zmiennicy → Wg minut: 'sides' — zmiany Polski i rywali w przedziałach, 'when' — kiedy Polska zmienia (wynik w chwili zmiany).
-type SquadChartShow = 'subs' | 'rotation' | 'experience' | 'debuts' | 'ppm' | 'split' | 'rolling' | 'decades' | 'sides' | 'when'
-const CHART_SHOW_KEYS: readonly SquadChartShow[] = ['subs', 'rotation', 'experience', 'debuts', 'ppm', 'split', 'rolling', 'decades', 'sides', 'when']
+type SquadChartShow = 'subs' | 'rotation' | 'experience' | 'debuts' | 'ppm' | 'split' | 'decades' | 'sides' | 'when'
+const CHART_SHOW_KEYS: readonly SquadChartShow[] = ['subs', 'rotation', 'experience', 'debuts', 'ppm', 'split', 'decades', 'sides', 'when']
 // Widoki z belką wyboru wykresu (`cshow`): wykresy widoku, pierwszy — na start.
 const PERIOD_CHARTS: readonly SquadChartShow[] = ['subs', 'rotation', 'experience', 'debuts']
 // Wg rozgrywek — rotacja od etapu 2 (z polem „Rotacja w edycji” — stabilność składu w turniejach i eliminacjach).
 const COMPETITION_CHARTS: readonly SquadChartShow[] = ['subs', 'rotation', 'experience', 'debuts']
-const CHART_SHOW_BY_VIEW: Partial<Record<SquadView, readonly SquadChartShow[]>> = { year: PERIOD_CHARTS, decade: PERIOD_CHARTS, competition: COMPETITION_CHARTS, experience: ['ppm', 'split', 'rolling', 'decades'], minutes: ['sides', 'when'] }
+const CHART_SHOW_BY_VIEW: Partial<Record<SquadView, readonly SquadChartShow[]>> = { year: PERIOD_CHARTS, decade: PERIOD_CHARTS, competition: COMPETITION_CHARTS, experience: ['ppm', 'split', 'decades'], minutes: ['sides', 'when'] }
 type SortDir = 'asc' | 'desc'
 // `date` — pierwsza kolumna widoku (data, rok, dekada, rozgrywki, przedział minut, formacja).
 type SquadSortKey =
@@ -193,13 +201,15 @@ export type SquadUi = {
   show: SquadSortKey | null
   as: 'table' | 'chart'
   cshow: SquadChartShow | null
-  // ☑ „Wygładź” (wykres Doświadczenie Wg lat): rok ± 2 lata — przełącznik, zostaje przy zmianie widoku.
+  // ☑ „Wygładź” (wykresy Wg lat): rok ± 2 lata — przełącznik, zostaje przy zmianie widoku.
   smooth: boolean
+  // Forma „Linia” (przyciski Słupki / Linia, Wg doświadczenia → Punkty na mecz; `line=1`): płynna linia zamiast słupków.
+  line: boolean
   // ☑ „Rotacja w edycji” (pasek Pokaż, `rot=ed`): rotacja w obrębie edycji MŚ / ME / LN; zostaje przy zmianie widoku.
   rotEd: boolean
 }
 
-export const DEFAULT_SQUAD_UI: SquadUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', cshow: null, smooth: false, rotEd: false }
+export const DEFAULT_SQUAD_UI: SquadUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', cshow: null, smooth: false, line: false, rotEd: false }
 
 function asSortKey(value: string | null): SquadSortKey | null {
   return value && (SORT_KEYS as readonly string[]).includes(value) ? (value as SquadSortKey) : null
@@ -208,14 +218,17 @@ function asSortKey(value: string | null): SquadSortKey | null {
 export function parseSquadUi(params: URLSearchParams): SquadUi {
   const rawView = params.get('view')
   const cshow = params.get('cshow')
+  // Dawny wykres „Średnia punktów — wygładzona” (`cshow=rolling`, do 2026-12-23) — Punkty na mecz w formie Linia.
+  const legacyRolling = cshow === 'rolling'
   return {
     view: SQUAD_VIEWS.find((view) => view === rawView) ?? 'none',
     sort: asSortKey(params.get('sort')),
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     show: asSortKey(params.get('show')),
     as: params.get('as') === 'chart' ? 'chart' : 'table',
-    cshow: CHART_SHOW_KEYS.find((key) => key === cshow) ?? null,
+    cshow: legacyRolling ? 'ppm' : CHART_SHOW_KEYS.find((key) => key === cshow) ?? null,
     smooth: params.get('smooth') === '1',
+    line: legacyRolling || params.get('line') === '1',
     rotEd: params.get('rot') === 'ed',
   }
 }
@@ -229,6 +242,7 @@ export function writeSquadUi(params: URLSearchParams, state: SquadUi) {
   const charts = CHART_SHOW_BY_VIEW[state.view]
   if (state.as === 'chart' && charts && state.cshow && charts.includes(state.cshow) && state.cshow !== charts[0]) params.set('cshow', state.cshow)
   if (state.smooth && state.as === 'chart' && state.view === 'year') params.set('smooth', '1')
+  if (state.line && state.as === 'chart' && state.view === 'experience' && (state.cshow === null || state.cshow === 'ppm')) params.set('line', '1')
   if (state.rotEd) params.set('rot', 'ed')
 }
 
@@ -296,6 +310,8 @@ const SINGLE_COLOR = 'var(--kv-chart-mark)'
 // Dom / wyjazd (sprawdzona dla daltonistów).
 const EXPERIENCE_SERIES: CardsChartSeries[] = [{ label: '1. skład', color: 'var(--kv-chart-home)' }, { label: 'Zmiennicy (z ławki)', color: 'var(--kv-chart-away)' }]
 // ☑ Wygładź (Wg lat): z czego liczona jest liczba wykresu (dymek pola).
+// Wg doświadczenia → Punkty na mecz: przyciski formy (Słupki / Linia).
+const LINE_FORMS = chartFormOptions('punkty na mecz w przedziałach co 10 występów na zawodnika, pod osią liczba meczów', matchWindowText('doświadczeniu 1. składu'))
 const SMOOTH_WHAT: Record<'subs' | 'rotation' | 'experience' | 'debuts', string> = {
   subs: 'zmiany i mecze',
   rotation: 'nowi w 1. składzie i mecze z porównaniem',
@@ -1166,9 +1182,8 @@ const CHART_BAR_OPTIONS: Record<Exclude<SquadView, 'records'>, readonly ChartBar
     { key: 'debuts', label: 'Debiutanci na mecz', title: 'Debiutanci na mecz w każdym rodzaju rozgrywek — słupki i średnia', patch: { cshow: 'debuts' } },
   ],
   experience: [
-    { key: 'ppm', label: 'Punkty na mecz', title: 'Średnia punktów Polski na mecz w każdym przedziale doświadczenia 1. składu; przerywana linia — średnia wszystkich meczów z listy', patch: { cshow: 'ppm' } },
+    { key: 'ppm', label: 'Punkty na mecz', title: 'Średnia punktów Polski na mecz według doświadczenia 1. składu; przerywana linia — średnia wszystkich meczów z listy; słupki przedziałów albo płynna linia bez przedziałów', patch: { cshow: 'ppm' } },
     { key: 'split', label: 'Wyniki (Z / R / P)', title: 'Wyniki Polski (zwycięstwa, remisy, porażki) w każdym przedziale doświadczenia — słupki 100%', patch: { cshow: 'split' } },
-    { key: 'rolling', label: 'Średnia punktów — wygładzona', title: 'Średnia punktów na mecz jako płynna linia zamiast słupków w przedziałach (jak w „Punkty na mecz”): każde miejsce linii to średnia ze 100 meczów o najbliższym doświadczeniu 1. składu (przy krótszej liście — z co piątego meczu listy); jasne pasmo — zakres niepewności średniej', patch: { cshow: 'rolling' } },
     { key: 'decades', label: 'Przedziały w dekadach', title: 'Jak często Polska grała składem o danym doświadczeniu w każdej dekadzie — słupki 100%, od najmniej (jasne) do najbardziej doświadczonych (ciemne)', patch: { cshow: 'decades' } },
   ],
   formations: [{ key: 'split', label: 'Wyniki (Z / R / P)', title: 'Wyniki Polski (zwycięstwa, remisy, porażki) w każdej formacji — słupki 100%', patch: {} }],
@@ -1182,7 +1197,7 @@ function chartTitleOf(view: SquadView): string {
     case 'year': return 'Wykres — zmiany na mecz, rotacja składu, doświadczenie (1. skład i zmiennicy) i debiutanci w kolejnych latach (tylko na komputerze)'
     case 'decade': return 'Wykres — zmiany na mecz, rotacja składu, doświadczenie (1. skład i zmiennicy) i debiutanci w kolejnych dekadach'
     case 'competition': return 'Wykres — zmiany na mecz, rotacja składu, doświadczenie (1. skład i zmiennicy) i debiutanci według rozgrywek'
-    case 'experience': return 'Wykres — punkty na mecz i wyniki Polski według doświadczenia 1. składu, wygładzona średnia punktów i przedziały w dekadach'
+    case 'experience': return 'Wykres — punkty na mecz (słupki albo linia) i wyniki Polski według doświadczenia 1. składu, przedziały w dekadach'
     case 'formations': return 'Wykres — wyniki Polski (Z / R / P) w każdej formacji'
     case 'records': return ''
   }
@@ -1456,6 +1471,8 @@ type SquadTabProps = {
   onEleven: (grouping: 'year' | 'decade' | 'competition', id: string) => void
   desktop: boolean
   resetKey: string
+  // Lata turniejów (MŚ, ME, IO) — znaczniki pod osią wykresów Wg lat (ze wszystkich rozegranych meczów).
+  marks: TournamentMarks
 }
 
 export function useMatchSquadTab({
@@ -1473,6 +1490,7 @@ export function useMatchSquadTab({
   onEleven,
   desktop,
   resetKey,
+  marks,
 }: SquadTabProps): { stats: SquadStats; label: string; isDefault: boolean; content: ReactNode; decadesReason: string | undefined; decadesMeaning: string } {
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
   const [openMatch, setOpenMatch] = useState<string | null>(null)
@@ -1517,7 +1535,10 @@ export function useMatchSquadTab({
   const presentation: KvPresentation = presentationAvailable && state.as === 'chart' && (view !== 'year' || desktop) ? 'chart' : 'table'
   const chartShows = CHART_SHOW_BY_VIEW[view] ?? PERIOD_CHARTS
   const chartShow: SquadChartShow = chartShows.find((key) => key === state.cshow) ?? chartShows[0]
-  // ☑ Wygładź — tylko wykres Doświadczenie Wg lat (pozostałe karty — później, gdzie pasuje).
+  // ☑ Wygładź — Wg lat: rok ± 2 lata (wykresy liczb na mecz). Wg doświadczenia → Punkty na mecz: przyciski Słupki / Linia
+  // (2026-12-23 — płynna linia zamiast słupków w przedziałach; wcześniej osobny wykres, potem pole Wygładź).
+  const lineAvailable = presentation === 'chart' && view === 'experience' && chartShow === 'ppm'
+  const lineOn = lineAvailable && state.line
   const smoothAvailable = presentation === 'chart' && view === 'year' && (chartShow === 'subs' || chartShow === 'rotation' || chartShow === 'experience' || chartShow === 'debuts')
   const smoothOn = smoothAvailable && state.smooth
   // „Oznacz dekady kolorem”: Wszystkie i Rekordy — dekada meczu, Wg lat / Wg dekad — dekada wiersza; widoki bez „kiedy”
@@ -1840,7 +1861,7 @@ export function useMatchSquadTab({
       const withExperience = scope.filter((entry) => entry.squad.experience)
       const allWins = withExperience.filter((entry) => entry.flow.outcome === 'W').length
       const allDraws = withExperience.filter((entry) => entry.flow.outcome === 'D').length
-      if (chartShow === 'rolling') {
+      if (chartShow === 'ppm' && lineOn) {
         const points = withExperience.map((entry) => ({ x: (entry.squad.experience?.total ?? 0) / FULL_XI, y: entry.flow.outcome === 'W' ? 3 : entry.flow.outcome === 'D' ? 1 : 0 }))
         const size = movingWindowSize(points.length)
         return { kind: 'rolling' as const, windows: movingAverageByX(points, size), size, average: ppmOf(allWins, allDraws, withExperience.length) }
@@ -2059,7 +2080,7 @@ export function useMatchSquadTab({
       return { kind: 'bars' as const, mode: 'total' as const, slots, series: [{ label: 'Debiutanci na mecz', color: SINGLE_COLOR }], decimals: 2, average: average(totals.debutants, totals.matches), time: false }
     }
     return { kind: 'bars' as const, mode: 'pairs' as const, slots, series, decimals: 2, average: null, time: false }
-  }, [presentation, view, scope, groups, chartShow, totals, smoothOn])
+  }, [presentation, view, scope, groups, chartShow, totals, smoothOn, lineOn])
 
   // -------------------------------------------------------------------------
   // Zmiany stanu
@@ -2565,7 +2586,7 @@ export function useMatchSquadTab({
         `${formatPerMatch(window.mean)} pkt na mecz — średnia ${of} ${matchesText(window.count)}`,
         window.margin > 0 ? `Zakres niepewności: ${formatPerMatch(Math.max(0, window.mean - window.margin))}–${formatPerMatch(Math.min(3, window.mean + window.margin))}` : 'Jeden mecz — bez zakresu niepewności',
       ]
-      const title = 'Średnia punktów na mecz a doświadczenie 1. składu — wygładzona'
+      const title = `Punkty na mecz według doświadczenia 1. składu${LINE_TITLE_SUFFIX}`
       return (
         <MovingAverageChart
           title={title}
@@ -2626,7 +2647,10 @@ export function useMatchSquadTab({
         decimals={chartData.decimals}
         average={chartData.average}
         time={chartData.time}
+        marks={marks}
         scaleMax={chartScaleMax}
+        // Wg doświadczenia → Punkty na mecz: oś 0–3 jak w formie Linia (przy zmianie formy nie skacze).
+        axis={view === 'experience' ? PPM_AXIS : null}
         touchWord={period}
         selectWhat={selectWhat}
         onSelect={(id) => (view === 'subs' ? change({ as: 'table' }, true) : openFromChart(`${view}-${id}`))}
@@ -2672,7 +2696,7 @@ export function useMatchSquadTab({
         <KvPresentationSwitch
           active={presentation}
           options={[{ key: 'chart', title: chartTitleOf(view), desktopOnly: view === 'year' }]}
-          onChange={(next) => change(next === 'chart' ? { as: 'chart', cshow: null, smooth: false } : { as: 'table' })}
+          onChange={(next) => change(next === 'chart' ? { as: 'chart', cshow: null, smooth: false, line: false } : { as: 'table' })}
         />
       ) : undefined}
     />
@@ -2701,6 +2725,11 @@ export function useMatchSquadTab({
         if (option && next !== chartBarActive) change(option.patch)
       }}
       options={chartBarOptions}
+      forms={lineAvailable ? {
+        options: LINE_FORMS,
+        active: lineOn ? 'line' : 'bars',
+        onChange: (next) => change({ line: (next as ChartForm) === 'line' }),
+      } : undefined}
       toggles={smoothAvailable ? [{
         key: 'smooth',
         label: SMOOTH_LABEL,

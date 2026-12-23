@@ -24,13 +24,15 @@
 // - Wg wieku (2026-12-23, decyzja użytkownika „zrób te wykresy w Wg wieku”; uwaga testerów „zależność śr. punktów od
 //   wieku składu”) — przedziały średniego wieku 1. składu po roku, końce razem (poniżej 25 … 29 i więcej): Mecze ·
 //   % meczów · % o stawkę · Z R P · Pkt/mecz · Bramki (na mecz) · Średni wiek; rozwinięcie — mecze (jak Skład → Wg
-//   doświadczenia). Wykres — Punkty na mecz · Wyniki Z / R / P · Średnia punktów — wygładzona (MovingAverageChart, oś
-//   od danych) · Wiek a dekada · Wiek a doświadczenie (mapy — AgeMapChart; kliknięcie pola — przedział w tabeli tylko
+//   doświadczenia). Wykres — Punkty na mecz (przyciski Słupki / Linia — płynna linia bez przedziałów, MovingAverageChart,
+//   oś x od danych, oś y 0–3 w obu formach; wcześniej osobny wykres „Średnia punktów — wygładzona”, potem pole Wygładź)
+//   · Wyniki Z / R / P · Wiek a dekada · Wiek a doświadczenie (mapy — AgeMapChart; kliknięcie pola — przedział w tabeli tylko
 //   z meczami tego pola, „Pokaż wszystkie” wraca do całego przedziału).
 // - Polska a rywale (2026-12-23, propozycja zaakceptowana przez użytkownika: „lista meczów ze średnim wiekiem 11, bez
 //   zmienników, i wykres różnic w wieku”) — mecze z wiekiem obu jedenastek (rywal — migracja 102): Średni wiek 1. składu:
 //   Polska · Rywal · Różnica (Polska − rywal); rozwinięcie — jak w Wszystkie. Wykres — Średni wiek wg lat (dwie linie,
-//   ☑ Wygładź; tylko na komputerze) · Średni wiek wg dekad (dwie kropki połączone kreską) · Punkty a różnica wieku ·
+//   ☑ Wygładź; tylko na komputerze) · Średni wiek wg dekad (dwie kropki połączone kreską) · Punkty a różnica wieku
+//   (Słupki / Linia) ·
 //   Wyniki a różnica wieku (przedziały GAP_BUCKETS; w wierszu także pkt/mecz i % o stawkę). Kliknięcie — lista tylko
 //   z meczami roku, dekady albo przedziału i pasek „Z wykresu: … · Pokaż wszystkie”.
 // Nowy widok zaczyna się od tabeli (zasada serwisu); wykres tylko z ikonki, zawsze z belką „Na wykresie”.
@@ -84,6 +86,7 @@ import { formatDate } from '@/lib/matches/display'
 import { decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { goalsOfSide, otherSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import type { TournamentMarks } from '@/lib/public/matches/tournaments'
 import { decadeStartForYear } from '@/lib/public/matches/periods'
 import type { MatchFlow } from '@/lib/public/matches/results'
 import {
@@ -117,6 +120,11 @@ import {
   SMOOTH_TITLE_SUFFIX,
   smoothToggleTitle,
   smoothYears,
+  chartFormOptions,
+  LINE_TITLE_SUFFIX,
+  matchWindowText,
+  PPM_AXIS,
+  type ChartForm,
   type MovingWindow,
 } from '@/lib/public/smoothing'
 import type { PlayerPosition } from '@/lib/public/players/players'
@@ -129,15 +137,15 @@ import { formatAge, shortDisplayName } from '@/lib/public/people'
 export type AgeView = 'none' | 'records' | 'year' | 'decade' | 'ages' | 'rivals'
 export const AGE_VIEWS: readonly AgeView[] = ['none', 'records', 'year', 'decade', 'ages', 'rivals']
 // Na wykresie: Wg lat / Wg dekad — wiek składu (1. skład i zmiennicy), wiek strzelców; Wg wieku — punkty na mecz,
-// wyniki, wygładzona średnia punktów i dwie mapy; Polska a rywale — wiek obu jedenastek wg lat i dekad, punkty i wyniki
-// według różnicy wieku.
-type AgeChartShow = 'xi' | 'scorers' | 'ppm' | 'split' | 'rolling' | 'decades' | 'experience' | 'rYears' | 'rDecades' | 'gapPpm' | 'gapSplit'
-const CHART_SHOW_KEYS: readonly AgeChartShow[] = ['xi', 'scorers', 'ppm', 'split', 'rolling', 'decades', 'experience', 'rYears', 'rDecades', 'gapPpm', 'gapSplit']
+// wyniki (punkty: słupki albo linia) i dwie mapy; Polska a rywale — wiek obu jedenastek wg lat i dekad, punkty (słupki
+// albo linia) i wyniki według różnicy wieku.
+type AgeChartShow = 'xi' | 'scorers' | 'ppm' | 'split' | 'decades' | 'experience' | 'rYears' | 'rDecades' | 'gapPpm' | 'gapSplit'
+const CHART_SHOW_KEYS: readonly AgeChartShow[] = ['xi', 'scorers', 'ppm', 'split', 'decades', 'experience', 'rYears', 'rDecades', 'gapPpm', 'gapSplit']
 type ChartView = 'year' | 'decade' | 'ages' | 'rivals'
 const VIEW_CHARTS: Record<ChartView, readonly AgeChartShow[]> = {
   year: ['xi', 'scorers'],
   decade: ['xi', 'scorers'],
-  ages: ['ppm', 'split', 'rolling', 'decades', 'experience'],
+  ages: ['ppm', 'split', 'decades', 'experience'],
   rivals: ['rYears', 'rDecades', 'gapPpm', 'gapSplit'],
 }
 // Wykresy tylko na komputerze (oś lat — na telefonie za wąsko, jak cały wykres Wg lat); na telefonie pierwszy z reszty.
@@ -158,12 +166,15 @@ export type AgeUi = {
   show: AgeSortKey | null
   as: 'table' | 'chart'
   cshow: AgeChartShow | null
-  // ☑ „Wygładź” (wykresy Wg lat i Polska a rywale → Średni wiek wg lat): rok ± 2 lata — przełącznik, zostaje przy zmianie
-  // wykresu.
+  // ☑ „Wygładź” — przełącznik, zostaje przy zmianie wykresu: wykresy Wg lat i Polska a rywale → Średni wiek wg lat — rok
+  // ± 2 lata.
   smooth: boolean
+  // Forma „Linia” (przyciski Słupki / Linia, `line=1`; zostaje przy zmianie wykresu): Wg wieku → Punkty na mecz i Polska
+  // a rywale → Punkty a różnica wieku — płynna linia zamiast słupków w przedziałach.
+  line: boolean
 }
 
-export const DEFAULT_AGE_UI: AgeUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', cshow: null, smooth: false }
+export const DEFAULT_AGE_UI: AgeUi = { view: 'none', sort: null, dir: 'desc', show: null, as: 'table', cshow: null, smooth: false, line: false }
 
 function asSortKey(value: string | null): AgeSortKey | null {
   return value && (SORT_KEYS as readonly string[]).includes(value) ? (value as AgeSortKey) : null
@@ -172,14 +183,17 @@ function asSortKey(value: string | null): AgeSortKey | null {
 export function parseAgeUi(params: URLSearchParams): AgeUi {
   const rawView = params.get('view')
   const cshow = params.get('cshow')
+  // Dawny wykres „Średnia punktów — wygładzona” (`cshow=rolling`, do 2026-12-23) — Punkty na mecz w formie Linia.
+  const legacyRolling = cshow === 'rolling'
   return {
     view: AGE_VIEWS.find((view) => view === rawView) ?? 'none',
     sort: asSortKey(params.get('sort')),
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     show: asSortKey(params.get('show')),
     as: params.get('as') === 'chart' ? 'chart' : 'table',
-    cshow: CHART_SHOW_KEYS.find((key) => key === cshow) ?? null,
+    cshow: legacyRolling ? 'ppm' : CHART_SHOW_KEYS.find((key) => key === cshow) ?? null,
     smooth: params.get('smooth') === '1',
+    line: legacyRolling || params.get('line') === '1',
   }
 }
 
@@ -194,6 +208,8 @@ export function writeAgeUi(params: URLSearchParams, state: AgeUi) {
   if (chart && state.cshow && shows.includes(state.cshow) && state.cshow !== shows[0]) params.set('cshow', state.cshow)
   const smoothChart = state.view === 'year' || (state.view === 'rivals' && (state.cshow === null || state.cshow === 'rYears'))
   if (chart && state.smooth && smoothChart) params.set('smooth', '1')
+  const lineChart = (state.view === 'ages' && (state.cshow === null || state.cshow === 'ppm')) || (state.view === 'rivals' && state.cshow === 'gapPpm')
+  if (chart && state.line && lineChart) params.set('line', '1')
 }
 
 // ---------------------------------------------------------------------------
@@ -627,7 +643,7 @@ const VIEW_OPTIONS: ReadonlyArray<{ key: AgeView; label: string; title: string }
   { key: 'records', label: 'Rekordy', title: 'Rekordy wieku: najmłodszy i najstarszy 1. skład, największa różnica wieku w składzie, najmłodszy i najstarszy 1. skład rywala, największa różnica wieku między składami, najmłodszy i najstarszy zawodnik, strzelec, z żółtą i z czerwoną kartką, kapitan' },
   { key: 'year', label: 'Wg lat', title: 'Średni wiek 1. składu, zmienników i strzelców oraz najmłodszy i najstarszy skład w kolejnych latach' },
   { key: 'decade', label: 'Wg dekad', title: 'Średni wiek 1. składu, zmienników i strzelców oraz najmłodszy i najstarszy skład w kolejnych dekadach' },
-  { key: 'ages', label: 'Wg wieku', title: 'Wyniki Polski według średniego wieku 1. składu (przedziały po roku): mecze, bilans, punkty i bramki; wykresy — punkty na mecz, wyniki, wygładzona średnia punktów i mapy: wiek a dekada, wiek a doświadczenie' },
+  { key: 'ages', label: 'Wg wieku', title: 'Wyniki Polski według średniego wieku 1. składu (przedziały po roku): mecze, bilans, punkty i bramki; wykresy — punkty na mecz (słupki albo linia), wyniki i mapy: wiek a dekada, wiek a doświadczenie' },
   { key: 'rivals', label: 'Polska a rywale', title: 'Średni wiek 1. składu Polski i rywala w każdym meczu i różnica (bez zmienników); wykresy — wiek obu jedenastek wg lat i dekad, punkty i wyniki według różnicy wieku' },
 ]
 const VIEW_LABELS = Object.fromEntries(VIEW_OPTIONS.map((option) => [option.key, option.label])) as Record<AgeView, string>
@@ -636,16 +652,15 @@ const CHART_SHOW_OPTIONS: ReadonlyArray<{ key: AgeChartShow; label: string; titl
   { key: 'scorers', label: 'Wiek strzelców', title: 'Średni wiek strzelców w dniu meczu (kropka) z kreską od najmłodszego do najstarszego strzelca okresu' },
 ]
 const AGES_CHART_OPTIONS: ReadonlyArray<{ key: AgeChartShow; label: string; title: string }> = [
-  { key: 'ppm', label: 'Punkty na mecz', title: 'Średnia punktów Polski na mecz w każdym przedziale wieku 1. składu; przerywana linia — średnia wszystkich meczów z listy' },
+  { key: 'ppm', label: 'Punkty na mecz', title: 'Średnia punktów Polski na mecz w każdym przedziale wieku 1. składu; przerywana linia — średnia wszystkich meczów z listy; słupki przedziałów albo płynna linia bez przedziałów' },
   { key: 'split', label: 'Wyniki (Z / R / P)', title: 'Wyniki Polski (zwycięstwa, remisy, porażki) w każdym przedziale wieku 1. składu — słupki 100%' },
-  { key: 'rolling', label: 'Średnia punktów — wygładzona', title: 'Średnia punktów na mecz jako płynna linia zamiast słupków w przedziałach (jak w „Punkty na mecz”): każde miejsce linii to średnia ze 100 meczów o najbliższym średnim wieku 1. składu (przy krótszej liście — z co piątego meczu listy); jasne pasmo — zakres niepewności średniej' },
   { key: 'decades', label: 'Wiek a dekada', title: 'Mapa: punkty na mecz w każdym przedziale wieku 1. składu w kolejnych dekadach — pole: średnia punktów i liczba meczów; kolor od czerwonego (mniej punktów) do zielonego (więcej)' },
   { key: 'experience', label: 'Wiek a doświadczenie', title: 'Mapa: punkty na mecz według średniego wieku i doświadczenia 1. składu (występy w kadrze przed meczem, średnio na zawodnika) — pole: średnia punktów i liczba meczów' },
 ]
 const RIVALS_CHART_OPTIONS: ReadonlyArray<{ key: AgeChartShow; label: string; title: string }> = [
   { key: 'rYears', label: 'Średni wiek wg lat', title: 'Średni wiek 1. składu Polski (linia ciągła) i rywali (przerywana) w kolejnych latach — mecze z wiekiem obu jedenastek' },
   { key: 'rDecades', label: 'Średni wiek wg dekad', title: 'Średni wiek 1. składu Polski i rywali w kolejnych dekadach — dwie kropki połączone kreską (długość kreski — różnica)' },
-  { key: 'gapPpm', label: 'Punkty a różnica wieku', title: 'Średnia punktów Polski na mecz według różnicy wieku 1. składów — od meczów, w których Polska była młodsza o 2 lata i więcej, do starszej o 2 lata i więcej; przerywana linia — średnia wszystkich meczów z listy' },
+  { key: 'gapPpm', label: 'Punkty a różnica wieku', title: 'Średnia punktów Polski na mecz według różnicy wieku 1. składów — od meczów, w których Polska była młodsza o 2 lata i więcej, do starszej o 2 lata i więcej; przerywana linia — średnia wszystkich meczów z listy; słupki przedziałów albo płynna linia bez przedziałów' },
   { key: 'gapSplit', label: 'Wyniki a różnica wieku', title: 'Wyniki Polski (zwycięstwa, remisy, porażki) według różnicy wieku 1. składów — słupki 100%; w wierszu także punkty na mecz i udział meczów o stawkę' },
 ]
 const CHART_OPTIONS: Record<ChartView, ReadonlyArray<{ key: AgeChartShow; label: string; title: string }>> = {
@@ -655,6 +670,11 @@ const CHART_OPTIONS: Record<ChartView, ReadonlyArray<{ key: AgeChartShow; label:
   rivals: RIVALS_CHART_OPTIONS,
 }
 const SMOOTH_WHAT = { xi: 'wiek zawodników (1. skład, zmiennicy) i ich liczba', scorers: 'wiek strzelców i gole', rivals: 'wiek 1. składów Polski i rywali i liczba meczów' }
+// Punkty na mecz w przedziałach — przyciski formy Słupki / Linia (`chartFormOptions`).
+const LINE_FORMS: Partial<Record<AgeChartShow, ReturnType<typeof chartFormOptions>>> = {
+  ppm: chartFormOptions('punkty na mecz w przedziałach średniego wieku 1. składu po roku, pod osią liczba meczów', matchWindowText('średnim wieku 1. składu')),
+  gapPpm: chartFormOptions('punkty na mecz w pięciu przedziałach różnicy wieku 1. składów, pod osią liczba meczów', matchWindowText('różnicy wieku 1. składów')),
+}
 // Wg wieku: słupki i linia punktów — zieleń wykresów (jak Skład → Wg doświadczenia).
 const SINGLE_COLOR = 'var(--kv-chart-mark)'
 const MAP_NOTE = 'Pole — średnia punktów Polski na mecz, pod nią liczba meczów; kolor: czerwony — mniej punktów, szary — połowa skali (1,5), zielony — więcej (stała skala 0–3). Kliknij pole, aby zobaczyć te mecze w tabeli.'
@@ -670,7 +690,7 @@ const RIVAL_DOT_SERIES: CardsChartSeries[] = [{ label: 'Polska (kreska — róż
 function chartTitleOf(view: AgeView): string {
   if (view === 'year') return 'Wykres — średni wiek 1. składu, zmienników i strzelców w kolejnych latach (tylko na komputerze)'
   if (view === 'decade') return 'Wykres — średni wiek 1. składu, zmienników i strzelców w kolejnych dekadach'
-  if (view === 'ages') return 'Wykres — punkty na mecz i wyniki Polski według średniego wieku 1. składu, wygładzona średnia punktów, mapy: wiek a dekada, wiek a doświadczenie'
+  if (view === 'ages') return 'Wykres — punkty na mecz (słupki albo linia) i wyniki Polski według średniego wieku 1. składu, mapy: wiek a dekada, wiek a doświadczenie'
   if (view === 'rivals') return 'Wykres — średni wiek 1. składu Polski i rywali wg lat i dekad, punkty i wyniki według różnicy wieku'
   return ''
 }
@@ -861,6 +881,8 @@ type AgeTabProps = {
   matchHref: (match: PublicMatch) => string
   desktop: boolean
   resetKey: string
+  // Lata turniejów (MŚ, ME, IO) — znaczniki pod osią wykresów Wg lat (ze wszystkich rozegranych meczów).
+  marks: TournamentMarks
 }
 
 export function useMatchAgeTab({
@@ -878,6 +900,7 @@ export function useMatchAgeTab({
   matchHref,
   desktop,
   resetKey,
+  marks,
 }: AgeTabProps): { stats: AgeStats; label: string; isDefault: boolean; content: ReactNode; decadesReason: string | undefined; decadesMeaning: string } {
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
   const [openMatch, setOpenMatch] = useState<string | null>(null)
@@ -925,6 +948,9 @@ export function useMatchAgeTab({
   const chartShow: AgeChartShow = chartShows.find((key) => key === state.cshow && chartAllowed(key)) ?? chartShows.find(chartAllowed) ?? 'xi'
   const smoothAvailable = presentation === 'chart' && (view === 'year' || (view === 'rivals' && chartShow === 'rYears'))
   const smoothOn = smoothAvailable && state.smooth
+  // Słupki / Linia (2026-12-23 — zamiast pola Wygładź, które tu robiło co innego niż na osi lat).
+  const lineAvailable = presentation === 'chart' && ((view === 'ages' && chartShow === 'ppm') || (view === 'rivals' && chartShow === 'gapPpm'))
+  const lineOn = lineAvailable && state.line
   // „Oznacz dekady kolorem”: Wszystkie i Rekordy — dekada meczu, Wg lat / Wg dekad — dekada wiersza; Wg wieku (wiersze bez „kiedy”) i wykres — pole wyszarzone.
   const decadesReason = kvDecadesReason(presentation) ?? (view === 'ages' ? kvDecadesRowsReason('przedziały wieku') : undefined)
   const decadesOn = decades && !decadesReason
@@ -1166,7 +1192,7 @@ export function useMatchAgeTab({
     }
   }, [presentation, view, groups, chartShow, smoothOn])
 
-  // Wykresy Wg wieku: słupki punktów, wyniki 100%, wygładzona średnia i dwie mapy (przedziały wieku — wiersze, najstarsze
+  // Wykresy Wg wieku: punkty na mecz (słupki albo linia), wyniki 100% i dwie mapy (przedziały wieku — wiersze, najstarsze
   // u góry; dekady — tylko te z meczami, doświadczenie — wszystkie przedziały).
   const agesChart = useMemo(() => {
     if (presentation !== 'chart' || view !== 'ages') return null
@@ -1188,7 +1214,7 @@ export function useMatchAgeTab({
         }))
       return { kind: 'split' as const, rows }
     }
-    if (chartShow === 'rolling') {
+    if (chartShow === 'ppm' && lineOn) {
       const points = aged.map((entry) => ({ x: (entry.age.xi ?? 0) / DAYS_PER_YEAR, y: pointsOf(entry) }))
       const size = movingWindowSize(points.length)
       return { kind: 'rolling' as const, windows: movingAverageByX(points, size), size, average: allPpm }
@@ -1248,7 +1274,7 @@ export function useMatchAgeTab({
       }
     })
     return { kind: 'bars' as const, slots, average: allPpm }
-  }, [presentation, view, groups, scope, chartShow, experiences])
+  }, [presentation, view, groups, scope, chartShow, experiences, lineOn])
 
   // Wykresy Polska a rywale: średni wiek obu jedenastek wg lat (dwie linie, ☑ Wygładź — z sum lat rok ± 2) i wg dekad
   // (dwie kropki połączone kreską); oś z liczb samych okresów (pole zmienia linie, nie oś). Przedziały różnicy wieku —
@@ -1311,6 +1337,12 @@ export function useMatchAgeTab({
         scaleMax: scale.length ? Math.max(...scale) : null,
       }
     }
+    // Punkty a różnica wieku w formie Linia — płynna linia według różnicy w latach (bez pięciu przedziałów).
+    if (chartShow === 'gapPpm' && lineOn) {
+      const points = rivalScope.map((entry) => ({ x: (entry.age.gap ?? 0) / DAYS_PER_YEAR, y: pointsOf(entry) }))
+      const size = movingWindowSize(points.length)
+      return { kind: 'rolling' as const, windows: movingAverageByX(points, size), size, average: rivalTotals.ppm }
+    }
     const buckets = GAP_BUCKETS.map((bucket) => ({ bucket, entries: [] as AgeEntry[] }))
     for (const entry of rivalScope) buckets[gapBucketOf(entry.age.gap ?? 0).order].entries.push(entry)
     const rows = buckets.map(({ bucket, entries: list }) => {
@@ -1352,7 +1384,7 @@ export function useMatchAgeTab({
         : ['Brak meczów w tym przedziale'],
     }))
     return { kind: 'bars' as const, slots, average: rivalTotals.ppm }
-  }, [presentation, view, chartShow, rivalScope, smoothOn, rivalTotals])
+  }, [presentation, view, chartShow, rivalScope, smoothOn, lineOn, rivalTotals])
 
   // -------------------------------------------------------------------------
   // Zmiany stanu
@@ -1812,7 +1844,7 @@ export function useMatchAgeTab({
         `${formatPerMatch(window.mean)} pkt na mecz — średnia ${of} ${matchesText(window.count)}`,
         window.margin > 0 ? `Zakres niepewności: ${formatPerMatch(Math.max(0, window.mean - window.margin))}–${formatPerMatch(Math.min(3, window.mean + window.margin))}` : 'Jeden mecz — bez zakresu niepewności',
       ]
-      const title = 'Średnia punktów na mecz a wiek 1. składu — wygładzona'
+      const title = `Punkty na mecz według średniego wieku 1. składu (lata)${LINE_TITLE_SUFFIX}`
       return (
         <MovingAverageChart
           title={title}
@@ -1863,6 +1895,8 @@ export function useMatchAgeTab({
         decimals={2}
         average={agesChart.average}
         time={false}
+        // Oś 0–3 jak w formie Linia (przy zmianie formy nie skacze).
+        axis={PPM_AXIS}
         touchWord="przedziału"
         selectWhat="mecze z tego przedziału"
         onSelect={(id) => openBin(`ages-${id}`)}
@@ -1873,6 +1907,40 @@ export function useMatchAgeTab({
 
   function renderRivalsChart() {
     if (!rivalChart) return null
+    if (rivalChart.kind === 'rolling') {
+      const { size } = rivalChart
+      const of = size >= 100 && size < 200 ? 'ze' : 'z'
+      const signed = (value: number) => (value > 0 ? `+${formatNumber(value)}` : value < 0 ? `−${formatNumber(-value)}` : '0')
+      // Oś x — różnica w latach (+ Polska starsza); w dymku zakres różnic w oknie.
+      const describe = (window: MovingWindow) => [
+        window.from === window.to
+          ? `Mecze z różnicą wieku ${formatGap(window.from * DAYS_PER_YEAR)} roku`
+          : `Mecze z różnicą wieku od ${formatGap(window.from * DAYS_PER_YEAR)} do ${formatGap(window.to * DAYS_PER_YEAR)} roku`,
+        `${formatPerMatch(window.mean)} pkt na mecz — średnia ${of} ${matchesText(window.count)}`,
+        window.margin > 0 ? `Zakres niepewności: ${formatPerMatch(Math.max(0, window.mean - window.margin))}–${formatPerMatch(Math.min(3, window.mean + window.margin))}` : 'Jeden mecz — bez zakresu niepewności',
+      ]
+      const title = `Punkty na mecz według różnicy wieku 1. składów (Polska wobec rywala)${LINE_TITLE_SUFFIX}`
+      return (
+        <MovingAverageChart
+          title={title}
+          legend={{ line: `Średnia ${of} ${matchesText(size)} o najbliższej różnicy wieku`, band: 'Zakres niepewności' }}
+          windows={rivalChart.windows}
+          average={rivalChart.average}
+          yMax={3}
+          yStep={0.5}
+          xStep={1}
+          xFromData
+          xCaption="Różnica średniego wieku 1. składów w latach: z lewej Polska młodsza, z prawej starsza"
+          xFormat={signed}
+          color={SINGLE_COLOR}
+          describe={describe}
+          touchWord="linii"
+          selectWhat="mecze z tego przedziału różnicy"
+          onSelect={(window) => focusGap(gapBucketOf(window.x * DAYS_PER_YEAR).key)}
+          ariaLabel={title}
+        />
+      )
+    }
     if (rivalChart.kind === 'split') {
       return <ResultSplitChart title="Wyniki Polski według różnicy wieku 1. składów (Polska wobec rywala)" rows={rivalChart.rows} onSelect={focusGap} />
     }
@@ -1887,6 +1955,7 @@ export function useMatchAgeTab({
           decimals={2}
           average={rivalChart.average}
           time={false}
+          axis={PPM_AXIS}
           touchWord="przedziału"
           selectWhat="te mecze na liście"
           onSelect={focusGap}
@@ -1906,6 +1975,7 @@ export function useMatchAgeTab({
         series={decade ? RIVAL_DOT_SERIES : RIVAL_LINE_SERIES}
         decimals={decade ? 0 : 1}
         time={!decade}
+        marks={marks}
         scaleMin={rivalChart.scaleMin}
         scaleMax={rivalChart.scaleMax}
         touchWord={decade ? 'dekady' : 'roku'}
@@ -1930,6 +2000,7 @@ export function useMatchAgeTab({
         series={chartData.series}
         decimals={0}
         time={view === 'year'}
+        marks={marks}
         scaleMin={chartData.scaleMin}
         scaleMax={chartData.scaleMax}
         touchWord={view === 'year' ? 'roku' : 'dekady'}
@@ -1973,7 +2044,7 @@ export function useMatchAgeTab({
           options={[{ key: 'chart', title: chartTitleOf(view), desktopOnly: view === 'year' }]}
           onChange={(next) => {
             if (next === 'chart') setListFocus(null)
-            change(next === 'chart' ? { as: 'chart', cshow: null, smooth: false } : { as: 'table' })
+            change(next === 'chart' ? { as: 'chart', cshow: null, smooth: false, line: false } : { as: 'table' })
           }}
         />
       ) : undefined}
@@ -1988,6 +2059,11 @@ export function useMatchAgeTab({
         if (next !== chartShow) change({ cshow: next })
       }}
       options={isChartView(view) ? CHART_OPTIONS[view].filter((option) => chartAllowed(option.key)) : []}
+      forms={lineAvailable ? {
+        options: LINE_FORMS[chartShow] ?? [],
+        active: lineOn ? 'line' : 'bars',
+        onChange: (next) => change({ line: (next as ChartForm) === 'line' }),
+      } : undefined}
       toggles={smoothAvailable ? [{
         key: 'smooth',
         label: SMOOTH_LABEL,

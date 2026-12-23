@@ -45,6 +45,7 @@ export function MovingAverageChart({
   xStep,
   xFromData = false,
   xCaption,
+  xFormat = formatNumber,
   color,
   describe,
   touchWord,
@@ -66,6 +67,8 @@ export function MovingAverageChart({
   // (Mecze → Wiek → Wg wieku); od zera dwie trzecie wykresu byłyby puste.
   xFromData?: boolean
   xCaption: string
+  // Podpisy osi x (domyślnie liczba; różnica wieku — ze znakiem „+2” / „−2”).
+  xFormat?: (value: number) => string
   color: string
   // Linijki dymka okna: pierwsza — pogrubiona.
   describe: (window: MovingWindow) => string[]
@@ -94,7 +97,9 @@ export function MovingAverageChart({
   for (let value = 0; value <= yMax + 1e-9; value += yStep) yTicks.push(Math.round(value * 100) / 100)
   const xEvery = [1, 2, 5, 10].find((every) => (plotW / ((xHigh - xLow) / xStep)) * every >= 36) ?? 10
   const xTicks: number[] = []
-  for (let value = xLow; value <= xHigh + 1e-9; value += xStep * xEvery) xTicks.push(value)
+  // Podpisy w okrągłych miejscach (co 5 lat: 20, 25, 30 — nie 19, 24, 29 od początku osi).
+  const xFirst = Math.ceil(xLow / (xStep * xEvery) - 1e-9) * xStep * xEvery
+  for (let value = xFirst; value <= xHigh + 1e-9; value += xStep * xEvery) xTicks.push(value)
   const digits = yStep < 1 ? (Math.abs(yStep * 10 - Math.round(yStep * 10)) < 1e-9 ? 1 : 2) : 0
 
   const line = windows.map((window, index) => `${index === 0 ? 'M' : 'L'}${x(window.x).toFixed(1)},${y(window.mean).toFixed(1)}`).join('')
@@ -215,7 +220,7 @@ export function MovingAverageChart({
             ) : null}
             <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(plotBottom) + 0.5} y2={Math.round(plotBottom) + 0.5} stroke="var(--kv-chart-grid)" />
             {xTicks.map((value) => (
-              <text key={value} x={x(value)} y={plotBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{formatNumber(value)}</text>
+              <text key={value} x={x(value)} y={plotBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{xFormat(value)}</text>
             ))}
             <text x={PAD_LEFT + plotW / 2} y={plotBottom + AXIS_BAND + 12} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px]">{xCaption}</text>
           </svg>

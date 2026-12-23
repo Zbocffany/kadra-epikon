@@ -28,6 +28,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { formatNumber, pluralPl } from '@/lib/public/format'
 import { SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
+import { markBandOf, TournamentDetails, TournamentLegend, TournamentTick, type TournamentMarks } from '@/components/matches/TournamentMarks'
 
 export type GoalsChartShow = 'scored' | 'conceded' | 'diff' | 'perMatch' | 'total' | 'diffPerMatch'
 export type GoalsChartAxis = 'minutes' | 'year' | 'decade' | 'competition' | 'venue'
@@ -154,11 +155,14 @@ export default function GoalsChart({
   slots,
   show,
   onSelect,
+  marks = null,
 }: {
   axis: GoalsChartAxis
   slots: readonly GoalsChartSlot[]
   show: GoalsChartShow
   onSelect: (id: string) => void
+  // Oś lat: lata turniejów (MŚ, ME, IO) — znacznik pod osią, linijka w dymku.
+  marks?: TournamentMarks | null
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
@@ -191,7 +195,9 @@ export default function GoalsChart({
   const slotW = plotW / n
   const plotTop = TOP_BAND
   const plotBottom = plotTop + plotH
-  const height = plotBottom + AXIS_BAND
+  const markBand = axis === 'year' ? markBandOf(marks) : 0
+  const height = plotBottom + AXIS_BAND + markBand
+  const markOf = (slot: GoalsChartSlot) => (markBand ? marks?.get(Number(slot.id)) : undefined)
 
   const xCenter = (index: number) => PAD_LEFT + (index + 0.5) * slotW
   const gap = Math.min(2, slotW * 0.25)
@@ -447,6 +453,7 @@ export default function GoalsChart({
     <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-1 pt-2 sm:px-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
+        <TournamentLegend marks={markBand ? marks : null} />
         {legend ? (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]">
             {legend.map((item) => (
@@ -522,8 +529,9 @@ export default function GoalsChart({
             ) : (
               <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(plotBottom) + 0.5} y2={Math.round(plotBottom) + 0.5} stroke="var(--kv-chart-grid)" />
             )}
+            {markBand ? slots.map((slot, index) => (markOf(slot) ? <TournamentTick key={`t${slot.id}`} x={xCenter(index)} axisY={plotBottom} /> : null)) : null}
             {xLabels.map(({ slot, index }) => (
-              <text key={`x${slot.id}`} x={xCenter(index)} y={plotBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
+              <text key={`x${slot.id}`} x={xCenter(index)} y={plotBottom + 16 + markBand} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
                 {axisLabel(slot)}
               </text>
             ))}
@@ -535,7 +543,7 @@ export default function GoalsChart({
         {/* Dymek (komputer) — obok wskazanej kolumny. */}
         {activeSlot && !narrow ? (
           <div className="kv-panel pointer-events-none absolute top-0 z-10 rounded-lg px-3 py-2 text-[13px] shadow-lg" style={{ left: tooltipLeft, width: tooltipWidth }} role="status">
-            <SlotDetails slot={activeSlot} axis={axis} show={show} totals={totals} hint={activeSlot.data ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć ${words.what}` : null} />
+            <SlotDetails slot={activeSlot} mark={markOf(activeSlot)} axis={axis} show={show} totals={totals} hint={activeSlot.data ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć ${words.what}` : null} />
           </div>
         ) : null}
       </div>
@@ -543,7 +551,7 @@ export default function GoalsChart({
       {narrow ? (
         <div className="min-h-[7.5rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
           {activeSlot ? (
-            <SlotDetails slot={activeSlot} axis={axis} show={show} totals={totals} hint={activeSlot.data ? `Dotknij ponownie, aby zobaczyć ${words.what}` : null} />
+            <SlotDetails slot={activeSlot} mark={markOf(activeSlot)} axis={axis} show={show} totals={totals} hint={activeSlot.data ? `Dotknij ponownie, aby zobaczyć ${words.what}` : null} />
           ) : (
             <div className="pt-1 text-[var(--kv-text-subtle)]">
               Dotknij {words.touch} na wykresie — tu pojawią się liczby; drugie dotknięcie otwiera mecze w tabeli.
@@ -575,7 +583,7 @@ function share(part: number, whole: number): string {
 
 // Dymek: lata / dekady — na początku liczba wykresu (uwaga użytkownika 2026-12-16: na +/− na mecz najważniejsza jest
 // różnica), niżej bramki i pozostałe liczby na mecz.
-function SlotDetails({ slot, axis, show, totals, hint }: { slot: GoalsChartSlot; axis: GoalsChartAxis; show: GoalsChartShow; totals: { scored: number; conceded: number }; hint: string | null }) {
+function SlotDetails({ slot, mark, axis, show, totals, hint }: { slot: GoalsChartSlot; mark: ReturnType<TournamentMarks['get']>; axis: GoalsChartAxis; show: GoalsChartShow; totals: { scored: number; conceded: number }; hint: string | null }) {
   const { data } = slot
   const period = axis === 'minutes' ? `${slot.label} min.` : axis === 'decade' ? `Dekada ${slot.label}` : axis === 'year' ? `Rok ${slot.label}` : slot.label
   if (!data) {
@@ -605,6 +613,7 @@ function SlotDetails({ slot, axis, show, totals, hint }: { slot: GoalsChartSlot;
         {stoppage ? (
           <div className="text-[12px] text-[var(--kv-text-muted)]">w doliczonym czasie: zdobyte {data.stoppageScored}, stracone {data.stoppageConceded}</div>
         ) : null}
+        <TournamentDetails mark={mark} />
         {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
       </>
     )
@@ -660,7 +669,8 @@ function SlotDetails({ slot, axis, show, totals, hint }: { slot: GoalsChartSlot;
       <div className="flex flex-wrap gap-x-1 text-[12px] text-[var(--kv-text-muted)]">
         {rest.map((item, index) => <span key={index}>{index > 0 ? '· ' : ''}{item}</span>)}
       </div>
-      {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
+      <TournamentDetails mark={mark} />
+        {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
     </>
   )
 }

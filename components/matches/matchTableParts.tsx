@@ -20,6 +20,12 @@ import type { ResultState } from '@/lib/public/matches/results'
 import { polandOutcome } from '@/lib/public/matches/stats'
 
 // Data i godzina meczu jako liczba (sortowanie): 202406161800.
+// Krótka data na wąskim telefonie (poniżej 340 px): „15.10.23”.
+function shortDate(date: string): string {
+  const [year, month, day] = date.split('-')
+  return `${day}.${month}.${year.slice(2)}`
+}
+
 export function dateValue(match: PublicMatch): number {
   return Number(`${match.date.replace(/-/g, '')}${(match.time ?? '00:00').slice(0, 5).replace(':', '')}`)
 }
@@ -73,8 +79,12 @@ export const groupWidth = (columns: readonly StatColumn[]) =>
   `calc(${columns.reduce((sum, column) => sum + rem(column.width), 0)}rem + ${columns.length - 1}px)`
 
 // Telefon (poniżej 768 px). Data: ramka z datą ma 65 px (cyfry o stałej szerokości — każda data tak samo szeroka);
-// 4.75rem zabierało nazwie meczu 10 px (uwaga 2026-12-15: obcięte skróty „POL – H…” przy 390 px).
-export const MOBILE_DATE_COL = '4.125rem'
+// 4.75rem zabierało nazwie meczu 10 px (uwaga 2026-12-15: obcięte skróty „POL – H…” przy 390 px). Poniżej 340 px
+// (stary iPhone SE, 320 px) — krótka data „15.10.23” (pełna w dymku) i węższa kolumna (decyzja użytkownika 2026-12-23;
+// wcześniej na nazwę rywala zostawało 8 px — jedna litera): zmienna --kv-date-col-m ustawiana na korzeniu karty
+// (KadraV2Layout), tu wartość domyślna; do tego odstęp między kolumnami 4 px zamiast 6 (HEAD_CLASS, ROW_BASE). Przy
+// 320 px na skrót rywala zostaje ok. 30 px (najszersze skróty mają 23 px).
+export const MOBILE_DATE_COL = 'var(--kv-date-col-m, 4.125rem)'
 export const MOBILE_SCORE_COL = '5.75rem'
 // Najbliższe: w ramce wyniku „Dni do: 87” — szersza kolumna, bez kolumny zmiennej.
 export const MOBILE_SCORE_WIDE_COL = '7.5rem'
@@ -82,10 +92,10 @@ export const MOBILE_COL = '3.25rem'
 export const MOBILE_WIDE_COL = '4.25rem'
 export const MOBILE_BALANCE_COL = '5rem'
 
-export const HEAD_CLASS = `kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`
+export const HEAD_CLASS = `kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 max-[340px]:gap-x-1 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`
 // Wiersz bez lewego wcięcia — wiersze z paskiem z lewej (`kvGroupRowClass`, 4 px) mają o tyle mniejsze wcięcie (pl-1),
 // żeby kolumny stały pod nagłówkiem (dwa wcięcia w jednej klasie — wygrywało większe).
-export const ROW_BASE = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] items-center gap-x-1.5 py-1.5 pr-2 md:min-h-[48px] md:gap-x-3 md:pr-4`
+export const ROW_BASE = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] items-center gap-x-1.5 max-[340px]:gap-x-1 py-1.5 pr-2 md:min-h-[48px] md:gap-x-3 md:pr-4`
 export const ROW_CLASS = `${ROW_BASE} pl-2`
 // Wiersz grupy: pasek 4 px z lewej jest zawsze (kvGroupRowClass) — mniejszy odstęp, żeby treść stała jak w belce.
 export const GROUP_ROW_CLASS = `${ROW_BASE} cursor-pointer pl-1 md:pl-2`
@@ -212,7 +222,10 @@ export function MatchLeadCells({
   return (
     <>
       <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip-info="Pozycja na liście">{index + 1}</span>
-      <span className="kv-chip inline-flex w-fit items-center rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums md:px-2">{formatDate(match.date)}</span>
+      <span className="kv-chip inline-flex w-fit items-center rounded-md px-1 py-0.5 text-[12px] font-semibold tabular-nums min-[340px]:px-1.5 md:px-2">
+        <span className="min-[340px]:hidden" data-tooltip={formatDate(match.date)}>{shortDate(match.date)}</span>
+        <span className="max-[340px]:hidden">{formatDate(match.date)}</span>
+      </span>
       <span className="min-w-0 leading-tight">
         <span className="flex min-w-0 items-center gap-1.5 max-md:hidden">
           <span className="truncate text-[15px] font-bold">{match.homeTeamName} – {match.awayTeamName}</span>

@@ -15,6 +15,7 @@
 // Kadencje: Nr (kolejność chronologiczna). Wykresy słupkowe (CoachesBarsChart, tylko komputer): Ogólne — bilans
 // Z / R / P albo Pkt/mecz (belka „Na wykresie” razem z „Polacy a zagraniczni”), Kadencje — długość kadencji, Bramki →
 // Bilans — strzelone i stracone na mecz w dwie strony, Zawodnicy → Wszyscy — rotacja składu albo wiek składu,
+// Zawodnicy → Zmiennicy — % goli zmienników albo punkty z ich goli (2026-12-23, propozycja zaakceptowana),
 // Kartki → Polska a rywal — kartki na mecz Polski i rywala, para słupków, Wiek — kadencje: wiek trenera (słupek od–do)
 // albo długość kadencji.
 // Nowy widok (zakładka, Polska / Rywale, przycisk „Pokaż”) zaczyna się od tabeli, wykres — po kliknięciu ikonki, w trybie
@@ -269,8 +270,8 @@ type UiState = MatchFilterState & {
 
 // Ogólne: matches / ppm / versus; Zawodnicy → Wszyscy: changes / age.
 // Wiek: coachAge / tenure.
-type ChartShow = 'matches' | 'ppm' | 'versus' | 'changes' | 'age' | 'coachAge' | 'tenure'
-const CHART_SHOWS: readonly ChartShow[] = ['matches', 'ppm', 'versus', 'changes', 'age', 'coachAge', 'tenure']
+type ChartShow = 'matches' | 'ppm' | 'versus' | 'changes' | 'age' | 'coachAge' | 'tenure' | 'benchShare' | 'benchPoints'
+const CHART_SHOWS: readonly ChartShow[] = ['matches', 'ppm', 'versus', 'changes', 'age', 'coachAge', 'tenure', 'benchShare', 'benchPoints']
 
 const TABS: readonly Tab[] = ['general', 'chronology', 'goals', 'squad', 'cards', 'decide', 'age']
 const VIEWS: readonly View[] = ['all', 'firstMatch', 'byteam', 'alsoPlayer', 'balance', 'attack', 'defense', 'scorers', 'favorites', 'captains', 'debuts', 'subs', 'own', 'rival', 'penalties', 'against', 'extratime']
@@ -1781,6 +1782,13 @@ const SQUAD_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: 
   { key: 'changes', label: 'Rotacja składu', title: 'Rotacja składu: średnio ilu zawodników z 1. składu nie zaczynało poprzedniego meczu trenera (ta sama kadencja; z polem „Rotacja w edycji” mecz MŚ / ME / LN — poprzedniego meczu trenera z tej samej edycji)' },
   { key: 'age', label: 'Wiek składu', title: 'Średni wiek zawodników 1. składu w dniu meczu (kropka) i zakres od najmłodszego do najstarszego składu (kreska)' },
 ]
+// Zawodnicy → Zmiennicy (2026-12-23, propozycja zaakceptowana przez użytkownika): trenerzy chronologicznie, jak inne
+// wykresy Trenerów; % goli zmienników (domyślnie, z przerywaną średnią listy) albo punkty z ich goli (suma jak w tabeli).
+const BENCH_CHART_TITLE = 'gole zmienników — jaka część goli drużyny albo ile punktów dały — trenerzy chronologicznie (wybór w pasku „Na wykresie”; ta sama lista co tabela)'
+const BENCH_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
+  { key: 'benchShare', label: '% goli zmienników', title: 'Jaką część goli drużyny za trenera strzelili zawodnicy, którzy weszli z ławki; przerywana linia — średnia trenerów z listy' },
+  { key: 'benchPoints', label: 'Punkty z ich goli', title: 'Punkty dzięki golom zmienników — wynik meczu a wynik bez ich goli (karne = remis), suma jak w kolumnie Pkt tabeli; w dymku — w ilu meczach co zmieniły' },
+]
 const AGE_CHART_TITLE = 'wiek trenera albo długość kadencji — kadencje chronologicznie, w całości (wybór w pasku „Na wykresie”)'
 const AGE_SHOW_OPTIONS: ReadonlyArray<{ key: ChartShow; label: string; title: string }> = [
   { key: 'coachAge', label: 'Wiek', title: 'Wiek trenera w kadencji: słupek od wieku w pierwszym do wieku w ostatnim meczu (długość słupka = lata kadencji)' },
@@ -1885,7 +1893,7 @@ export default function PublicCoachesV2({
   // Kadencje — długość kadencji, Bramki → Bilans — strzelone i stracone (tylko komputer; telefon: `as=chart` → tabela).
   const isDesktop = useKvDesktop()
   const generalChart = isPoland && activeTab === 'general' && view === 'all' && (isDesktop || ui.nat === 'all')
-  const barsView = isPoland && (activeTab === 'chronology' || (activeTab === 'goals' && view === 'balance') || (activeTab === 'squad' && view === 'all') || (activeTab === 'cards' && view === 'rival') || activeTab === 'age')
+  const barsView = isPoland && (activeTab === 'chronology' || (activeTab === 'goals' && view === 'balance') || (activeTab === 'squad' && (view === 'all' || view === 'subs')) || (activeTab === 'cards' && view === 'rival') || activeTab === 'age')
   // Kadencje → Pierwszy mecz: wykres także na telefonie (poziome słupki i lista pod spodem).
   const firstMatchView = isPoland && activeTab === 'chronology' && view === 'firstMatch'
   const chartView = generalChart || barsView
@@ -1896,7 +1904,7 @@ export default function PublicCoachesV2({
     : ui.as === 'eleven' && elevenView ? 'eleven' : 'table'
   const requestedGeneralShow: ChartShow = ui.cshow === 'ppm' || ui.cshow === 'versus' ? ui.cshow : 'matches'
   const generalShow: ChartShow = !isDesktop ? 'versus' : requestedGeneralShow === 'versus' && ui.nat !== 'all' ? 'matches' : requestedGeneralShow
-  const squadShow: ChartShow = ui.cshow === 'age' ? 'age' : 'changes'
+  const squadShow: ChartShow = view === 'subs' ? (ui.cshow === 'benchPoints' ? 'benchPoints' : 'benchShare') : ui.cshow === 'age' ? 'age' : 'changes'
   const ageShow: ChartShow = ui.cshow === 'tenure' ? 'tenure' : 'coachAge'
   // Wiek → Wykres: kadencje w całości — bez filtrów meczów i progów (jak zakładka Kadencje), działa wyszukiwarka.
   const ageChart = activeTab === 'age' && presentation === 'chart'
@@ -4147,6 +4155,58 @@ export default function PublicCoachesV2({
     )
   }
 
+  // Zawodnicy → Zmiennicy → Wykres (tylko komputer): trener chronologicznie, słupek — % goli drużyny strzelonych przez
+  // zmienników (średnia listy: gole zmienników / gole drużyny wszystkich trenerów z listy) albo punkty z ich goli (suma, bez
+  // linii średniej — suma zależy od liczby meczów).
+  function renderBenchChart() {
+    if (entries.length === 0) return <KvPanelMessage>Brak trenerów pasujących do filtrów.</KvPanelMessage>
+    const points = squadShow === 'benchPoints'
+    const chronological = chronologicalEntries()
+    const bars: BarDatum[] = chronological.map((entry) => {
+      const { extra, stats } = entry
+      const share = stats.scored > 0 ? extra.benchGoals / stats.scored : null
+      const shareText = share === null ? '–' : `${Math.round(share * 100)}%`
+      const period = periodOf(entry)
+      return {
+        id: entry.coach.id,
+        label: entry.substituteOnly ? `${shortName(entry.coach)} (Z)` : shortName(entry.coach),
+        name: displayName(entry.coach),
+        narrow: entry.substituteOnly,
+        up: [{ key: points ? 'points' : 'share', value: points ? extra.benchPoints : (share ?? 0) * 100, color: 'var(--kv-chart-mark)' }],
+        upLabel: [points ? formatNumber(extra.benchPoints) : shareText],
+        lines: [
+          [entry.number !== null ? `Nr ${entry.number}` : null, entry.substituteOnly ? 'w zastępstwie' : null, period?.text].filter(Boolean).join(' · '),
+          `${matchesPhrase(stats.matches)} · gole drużyny ${formatNumber(stats.scored)}`,
+          `Gole zmienników ${formatNumber(extra.benchGoals)} (${shareText}) · asysty ${formatNumber(extra.benchAssists)}`,
+          ...(points ? benchPointsTooltip(extra).split('\n') : [`Punkty z ich goli: ${formatNumber(extra.benchPoints)}`]),
+        ],
+      }
+    })
+    let benchGoals = 0
+    let scored = 0
+    for (const entry of chronological) {
+      benchGoals += entry.extra.benchGoals
+      scored += entry.stats.scored
+    }
+    const average: BarsAverage | null = !points && scored > 0
+      ? { value: (benchGoals / scored) * 100, lines: ['średnio', `${Math.round((benchGoals / scored) * 100)}%`] }
+      : null
+    const max = Math.max(0, ...bars.map((bar) => bar.up[0]?.value ?? 0), average?.value ?? 0)
+    const axis: BarsAxis = points
+      ? { ...niceAxis(max, [1, 2, 5, 10]), format: (value) => String(value), title: 'Punkty z goli zmienników' }
+      : { ...niceAxis(max, [5, 10, 20]), format: (value) => `${value}%`, title: '% goli drużyny' }
+    return (
+      <CoachesBarsChart
+        title={points ? 'Punkty z goli zmienników — wynik meczu a wynik bez ich goli' : '% goli zmienników — jaką część goli drużyny strzelili zawodnicy z ławki'}
+        bars={bars}
+        axis={axis}
+        average={average}
+        footer={`Trenerzy od najwcześniejszego (z lewej) — kolejność nie zależy od sortowania tabeli. Ta sama lista co tabela: działają filtry, progi i wyszukiwarka. Zmiennik — zawodnik, który wszedł z ławki; gole także z karnych, bez samobójczych. ${points ? 'Punkty — wynik meczu a wynik bez goli zmienników (np. bez nich 1:1, z nimi 2:1 = +2 pkt; karne = remis); suma zależy od liczby meczów trenera.' : 'Gole drużyny — z wyników (także samobójcze rywali). Przerywana linia — średnia trenerów z listy (wszystkie gole zmienników przez wszystkie gole drużyny).'} Węższe, przygaszone słupki — trenerzy tylko w zastępstwie. Kliknięcie — wiersz w tabeli.`}
+        onSelect={selectChartCoach}
+      />
+    )
+  }
+
   // Kartki → Polska a rywal → Wykres (tylko komputer): trener chronologicznie, para słupków — kartki na mecz Polski
   // (z lewej) i rywala (z prawej) w tych samych meczach; oś od zera. Bez linii średnich — średnie Polski i rywala są
   // w ramce (2026-12-08, wariant A wybrany przez użytkownika: najprostsza forma, widać różnicę i wzrost w czasie).
@@ -4670,7 +4730,7 @@ export default function PublicCoachesV2({
                 ? { key: 'chart' as const, title: GENERAL_CHART_TITLE }
                 : firstMatchView
                   ? { key: 'chart' as const, title: FIRST_MATCH_CHART_TITLE }
-                : { key: 'chart' as const, desktopOnly: true, title: activeTab === 'chronology' ? CHRONOLOGY_CHART_TITLE : activeTab === 'squad' ? SQUAD_CHART_TITLE : activeTab === 'cards' ? CARDS_CHART_TITLE : activeTab === 'age' ? AGE_CHART_TITLE : GOALS_CHART_TITLE }]),
+                : { key: 'chart' as const, desktopOnly: true, title: activeTab === 'chronology' ? CHRONOLOGY_CHART_TITLE : activeTab === 'squad' ? (view === 'subs' ? BENCH_CHART_TITLE : SQUAD_CHART_TITLE) : activeTab === 'cards' ? CARDS_CHART_TITLE : activeTab === 'age' ? AGE_CHART_TITLE : GOALS_CHART_TITLE }]),
               ...(elevenView ? [{ key: 'eleven' as const, title: ELEVEN_TITLE }] : []),
             ]}
             onChange={(next) => update(next === 'chart' ? { as: 'chart', cshow: 'matches' } : next === 'eleven' ? { as: 'eleven', eg: expandedElevenTenure() } : { as: 'table' })}
@@ -4711,9 +4771,10 @@ export default function PublicCoachesV2({
           options={[{ key: 'single', ...singleChartBar }]}
         />
       ) : null}
-      {/* Wykres Zawodników → Wszyscy (tylko komputer): „Na wykresie” — rotacja składu albo wiek składu. */}
+      {/* Wykres Zawodników (tylko komputer): „Na wykresie” — Wszyscy: rotacja składu albo wiek składu; Zmiennicy: % goli
+          zmienników albo punkty z ich goli. */}
       {activeTab === 'squad' && presentation === 'chart' ? (
-        <KvViewBar<ChartShow> label="Na wykresie" ariaLabel="Pokaż na wykresie" active={squadShow} onChange={(cshow) => update({ cshow })} options={SQUAD_SHOW_OPTIONS} />
+        <KvViewBar<ChartShow> label="Na wykresie" ariaLabel="Pokaż na wykresie" active={squadShow} onChange={(cshow) => update({ cshow })} options={view === 'subs' ? BENCH_SHOW_OPTIONS : SQUAD_SHOW_OPTIONS} />
       ) : null}
       {/* Wykres Wieku (tylko komputer): „Na wykresie” — wiek trenera albo długość kadencji. */}
       {ageChart ? (
@@ -4740,6 +4801,8 @@ export default function PublicCoachesV2({
       ) : presentation === 'chart' && activeTab === 'squad' ? (
         !players ? (
           <KvPanelMessage>{playersError ? 'Nie udało się wczytać zawodników. Odśwież stronę.' : 'Wczytywanie zawodników…'}</KvPanelMessage>
+        ) : view === 'subs' ? (
+          renderBenchChart()
         ) : (
           renderSquadChart()
         )

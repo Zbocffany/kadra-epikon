@@ -30,6 +30,7 @@ import { formatNumber, pluralPl } from '@/lib/public/format'
 import { MONTH_NAMES, WEEKDAY_NAMES } from '@/lib/public/matches/periods'
 import { COMPETITION_KIND_ORDER, COMPETITION_KINDS, type CompetitionKind } from '@/components/matches/competitionKinds'
 import { SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
+import { markBandOf, TournamentDetails, TournamentLegend, TournamentTick, type TournamentMarks } from '@/components/matches/TournamentMarks'
 
 export type MatchesChartShow = 'balance' | 'updown' | 'ppm' | 'competitions'
 // Oś: lata / dekady (ciągła oś czasu) albo miesiące / dni tygodnia (stały cykl).
@@ -152,11 +153,14 @@ export default function MatchesChart({
   groups,
   show,
   onSelect,
+  marks = null,
 }: {
   grouping: MatchesChartGrouping
   groups: readonly MatchesChartGroup[]
   show: MatchesChartShow
   onSelect: (start: number) => void
+  // Wg lat: lata turniejów (MŚ, ME, IO) — znacznik pod osią, linijka w dymku.
+  marks?: TournamentMarks | null
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
@@ -203,7 +207,9 @@ export default function MatchesChart({
   const slotW = plotW / n
   const plotTop = TOP_BAND
   const plotBottom = plotTop + plotH
-  const height = plotBottom + AXIS_BAND
+  const markBand = grouping === 'year' ? markBandOf(marks) : 0
+  const height = plotBottom + AXIS_BAND + markBand
+  const markOf = (slot: Slot) => (markBand ? marks?.get(slot.start) : undefined)
 
   const xCenter = (index: number) => PAD_LEFT + (index + 0.5) * slotW
   const gap = Math.min(2, slotW * 0.25)
@@ -405,6 +411,7 @@ export default function MatchesChart({
     <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-1 pt-2 sm:px-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
+        <TournamentLegend marks={markBand ? marks : null} />
         {legend ? (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]">
             {legend.map((item) => (
@@ -494,8 +501,9 @@ export default function MatchesChart({
             ) : (
               <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(plotBottom) + 0.5} y2={Math.round(plotBottom) + 0.5} stroke="var(--kv-chart-grid)" />
             )}
+            {markBand ? slots.map((slot, index) => (markOf(slot) ? <TournamentTick key={`t${slot.start}`} x={xCenter(index)} axisY={plotBottom} /> : null)) : null}
             {xLabels.map(({ slot, index }) => (
-              <text key={`x${slot.start}`} x={xCenter(index)} y={plotBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
+              <text key={`x${slot.start}`} x={xCenter(index)} y={plotBottom + 16 + markBand} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
                 {axisLabel(slot)}
               </text>
             ))}
@@ -509,6 +517,7 @@ export default function MatchesChart({
           <div className="kv-panel pointer-events-none absolute top-0 z-10 rounded-lg px-3 py-2 text-[13px] shadow-lg" style={{ left: tooltipLeft, width: tooltipWidth }} role="status">
             <SlotDetails
               slot={activeSlot}
+              mark={markOf(activeSlot)}
               grouping={grouping}
               show={show}
               hint={activeSlot.group ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć mecze z ${words.from}` : null}
@@ -520,7 +529,7 @@ export default function MatchesChart({
       {narrow ? (
         <div className="min-h-[7.5rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
           {activeSlot ? (
-            <SlotDetails slot={activeSlot} grouping={grouping} show={show} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć mecze z ${words.from}` : null} />
+            <SlotDetails slot={activeSlot} mark={markOf(activeSlot)} grouping={grouping} show={show} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć mecze z ${words.from}` : null} />
           ) : (
             <div className="pt-1 text-[var(--kv-text-subtle)]">
               Dotknij {words.touch} na wykresie — tu pojawią się liczby; drugie dotknięcie otwiera mecze w tabeli.
@@ -536,7 +545,7 @@ function Swatch({ color }: { color: string }) {
   return <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
 }
 
-function SlotDetails({ slot, grouping, show, hint }: { slot: Slot; grouping: MatchesChartGrouping; show: MatchesChartShow; hint: string | null }) {
+function SlotDetails({ slot, mark, grouping, show, hint }: { slot: Slot; mark: ReturnType<TournamentMarks['get']>; grouping: MatchesChartGrouping; show: MatchesChartShow; hint: string | null }) {
   const { group } = slot
   const period = grouping === 'decade' ? `Dekada ${slot.label}` : grouping === 'year' ? `Rok ${slot.label}` : slot.label
   if (!group) {
@@ -544,6 +553,7 @@ function SlotDetails({ slot, grouping, show, hint }: { slot: Slot; grouping: Mat
       <>
         <div className="text-[15px] font-bold text-[var(--kv-text)]">Brak meczów</div>
         <div className="text-[var(--kv-text-muted)]">{period}</div>
+        <TournamentDetails mark={mark} />
       </>
     )
   }
@@ -564,6 +574,7 @@ function SlotDetails({ slot, grouping, show, hint }: { slot: Slot; grouping: Mat
           w samym roku <span className="font-semibold tabular-nums text-[var(--kv-text)]">{group.ppm === null ? '–' : formatPpm(group.ppm)}</span> · {matchesText} · bilans{' '}
           <span className="font-semibold tabular-nums text-[var(--kv-text)]">{balance}</span>
         </div>
+        <TournamentDetails mark={mark} />
         {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
       </>
     )
@@ -610,7 +621,8 @@ function SlotDetails({ slot, grouping, show, hint }: { slot: Slot; grouping: Mat
           {show === 'competitions' ? `bilans ${balance} · ` : ''}Pkt/mecz {formatPpm(group.ppm)}
         </div>
       ) : null}
-      {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
+      <TournamentDetails mark={mark} />
+        {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
     </>
   )
 }

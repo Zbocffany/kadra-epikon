@@ -13,6 +13,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
+import { markBandOf, TournamentDetails, TournamentTick, type TournamentMarks } from '@/components/matches/TournamentMarks'
 
 export type DebutChartGroup = {
   start: number
@@ -64,11 +65,14 @@ export default function DebutsChart({
   groups,
   show,
   onSelect,
+  marks = null,
 }: {
   grouping: 'year' | 'decade'
   groups: readonly DebutChartGroup[]
   show: DebutChartShow
   onSelect: (start: number) => void
+  // Wg lat: lata turniejów Polski (MŚ, ME, IO) — znacznik pod osią, linijka w dymku.
+  marks?: TournamentMarks | null
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
@@ -117,7 +121,9 @@ export default function DebutsChart({
   const ageBottom = ageTop + panelH
   const panelTop = TITLE_BAND
   const panelBottom = panelTop + panelH
-  const height = panelBottom + AXIS_BAND
+  const markBand = grouping === 'year' ? markBandOf(marks) : 0
+  const height = panelBottom + AXIS_BAND + markBand
+  const markOf = (slot: Slot) => (markBand ? marks?.get(slot.start) : undefined)
 
   // Skala liczby debiutantów (od zera).
   const maxCount = Math.max(1, ...slots.map((slot) => slot.count))
@@ -243,6 +249,13 @@ export default function DebutsChart({
             <text x={PAD_LEFT} y={panelTop - 9} className="fill-[var(--kv-text-subtle)] text-[11px] font-bold uppercase tracking-wider">
               {show === 'count' ? 'Debiutanci' : `Średni wiek debiutanta (lata)${slots.some((slot) => slot.smooth) ? SMOOTH_TITLE_SUFFIX : ''}`}
             </text>
+            {/* Legenda znaczników turniejów (jak TournamentLegend w nagłówkach innych wykresów). */}
+            {markBand ? (
+              <g>
+                <path d={`M${PAD_LEFT + plotW - 128},${panelTop - 18}l4,7h-8z`} fill="var(--kv-text-muted)" />
+                <text x={PAD_LEFT + plotW - 120} y={panelTop - 11} className="fill-[var(--kv-text-muted)] text-[12px]">turniej (MŚ, ME, IO)</text>
+              </g>
+            ) : null}
 
             {/* Siatka i podziałki (włoskowate, jednolite). */}
             {show === 'count' && countTicks.map((value) => (
@@ -305,8 +318,9 @@ export default function DebutsChart({
 
             {/* Oś czasu. */}
             <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(panelBottom) + 0.5} y2={Math.round(panelBottom) + 0.5} stroke="var(--kv-chart-grid)" />
+            {markBand ? slots.map((slot, index) => (markOf(slot) ? <TournamentTick key={`t${slot.start}`} x={xCenter(index)} axisY={panelBottom} /> : null)) : null}
             {xLabels.map(({ slot, index }) => (
-              <text key={`x${slot.start}`} x={xCenter(index)} y={panelBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
+              <text key={`x${slot.start}`} x={xCenter(index)} y={panelBottom + 16 + markBand} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
                 {grouping === 'decade' && !decadeFull ? slot.start : slot.label}
               </text>
             ))}
@@ -320,7 +334,7 @@ export default function DebutsChart({
             style={{ left: tooltipLeft, width: tooltipWidth }}
             role="status"
           >
-            <SlotDetails slot={activeSlot} grouping={grouping} hint={activeSlot.count > 0 ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć debiutantów z tego ${periodWord}` : null} />
+            <SlotDetails slot={activeSlot} mark={markOf(activeSlot)} grouping={grouping} hint={activeSlot.count > 0 ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć debiutantów z tego ${periodWord}` : null} />
           </div>
         ) : null}
       </div>
@@ -328,7 +342,7 @@ export default function DebutsChart({
       {narrow ? (
         <div className="min-h-[7.25rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
           {activeSlot ? (
-            <SlotDetails slot={activeSlot} grouping={grouping} hint={activeSlot.count > 0 ? `Dotknij ponownie, aby zobaczyć debiutantów z tego ${periodWord}` : null} />
+            <SlotDetails slot={activeSlot} mark={markOf(activeSlot)} grouping={grouping} hint={activeSlot.count > 0 ? `Dotknij ponownie, aby zobaczyć debiutantów z tego ${periodWord}` : null} />
           ) : (
             <div className="pt-1 text-[var(--kv-text-subtle)]">
               Dotknij {grouping === 'decade' ? 'dekady' : 'roku'} na wykresie — tu pojawią się liczby; drugie dotknięcie otwiera listę debiutantów.
@@ -340,7 +354,7 @@ export default function DebutsChart({
   )
 }
 
-function SlotDetails({ slot, grouping, hint }: { slot: Slot; grouping: 'year' | 'decade'; hint: string | null }) {
+function SlotDetails({ slot, mark, grouping, hint }: { slot: Slot; mark: ReturnType<TournamentMarks['get']>; grouping: 'year' | 'decade'; hint: string | null }) {
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3">
@@ -362,6 +376,7 @@ function SlotDetails({ slot, grouping, hint }: { slot: Slot; grouping: 'year' | 
           {slot.names.length > 5 ? ` i ${slot.names.length - 5} innych` : ''}
         </div>
       ) : null}
+      <TournamentDetails mark={mark} />
       {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
     </>
   )

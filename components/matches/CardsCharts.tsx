@@ -12,7 +12,8 @@
 //   · `line` — jedna linia z kółkami i liczbami (Liczba kartek: punkty Polski na mecz według liczby kartek Polaków)
 //     i przerywana średnia;
 //   · `total` — słupki jednej liczby (Wg lat: kartki obu drużyn na mecz; Zmiennicy → Po wejściu: kartki zmienników na
-//     90 minut w przedziałach po 5 minut od wejścia) i przerywana linia odniesienia (średnia listy; pierwszy skład);
+//     90 minut w przedziałach po 5 minut od wejścia; Piłkarze → Wiek: gole na mecz według wieku zawodnika — oś lat
+//     życia z `time`) i przerywana linia odniesienia (średnia listy; pierwszy skład);
 //   · `lines` — dwie linie z kółkami (Skład → Wg lat / Wg dekad: doświadczenie 1. składu i zmienników na zawodnika;
 //     makieta użytkownika 2026-12-22): druga seria przerywana, liczby — wyższa nad kółkiem, niższa pod nim;
 //   · `dots` — kropki bez linii (Wiek → Wg lat / Wg dekad, 2026-12-22, jak Trenerzy → Wiek składu): kropka pierwszej
@@ -33,6 +34,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { formatNumber, pluralPl } from '@/lib/public/format'
+import { markBandOf, TournamentDetails, TournamentLegend, TournamentTick, type TournamentMarks } from '@/components/matches/TournamentMarks'
 
 export const CARDS_POLAND_COLOR = 'var(--kv-chart-mark)'
 export const CARDS_RIVAL_COLOR = 'var(--kv-chart-draw)'
@@ -46,6 +48,8 @@ export type CardsChartMode = 'pairs' | 'overlay' | 'line' | 'total' | 'lines' | 
 export type CardsChartSlot = {
   id: string
   label: string
+  // Nagłówek dymku, gdy inny niż podpis osi (Piłkarze → Wiek: na osi „27”, w dymku „27 lat”).
+  heading?: string
   short?: string
   note?: string
   noteShort?: string
@@ -188,8 +192,10 @@ export function CardsBarsChart({
   average = null,
   averageLabel = 'średnio',
   time = false,
+  marks = null,
   scaleMax = null,
   scaleMin = null,
+  axis = null,
   touchWord,
   selectWhat,
   onSelect,
@@ -205,14 +211,19 @@ export function CardsBarsChart({
   // Formy `total` i `line`: średnia całej listy albo inna liczba odniesienia (przerywana linia) i jej podpis.
   average?: number | null
   averageLabel?: string
-  // Oś czasu (lata) — podpisy co kilka lat.
+  // Oś lat (rok meczu; Piłkarze → Wiek — wiek zawodnika, id = liczba lat) — podpisy co kilka lat.
   time?: boolean
+  // Oś czasu: lata turniejów (MŚ, ME, IO) — znacznik pod osią, linijka w dymku (TournamentMarks).
+  marks?: TournamentMarks | null
   // Najwyższa wartość, którą oś ma objąć, choć nie ma jej na wykresie (Mecze → Skład → Wg lat / dekad / rozgrywek:
   // wartości z Wygładź i bez, Rotacja — też drugiego trybu; pola zmieniają słupki, nie skalę — uwagi użytkownika 2026-12-22).
   scaleMax?: number | null
   // Formy `dots`, `line`, `lines`: najniższa wartość, którą oś ma objąć — oś zaczyna się pod nią, nie od zera (Wiek: oś
   // od ok. 20 lat; przy kropkach i liniach liczy się położenie). null — oś od zera.
   scaleMin?: number | null
+  // Stała oś od zera (`max`, co `step`) — wspólna z drugą formą tego samego wykresu (Słupki / Linia, 2026-12-23: przy
+  // zmianie formy oś nie skacze). null — oś z liczb.
+  axis?: { max: number; step: number } | null
   // Telefon: „Dotknij {roku}”.
   touchWord: string
   // Dymek: „Kliknij, aby zobaczyć {mecze z tego roku}”; null — kliknięcie wraca do tabeli bez rozwinięcia.
@@ -237,8 +248,10 @@ export function CardsBarsChart({
   const plotTop = TOP_BAND
   const plotBottom = plotTop + plotH
   const notes = slots.some((slot) => slot.note)
-  const height = plotBottom + AXIS_BAND + (notes ? NOTE_BAND : 0)
+  const markBand = time ? markBandOf(marks) : 0
+  const height = plotBottom + AXIS_BAND + (notes ? NOTE_BAND : 0) + markBand
   const xCenter = (index: number) => PAD_LEFT + (index + 0.5) * slotW
+  const markOf = (slot: CardsChartSlot) => (markBand ? marks?.get(Number(slot.id)) : undefined)
 
   const values = slots
     .flatMap((slot) => (total || single ? [slot.a] : dots ? [slot.a, slot.b, slot.low ?? null, slot.high ?? null] : [slot.a, slot.b]))
@@ -255,9 +268,10 @@ export function CardsBarsChart({
   // Miejsce na liczby nad najwyższą wartością — 12% wysokości osi (od zera: jak dawniej, × 1,12; oś od `low` — z zakresu,
   // inaczej Wiek → Polska a rywale z kilku lat sięgał do 30 lat przy składach 25–28).
   const max = valueLabels ? top + (top - low) * 0.12 : top
-  const tickStep = niceStep(max - low, narrow ? 4 : 5, decimals === 0)
+  const fixedAxis = axis !== null && !floorAxis
+  const tickStep = fixedAxis ? axis.step : niceStep(max - low, narrow ? 4 : 5, decimals === 0)
   const yLow = floorAxis ? Math.floor(low / tickStep + 1e-9) * tickStep : 0
-  const yHigh = Math.max(yLow + tickStep, Math.ceil(max / tickStep - 1e-9) * tickStep)
+  const yHigh = fixedAxis ? axis.max : Math.max(yLow + tickStep, Math.ceil(max / tickStep - 1e-9) * tickStep)
   const ticks: number[] = []
   for (let value = yLow; value <= yHigh + 1e-9; value += tickStep) ticks.push(Math.round(value * 1000) / 1000)
   const y = (value: number) => plotBottom - ((value - yLow) / (yHigh - yLow)) * plotH
@@ -368,7 +382,10 @@ export function CardsBarsChart({
     <div className={FRAME_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
-        {total || single ? null : <Legend series={series} overlay={overlay} lines={twoLines} dots={dots} />}
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {total || single ? null : <Legend series={series} overlay={overlay} lines={twoLines} dots={dots} />}
+          <TournamentLegend marks={markBand ? marks : null} />
+        </span>
       </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         {slots.length > 0 && filled ? (
@@ -466,13 +483,14 @@ export function CardsBarsChart({
             )}
 
             <line x1={PAD_LEFT} x2={PAD_LEFT + plotW} y1={Math.round(plotBottom) + 0.5} y2={Math.round(plotBottom) + 0.5} stroke="var(--kv-chart-grid)" />
+            {markBand ? slots.map((slot, index) => (markOf(slot) ? <TournamentTick key={`t${slot.id}`} x={xCenter(index)} axisY={plotBottom} /> : null)) : null}
             {slots.map((slot, index) => (time && Number(slot.id) % labelEvery !== 0 && labelEvery !== 1 ? null : (
-              <text key={`x${slot.id}`} x={xCenter(index)} y={plotBottom + 16} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
+              <text key={`x${slot.id}`} x={xCenter(index)} y={plotBottom + 16 + markBand} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">
                 {axisLabel(slot)}
               </text>
             )))}
             {notes ? slots.map((slot, index) => (
-              <text key={`n${slot.id}`} x={xCenter(index)} y={plotBottom + 30} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[10px] tabular-nums opacity-80">
+              <text key={`n${slot.id}`} x={xCenter(index)} y={plotBottom + 30 + markBand} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[10px] tabular-nums opacity-80">
                 {axisNote(slot)}
               </text>
             )) : null}
@@ -482,14 +500,14 @@ export function CardsBarsChart({
         )}
         {activeSlot && !narrow ? (
           <div className="kv-panel pointer-events-none absolute top-0 z-10 rounded-lg px-3 py-2 text-[13px] shadow-lg" style={{ left: tooltipLeft, width: tooltipWidth }} role="status">
-            <SlotDetails slot={activeSlot} hint={hint(activeSlot)} />
+            <SlotDetails slot={activeSlot} hint={hint(activeSlot)} mark={markOf(activeSlot)} />
           </div>
         ) : null}
       </div>
       {narrow ? (
         <div className="min-h-[7.5rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
           {activeSlot ? (
-            <SlotDetails slot={activeSlot} hint={hint(activeSlot)} />
+            <SlotDetails slot={activeSlot} hint={hint(activeSlot)} mark={markOf(activeSlot)} />
           ) : (
             <div className="pt-1 text-[var(--kv-text-subtle)]">Dotknij {touchWord} na wykresie — tu pojawią się liczby; drugie dotknięcie otwiera tabelę.</div>
           )}
@@ -499,13 +517,14 @@ export function CardsBarsChart({
   )
 }
 
-function SlotDetails({ slot, hint }: { slot: CardsChartSlot; hint: string | null }) {
+function SlotDetails({ slot, hint, mark }: { slot: CardsChartSlot; hint: string | null; mark?: Parameters<typeof TournamentDetails>[0]['mark'] }) {
   return (
     <>
-      <div className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{slot.label}</div>
+      <div className="text-[15px] font-bold tabular-nums text-[var(--kv-text)]">{slot.heading ?? slot.label}</div>
       {slot.lines.map((line, index) => (
         <div key={index} className={index === 0 ? 'mt-0.5 text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'}>{line}</div>
       ))}
+      <TournamentDetails mark={mark} />
       {hint ? <div className="mt-1 text-[12px] text-[var(--kv-text-subtle)]">{hint}</div> : null}
     </>
   )

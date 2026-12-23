@@ -109,6 +109,7 @@ export function KvViewBar<K extends string>({
   ariaLabel,
   label = 'Pokaż',
   disabled = false,
+  forms,
   toggles,
   presentation,
 }: {
@@ -121,6 +122,9 @@ export function KvViewBar<K extends string>({
   // Podpis z lewej: „Pokaż” (pasek główny) albo drugi pasek — „Na mapie” / „Na wykresie” (wybór miary), nazwa widoku.
   label?: string
   disabled?: boolean
+  // Forma wykresu (2026-12-23, decyzja użytkownika „Słupki / Linia”): druga grupa przycisków po kresce, za widokami —
+  // jeden zawsze świeci; przyciski, nie pole wyboru, bo zmieniają rodzaj wykresu, nie tylko liczby.
+  forms?: { options: ReadonlyArray<{ key: string; label: string; title?: string }>; active: string; onChange: (key: string) => void }
   // Przełączniki niezależne od widoku — łączą się z każdym (np. „>1” w Sędziach); po kresce, za widokami, jako pola
   // wyboru (`KvViewCheck`).
   toggles?: ReadonlyArray<{ key: string; label: string; title?: string; active: boolean; onToggle: () => void }>
@@ -138,6 +142,7 @@ export function KvViewBar<K extends string>({
       label: option.label,
       title: option.title,
       active: active === option.key,
+      group: 'view' as const,
       toggle: false,
       // Kliknięcie aktywnego przycisku nic nie zmienia (jak przełącznik trybu) — m.in. nie wyrzuca z wykresu ani mapy
       // (zasada serwisu 2026-12-16: nowy widok zaczyna się od tabeli; ten sam widok — bez zmian).
@@ -146,7 +151,19 @@ export function KvViewBar<K extends string>({
         if (active !== option.key) onChange(option.key)
       },
     })),
-    ...(toggles ?? []).map((toggle) => ({ key: `t:${toggle.key}`, label: toggle.label, title: toggle.title, active: toggle.active, toggle: true, onClick: toggle.onToggle })),
+    ...(forms?.options ?? []).map((option) => ({
+      key: `f:${option.key}`,
+      label: option.label,
+      title: option.title,
+      active: forms?.active === option.key,
+      group: 'form' as const,
+      toggle: false,
+      onClick: () => {
+        setExpanded(false)
+        if (forms && forms.active !== option.key) forms.onChange(option.key)
+      },
+    })),
+    ...(toggles ?? []).map((toggle) => ({ key: `t:${toggle.key}`, label: toggle.label, title: toggle.title, active: toggle.active, group: 'toggle' as const, toggle: true, onClick: toggle.onToggle })),
   ]
   const itemsKey = items.map((item) => `${item.key}:${item.label}`).join('|')
   const hasPresentation = Boolean(presentation)
@@ -176,12 +193,16 @@ export function KvViewBar<K extends string>({
   // Podpis w zależnościach: drugi pasek zmienia podpis bez zmiany przycisków (np. „Gole 2+” → „Asysty 2+”).
   }, [itemsKey, hasPresentation, label])
 
-  // Szerokość rzędu z wybranymi pozycjami (kreska przed pierwszym przełącznikiem).
+  // Szerokość rzędu z wybranymi pozycjami (kreska przed pierwszą formą i przed pierwszym przełącznikiem).
   const rowWidth = (indices: readonly number[]) => {
     if (!fit) return 0
     let total = fit.label
     for (const index of indices) total += fit.gap + (fit.items[index] ?? 0)
-    if (fit.divider > 0 && indices.some((index) => items[index]?.toggle)) total += fit.gap + fit.divider
+    if (fit.divider > 0) {
+      for (const group of ['form', 'toggle'] as const) {
+        if (indices.some((index) => items[index]?.group === group)) total += fit.gap + fit.divider
+      }
+    }
     return total
   }
   const allIndices = items.map((_, index) => index)
@@ -197,6 +218,7 @@ export function KvViewBar<K extends string>({
       shown.add(index)
     }
   }
+  const firstForm = allIndices.find((index) => items[index].group === 'form' && shown.has(index))
   const firstToggle = allIndices.find((index) => items[index].toggle && shown.has(index))
 
   return (
@@ -212,7 +234,7 @@ export function KvViewBar<K extends string>({
         {items.map((item, index) =>
           shown.has(index) ? (
             <Fragment key={item.key}>
-              {index === firstToggle ? <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-row-border)] max-md:hidden" /> : null}
+              {index === firstToggle || index === firstForm ? <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-row-border)] max-md:hidden" /> : null}
               {item.toggle ? (
                 <KvViewCheck active={item.active} onClick={item.onClick} title={item.title}>
                   {item.label}
@@ -408,7 +430,7 @@ export function KvCardLayout<T extends string>({
 
   return (
     <KvFilterStatusContext.Provider value={activeFilterCount ?? null}>
-    <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
+    <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 max-[340px]:[--kv-date-col-m:3.125rem] sm:px-8">
       {/* Pasek karty — na stałe, pod górną belką (w układzie strony: nie zasłania głowy karty).
           Komputer: karta · tryb · zakładka │ Pokaż │ aktywne filtry; po przewinięciu (gdy zniknie ramka statystyk)
           trzy liczby i „↑” (miejsce zarezerwowane — nic się nie przesuwa).

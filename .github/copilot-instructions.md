@@ -468,7 +468,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Gole → Z ławki; sumy zgodne z Mecze → Skład: 131 goli, 79 asyst, 77 pkt); kafelki Trenerzy · Gole zmienników · Punkty
   z ich goli (każdy mecz raz); rozwinięcie — mecze z golem albo asystą zmiennika (gole, asysty — na telefonie tylko
   w linijce zawodników, „+2 pkt” z dymkiem „bez goli zmienników 1:1 — remis; z nimi 2:1 — wygrana”), pod spodem
-  zmiennicy z ikonami goli i asyst; bez wykresu i Jedenastki; Kartki (2026-12-08; kartki = żółte z drugą żółtą + bezpośrednie czerwone) →
+  zmiennicy z ikonami goli i asyst; wykres (2026-12-23) — §18 (Trenerzy → Zawodnicy → Zmiennicy); bez Jedenastki; Kartki (2026-12-08; kartki = żółte z drugą żółtą + bezpośrednie czerwone) →
   Polska — Mecze · Żółte (z drugą żółtą) · Czerwone · Kartki/mecz · Bez kartki (% meczów bez kartki Polski, liczba
   w dymku; jak Czyste konta), domyślnie po Żółtych; → Polska a rywal — Mecze · Kartki: Polska · Rywal · +/− (Polska minus
   rywal, ze znakiem, bez koloru) · Czerwone: Polska · Rywal, domyślnie po +/− (od największej — Polska z największą
@@ -688,6 +688,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   się nie mieszczą — tyle, ile się zmieści, i „+N” (ile ukrytych, zielony tekst; po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
   wybrany widok i włączone przełączniki zawsze widoczne; wybór widoku zwija pasek.
   `toggles` — przełączniki łączące się z każdym widokiem, za kreską (na telefonie bez kreski), np. „W polu”.
+  `forms` (2026-12-23) — druga grupa przycisków za kreską, przed przełącznikami: forma tego samego wykresu („Słupki /
+  Linia”, §28); jeden zawsze świeci, przyciski, nie pola — zmieniają rodzaj wykresu, nie tylko liczby.
   Wygląd (decyzja użytkownika 2026-12-08, po porównaniu zrzutów 4 wariantów): widoki — przyciski (wybór jednego,
   świeci się zawsze dokładnie jeden), przełączniki — pola wyboru (`KvViewCheck`: kwadracik przed nazwą, bez tła;
   zaznaczony — zielony kwadracik z ptaszkiem i zielona nazwa; style `.kv-check*` w globals.css). Wcześniej wyglądały
@@ -790,7 +792,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Czerwone kartki · Najmłodszy / najstarszy (te cztery tylko Polska) · Rozpiętość (tylko Rywale — u Polski w Występach). Jeden wiersz na zawodnika: kolumny Wiek (lata i dni; jedyna
   sortowalna — ▲ najmłodsi, na start: wiek przy pierwszym takim meczu; ▼ najstarsi: przy ostatnim) · Mecz (data, wynik
   z flagami; telefon — rok); bez daty urodzenia — „–”, na końcu; rekord z `ageInfo` (`AGE_EVENTS` — które mecze się
-  liczą). Bez progów „>1” / „>5” i bez mapy; filtry meczów działają (np. najmłodszy strzelec w meczach o stawkę).
+  liczą). Bez progów „>1” / „>5” i bez mapy (Wszyscy — wykres „Gole na mecz według wieku”, §18); filtry meczów działają (np. najmłodszy strzelec w meczach o stawkę).
   Ramka (wersja A): Zawodnicy · Najmłodszy · Najstarszy (wiek; nazwisko, data i rywal w dymku). Rozwinięcie — mecze
   tego rodzaju z wiekiem w każdym i znakiem widoku (gole, puszczone, kartka, „C”, minuty); przy ▲ od najstarszego meczu
   (rekord na górze), przy ▼ od najnowszego. Rozpiętość (`span`; Polska — Występy, Rywale — Wiek, bo Rywale nie mają
@@ -965,7 +967,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     szerokości kolumn w klasach `max-md:grid-cols-[…]` pisane w całości (Tailwind nie składa nazw klas).
   * Mecze (uspójnienie z kartami wzorcowymi 2026-12-09, decyzje użytkownika): lista — data (zamiast pozycji) · mecz
     skrótami FIFA („POL – SWE”, pełne nazwy w dymku) · wynik z małymi flagami · kolumna zmienna; kolumna daty 4.125rem
-    (ramka daty ma 65 px); gdy kolumna nazwy ma mniej niż 3.75rem (telefony ok. 360–375 px; najszerszy „POL – KUW”
+    (ramka daty ma 65 px); poniżej 340 px (stary iPhone SE, decyzja użytkownika 2026-12-23) krótka data „15.10.23”
+    (pełna w dymku), kolumna daty 3.125rem (zmienna `--kv-date-col-m` na korzeniu karty, `KadraV2Layout`) i odstęp
+    między kolumnami 4 px — przy 320 px na skrót rywala zostaje ok. 30 px (najszersze skróty 23 px; wcześniej 8 px —
+    jedna litera); gdy kolumna nazwy ma mniej niż 3.75rem (telefony ok. 360–375 px; najszerszy „POL – KUW”
     58 px) — sam skrót rywala i sama liczba w nagłówku (`@container`, 2026-12-15; wcześniej przy 360 px „P…”); „Według”: Data,
     +, −, +/−, na start +/−; Po karnych — zamiast zmiennej wynik karnych, Walkowery i Najbliższe — bez kolumny zmiennej
     (Najbliższe — szersza kolumna wyniku na „Dni do: N”). Wg lat / dekad — rok · Mecze · kolumna zmienna, na start
@@ -1427,6 +1432,19 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
       zawodnika na środku ekranu (Wstecz — wykres); dotyk: pierwsze — szczegóły, drugie — tabela.
     Odrzucone: „Kariery w kadrze” (2026-12-07 — kreska = mecz na osi lat; za gęste) i „ilu zawodników zagrało co
     najmniej N meczów” (nic nowego nie mówił).
+  * Piłkarze → Wiek → Wszyscy (Polska, komputer i telefon; 2026-12-23 — z propozycji nowych wykresów zależności od wieku
+    użytkownik wybrał tylko ten; Trenerzy → pkt a wiek trenera — nie): „Gole na mecz według wieku zawodnika” — ta sama
+    lista co tabela (filtry, wyszukiwarka, status), występy w polu zawodników ze znaną datą urodzenia (mecze w bramce
+    pominięte — bramkarz goli nie strzela, a gra do starszego wieku; występy bez pozycji w danych liczone). Słupki — pełne
+    lata w dniu meczu (`ageAt`), końce razem: poniżej 20 · 20 … 34 · 35 i więcej (`CardsBarsChart mode="total"` z `time`
+    — na telefonie podpisy co 5 lat; nagłówek dymku `slot.heading` — „27 lat”); przerywana — średnia listy; dymek: gole na
+    mecz, występy i gole, kto strzelił najwięcej w tym wieku (do trzech nazwisk ex aequo). Słupki / Linia (§28; `line=1`):
+    linia — okno 1/12 listy przy co najmniej 1200 występach (ok. 650 z 7,8 tys.; okno ze 100 albo 300 występów dawało
+    poszarpaną linię — gole na mecz wahają się od występu do występu bardziej niż punkty), przy krótszej — jak w Meczach
+    (`movingWindowSize`); oś y wspólna dla obu form (z najwyższego słupka z miejscem na liczbę i z górnej krawędzi pasma
+    linii). Belka „Na wykresie”: Gole na mecz (jedna pozycja) | Słupki · Linia. Kliknięcie — tabela (bez rozwinięcia:
+    wiersze tabeli to zawodnicy, nie lata). Rywale — bez wykresu (składy bywają niepełne). Na dane z 2026-12-23: 7,8 tys.
+    występów, średnio 0,11 gola na mecz; lata 20–34 między 0,08 a 0,16 — wiek prawie bez związku; 35 i więcej — 0,22.
   * Trenerzy → Ogólne (Polska), widok „Wszyscy”: jedna ikonka wykresu, na komputerze druga belka „Na wykresie” (`cshow`):
     Mecze · Pkt/mecz (słupki, niżej) · Polacy a zagraniczni; na telefonie tylko „Polacy a zagraniczni” (belka z tą jedną
     pozycją — zasada drugiej belki, 2026-12-14; bez
@@ -1470,6 +1488,14 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
       Decyzja użytkownika 2026-12-08: odrzucone słupki od 15 lat (przekłamują proporcje) i od średniej (wyglądają na
       „ujemny wiek”); zastępstwo — mniejsza, przygaszona kropka.
       Wykresu debiutów nie ma: brak meczów 1922–1986 w bazie zawyża debiutantów (Łazarek, 1921).
+    - Zawodnicy → Zmiennicy (2026-12-23, propozycja zaakceptowana przez użytkownika; komputer i telefon; filtry, progi
+      i wyszukiwarka działają), „Na wykresie”: % goli zmienników (słupek = trener: część goli drużyny za trenera
+      strzelona przez zawodników z ławki; przerywana — średnia listy z sum: wszystkie gole zmienników przez wszystkie gole
+      drużyny, nie średnia procentów) · Punkty z ich goli (`benchPoints`, jak kolumna Pkt; bez średniej — suma zależy od
+      liczby meczów). Trenerzy chronologicznie (jak pozostałe wykresy Trenerów), zastępstwa — węższe, przygaszone;
+      dymek — okres, mecze i gole drużyny, gole (%) i asysty zmienników, przy punktach — z czego się wzięły; kliknięcie —
+      wiersz w tabeli. Na dane z 2026-12-23: średnio 15%, najwięcej Sousa 32%, Michniewicz 31%, Engel 29%; punkty —
+      Janas 12, Beenhakker 10.
     - Kartki → Polska a rywal (2026-12-08, wariant A wybrany przez użytkownika; filtry i progi działają; belka „Na
       wykresie”: Kartki na mecz): para słupków
       na trenera — kartki na mecz Polski (`--kv-chart-mark`, z lewej) i rywala (`--kv-chart-draw`, szary — porównanie;
@@ -1991,7 +2017,11 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   słowami); gol zmiennika — piłka ze strzałką ▲, zmiany w tej samej minucie — jeden znaczek z liczbą, znaczki na siebie
   nachodzące — piętro wyżej; doliczony czas tuż za końcem połowy; przerwa i początek dogrywki — kreski na osi; dymki:
   gol (strzelec, asysta, wynik po golu, minuty od wejścia zmiennika), zmiany (kto za kogo), odcinki paska (od–do,
-  wynik); bez zdarzeń z minutą — bez osi. Pod osią: przy zmienniku ikona gola i asysty z minutą, pod zmianami „Gole
+  wynik); bez zdarzeń z minutą — bez osi. Od 2026-12-23 (decyzja użytkownika) w rzędzie goli także niewykorzystane karne
+  (obroniony / chybiony, ikony jak w przebiegu meczu; dymek — wykonawca i bramkarz, gdy wpisany) i czerwone kartki
+  (czerwona / druga żółta, po stronie ukaranego; dymek — „Polska w dziesiątkę”, „Armenia w ósemkę”, kartka poza
+  boiskiem — „bez osłabienia drużyny”); legenda — tylko znaczki z tego meczu (gol z karnego, karny obroniony / chybiony,
+  czerwona, druga żółta). Pod osią: przy zmienniku ikona gola i asysty z minutą, pod zmianami „Gole
   zmienników dały 3 pkt — bez nich 0:1 (porażka)”. Wg lat / Wg dekad / Wg rozgrywek (Mecze ·
   Zawodnicy · Formacja najczęstsza · Doświadczenie (średnio na mecz; przed kolumnami zmian, bo mecze w otwartej grupie
   mają kolumny od „Zmian na mecz” — doświadczenie meczu jest w jego rozwinięciu; szerokość karty bez zmian) · Zmiany na
@@ -2027,12 +2057,13 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   `chartScaleMax` → `CardsBarsChart scaleMax`; uwaga użytkownika 2026-12-22: pole „Rotacja w edycji” nie może
   zmieniać skali) · Debiutanci na mecz (słupki i średnia); Wg
   doświadczenia — Punkty na mecz (słupki i średnia, pod osią liczba meczów;
-  „średnia punktów w zależności od doświadczenia” — prośba użytkownika) · Wyniki Z / R / P (100%) · Średnia punktów —
-  wygładzona (nazwa użytkownika zamiast „Średnia krocząca”, która nic nie mówiła kibicom; makieta użytkownika 2026-12-22 „bez sztywnych przedziałów”: punkty ze 100 meczów o najbliższym doświadczeniu —
+  „średnia punktów w zależności od doświadczenia” — prośba użytkownika; przyciski Słupki / Linia — płynna linia zamiast
+  słupków, §28, oś 0–3 w obu formach; do 2026-12-23 osobny wykres „Średnia punktów — wygładzona”, stary adres
+  `cshow=rolling` otwiera Punkty na mecz w formie Linia; nazwa użytkownika zamiast „Średnia krocząca”, która nic nie mówiła kibicom; makieta użytkownika 2026-12-22 „bez sztywnych przedziałów”: punkty ze 100 meczów o najbliższym doświadczeniu —
   `movingAverageByX`, okno `movingWindowSize` — 100, przy krótszej liście co piąty mecz, co najmniej 10; jasne pasmo —
   zakres niepewności 1,96 × błąd standardowy; przerywana — średnia listy; bez kropek meczów — 573 kropki przy 0, 1 i 3 pkt
   zlewały się w paski; oś x — średnio na zawodnika, do środka ostatniego okna; `MovingAverageChart`, kliknięcie — przedział tego miejsca
-  w tabeli) · Przedziały w dekadach (100% w dekadzie — ile meczów zagrał skład z każdego przedziału, odcienie zieleni od
+  w tabeli) · Wyniki Z / R / P (100%) · Przedziały w dekadach (100% w dekadzie — ile meczów zagrał skład z każdego przedziału, odcienie zieleni od
   bladej do pełnej; dopisek — mecze i średnie doświadczenie dekady; `ShareSplitChart` w ResultsCharts, bez kliknięcia);
   Formacje — Z / R / P (100%). Wg lat — pole „Wygładź” przy wszystkich czterech wykresach (§28; sumy: zmiany ÷ mecze,
   nowi w 1. składzie ÷ mecze z porównaniem — `rotationRaw`, występy ÷ zawodnicy — `experienceRaw`, debiutanci ÷ mecze;
@@ -2069,9 +2100,27 @@ z dziesięcioma. Decyzja użytkownika: „Dodaj Wygładź do wszystkich wykresó
 - Adres: `smooth=1` tylko na takim wykresie (Mecze, Gole, Frekwencja — `UiState.smooth`; Kartki — `CardsUi.smooth`;
   Skład — `SquadUi.smooth`; Piłkarze — `UiState.smooth`); wejście na wykres ikonką — pole wyłączone (zasada „nowy widok
   — tabela”); przełączanie „Na wykresie” w tym samym widoku zostawia pole.
+- „Wygładź” to tylko rok ± 2 lata — jedna operacja pod jedną nazwą (uwaga użytkownika 2026-12-23: pole robiło dwie
+  różne rzeczy). Wykresy zależności od liczby mają zamiast niego przyciski **Słupki / Linia** (decyzje użytkownika
+  2026-12-23: „jeśli wykres pokazuje tę samą zależność, ale w innej formie, to może nie warto robić odrębnego wykresu,
+  tylko dodać jakiś przełącznik”, potem wybór „Słupki / Linia” zamiast osobnej nazwy pola): po kresce w belce „Na
+  wykresie” (`KvViewBar` `forms`, `chartFormOptions`), na start słupki przedziałów, Linia — płynna linia bez przedziałów
+  (`movingAverageByX`, `MovingAverageChart`; okno najbliższych meczów, pasmo niepewności; tytuł z dopiskiem „; płynna
+  linia — bez przedziałów” — `LINE_TITLE_SUFFIX`). Różnica wobec Wygładź: okno o stałej liczbie meczów (100; Piłkarze —
+  1/12 listy) zamiast stałej szerokości 5 lat, liczone z pojedynczych meczów, zmienia formę wykresu i kliknięcie
+  (przedział tego miejsca linii). Dymek „Linii” mówi, z czego liczone jest miejsce linii, i że na brzegach linia
+  wyrównuje skrajne wartości (Piłkarze: słupek „35 i więcej” 0,22, linia kończy się przy 33 latach na ok. 0,12) —
+  dokładniej pokazują je słupki. Oś y wspólna dla obu form (`CardsBarsChart axis` = `MovingAverageChart yMax / yStep`):
+  punkty na mecz — 0–3 co 0,5 (`PPM_AXIS`, jak Mecze → Pkt/mecz); Piłkarze — z najwyższego słupka i pasma linii. Gdzie:
+  Mecze → Skład → Wg doświadczenia → Punkty na mecz; Mecze → Wiek → Wg wieku → Punkty na mecz; Wiek → Polska a rywale →
+  Punkty a różnica wieku; Piłkarze → Wiek → Wszyscy → Gole na mecz (§18). Stan — osobny od Wygładź (`line` w `SquadUi`,
+  `AgeUi`, `UiState` Piłkarzy; adres `line=1`; stary `cshow=rolling` — Linia); wejście na wykres ikonką — słupki;
+  zmiana wykresu w belce zostawia formę. Wcześniej (do 2026-12-23) — osobne wykresy „Średnia punktów — wygładzona”,
+  potem pole „Wygładź”.
 - Kod: lib/public/smoothing.ts — `pooledSums` (kilka sum naraz), `pooledMovingAverage` (jeden stosunek), `SMOOTH_RADIUS`,
   `SMOOTH_LABEL`, `smoothToggleTitle(what)` (dymek pola: z czego liczona jest liczba), `smoothYears`; tam też
-  `movingAverageByX` (średnia krocząca bez sztywnych przedziałów — Skład → Wg doświadczenia).
+  `movingAverageByX` (średnia krocząca bez sztywnych przedziałów — forma Linia), `chartFormOptions` (przyciski Słupki /
+  Linia z dymkami), `matchWindowText`, `LINE_TITLE_SUFFIX`, `PPM_AXIS`.
 
 ## 29) Edycje MŚ, ME i Ligi Narodów (migracja 101, decyzje użytkownika 2026-12-22)
 
@@ -2130,9 +2179,10 @@ lib/public/matches/age.ts (`matchAge`, `ageRecordHits`, `GAP_BUCKETS`).
   najmłodszego do najstarszego strzelca. Kropki zamiast słupków — przy wieku 25–28 lat słupki od zera wyglądałyby tak
   samo (jak Trenerzy → Wiek składu). Oś nie od zera (`scaleMin`), stała przy ☑ Wygładź (§28). Kliknięcie — okres
   otwarty w tabeli.
-- Wykresy Wg wieku (belka „Na wykresie”): **Punkty na mecz** (słupki i średnia listy) · **Wyniki (Z / R / P)** (100%) ·
-  **Średnia punktów — wygładzona** (`MovingAverageChart` z `xFromData` — oś x od pierwszego miejsca linii, nie od zera;
-  okno 100 meczów o najbliższym wieku) · **Wiek a dekada** i **Wiek a doświadczenie** (mapy — `AgeMapChart`; makieta
+- Wykresy Wg wieku (belka „Na wykresie”): **Punkty na mecz** (Słupki / Linia, §28 — słupki i średnia listy albo
+  płynna linia: `MovingAverageChart` z `xFromData` — oś x od pierwszego miejsca linii, nie od zera; okno 100 meczów
+  o najbliższym wieku; oś y 0–3 w obu formach; do 2026-12-23 osobny wykres „Średnia punktów — wygładzona”, stary adres
+  `cshow=rolling` otwiera Punkty na mecz w formie Linia) · **Wyniki (Z / R / P)** (100%) · **Wiek a dekada** i **Wiek a doświadczenie** (mapy — `AgeMapChart`; makieta
   testerów i decyzja użytkownika: wiersze — przedziały wieku, najstarsze u góry; kolumny — dekady z meczami albo
   wszystkie przedziały doświadczenia `EXPERIENCE_BUCKETS`, doświadczenie ze wszystkich meczów bez filtrów, jak w
   Składzie). Pole mapy: Pkt/mecz i liczba meczów; kolor na stałej skali 0–3 — czerwień (`--kv-chart-loss`), szarość
@@ -2152,7 +2202,8 @@ lib/public/matches/age.ts (`matchAge`, `ageRecordHits`, `GAP_BUCKETS`).
   Wykres (belka „Na wykresie”): **Średni wiek wg lat** (`CardsBarsChart mode="lines"`: Polska — zieleń wykresów,
   rywale — szarość, linia przerywana; ☑ Wygładź z sum lat — §28; tylko na komputerze, na telefonie belka zaczyna się od
   dekad) · **Średni wiek wg dekad** (`mode="dots"`: dwie kropki połączone kreską — `low` / `high` = niższa i wyższa
-  z dwóch średnich) · **Punkty a różnica wieku** (słupki, średnia listy) · **Wyniki a różnica wieku** (100%; w wierszu
+  z dwóch średnich) · **Punkty a różnica wieku** (Słupki / Linia — słupki i średnia listy albo płynna linia ze 100
+  meczów o najbliższej różnicy wieku; oś y 0–3 w obu formach; oś x ze znakiem „−2 / +2”: z lewej Polska młodsza; kliknięcie — przedział w liście) · **Wyniki a różnica wieku** (100%; w wierszu
   pkt/mecz i % o stawkę — wiek rywala zależy od rangi meczu: w sparingach rywale częściej grają młodzieżą). Przedziały
   różnicy (`GAP_BUCKETS`, lata po zaokrągleniu do 0,1): młodsi o 2 lata i więcej · o 1–2 · podobny wiek (±1 rok) ·
   starsi o 1–2 · o 2 i więcej. Osie wieku — z liczb samych okresów (`scaleMin` / `scaleMax`; `CardsBarsChart` przy
@@ -2165,3 +2216,20 @@ lib/public/matches/age.ts (`matchAge`, `ageRecordHits`, `GAP_BUCKETS`).
   26,8 jak Polska (różnica 0,0), Polska młodsza w 50% meczów; przedziały różnicy 70 · 104 · 236 · 93 · 64 mecze,
   1,57 · 1,52 · 1,49 · 1,77 · 1,75 pkt (średnio 1,58). Rekordy: Polska młodsza o 5,2 roku (Grecja 1994, rywal 31,0 —
   najstarszy skład rywala), starsza o 6,4 (Niemcy 2014, rywal 21,9 — najmłodszy).
+
+## 31) Znaczniki turniejów na osi lat (decyzja użytkownika 2026-12-23)
+
+Pod osią wykresów Wg lat — mały trójkąt ▲ (`--kv-text-muted`) przy roku, w którym Polska grała w turnieju finałowym MŚ,
+ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ, ME, IO)”, w dymku roku linijka
+„▲ MŚ 2018 — turniej finałowy: 3 mecze (1-0-2)”.
+
+- Liczone ze wszystkich rozegranych meczów Polski, bez filtrów karty (znacznik mówi o roku, nie o liście): MŚ / ME —
+  etap turniej finałowy, IO — rozgrywki „Igrzyska Olimpijskie” (§23). Rok kalendarzowy meczów, nazwa edycji z bazy
+  (ME 2020 grane w 2021 — znacznik przy 2021, w dymku „ME 2020”); dwa turnieje w roku — dwie linijki (kolejność MŚ, ME,
+  IO). Mecze niepubliczne (§11) — bez znaczników: na dane z 2026-12-23 brak lat 1972–1978, pojawią się same.
+- Gdzie: Mecze → Mecze, Gole, Frekwencja, Kartki, Skład, Wiek (także Polska a rywale) — wykresy Wg lat; Piłkarze →
+  Debiuty → Wg lat (tylko Polska). Nie: Wg dekad, osie bez lat (Piłkarze → Wiek ma oś wieku — bez znaczników).
+- Kod: lib/public/matches/tournaments.ts (`tournamentYears`, testy obok); components/matches/TournamentMarks.tsx
+  (`TournamentTick`, `TournamentLegend`, `TournamentDetails`, `markBandOf` — pas 9 px pod osią, podpisy lat niżej);
+  prop `marks` w GoalsChart, MatchesChart, AttendanceChart, DebutsChart (legenda w SVG) i CardsBarsChart (gdy `time`);
+  liczone raz w PublicMatchesV2 / PublicPlayersV2 (`useMemo` z katalogu meczów).
