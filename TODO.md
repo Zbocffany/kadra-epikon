@@ -40,7 +40,7 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     Wg konfederacji (dzisiejsza konfederacja, historia w dymku), mapa: Gole i ujęcie Polska (województwa), Rywale →
     Polskie, wykres „Kluby polskie a zagraniczne”, Jedenastka klubu; sortowalne kolumny Kluby (widoki grupujące)
     i % z zagranicy (Polska → lata / dekady) zamiast dopisków w wierszu, grupa „Bez klubu”; czeka na przegląd.
-  - ~~**Skład**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana; kronika, dokumentacja §16; niewysłane):
+  - ~~**Skład**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana; kronika, dokumentacja §16; wysłane 2026-12-27, 72abe37):
     Wszystkie (kluby na boisku i w 1. składzie, kraje, z polskich / z zagranicznych — Rywale: spoza kraju, z jednego
     klubu; rozwinięcie — skład po klubach), Rekordy, Wg lat / Wg dekad (średnie na mecz), wykresy Mecze wg liczby klubów,
     Kluby w meczu, **Ligi** (Polska) / Spoza kraju (Rywale); ☑ Wygładź na Kluby w meczu, Spoza kraju i Ogólne → Wg lat;
