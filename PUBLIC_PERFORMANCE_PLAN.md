@@ -2581,3 +2581,30 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - tsc, eslint, vitest 415 czyste; Edge 1440 / 1366 / 1280 / 1024 / 390 px, oba motywy, bez błędów w konsoli: dymki
   wykresów, kliknięcie słupka (okres otwarty w tabeli; nowe kluby z 2024 r. — 7 z 283 z paskiem „Pokaż wszystkie”),
   przełączniki, szukaj „cwks” (Legia, Śląsk), ▲ Średni wiek, mapa Polski, przełączanie zakładek z zachowaniem widoku.
+
+## [2026-12-27] Kluby → Zawodnicy — ścieżka klubowa reprezentantów w kadrze
+
+- Tabela 9 punktów zaakceptowana przez użytkownika 2026-12-27 („rób”). Kod: `components/clubs/ClubPlayersTab.tsx` (hook
+  jak Skład i Debiuty), `lib/public/clubs/playerPaths.ts` (+ testy), wspólny wykres 100% `components/clubs/ClubShareChart.tsx`
+  (`ClubLeaguesChart` Składu przerobiony na jego nakładkę — wygląd bez zmian, sprawdzone w Edge), `KvExpansion` z opcją
+  `pageSize`, `ofCountText` w `clubParts.tsx` (dopełniacz po „z” — przy okazji poprawione dymki Debiutów: „z 2
+  debiutantów”, nie „z 2 debiutanci”). Dokumentacja §16.
+- Tylko Polska (jak Debiuty). Kluby z dni meczów kadry; etap = kolejne mecze jako gracz tego samego klubu, powrót do
+  klubu — osobny etap; „Brak klubu” liczy się do meczów, nie do klubów. Szukaj na tej zakładce — klub albo nazwisko.
+- Dane (katalog: 1921 i 1980–2026): 550 reprezentantów, średnio 1,96 klubu, 243 (44%) z klubem zagranicznym. Liczba
+  klubów: 1 — 276 (50%), 2 — 133, 3 — 77, 4 — 35, 5 — 18, 6 — 6, 7 — 3, 8 — 1, 10 — 1 (Krychowiak: 10 klubów, 6 krajów,
+  100% meczów w klubach zagranicznych). Najwięcej zmian: Saganowski 10 (11 etapów, dwa razy ŁKS, trzy razy Southampton,
+  dwa razy Legia). Wg dekad debiutu — % z zagranicy: 2021–2030 — 86%, 2011–2020 — 81%, 2001–2010 — 60%, 1991–2000 — 53%.
+  Z filtrem MŚ: 247 zawodników, średnio 1,78 klubu, 64% z klubem zagranicznym. Zawodnicy z debiutem przed 1980 r.
+  wyglądają jak debiutanci z 1980 z mniejszą liczbą klubów, bo mecze 1922–1979 nie są jeszcze wczytane; bez dopisku na
+  stronie (zasada: projekt pod pełne dane).
+- Kolory wykresu Wg dekad (od dołu): tylko polskie `--kv-chart-home`, polskie i zagraniczne `--kv-chart-league-eng`,
+  tylko zagraniczne `--kv-chart-away`. Walidator palety (tło `--kv-row-bg`, pary sąsiednie): ciemny — ΔE 11,6 przy
+  daltonizmie, 29,3 normalnie; jasny — 13,3 / 26,1; kontrast ≥ 3 : 1. Złoto (`--kv-chart-league-ita`) odpadło — przy
+  zieleni ΔE 4,5. Bez nowych zmiennych CSS.
+- Szerokość: wszystkie trzy widoki mieszczą się na 1280 px (907 / 907) i 1366 / 1440 px (986 / 986); kreski w belce
+  i w wierszach w tych samych miejscach; w belce nic nie jest ucięte; telefon 390 px bez przewijania.
+- tsc, eslint, vitest 420 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli: dymki wykresów,
+  kliknięcie słupka (dekada 2021–2030 i grupa „3 kluby” otwarte w tabeli), sortowanie grupy (▲ na start → ▼ → ▲),
+  przełączniki, szukaj „cwks” (107 zawodników Legii i Śląska), filtr MŚ, kolory dekad, przejścia zakładek z zachowaniem
+  widoku (Ogólne Wg dekad → Zawodnicy → Debiuty), Zawodnicy → Rywale (Ogólne, `view=decades`).

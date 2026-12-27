@@ -21,6 +21,8 @@
 // wykresy); tu — wspólne filtry, szukaj, Polska / Rywale i przełączanie zakładek (widok o tej samej nazwie zostaje).
 // Zakładka Debiuty (2026-12-27, tylko Polska) — z których klubów debiutowali reprezentanci i pierwszy reprezentant
 // z klubu: ClubDebutsTab; w trybie Rywale zakładki nie ma (przełączenie na Rywali z Debiutów otwiera Ogólne).
+// Zakładka Zawodnicy (2026-12-27, tylko Polska) — ścieżka klubowa reprezentantów w kadrze: ClubPlayersTab; szukaj — klub
+// albo nazwisko; w trybie Rywale zakładki nie ma (jak Debiuty).
 // „Konfederacja rywala” działa jak na każdej karcie — rywal Polski w meczu.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -28,7 +30,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
-import { LineupIcon, PersonIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { LineupIcon, PeopleIcon, PersonIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvElevenLoading, KvElevenShortcut, KvExpandChevron, KvExpansion, KvExpansionActions, KvExpansionLink, kvGroupRowClass, kvOrderExpansion, kvScrollToEleven } from '@/components/kadra-v2/KadraV2Expand'
@@ -68,6 +70,7 @@ import {
 } from '@/components/clubs/clubParts'
 import { DEFAULT_SQUAD_UI, parseSquadUi, SQUAD_VIEWS, useClubSquadTab, writeSquadUi, type SquadUi, type SquadView } from '@/components/clubs/ClubSquadTab'
 import { DEBUTS_VIEWS, DEFAULT_DEBUTS_UI, parseDebutsUi, useClubDebutsTab, writeDebutsUi, type DebutsUi, type DebutsView } from '@/components/clubs/ClubDebutsTab'
+import { DEFAULT_PLAYERS_UI, parsePlayersUi, PLAYERS_VIEWS, useClubPlayersTab, writePlayersUi, type PlayersUi, type PlayersView } from '@/components/clubs/ClubPlayersTab'
 import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
 import {
   allowedMatches,
@@ -119,7 +122,7 @@ import {
 // ---------------------------------------------------------------------------
 
 export type ClubsMode = 'poland' | 'rivals'
-type Tab = 'general' | 'squad' | 'debuts'
+type Tab = 'general' | 'squad' | 'debuts' | 'players'
 type View = 'all' | 'countries' | 'federations' | 'years' | 'decades'
 // Próg „>1” — kluby z więcej niż jednym zawodnikiem (w widokach Wg lat / Wg dekad — w danym okresie).
 type MinPlayers = 'all' | 'gt1'
@@ -172,8 +175,9 @@ type UiState = MatchFilterState & {
   smooth: boolean
   // Zakładka Skład — własny stan (te same nazwy parametrów; w adresie tylko aktywna zakładka).
   squad: SquadUi
-  // Zakładka Debiuty (tylko Polska) — własny stan.
+  // Zakładki Debiuty i Zawodnicy (tylko Polska) — własny stan.
   debuts: DebutsUi
+  players: PlayersUi
 }
 
 function parseUiState(search: string): UiState {
@@ -182,11 +186,14 @@ function parseUiState(search: string): UiState {
   const rawAs = params.get('as')
   const mode: ClubsMode = params.get('clubMode') === 'rivals' ? 'rivals' : 'poland'
   if (params.get('tab') === 'squad') {
-    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'squad', q: params.get('q') ?? '', squad: parseSquadUi(params), debuts: DEFAULT_DEBUTS_UI }
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'squad', q: params.get('q') ?? '', squad: parseSquadUi(params), debuts: DEFAULT_DEBUTS_UI, players: DEFAULT_PLAYERS_UI }
   }
-  // Debiuty tylko w trybie Polska — adres z Rywalami otwiera Ogólne.
+  // Debiuty i Zawodnicy tylko w trybie Polska — adres z Rywalami otwiera Ogólne.
   if (params.get('tab') === 'debuts' && mode === 'poland') {
-    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'debuts', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: parseDebutsUi(params) }
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'debuts', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: parseDebutsUi(params), players: DEFAULT_PLAYERS_UI }
+  }
+  if (params.get('tab') === 'players' && mode === 'poland') {
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'players', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: DEFAULT_DEBUTS_UI, players: parsePlayersUi(params) }
   }
   return {
     ...readMatchFilters(params),
@@ -206,6 +213,7 @@ function parseUiState(search: string): UiState {
     smooth: params.get('smooth') === '1',
     squad: DEFAULT_SQUAD_UI,
     debuts: DEFAULT_DEBUTS_UI,
+    players: DEFAULT_PLAYERS_UI,
   }
 }
 
@@ -240,6 +248,13 @@ function buildSearch(state: UiState): string {
     if (state.q.trim()) params.set('q', state.q.trim())
     writeMatchFilters(params, state)
     writeDebutsUi(params, state.debuts)
+    return `?${params.toString()}`
+  }
+  if (state.tab === 'players' && state.mode === 'poland') {
+    params.set('tab', 'players')
+    if (state.q.trim()) params.set('q', state.q.trim())
+    writeMatchFilters(params, state)
+    writePlayersUi(params, state.players)
     return `?${params.toString()}`
   }
   if (state.view !== 'all') params.set('view', state.view)
@@ -498,6 +513,7 @@ export default function PublicClubsV2({
   const isPoland = ui.mode === 'poland'
   const squadTab = ui.tab === 'squad'
   const debutsTab = ui.tab === 'debuts' && ui.mode === 'poland'
+  const playersTab = ui.tab === 'players' && ui.mode === 'poland'
   const modeData = data[ui.mode]
   const catalog = modeData?.matches ?? NO_MATCHES
   const players = modeData?.players ?? NO_PLAYERS
@@ -567,7 +583,7 @@ export default function PublicClubsV2({
     ?? (view === 'countries' ? kvDecadesRowsReason('kraje klubów') : view === 'federations' ? kvDecadesRowsReason('konfederacje krajów klubów') : undefined)
   const decadesMeaning = periodView ? `${view === 'years' ? 'dekada roku wiersza' : 'dekada wiersza'}; kluby w rozwinięciu — ${clubMeaning}` : clubMeaning
   const decadesStored = useKvDecades()
-  const decadesOn = decadesStored && !decadesReason && !squadTab && !debutsTab
+  const decadesOn = decadesStored && !decadesReason && !squadTab && !debutsTab && !playersTab
 
   // Zakładka Skład (ClubSquadTab): mecze zestawu, filtry i szukaj karty; numer meczu i odnośnik do strony meczu.
   const matchNumbers = useMemo(() => buildMatchNumbers(catalog), [catalog])
@@ -604,7 +620,21 @@ export default function PublicClubsV2({
     basePath,
     resetKey: listHref,
   })
-  const tabView = squadTab ? squadView : debutsTab ? debutsView : null
+  // Zakładka Zawodnicy (ClubPlayersTab): ścieżka klubowa reprezentantów z meczów w zakresie filtrów; szukaj — klub
+  // albo nazwisko.
+  const playersView = useClubPlayersTab({
+    active: playersTab,
+    data: data.poland,
+    status: dataStatus.poland,
+    allowed,
+    query,
+    state: ui.players,
+    onChange: (patch, push) => update({ players: { ...ui.players, ...patch } }, push),
+    decades: decadesStored,
+    basePath,
+    resetKey: listHref,
+  })
+  const tabView = squadTab ? squadView : debutsTab ? debutsView : playersTab ? playersView : null
   const cardDecadesReason = tabView ? tabView.decadesReason : decadesReason
   const cardDecadesMeaning = tabView ? tabView.decadesMeaning : decadesMeaning
   const clubDecades = useMemo(() => {
@@ -1258,6 +1288,8 @@ export default function PublicClubsV2({
     { key: 'squad', label: 'Skład', icon: (cls) => <LineupIcon className={cls} /> },
     // Debiuty — tylko Polska (pierwszy mecz rywala przeciw Polsce to nie debiut).
     ...(isPoland ? [{ key: 'debuts' as const, label: 'Debiuty', icon: (cls: string) => <PersonIcon className={cls} /> }] : []),
+    // Zawodnicy — tylko Polska (ścieżki klubowe reprezentantów).
+    ...(isPoland ? [{ key: 'players' as const, label: 'Zawodnicy', icon: (cls: string) => <PeopleIcon className={cls} /> }] : []),
   ]
 
   const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = [
@@ -1438,12 +1470,13 @@ export default function PublicClubsV2({
           onChange={(mode) => {
             setExpandedKey(null)
             setOpenGroups(new Set())
-            // Z Debiutów (tylko Polska) do Rywali — Ogólne z widokiem o tej samej nazwie (jak w Piłkarzach).
-            const leaveDebuts = ui.tab === 'debuts' && mode === 'rivals'
-            const generalView: View = leaveDebuts && (VIEWS as readonly string[]).includes(ui.debuts.view) ? (ui.debuts.view as View) : ui.view
+            // Z Debiutów i Zawodników (tylko Polska) do Rywali — Ogólne z widokiem o tej samej nazwie (jak w Piłkarzach).
+            const leaving = mode === 'rivals' && (ui.tab === 'debuts' || ui.tab === 'players')
+            const leftView: string = ui.tab === 'players' ? ui.players.view : ui.debuts.view
+            const generalView: View = leaving && (VIEWS as readonly string[]).includes(leftView) ? (leftView as View) : ui.view
             update({
               mode,
-              ...(leaveDebuts ? { ...GENERAL_DEFAULTS, tab: 'general' as const, view: generalView, debuts: DEFAULT_DEBUTS_UI } : {}),
+              ...(leaving ? { ...GENERAL_DEFAULTS, tab: 'general' as const, view: generalView, debuts: DEFAULT_DEBUTS_UI, players: DEFAULT_PLAYERS_UI } : {}),
               sort: null,
               dir: 'desc',
               show: null,
@@ -1461,7 +1494,12 @@ export default function PublicClubsV2({
       stats={tabView ? tabView.stats : stats}
       sidebar={
         <>
-          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: klub…" ariaLabel="Szukaj klubu" />
+          <KvFilterSearch
+            value={ui.q}
+            onChange={(q) => update({ q })}
+            placeholder={playersTab ? 'Szukaj: klub albo zawodnik…' : 'Szukaj: klub…'}
+            ariaLabel={playersTab ? 'Szukaj klubu albo zawodnika' : 'Szukaj klubu'}
+          />
           <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
           <MatchFiltersPanel
             state={filters}
@@ -1474,7 +1512,7 @@ export default function PublicClubsV2({
         </>
       }
       tabs={tabs}
-      activeTab={squadTab ? 'squad' : debutsTab ? 'debuts' : 'general'}
+      activeTab={squadTab ? 'squad' : debutsTab ? 'debuts' : playersTab ? 'players' : 'general'}
       tabsAriaLabel="Zakładki karty klubów"
       activeFilterCount={activeFilterCount}
       onTabChange={(next) => {
@@ -1482,11 +1520,19 @@ export default function PublicClubsV2({
         setExpandedKey(null)
         setOpenGroups(new Set())
         // Widok zostaje, jeśli jest na nowej zakładce (Wszystkie / Wg krajów / Wg lat / Wg dekad); inaczej — widok na start.
-        const current: string = squadTab ? ui.squad.view : debutsTab ? ui.debuts.view : ui.view
+        const current: string = squadTab ? ui.squad.view : debutsTab ? ui.debuts.view : playersTab ? ui.players.view : ui.view
         const squadNext: SquadView = next === 'squad' && (SQUAD_VIEWS as readonly string[]).includes(current) ? (current as SquadView) : 'all'
         const debutsNext: DebutsView = next === 'debuts' && (DEBUTS_VIEWS as readonly string[]).includes(current) ? (current as DebutsView) : 'all'
+        const playersNext: PlayersView = next === 'players' && (PLAYERS_VIEWS as readonly string[]).includes(current) ? (current as PlayersView) : 'all'
         const generalNext: View = next === 'general' && (VIEWS as readonly string[]).includes(current) ? (current as View) : 'all'
-        update({ ...GENERAL_DEFAULTS, tab: next, view: generalNext, squad: { ...DEFAULT_SQUAD_UI, view: squadNext }, debuts: { ...DEFAULT_DEBUTS_UI, view: debutsNext } }, true)
+        update({
+          ...GENERAL_DEFAULTS,
+          tab: next,
+          view: generalNext,
+          squad: { ...DEFAULT_SQUAD_UI, view: squadNext },
+          debuts: { ...DEFAULT_DEBUTS_UI, view: debutsNext },
+          players: { ...DEFAULT_PLAYERS_UI, view: playersNext },
+        }, true)
       }}
     >
       {tabView ? tabView.content : (<>

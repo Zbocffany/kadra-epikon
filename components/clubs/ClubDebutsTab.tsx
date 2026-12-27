@@ -64,6 +64,7 @@ import {
   FormLoading,
   KvPolandMap,
   KvWorldMap,
+  ofCountText,
   otherCountriesText,
   percentText,
   PhoneSummary,
@@ -277,6 +278,7 @@ const ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer item
 // ---------------------------------------------------------------------------
 
 const DEBUTANT_WORDS = ['debiutant', 'debiutanci', 'debiutantów'] as const
+const OF_DEBUTANTS = ['debiutanta', 'debiutantów'] as const
 const MATCH_WORDS = ['mecz', 'mecze', 'meczów'] as const
 const GOAL_WORDS = ['gol', 'gole', 'goli'] as const
 const opponentOf = (match: PublicMatch) => (match.polandSide === 1 ? match.awayTeamName : match.homeTeamName)
@@ -337,10 +339,10 @@ function cellTooltip(cells: Cells, key: StatKey, ctx: Ctx): string | undefined {
   switch (key) {
     case 'clubs': return undefined
     case 'debutants': return debuts.length > 0 ? `Debiutanci (od najnowszego): ${namesList(debuts.map((debut) => shortDisplayName(debut.player)))}` : undefined
-    case 'share': return ctx.total > 0 ? `${formatNumber(stats.debutants)} z ${countText(ctx.total, DEBUTANT_WORDS)} w zakresie filtrów` : undefined
+    case 'share': return ctx.total > 0 ? `${formatNumber(stats.debutants)} z ${ofCountText(ctx.total, OF_DEBUTANTS)} w zakresie filtrów` : undefined
     case 'foreign':
       if (!cells.foreignShown || ctx.location) return undefined
-      return `Z klubów zagranicznych: ${formatNumber(stats.foreign)} z ${countText(stats.polish + stats.foreign, DEBUTANT_WORDS)} (kraj klubu w dniu debiutu)`
+      return `Z klubów zagranicznych: ${formatNumber(stats.foreign)} z ${ofCountText(stats.polish + stats.foreign, OF_DEBUTANTS)} (kraj klubu w dniu debiutu)`
     case 'age': {
       const average = averageAgeDays(stats)
       if (average === null) return undefined
@@ -348,7 +350,7 @@ function cellTooltip(cells: Cells, key: StatKey, ctx: Ctx): string | undefined {
       const youngest = aged[0]
       const oldest = aged[aged.length - 1]
       return [
-        `Średni wiek w dniu debiutu: ${formatAgeYears(average)} roku${stats.aged < stats.debutants ? ` (z ${countText(stats.aged, DEBUTANT_WORDS)} ze znaną datą urodzenia)` : ''}`,
+        `Średni wiek w dniu debiutu: ${formatAgeYears(average)} roku${stats.aged < stats.debutants ? ` (z ${ofCountText(stats.aged, OF_DEBUTANTS)} ze znaną datą urodzenia)` : ''}`,
         youngest && aged.length > 1 ? `Najmłodszy: ${shortDisplayName(youngest.player)} — ${formatAgeYears(youngest.ageDays)}, najstarszy: ${shortDisplayName(oldest.player)} — ${formatAgeYears(oldest.ageDays)}` : null,
       ].filter(Boolean).join('\n')
     }
@@ -363,7 +365,7 @@ function cellTooltip(cells: Cells, key: StatKey, ctx: Ctx): string | undefined {
     }
     case 'established': {
       const names = debuts.filter((debut) => debut.caps >= DEBUT_CAPS_THRESHOLD).sort((a, b) => b.caps - a.caps).map((debut) => shortDisplayName(debut.player))
-      return `${formatNumber(stats.established)} z ${countText(stats.debutants, DEBUTANT_WORDS)} rozegrało w kadrze co najmniej ${DEBUT_CAPS_THRESHOLD} meczów${names.length > 0 ? `: ${namesList(names)}` : ''}`
+      return `${formatNumber(stats.established)} z ${ofCountText(stats.debutants, OF_DEBUTANTS)} rozegrało w kadrze co najmniej ${DEBUT_CAPS_THRESHOLD} meczów${names.length > 0 ? `: ${namesList(names)}` : ''}`
     }
   }
 }
@@ -677,7 +679,7 @@ export function useClubDebutsTab({
       {
         value: share === null ? '–' : `${formatNumber(sum.foreign)} · ${percentText(share)}`,
         label: 'Z zagranicy',
-        title: `Debiutanci z klubów zagranicznych (kraj klubu w dniu debiutu): ${formatNumber(sum.foreign)} z ${countText(sum.polish + sum.foreign, DEBUTANT_WORDS)}`,
+        title: `Debiutanci z klubów zagranicznych (kraj klubu w dniu debiutu): ${formatNumber(sum.foreign)} z ${ofCountText(sum.polish + sum.foreign, OF_DEBUTANTS)}`,
         filters: 'applied',
       },
     ]

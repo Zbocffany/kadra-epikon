@@ -67,6 +67,7 @@ export function KvExpansion<T>({
   top,
   footer,
   emptyText = 'Brak meczów pasujących do filtrów.',
+  pageSize = KV_EXPAND_PAGE,
 }: {
   items: readonly T[]
   itemKey: (item: T) => string
@@ -78,8 +79,10 @@ export function KvExpansion<T>({
   // Na dole (np. odnośnik do strony osoby).
   footer?: ReactNode
   emptyText?: string
+  // Ile pozycji na start i po każdym „Pokaż więcej” (Kluby → Zawodnicy: cała ścieżka klubowa naraz).
+  pageSize?: number
 }) {
-  const [shown, setShown] = useState(KV_EXPAND_PAGE)
+  const [shown, setShown] = useState(pageSize)
   return (
     <div
       className="border-t border-[var(--kv-row-border)] pl-3 md:pl-8 [&_.kv-row]:bg-transparent! [&_.kv-row:hover]:bg-[var(--kv-row-bg-hover)]!"
@@ -94,7 +97,7 @@ export function KvExpansion<T>({
       )}
       {items.length > shown ? (
         <div className="kv-row pb-3">
-          <KvShowMore remaining={items.length - shown} pageSize={KV_EXPAND_PAGE} onClick={() => setShown((count) => count + KV_EXPAND_PAGE)} />
+          <KvShowMore remaining={items.length - shown} pageSize={pageSize} onClick={() => setShown((count) => count + pageSize)} />
         </div>
       ) : null}
       {footer}

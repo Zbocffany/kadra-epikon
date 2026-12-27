@@ -52,8 +52,11 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     w debiucie, dorobek w kadrze; rozwinięcie — debiutanci), Wg krajów / Wg lat / Wg dekad, **Pierwszy reprezentant**
     (pierwszy mecz reprezentanta jako gracza klubu), mapa (Europa · Świat · Polska), wykresy „Debiutanci z klubów
     polskich i zagranicznych” i „Nowe kluby w kadrze”. Tylko Polska. Czeka na przegląd.
-  - **Zawodnicy** (wiersz = zawodnik) — liczba klubów, kraje klubów, występy, gole; rozwinięcie — kluby z latami
-    i występami; „>1” = więcej niż jeden klub. Tylko Polska.
+  - ~~**Zawodnicy**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana; kronika, dokumentacja §16; **niewysłane**):
+    wiersz = reprezentant, kluby z dni meczów kadry — Kluby · Kraje · Zmiany · Mecze · % z zagranicy · Gole; Wg liczby
+    klubów / Wg dekad (dekada debiutu); rozwinięcie — pasek ścieżki i etapy (powrót do klubu — osobny etap); wykresy
+    „Zawodnicy według liczby klubów” i 100% „tylko polskie / polskie i zagraniczne / tylko zagraniczne”; szukaj — klub
+    albo nazwisko. Tylko Polska. Czeka na przegląd.
   - **Wiek** — Wszystkie: klub — średni wiek przy występach, najmłodszy i najstarszy zawodnik; Wg lat / Wg dekad —
     średni wiek z polskich i z zagranicznych klubów, różnica, wykres dwóch linii (jak Mecze → Wiek „Polska a rywale”).
   - **Kartki** — żółte, czerwone, kartki na mecz (jak Piłkarze → Kartki); Wszystkie / Wg lat / Wg dekad.

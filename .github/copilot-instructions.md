@@ -606,7 +606,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko gdy pole jest puste, nikt inny go nie ma, a Wikidata opisuje go jako ten klub (klub, kraj, nazwa). Ręcznie —
   pole „Wikidata” na stronie klubu w adminie. Kolumna nie jest publiczna.
 
-## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne, Skład i Debiuty)
+## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne, Skład, Debiuty i Zawodnicy)
 
 - Karta `/clubs` (`components/clubs/PublicClubsV2.tsx`, logika `lib/public/clubs/`). Przełącznik Polska / Rywale
   (`clubMode=rivals`). Od 2026-12-23 na szkielecie kart Piłkarze / Trenerzy / Sędziowie (`KvHeadGroup`,
@@ -727,7 +727,39 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   - „Oznacz dekady kolorem”: klub — dekada, w której z klubu zadebiutowało najwięcej reprezentantów (wszystkie debiuty,
     bez filtrów), rok / dekada — ich dekada, Pierwszy reprezentant — dekada pierwszego meczu, Wg krajów — wyszarzone.
   - Wspólne części Ogólnych i Debiutów — `components/clubs/clubParts.tsx` (`ClubNameCell`, `clubPlaceTooltip`,
-    `otherCountriesText`, `PhoneSummary`, mapy ładowane dopiero po wybraniu formy).
+    `otherCountriesText`, `PhoneSummary`, mapy ładowane dopiero po wybraniu formy; `ofCountText` — dopełniacz po „z”:
+    „z 2 meczów”, nie „z 2 mecze”).
+- Zakładka **Zawodnicy** (2026-12-27, tabela 9 punktów zaakceptowana przez użytkownika; `components/clubs/ClubPlayersTab.tsx`,
+  dane `lib/public/clubs/playerPaths.ts`): ścieżka klubowa reprezentanta w kadrze. **Tylko Polska** (jak Debiuty: adres
+  `tab=players` z `clubMode=rivals` otwiera Ogólne, przełączenie na Rywali — Ogólne z widokiem o tej samej nazwie).
+  Hook `useClubPlayersTab` (`parsePlayersUi` / `writePlayersUi`: `view=clubs|decades`, `sort`, `dir`, `show`, `min`,
+  `loc`, `as=chart`). Szukaj na tej zakładce — klub (także dawna nazwa) **albo nazwisko** (podpowiedź „Szukaj: klub
+  albo zawodnik…”).
+  - Wiersz = reprezentant; **kluby z dni meczów kadry** (nie cała kariera klubowa) — klub, nazwa i kraj z dnia meczu.
+    Filtry wybierają mecze (z MŚ — kluby z meczów na mistrzostwach świata). Etap = kolejne mecze (po filtrach) jako
+    gracz tego samego klubu; **powrót do klubu to osobny etap** (Saganowski: ŁKS → Feyenoord → ŁKS → … → Legia), Zmiany
+    = etapy − 1. „Brak klubu” liczy się do meczów i goli, nie do klubów i nie przerywa etapu. Polskie / Zagraniczne —
+    liczą się tylko mecze jako gracz klubu polskiego / zagranicznego (na wykresach ich nie ma); „>1” — więcej niż
+    jeden klub.
+  - Wszystkie: Zawodnik (lata w kadrze wg filtrów) · grupa **Kluby**: Kluby · Kraje · Zmiany · grupa **W kadrze**:
+    Mecze · % z zagranicy (mecze jako gracz klubu zagranicznego; przy Polskie / Zagraniczne „–”) · Gole; na start
+    ▼ Kluby, równe — więcej meczów wyżej.
+  - Wg liczby klubów (na start ▲ od 1 klubu) / Wg dekad (dekada debiutu w kadrze — z całej kariery; na start ▼) —
+    wiersz grupy z zawodnikami w rozwinięciu i kolumną Zawodnicy; Kluby / Kraje / Zmiany grupy — średnio na zawodnika
+    (dwa miejsca po przecinku), Mecze i Gole — suma. Wg liczby klubów — % zawodników zamiast kolumny Kluby (w grupie stała).
+  - Rozwinięcie: pasek „Ścieżka w kadrze” (odcinki proporcjonalne do meczów, przerwa 2 px, klub polski
+    `--kv-chart-home` / zagraniczny `--kv-chart-away`, dymek odcinka) i etapy po kolei — flaga kraju klubu w dniu meczu,
+    nazwa z tamtych lat, lata, mecze, gole (cała ścieżka naraz: `KvExpansion` z `pageSize`); „Strona zawodnika →”.
+  - Ramka: Zawodnicy · Średnio klubów („1,96”) · Z klubem zagranicznym („243 · 44%”). Telefon: Zawodnik (inicjał
+    imienia) + kolumna stała Kluby (Wg liczby klubów — Zawodnicy) + zmienna z „Według” (na start Mecze).
+  - Wykresy (ikonka; na start tabela): Wg liczby klubów — słupki zawodników 1…10 klubów (`CardsBarsChart` `total`);
+    Wg dekad — słupki 100% od dołu: tylko kluby polskie (`--kv-chart-home`) · polskie i zagraniczne
+    (`--kv-chart-league-eng`; walidator, tło `--kv-row-bg`: ciemny ΔE 11,6, jasny 13,3 przy daltonizmie — złoto przy
+    zieleni miało 4,5) · tylko zagraniczne (`--kv-chart-away`). Kliknięcie — tabela z otwartą grupą. Bez Wygładź i mapy.
+    Słupki 100% rysuje wspólny `components/clubs/ClubShareChart.tsx` (części i kolory z propsów; `ClubLeaguesChart`
+    Składu to jego nakładka).
+  - „Oznacz dekady kolorem”: zawodnik — dekada, w której rozegrał najwięcej meczów w kadrze (bez filtrów), Wg dekad —
+    dekada wiersza, Wg liczby klubów — wyszarzone.
 - **Klub polski / zagraniczny = kraj miasta klubu w dniu meczu** (migracja 104, zasady historii miast z §19): Pogoń
   Lwów w 1921 r. to klub polski, Dynamo Kijów w 1985 — ZSRR. `clubCountryOn` / `clubLocationOn`: okres z
   `countries` obejmujący dzień meczu (obie daty włącznie), poza okresami — obecny kraj; klub bez kraju („Brak klubu”)

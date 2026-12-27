@@ -1,7 +1,7 @@
 'use client'
 
-// Wspólne części zakładek karty Kluby (Ogólne w PublicClubsV2, Debiuty w ClubDebutsTab): nazwa klubu w wierszu, dymki
-// miejsca i dawnych krajów, liczby słownie, mapy ładowane dopiero po wybraniu formy.
+// Wspólne części zakładek karty Kluby (Ogólne w PublicClubsV2, Debiuty w ClubDebutsTab, Zawodnicy w ClubPlayersTab):
+// nazwa klubu w wierszu, dymki miejsca i dawnych krajów, liczby słownie, mapy ładowane dopiero po wybraniu formy.
 
 import type { ReactNode } from 'react'
 import dynamic from 'next/dynamic'
@@ -18,6 +18,8 @@ export const COUNTRY_WORDS = ['kraj', 'kraje', 'krajów'] as const
 export const VOIVODESHIP_WORDS = ['województwo', 'województwa', 'województw'] as const
 
 export const countText = (n: number, words: readonly [string, string, string]) => `${formatNumber(n)} ${pluralPl(n, ...words)}`
+// Po „z” — dopełniacz: „z 1 meczu”, „z 2 meczów”, „z 5 meczów” (nie „z 2 mecze”).
+export const ofCountText = (n: number, words: readonly [one: string, many: string]) => `${formatNumber(n)} ${n === 1 ? words[0] : words[1]}`
 
 // Udział: liczba całkowita, poniżej pół procenta — „<1%”.
 export function shareText(share: number): string {
