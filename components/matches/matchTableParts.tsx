@@ -21,7 +21,7 @@ import { polandOutcome } from '@/lib/public/matches/stats'
 
 // Data i godzina meczu jako liczba (sortowanie): 202406161800.
 // Krótka data na wąskim telefonie (poniżej 340 px): „15.10.23”.
-function shortDate(date: string): string {
+export function shortDate(date: string): string {
   const [year, month, day] = date.split('-')
   return `${day}.${month}.${year.slice(2)}`
 }

@@ -2551,3 +2551,33 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   - vitest 411 (+ asercja reprezentacji w teście klubów), tsc, eslint czyste; Edge 1440 i 390 px bez błędów, bez
     poziomego przewijania; adres `smooth=1` tylko na wykresach z polem, wejście ikonką — pole wyłączone, przełączenie
     na Ligi i z powrotem zostawia pole.
+
+## [2026-12-27] Kluby → Debiuty — z których klubów debiutowali reprezentanci, pierwszy reprezentant z klubu
+
+- Tabela 9 punktów zaakceptowana przez użytkownika 2026-12-27 („1. pierwszy występ 2. ok 3. Bez rekordów”; uwaga
+  ogólna: zakładki nie muszą mieć takich samych widoków jak sąsiednie — bez Rekordów i bez Wg konfederacji). Kod:
+  `components/clubs/ClubDebutsTab.tsx` (hook jak Skład), `lib/public/clubs/debuts.ts` (+ testy), wykres
+  `components/clubs/ClubSplitChart.tsx`; wspólne części Ogólnych i Debiutów wydzielone do
+  `components/clubs/clubParts.tsx` (nazwa klubu w wierszu, dymki, mapy — w Ogólnych bez zmian w wyglądzie);
+  `shortDate` z `matchTableParts` wyeksportowana. Dokumentacja §16.
+- Tylko Polska: w trybie Rywale zakładki nie ma (adres z `clubMode=rivals` otwiera Ogólne; przełączenie na Rywali
+  z Debiutów — Ogólne z widokiem o tej samej nazwie). Debiut = pierwszy występ w kadrze z całej kariery; filtry
+  wybierają mecz debiutu; klub i jego kraj — z dnia debiutu.
+- Dane (katalog: 1921 i 1980–2026): 550 debiutantów z 122 klubów, 89 (16%) z klubów zagranicznych; Legia 53 (10%,
+  średni wiek 23,4, 27 z 10+ meczami, 1026 meczów w kadrze), Lech 46, Wisła 36, Górnik 35, Widzew 29. Wg krajów:
+  Polska 43 kluby / 460 debiutantów (84%), Włochy 13 / 16, Niemcy 13 / 15. Udział zagranicy: 2021–2030 — 60%,
+  2011–2020 — 31%, 2001–2010 — 16%. Pierwszy reprezentant: 283 kluby (46 polskich, 237 zagranicznych; ramka liczy kraj
+  klubu w dniu tego meczu); najnowsze — Elversberg (Ł. Poręba, debiut), Sabah Baku (T. Puchacz, 16. mecz), Slavia
+  Praga (W. Nowak, debiut). Rok 1980 pokazuje zawyżoną liczbę „debiutantów” (ok. 40 — zawodnicy grający od lat 70.),
+  bo mecze 1922–1979 nie są jeszcze wczytane; bez dopisku na stronie (zasada: projekt pod pełne dane).
+- Wykres: słupek liczby z dwóch części (polskie `--kv-chart-home` od dołu, zagraniczne `--kv-chart-away`) — para z
+  Frekwencji / Składu, walidator palety (tło `--kv-row-bg`): ciemny ΔE 20,6, jasny 21,5 przy daltonizmie, kontrast ≥ 3 : 1.
+  Bez nowych zmiennych CSS.
+- Szerokość: Wszystkie / Wg krajów / Wg lat / Wg dekad i Pierwszy reprezentant mieszczą się na 1280 px (907 / 907)
+  i 1366 / 1440 px (986 / 986); kreski w belce i w wierszach w tych samych miejscach; w belce nic nie jest ucięte.
+  Pierwszy reprezentant: siatka zwężona do 56 rem (pierwsza wersja — 912 / 907 na 1280); flagi przy wyniku nie kurczą
+  się już przy długich nazwach rywali (Bośnia i Hercegowina). Telefon 390 px bez przewijania; w Pierwszym
+  reprezentancie krótka data, żeby zmieściła się nazwa klubu.
+- tsc, eslint, vitest 415 czyste; Edge 1440 / 1366 / 1280 / 1024 / 390 px, oba motywy, bez błędów w konsoli: dymki
+  wykresów, kliknięcie słupka (okres otwarty w tabeli; nowe kluby z 2024 r. — 7 z 283 z paskiem „Pokaż wszystkie”),
+  przełączniki, szukaj „cwks” (Legia, Śląsk), ▲ Średni wiek, mapa Polski, przełączanie zakładek z zachowaniem widoku.

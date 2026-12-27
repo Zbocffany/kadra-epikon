@@ -606,7 +606,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko gdy pole jest puste, nikt inny go nie ma, a Wikidata opisuje go jako ten klub (klub, kraj, nazwa). Ręcznie —
   pole „Wikidata” na stronie klubu w adminie. Kolumna nie jest publiczna.
 
-## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne i Skład)
+## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne, Skład i Debiuty)
 
 - Karta `/clubs` (`components/clubs/PublicClubsV2.tsx`, logika `lib/public/clubs/`). Przełącznik Polska / Rywale
   (`clubMode=rivals`). Od 2026-12-23 na szkielecie kart Piłkarze / Trenerzy / Sędziowie (`KvHeadGroup`,
@@ -689,6 +689,45 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     z RFN, Włochy, Anglia, Francja, inne — pięć lig na stałe, stałe kolory `--kv-chart-league-*`, sprawdzone
     walidatorem) albo Spoza kraju (Rywale — słupki średniej). Kliknięcie okresu — tabela z otwartym rokiem / dekadą.
     Wg lat — ☑ Wygładź przy Kluby w meczu i Spoza kraju (§28, `SquadUi.smooth`); Ligi (100%) i Wg dekad — bez pola.
+- Zakładka **Debiuty** (2026-12-27, tabela 9 punktów zaakceptowana przez użytkownika; bez Rekordów i bez Wg
+  konfederacji; `components/clubs/ClubDebutsTab.tsx`, dane `lib/public/clubs/debuts.ts`, wykres
+  `components/clubs/ClubSplitChart.tsx`): **tylko Polska** — w trybie Rywale zakładki nie ma, adres `tab=debuts`
+  z `clubMode=rivals` otwiera Ogólne, przełączenie na Rywali z Debiutów — Ogólne z widokiem o tej samej nazwie (jak
+  w Piłkarzach). Hook `useClubDebutsTab` jak Skład (`parseDebutsUi` / `writeDebutsUi` pod `tab=debuts`, te same
+  nazwy parametrów co Ogólne: `view`, `sort`, `dir`, `show`, `min`, `loc`, `as`, `mshow`, `mregion`). Widoki
+  wybrane z tematu zakładki, nie z sąsiednich zakładek (uwaga użytkownika 2026-12-27: „to nie jest zasada”).
+  - **Debiut = pierwszy występ w kadrze** (jak Piłkarze → Debiuty) z całej kariery, bez filtrów; filtry karty wybierają,
+    czyje debiuty widać (mecz debiutu w zakresie). Klub, jego nazwa i kraj (polski / zagraniczny) — z dnia debiutu;
+    dorobek (mecze, gole) — cała kariera w kadrze, także w innych klubach. Przełączniki Polskie / Zagraniczne (kraj klubu
+    w dniu debiutu; na wykresach ich nie ma) i „>1” (więcej niż jeden debiutant; w roku / dekadzie — w tym okresie).
+    Szukaj — nazwa klubu, także dawna.
+  - Wszystkie: klub (flaga, nazwa, dopisek dawnych nazw z dni debiutów, okres pierwszy – ostatni debiut) · grupa
+    **Debiutanci**: Liczba · % debiutantów (z debiutów w zakresie filtrów — bez przełączników i szukaj) · Średni wiek
+    (lata z przecinkiem, dymek — najmłodszy i najstarszy) · Gole w debiucie · grupa **Dorobek w kadrze**: Mecze (suma
+    meczów debiutantów) · 10+ meczów (`DEBUT_CAPS_THRESHOLD`); na start ▼ Liczba; nazwa od 14rem (mieści się na
+    1280 px). Wiek nieznany — na końcu w obu kierunkach. Rozwinięcie — debiutanci od najnowszego: data, zawodnik, wiek
+    w dniu debiutu, wynik z flagami i rywal, gol, dorobek; „Strona klubu →”.
+  - Wg krajów (obecny kraj klubu, dymek — kluby, które w dniu debiutu były w innym kraju; „Bez klubu” na końcu) / Wg lat /
+    Wg dekad — wiersz grupy z klubami w rozwinięciu i kolumną Kluby; w latach i dekadach **% z zagranicy** zamiast
+    % debiutantów (w kraju udział zagranicy nic nie mówi), w rozwiniętych klubach puste.
+  - **Pierwszy reprezentant** (decyzja użytkownika 2026-12-27: pierwszy występ, nie pierwszy debiutant) — pierwszy mecz
+    reprezentanta Polski jako gracza klubu, z całej historii (`buildClubFirsts`; „Brak klubu” to nie klub): klub · Data ·
+    Zawodnik (+N — inni z klubu w tym meczu) · Mecz (wynik z flagami, rywal) · W debiucie (✓ albo „12. mecz”) ·
+    Reprezentanci (różni zawodnicy klubu, bez filtrów); na start ▼ data; „>1” — więcej niż jeden reprezentant;
+    rozwinięcie — pierwsi reprezentanci po kolei (do 10, `CLUB_FIRSTS_SHOWN`). Siatka od 56rem (1280 px bez przewijania).
+  - Ramka: Debiutanci · Kluby · Z zagranicy („89 · 16%” — mieści się na telefonie); Pierwszy reprezentant — Kluby ·
+    Polskie · Zagraniczne. Telefon: kolumna stała Debiutanci + zmienna z „Według” (na start Średni wiek); Pierwszy
+    reprezentant — krótka data („17.11.26”) + zmienna (na start Zawodnik z inicjałem imienia; W debiucie, Reprezentanci).
+  - Formy (ikonka; na start tabela): Wszystkie → mapa jak w Ogólnych (Europa · Świat · Polska; „Na mapie”: Kluby ·
+    Debiutanci; szczegóły obszaru — listy Kluby i Debiutanci); Wg lat / Wg dekad → „Debiutanci z klubów polskich
+    i zagranicznych” (`ClubSplitChart`: słupek liczby z dwóch części od dołu — polskie `--kv-chart-home`, zagraniczne
+    `--kv-chart-away`, para sprawdzona walidatorem w obu motywach; przerwa 2 px; Wg lat — znaczniki turniejów;
+    kliknięcie — tabela z otwartym okresem); Pierwszy reprezentant → „Nowe kluby w kadrze” wg lat (kliknięcie — tabela
+    tylko z klubami z tego roku, pasek „Z wykresu… · Pokaż wszystkie”, stan tylko na stronie). Bez Wygładź — liczby.
+  - „Oznacz dekady kolorem”: klub — dekada, w której z klubu zadebiutowało najwięcej reprezentantów (wszystkie debiuty,
+    bez filtrów), rok / dekada — ich dekada, Pierwszy reprezentant — dekada pierwszego meczu, Wg krajów — wyszarzone.
+  - Wspólne części Ogólnych i Debiutów — `components/clubs/clubParts.tsx` (`ClubNameCell`, `clubPlaceTooltip`,
+    `otherCountriesText`, `PhoneSummary`, mapy ładowane dopiero po wybraniu formy).
 - **Klub polski / zagraniczny = kraj miasta klubu w dniu meczu** (migracja 104, zasady historii miast z §19): Pogoń
   Lwów w 1921 r. to klub polski, Dynamo Kijów w 1985 — ZSRR. `clubCountryOn` / `clubLocationOn`: okres z
   `countries` obejmujący dzień meczu (obie daty włącznie), poza okresami — obecny kraj; klub bez kraju („Brak klubu”)

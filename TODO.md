@@ -47,8 +47,11 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     flagi reprezentacji przy zawodnikach rywali w rozwinięciu klubu (Ogólne). Najdłuższa seria meczów z zawodnikiem klubu — na karcie
     Serie (decyzja użytkownika 2026-12-27). Czeka na przegląd. Polska – Litwa 1997-02-14 (towarzyski, Ajia Napa) — wszyscy 15
     zawodnicy Litwy z FBK Kaunas: dane poprawne, taki był skład (potwierdzenie użytkownika 2026-12-27).
-  - **Debiuty** — kluby wg liczby debiutantów (rozwinięcie — debiutanci z meczem), Wszystkie / Wg lat / Wg dekad, mapa;
-    widok **Pierwszy reprezentant** (kiedy klub dał kadrze pierwszego zawodnika) z wykresem „nowe kluby w kadrze”. Tylko Polska.
+  - ~~**Debiuty**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana: pierwszy występ, kolumny Mecze i 10+ meczów,
+    bez Rekordów; kronika, dokumentacja §16; **niewysłane**): Wszystkie (Liczba, % debiutantów, średni wiek, gole
+    w debiucie, dorobek w kadrze; rozwinięcie — debiutanci), Wg krajów / Wg lat / Wg dekad, **Pierwszy reprezentant**
+    (pierwszy mecz reprezentanta jako gracza klubu), mapa (Europa · Świat · Polska), wykresy „Debiutanci z klubów
+    polskich i zagranicznych” i „Nowe kluby w kadrze”. Tylko Polska. Czeka na przegląd.
   - **Zawodnicy** (wiersz = zawodnik) — liczba klubów, kraje klubów, występy, gole; rozwinięcie — kluby z latami
     i występami; „>1” = więcej niż jeden klub. Tylko Polska.
   - **Wiek** — Wszystkie: klub — średni wiek przy występach, najmłodszy i najstarszy zawodnik; Wg lat / Wg dekad —
