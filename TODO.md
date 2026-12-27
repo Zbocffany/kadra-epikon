@@ -36,7 +36,7 @@ użytkownika 2026-12-23 i sprawdzona (Edge); po uwagach dodane w szczegółach k
 rozwijane kluby (zawodnicy z występami i golami) i dymek „kluby, które w dniu meczu były w innym kraju”; czeka na przegląd. Rywale w menu zostają w grupie „Miejsca” (decyzja
 użytkownika 2026-12-23: „na razie nie przenoś”). **Układ karty Kluby** (lista
 użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową — tabela 9 punktów):
-  - **Ogólne** — dopiski zrobione 2026-12-27 (niewysłane; migracja 105 nałożona przez użytkownika): % meczów,
+  - **Ogólne** — dopiski zrobione 2026-12-27 (wysłane 2026-12-27, 377e8ab; migracja 105 nałożona przez użytkownika): % meczów,
     Wg konfederacji (dzisiejsza konfederacja, historia w dymku), mapa: Gole i ujęcie Polska (województwa), Rywale →
     Polskie, wykres „Kluby polskie a zagraniczne”, Jedenastka klubu; sortowalne kolumny Kluby (widoki grupujące)
     i % z zagranicy (Polska → lata / dekady) zamiast dopisków w wierszu, grupa „Bez klubu”; czeka na przegląd.
