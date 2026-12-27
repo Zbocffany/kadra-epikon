@@ -2509,3 +2509,45 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   % z zagranicy 6 rem) i nazwa od 11 rem w latach / dekadach (wiersz to rok) — wszystkie karty i widoki 907 / 907
   i 986 / 986, nazwy klubów w rozwiniętym roku bez obcinania.
 - tsc, eslint, vitest 399 czyste.
+
+## [2026-12-27] Kluby → Skład — z ilu klubów składa się drużyna w meczu
+
+- Tabela 9 punktów zaakceptowana przez użytkownika 2026-12-27 (bez serii — „najdłuższa seria meczów z zawodnikiem klubu”
+  przechodzi na kartę Serie; plan w `TODO.md`). Kod: `components/clubs/ClubSquadTab.tsx` (hook jak zakładki Meczów),
+  `lib/public/clubs/squad.ts` (+ testy), wykres `components/clubs/ClubLeaguesChart.tsx`, numer meczu wydzielony do
+  `lib/public/matches/numbers.ts` (wspólny z kartą Mecze, bez zmian w liczeniu); dokumentacja §16.
+- Polska (573 mecze): średnio 11,33 klubu na mecz (1. skład 8,87), 7,55 zawodnika z klubów zagranicznych; rekordy —
+  z jednego klubu 8 (Legia, Polska – Białoruś 1996), w 1. składzie 7 (Rosja – Polska 1996, Cracovia 1921), gole 4
+  (R. Lewandowski / Bayern 2014 i trzy inne), najwięcej klubów 19 (Polska – Ukraina 2026), najmniej 4 (Węgry – Polska
+  1921), krajów 13 (Polska – Słowacja 2007), z zagranicznych 16 (16 meczów), z polskich 21 (Korea Północna 1986),
+  pierwszy 1. skład bez klubu polskiego — Irlandia Północna – Polska 2002 (68 takich meczów), pierwszy mecz bez klubu
+  polskiego — Ukraina – Polska 2013 (29), ostatni bez zagranicznego — Mołdawia – Polska 2014 (94). Ligi (kraj klubu
+  w dniu meczu, RFN z Niemcami): 2011–2020 Polska 26%, Niemcy 18%, Włochy 16%; 2021–2030 Włochy 28%, Anglia 15%,
+  Polska 10%. Kolory lig sprawdzone walidatorem (sąsiednie pary w obu motywach).
+- Rywale (571 meczów): 9,79 klubu i 6,55 zawodnika spoza kraju na mecz (Nigeria 2026 — 19 z 19); „spoza kraju” —
+  kraj klubu i kraj rywala w dniu meczu (ZSRR, RFN, NRD, Czechosłowacja w latach 80. — 0; Jugosławia 1990 — 7 z 12).
+  Mecz bez klubu żadnego zawodnika (Korea Północna 1986) pominięty — inaczej rekord „najmniej klubów” wynosił 0.
+  Polska – Litwa 1997-02-14 — wszyscy 15 zawodnicy Litwy z FBK Kaunas (rekord „z jednego klubu” 15): dane poprawne,
+  taki był skład (potwierdzenie użytkownika 2026-12-27; mecz uznany przez PZPN za oficjalny).
+- Szerokość: sześć kolumn w jednej ścieżce siatki (kreski między grupami jak między kolumnami, w belce i w wierszach
+  w tych samych miejscach), nazwa meczu od 11,5 rem — 986 / 986 px na 1366 / 1440; na 1280 tabela przewija się
+  w poziomie jak zakładki Meczów (strona 1285 / 1280 tak samo jak Mecze → Skład). Telefon 390 px bez przewijania.
+- Przy okazji: dymek wykresów Kluby → Wg dekad mówił „z tego dekady” (Ogólne — ClubsForeignChart) — poprawione
+  na „z tej dekady”.
+- tsc, eslint, vitest 411 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli. Kolory lig
+  sprawdzone ze zmiennymi wstrzykniętymi do strony — serwer deweloperski podawał jeszcze stary globals.css.
+- Dopiski tego samego dnia (prośba użytkownika: „dodaj wygładź do proponowanych wykresów, ponadto dodaj flagi krajów
+  do zawodników”):
+  - ☑ Wygładź (rok ± 2 lata z sum, §28) na trzech wykresach Wg lat: Ogólne → Polska — udział występów w klubach
+    zagranicznych (1983: 6% w samym roku, 7% z lat 1981–1985, 764 występy), Skład → Kluby w meczu (1994: 10,00 / 8,30 →
+    10,17 / 8,52 z 52 meczów), Skład → Rywale → Spoza kraju (1999: 5,50 → 6,70 z 57 meczów). Ligi (100%) i Wg dekad —
+    bez pola. Oś stała (z liczb samych lat). Ogólne → Wg lat nie miały belki „Na wykresie” — belka z samym polem
+    (`KvViewBar` bez kreski przed polem, gdy nie ma przycisków).
+  - ClubsForeignChart: tytuł i legenda turniejów przeniesione z SVG do nagłówka HTML (jak ClubLeaguesChart) — na
+    telefonie tytuł nachodził na legendę już bez dopisku „wygładzone”.
+  - Flagi reprezentacji przy zawodnikach rywali w rozwinięciu klubu (Ogólne, wszystkie widoki trybu Rywale):
+    `ClubPlayerEntry.teams` — reprezentacje z meczów zawodnika jako gracza klubu, od najwcześniejszej (Dynamo Kijów:
+    Błochin — ZSRR, Jarmołenko — Ukraina; Cracovia z ☑ Polskie: Kallman i Hoskonen — Finlandia, Suvorov — Mołdawia).
+  - vitest 411 (+ asercja reprezentacji w teście klubów), tsc, eslint czyste; Edge 1440 i 390 px bez błędów, bez
+    poziomego przewijania; adres `smooth=1` tylko na wykresach z polem, wejście ikonką — pole wyłączone, przełączenie
+    na Ligi i z powrotem zostawia pole.

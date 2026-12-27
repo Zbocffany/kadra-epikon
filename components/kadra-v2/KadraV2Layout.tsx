@@ -234,7 +234,8 @@ export function KvViewBar<K extends string>({
         {items.map((item, index) =>
           shown.has(index) ? (
             <Fragment key={item.key}>
-              {index === firstToggle || index === firstForm ? <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-row-border)] max-md:hidden" /> : null}
+              {/* Kreska — tylko po przyciskach widoków (belka z samym polem, np. Wygładź, zaczyna się od pola). */}
+              {(index === firstToggle || index === firstForm) && index > 0 ? <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--kv-row-border)] max-md:hidden" /> : null}
               {item.toggle ? (
                 <KvViewCheck active={item.active} onClick={item.onClick} title={item.title}>
                   {item.label}

@@ -410,6 +410,16 @@ html.theme-dark .public-theme .table-data-row:hover {
   --kv-chart-kind-play: #7f7a75;
   --kv-chart-kind-penalty: #d28e05;
   --kv-chart-kind-own: #9887ef;
+  /* ligi (Kluby → Skład → Wg lat / Wg dekad → Ligi, 2026-12-27): odcinki od dołu — Polska (zieleń Polski na wykresach),
+     Niemcy (granat), Włochy (złoto), Anglia (malina), Francja (fiolet), inne (ciepła szarość — celowo bez barwy).
+     Walidator palety (tło --kv-row-bg, sąsiednie odcinki): ciemny — ΔE ≥ 15,4 przy daltonizmie, ≥ 15,9 bez; jasny —
+     ≥ 19,1 / ≥ 20,1; kontrast z tłem ≥ 3 : 1 (szarość poniżej progu nasycenia — zamierzone, jak towarzyskie) */
+  --kv-chart-league-pol: #1fa855;
+  --kv-chart-league-ger: #1b64be;
+  --kv-chart-league-ita: #d28e05;
+  --kv-chart-league-eng: #b8407f;
+  --kv-chart-league-fra: #9887ef;
+  --kv-chart-league-other: #9e9892;
   /* mapy: skala „jak mapa wysokości” (2026-12-07, uwagi testerów; wcześniej viridis): blady zielony → żółty →
      pomarańczowy → czerwony — w obu motywach to samo znaczenie (zielony = mało, czerwony = dużo). Jasność maleje
      klasa po klasie, więc kolejność widać też przy daltonizmie (walidator: sąsiednie klasy ΔE ≥ 9 przy każdym rodzaju;
@@ -513,6 +523,12 @@ html.theme-light .kadra-v2 {
   --kv-chart-kind-play: #78716c;
   --kv-chart-kind-penalty: #c27f00;
   --kv-chart-kind-own: #8b78ee;
+  --kv-chart-league-pol: #16a34a;
+  --kv-chart-league-ger: #1757ac;
+  --kv-chart-league-ita: #c27f00;
+  --kv-chart-league-eng: #a9346b;
+  --kv-chart-league-fra: #8b78ee;
+  --kv-chart-league-other: #78716c;
   --kv-map-0: #e2e8f0;
   --kv-map-1: #c8e69c;
   --kv-map-2: #f1c43c;

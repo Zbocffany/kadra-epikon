@@ -130,6 +130,8 @@ describe('karta Kluby', () => {
       ['Alfa', 2, 1, 0, 1955, 2010],
       ['Beta', 1, 2, 1, 2010, 2010],
     ])
+    // Reprezentacja z meczów w klubie (flaga przy rywalach) — bez powtórzeń, od najwcześniejszego meczu.
+    expect(legia?.players[0].teams.map((team) => [team.name, team.fifa, team.first.id])).toEqual([['Polska', 'POL', 'm0']])
     expect(rows.find((row) => row.club.id === 'c-lech')?.stats).toEqual({ players: 1, matches: 1, appearances: 1, goals: 0, assists: 0 })
     expect(rows.find((row) => row.club.id === 'c-bvb')).toMatchObject({ polishAppearances: 0, foreignAppearances: 1 })
     expect(rows.find((row) => row.club.id === 'c-pogon')).toMatchObject({ polishAppearances: 1, foreignAppearances: 0, otherCountries: [{ name: 'Polska', fromYear: 1930, toYear: 1930 }] })

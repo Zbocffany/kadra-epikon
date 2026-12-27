@@ -17,6 +17,8 @@
 // - formy (ikonki, na start zawsze tabela): Wszystkie → mapa (kraje klubów: Europa na start, Świat; Polska — województwa,
 //   2026-12-27), Polska → Wszystkie → wykres „Kluby polskie a zagraniczne” i Jedenastka klubu, Polska → Wg lat / Wg dekad
 //   → wykres udziału występów w klubach zagranicznych.
+// Zakładka Skład (2026-12-27) — z ilu klubów i krajów składa się drużyna w meczu: ClubSquadTab (stan, widoki, tabele,
+// wykresy); tu — wspólne filtry, szukaj, Polska / Rywale i przełączanie zakładek (widok o tej samej nazwie zostaje).
 // „Konfederacja rywala” działa jak na każdej karcie — rywal Polski w meczu.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -24,7 +26,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
-import { ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { LineupIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvElevenLoading, KvElevenShortcut, KvExpandChevron, KvExpansion, KvExpansionActions, KvExpansionLink, kvGroupRowClass, kvOrderExpansion, kvScrollToEleven } from '@/components/kadra-v2/KadraV2Expand'
@@ -48,6 +50,7 @@ import {
   type KvSortDir,
 } from '@/components/kadra-v2/KadraV2Table'
 import type { ClubsForeignChartGroup } from '@/components/clubs/ClubsForeignChart'
+import { DEFAULT_SQUAD_UI, parseSquadUi, SQUAD_VIEWS, useClubSquadTab, writeSquadUi, type SquadUi, type SquadView } from '@/components/clubs/ClubSquadTab'
 import { formatDate } from '@/lib/matches/display'
 import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
 import {
@@ -63,6 +66,7 @@ import {
   type Perspective,
 } from '@/lib/public/filters/matchFilters'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
+import { buildMatchNumbers } from '@/lib/public/matches/numbers'
 import { decadeStartForYear } from '@/lib/public/matches/periods'
 import { tournamentYears } from '@/lib/public/matches/tournaments'
 import { buildBestEleven } from '@/lib/public/players/bestEleven'
@@ -70,6 +74,7 @@ import type { PublicPlayer } from '@/lib/public/players/players'
 import { displayName, POLISH_COLLATOR, shortDisplayName } from '@/lib/public/people'
 import { careerDecade, decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
+import { SMOOTH_LABEL, smoothToggleTitle } from '@/lib/public/smoothing'
 import {
   buildClubRows,
   clubAppearanceYears,
@@ -98,7 +103,7 @@ import {
 // ---------------------------------------------------------------------------
 
 export type ClubsMode = 'poland' | 'rivals'
-type Tab = 'general'
+type Tab = 'general' | 'squad'
 type View = 'all' | 'countries' | 'federations' | 'years' | 'decades'
 // Próg „>1” — kluby z więcej niż jednym zawodnikiem (w widokach Wg lat / Wg dekad — w danym okresie).
 type MinPlayers = 'all' | 'gt1'
@@ -147,15 +152,23 @@ type UiState = MatchFilterState & {
   mshow: MapShow | null
   mregion: MapFrame
   eg: string | null
+  // ☑ Wygładź na wykresie Polska → Wg lat (udział zagranicy; copilot-instructions §28).
+  smooth: boolean
+  // Zakładka Skład — własny stan (te same nazwy parametrów; w adresie tylko aktywna zakładka).
+  squad: SquadUi
 }
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
   const rawSort = params.get('sort')
   const rawAs = params.get('as')
+  const mode: ClubsMode = params.get('clubMode') === 'rivals' ? 'rivals' : 'poland'
+  if (params.get('tab') === 'squad') {
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'squad', q: params.get('q') ?? '', squad: parseSquadUi(params) }
+  }
   return {
     ...readMatchFilters(params),
-    mode: params.get('clubMode') === 'rivals' ? 'rivals' : 'poland',
+    mode,
     tab: 'general',
     view: VIEWS.find((view) => view === params.get('view')) ?? 'all',
     q: params.get('q') ?? '',
@@ -168,12 +181,37 @@ function parseUiState(search: string): UiState {
     mshow: MAP_SHOW_KEYS.find((key) => key === params.get('mshow')) ?? null,
     mregion: params.get('mregion') === 'world' ? 'world' : params.get('mregion') === 'poland' ? 'poland' : 'europe',
     eg: params.get('eg'),
+    smooth: params.get('smooth') === '1',
+    squad: DEFAULT_SQUAD_UI,
   }
 }
+
+// Stan Ogólnych na start (zakładka Skład — w adresie tylko jej stan).
+const GENERAL_DEFAULTS = {
+  view: 'all',
+  sort: null,
+  dir: 'desc',
+  show: null,
+  minPlayers: 'all',
+  loc: 'all',
+  as: 'table',
+  mshow: null,
+  mregion: 'europe',
+  eg: null,
+  smooth: false,
+} as const satisfies Partial<UiState>
 
 function buildSearch(state: UiState): string {
   const params = new URLSearchParams()
   if (state.mode === 'rivals') params.set('clubMode', 'rivals')
+  if (state.tab === 'squad') {
+    params.set('tab', 'squad')
+    if (state.q.trim()) params.set('q', state.q.trim())
+    writeMatchFilters(params, state)
+    writeSquadUi(params, state.squad)
+    const search = params.toString()
+    return `?${search}`
+  }
   if (state.view !== 'all') params.set('view', state.view)
   if (state.q.trim()) params.set('q', state.q.trim())
   writeMatchFilters(params, state)
@@ -191,6 +229,7 @@ function buildSearch(state: UiState): string {
       if (state.mregion !== 'europe') params.set('mregion', state.mregion)
     }
     if (state.as === 'eleven' && state.eg) params.set('eg', state.eg)
+    if (state.as === 'chart' && state.smooth && state.view === 'years' && state.mode === 'poland') params.set('smooth', '1')
   }
   const search = params.toString()
   return search ? `?${search}` : ''
@@ -391,9 +430,10 @@ function countWords(appearances: number, goals: number): string {
   return `${formatNumber(appearances)} ${pluralPl(appearances, 'występ', 'występy', 'występów')} · ${formatNumber(goals)} ${pluralPl(goals, 'gol', 'gole', 'goli')}`
 }
 
-// Zawodnik w rozwinięciu wiersza klubu: nazwisko (telefon: inicjał imienia), lata gry w kadrze jako gracz klubu (wg
-// filtrów), występy, gole, asysty (telefon: tylko liczba z „Według” — występy, gole albo asysty).
-function ClubPlayerLine({ entry, basePath, stat }: { entry: ClubPlayerEntry; basePath: string; stat: 'appearances' | 'goals' | 'assists' }) {
+// Zawodnik w rozwinięciu wiersza klubu: nazwisko (telefon: inicjał imienia), u rywali flaga reprezentacji (`teams`),
+// lata gry w kadrze jako gracz klubu (wg filtrów), występy, gole, asysty (telefon: tylko liczba z „Według” — występy,
+// gole albo asysty).
+function ClubPlayerLine({ entry, basePath, stat, teams }: { entry: ClubPlayerEntry; basePath: string; stat: 'appearances' | 'goals' | 'assists'; teams: boolean }) {
   const { player } = entry
   const count = (value: number, words: readonly [string, string, string], key: typeof stat) => (
     <span className={`text-right tabular-nums ${key === stat ? 'font-semibold text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)] max-md:hidden'}`}>
@@ -405,10 +445,17 @@ function ClubPlayerLine({ entry, basePath, stat }: { entry: ClubPlayerEntry; bas
       href={`${basePath}/${player.id}`}
       className="kv-row grid grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_5.5rem_6rem] items-center gap-3 py-2 pl-6 pr-4 text-[14px] max-md:grid-cols-[minmax(0,1fr)_auto_6.5rem] max-md:gap-2 max-md:px-2"
     >
-      <span className="truncate font-semibold">
-        <span className="md:hidden">{shortDisplayName(player)}</span>
-        <span className="max-md:hidden">{displayName(player)}</span>
-        {player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate font-semibold">
+          <span className="md:hidden">{shortDisplayName(player)}</span>
+          <span className="max-md:hidden">{displayName(player)}</span>
+          {player.death_date ? <span className="ml-1 font-black text-[var(--kv-text-subtle)]">†</span> : null}
+        </span>
+        {teams
+          ? entry.teams.map((team) => (
+              <CountryFlag key={team.name} fifaCode={team.fifa} countryName={team.name} glossy className="h-[12px] w-[18px] shrink-0 md:h-[14px] md:w-[21px]" />
+            ))
+          : null}
       </span>
       <span className="text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)]" data-tooltip={`Mecze w kadrze jako gracz klubu (wg filtrów):\n${datesText(entry.first, entry.last)}`}>
         ({formatYearRange(entry.first.year, entry.last.year)})
@@ -469,6 +516,7 @@ export default function PublicClubsV2({
   }
 
   const isPoland = ui.mode === 'poland'
+  const squadTab = ui.tab === 'squad'
   const modeData = data[ui.mode]
   const catalog = modeData?.matches ?? NO_MATCHES
   const players = modeData?.players ?? NO_PLAYERS
@@ -489,6 +537,9 @@ export default function PublicClubsV2({
   const chartOn = presentation === 'chart'
   const elevenOn = presentation === 'eleven'
   const versusOn = chartOn && view === 'all'
+  // ☑ Wygładź — tylko wykres Wg lat (udział zagranicy); wejście na wykres ikonką — pole wyłączone.
+  const smoothAvailable = chartOn && view === 'years'
+  const smoothOn = smoothAvailable && ui.smooth
   // Mapa: Polska (województwa) albo mapa świata w ujęciu Europa / Świat.
   const polandMapOn = mapOn && ui.mregion === 'poland'
   const worldFrame: WorldMapFrame = ui.mregion === 'world' ? 'world' : 'europe'
@@ -535,7 +586,30 @@ export default function PublicClubsV2({
     ?? (view === 'countries' ? kvDecadesRowsReason('kraje klubów') : view === 'federations' ? kvDecadesRowsReason('konfederacje krajów klubów') : undefined)
   const decadesMeaning = periodView ? `${view === 'years' ? 'dekada roku wiersza' : 'dekada wiersza'}; kluby w rozwinięciu — ${clubMeaning}` : clubMeaning
   const decadesStored = useKvDecades()
-  const decadesOn = decadesStored && !decadesReason
+  const decadesOn = decadesStored && !decadesReason && !squadTab
+
+  // Zakładka Skład (ClubSquadTab): mecze zestawu, filtry i szukaj karty; numer meczu i odnośnik do strony meczu.
+  const matchNumbers = useMemo(() => buildMatchNumbers(catalog), [catalog])
+  const listHref = `${CLUBS_PATH}${buildSearch(ui)}`
+  const squadView = useClubSquadTab({
+    active: squadTab,
+    mode: ui.mode,
+    data: modeData,
+    status: dataStatus[ui.mode],
+    statsMatches,
+    allowed,
+    query,
+    state: ui.squad,
+    onChange: (patch, push) => update({ squad: { ...ui.squad, ...patch } }, push),
+    decades: decadesStored,
+    marks: tournamentMarks,
+    numbers: matchNumbers,
+    matchHref: (match) => `/matches/${match.id}?from=${encodeURIComponent(listHref)}`,
+    basePath,
+    resetKey: listHref,
+  })
+  const cardDecadesReason = squadTab ? squadView.decadesReason : decadesReason
+  const cardDecadesMeaning = squadTab ? squadView.decadesMeaning : decadesMeaning
   const clubDecades = useMemo(() => {
     const result = new Map<string, number>()
     if (!decadesOn || !modeData) return result
@@ -1022,7 +1096,7 @@ export default function PublicClubsV2({
         key={stat}
         items={kvOrderExpansion(row.players, value)}
         itemKey={(entry) => entry.player.id}
-        renderItem={(entry) => <ClubPlayerLine entry={entry} basePath={basePath} stat={stat} />}
+        renderItem={(entry) => <ClubPlayerLine entry={entry} basePath={basePath} stat={stat} teams={!isPoland} />}
         summary={
           <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] md:hidden">
             {hidden.map(([label, content]) => (
@@ -1202,7 +1276,10 @@ export default function PublicClubsV2({
   // Render
   // -------------------------------------------------------------------------
 
-  const tabs: KvTab<Tab>[] = [{ key: 'general', label: 'Ogólne', icon: (cls) => <ShirtIcon className={cls} /> }]
+  const tabs: KvTab<Tab>[] = [
+    { key: 'general', label: 'Ogólne', icon: (cls) => <ShirtIcon className={cls} /> },
+    { key: 'squad', label: 'Skład', icon: (cls) => <LineupIcon className={cls} /> },
+  ]
 
   const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = [
     { value: formatNumber(summary.clubs), label: 'Kluby', title: isPoland ? 'Kluby reprezentantów Polski (klub z dnia meczu)' : 'Kluby zawodników rywali Polski (klub z dnia meczu)', filters: 'applied' },
@@ -1341,7 +1418,7 @@ export default function PublicClubsV2({
     }
     if (chartOn) {
       if (periodGroups.length === 0) return <KvPanelMessage>Brak klubów pasujących do filtrów.</KvPanelMessage>
-      return <ClubsForeignChart grouping={unit} groups={chartGroups} onSelect={selectPeriod} marks={unit === 'year' ? tournamentMarks : null} />
+      return <ClubsForeignChart grouping={unit} groups={chartGroups} onSelect={selectPeriod} marks={unit === 'year' ? tournamentMarks : null} smooth={smoothOn} />
     }
     if (elevenOn) {
       if (!elevenRow) return <KvPanelMessage>Brak klubów pasujących do filtrów.</KvPanelMessage>
@@ -1369,7 +1446,9 @@ export default function PublicClubsV2({
     <KvCardLayout
       title="Kluby"
       shortTitle="Kluby"
-      view={{ label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: view === 'all' && !toggleOn && presentation === 'table' }}
+      view={squadTab
+        ? { label: squadView.label, isDefault: squadView.isDefault }
+        : { label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: view === 'all' && !toggleOn && presentation === 'table' }}
       activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       modeLabel={isPoland ? 'Polska' : 'Rywale'}
       modeSwitch={
@@ -1380,7 +1459,7 @@ export default function PublicClubsV2({
           onChange={(mode) => {
             setExpandedKey(null)
             setOpenGroups(new Set())
-            update({ mode, sort: null, dir: 'desc', show: null, loc: 'all' }, true)
+            update({ mode, sort: null, dir: 'desc', show: null, loc: 'all', squad: { ...ui.squad, sort: null, dir: 'desc', show: null, cshow: null } }, true)
           }}
           options={[
             { key: 'poland', label: 'Polska', title: 'Kluby reprezentantów Polski' },
@@ -1389,7 +1468,7 @@ export default function PublicClubsV2({
         />
       }
       statsIcon={<ShirtIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
-      stats={stats}
+      stats={squadTab ? squadView.stats : stats}
       sidebar={
         <>
           <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: klub…" ariaLabel="Szukaj klubu" />
@@ -1400,7 +1479,7 @@ export default function PublicClubsV2({
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
             opponentTitle={isPoland ? 'Rywal' : 'Reprezentacja'}
-            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={decadesReason} />}
+            periodPinned={<KvDecadesToggle meaning={cardDecadesMeaning} disabledReason={cardDecadesReason} />}
           />
         </>
       }
@@ -1408,8 +1487,18 @@ export default function PublicClubsV2({
       activeTab={ui.tab}
       tabsAriaLabel="Zakładki karty klubów"
       activeFilterCount={activeFilterCount}
-      onTabChange={() => undefined}
+      onTabChange={(next) => {
+        if (next === ui.tab) return
+        setExpandedKey(null)
+        setOpenGroups(new Set())
+        // Widok zostaje, jeśli jest na nowej zakładce (Wszystkie / Wg lat / Wg dekad); inaczej — widok na start.
+        const current: string = squadTab ? ui.squad.view : ui.view
+        const squadNext: SquadView = next === 'squad' && (SQUAD_VIEWS as readonly string[]).includes(current) ? (current as SquadView) : 'all'
+        const generalNext: View = next === 'general' && (VIEWS as readonly string[]).includes(current) ? (current as View) : 'all'
+        update({ ...GENERAL_DEFAULTS, tab: next, view: generalNext, squad: { ...DEFAULT_SQUAD_UI, view: squadNext } }, true)
+      }}
     >
+      {squadTab ? squadView.content : (<>
       {/* Pasek „Pokaż” — widoki (przyciski) i przełączniki (pola wyboru); ikonki form z prawej, gdzie jest wybór. */}
       <KvViewBar<View>
         ariaLabel="Pokaż — lista klubów"
@@ -1418,7 +1507,7 @@ export default function PublicClubsV2({
           setExpandedKey(null)
           setOpenGroups(new Set())
           // Nowy widok zaczyna się od tabeli (zasada serwisu, decyzja użytkownika 2026-12-16).
-          update({ view: next, sort: null, dir: 'desc', show: null, as: 'table', mshow: null, eg: null })
+          update({ view: next, sort: null, dir: 'desc', show: null, as: 'table', mshow: null, eg: null, smooth: false })
         }}
         options={viewOptions}
         toggles={viewToggles}
@@ -1429,14 +1518,32 @@ export default function PublicClubsV2({
             onChange={(next) => update(next === 'eleven'
               // Jedenastka rozwiniętego klubu (jak u Trenerów); bez rozwiniętego — pierwszy klub z listy.
               ? { as: 'eleven', eg: clubRows.some((row) => row.club.id === expandedKey) ? expandedKey : null }
-              : { as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table', mshow: null })}
+              : { as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table', mshow: null, smooth: false })}
           />
         ) : undefined}
       />
       {mapOn ? (
         <KvViewBar<MapShow> label="Na mapie" ariaLabel="Pokaż na mapie" active={mapShow} onChange={selectMapShow} options={MAP_SHOW_OPTIONS} />
       ) : null}
+      {/* Wykres Wg lat — jedna miara, w belce „Na wykresie” tylko pole Wygładź. */}
+      {smoothAvailable ? (
+        <KvViewBar<never>
+          label="Na wykresie"
+          ariaLabel="Na wykresie — wygładzanie"
+          active={null}
+          onChange={() => {}}
+          options={[]}
+          toggles={[{
+            key: 'smooth',
+            label: SMOOTH_LABEL,
+            title: smoothToggleTitle('występy w klubach zagranicznych i wszystkie występy'),
+            active: ui.smooth,
+            onToggle: () => update({ smooth: !ui.smooth }),
+          }]}
+        />
+      ) : null}
       {renderContent()}
+      </>)}
     </KvCardLayout>
   )
 }

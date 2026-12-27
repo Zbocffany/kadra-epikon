@@ -40,13 +40,13 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     Wg konfederacji (dzisiejsza konfederacja, historia w dymku), mapa: Gole i ujęcie Polska (województwa), Rywale →
     Polskie, wykres „Kluby polskie a zagraniczne”, Jedenastka klubu; sortowalne kolumny Kluby (widoki grupujące)
     i % z zagranicy (Polska → lata / dekady) zamiast dopisków w wierszu, grupa „Bez klubu”; czeka na przegląd.
-  - **Skład** (wiersz = mecz / rok / dekada; liczymy zawodników na boisku, jak Ogólne — 1. skład osobną kolumną i rekordem):
-    Wszystkie — kluby w meczu, kraje klubów, z polskich / z zagranicznych, najwięcej z jednego klubu, rozwinięcie — skład
-    po klubach; **Rekordy** (widok, jak w Meczach): najwięcej zawodników jednego klubu w meczu (na boisku i w 1. składzie;
-    Legia 8 w 1996 r. — dawne „W meczu”), najwięcej goli zawodników jednego klubu, najwięcej / najmniej klubów, najwięcej
-    z zagranicznych / z polskich, pierwszy 1. skład bez nikogo z polskiego klubu, najdłuższa seria meczów z zawodnikiem
-    klubu; Wg lat / Wg dekad — średnie na mecz, wykres „kluby w meczu” i wykres **Ligi** (słupki 100% wg kraju klubu:
-    Polska, Niemcy, Anglia, Włochy, Francja, inne). Rywale: z ilu klubów, ilu z polskich, ilu spoza własnego kraju.
+  - ~~**Skład**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana; kronika, dokumentacja §16; niewysłane):
+    Wszystkie (kluby na boisku i w 1. składzie, kraje, z polskich / z zagranicznych — Rywale: spoza kraju, z jednego
+    klubu; rozwinięcie — skład po klubach), Rekordy, Wg lat / Wg dekad (średnie na mecz), wykresy Mecze wg liczby klubów,
+    Kluby w meczu, **Ligi** (Polska) / Spoza kraju (Rywale); ☑ Wygładź na Kluby w meczu, Spoza kraju i Ogólne → Wg lat;
+    flagi reprezentacji przy zawodnikach rywali w rozwinięciu klubu (Ogólne). Najdłuższa seria meczów z zawodnikiem klubu — na karcie
+    Serie (decyzja użytkownika 2026-12-27). Czeka na przegląd. Polska – Litwa 1997-02-14 (towarzyski, Ajia Napa) — wszyscy 15
+    zawodnicy Litwy z FBK Kaunas: dane poprawne, taki był skład (potwierdzenie użytkownika 2026-12-27).
   - **Debiuty** — kluby wg liczby debiutantów (rozwinięcie — debiutanci z meczem), Wszystkie / Wg lat / Wg dekad, mapa;
     widok **Pierwszy reprezentant** (kiedy klub dał kadrze pierwszego zawodnika) z wykresem „nowe kluby w kadrze”. Tylko Polska.
   - **Zawodnicy** (wiersz = zawodnik) — liczba klubów, kraje klubów, występy, gole; rozwinięcie — kluby z latami
@@ -270,6 +270,9 @@ potem przy przebudowie kolejnych kart.
   z nim na boisku; Trenerzy — zwycięstwa / bez porażki w kadencji. Do ustalenia: „z rzędu” u piłkarza — kolejne mecze
   kadry (opuszczony przerywa) czy kolejne jego występy. Odsyłacze z innych kart (pomysł użytkownika): np. Trenerzy —
   kolumna „najdłuższa seria bez porażki”, Piłkarze — „gole w kolejnych meczach”, z odnośnikiem do karty Serie.
+  **Kluby — mecze z rzędu z zawodnikiem klubu** (decyzja użytkownika 2026-12-27 — nie w Kluby → Skład): Górnik Zabrze
+  76 (1984–1990), Widzew 48, Napoli 47 (2016–2021), Legia 45; potem na karcie Kluby w rozwinięciu klubu odnośnik, np.
+  „Najdłuższa seria: 76 meczów →”.
   Wykres: „pasek formy” (mecz = kwadracik Z / R / P na osi czasu, serie zaznaczone).
 - **Piłkarze — pary i grupy zawodników: kto grał razem** (pomysł użytkownika 2026-12-17; decyzja użytkownika
   2026-12-23: **po zakończeniu wszystkich kart**, także Serie — wcześniej „po karcie Mecze”). Przed robotą — ustalenia

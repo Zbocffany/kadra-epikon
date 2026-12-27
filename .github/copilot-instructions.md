@@ -606,7 +606,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko gdy pole jest puste, nikt inny go nie ma, a Wikidata opisuje go jako ten klub (klub, kraj, nazwa). Ręcznie —
   pole „Wikidata” na stronie klubu w adminie. Kolumna nie jest publiczna.
 
-## 16) Kluby (karta V2, migracje 072, 104 i 105)
+## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne i Skład)
 
 - Karta `/clubs` (`components/clubs/PublicClubsV2.tsx`, logika `lib/public/clubs/`). Przełącznik Polska / Rywale
   (`clubMode=rivals`). Od 2026-12-23 na szkielecie kart Piłkarze / Trenerzy / Sędziowie (`KvHeadGroup`,
@@ -634,8 +634,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     **Polskie / Zagraniczne** (wykluczają się nawzajem; parametr `loc=pl|foreign`), Rywale — samo **Polskie**
     (2026-12-27: zawodnicy rywali z polskich klubów, „piłkarze z polskich klubów przeciw Polsce”);
   - rozwinięcie — zawodnicy klubu (`ClubPlayerLine`): lata gry w kadrze jako gracz klubu, występy, gole, asysty
-    (kolejność i liczba na telefonie wg „Według”: występy, gole albo asysty), stopka „Strona klubu →”; Polska →
-    Wszystkie — na górze skrót „Jedenastka →” (Jedenastka tego klubu);
+    (kolejność i liczba na telefonie wg „Według”: występy, gole albo asysty), stopka „Strona klubu →”; Rywale — za
+    nazwiskiem flaga reprezentacji, w której zawodnik grał jako gracz klubu (`ClubPlayerEntry.teams`, od najwcześniejszego
+    meczu; dwie flagi, gdy zmienił reprezentację, np. ZSRR → Ukraina; prośba użytkownika 2026-12-27, jak w Piłkarzach);
+    Polska → Wszystkie — na górze skrót „Jedenastka →” (Jedenastka tego klubu);
   - formy (na start zawsze tabela): Wszystkie → mapa świata (`KvWorldMap`, kraje klubów, „Na mapie”: Kluby ·
     Zawodnicy · Występy · Gole — Zawodnicy, Występy i Gole ustawiają też sortowanie tabeli); ujęcia Europa · Świat ·
     **Polska** (2026-12-27: `KvPolandMap` w miejscu mapy świata — kluby z dzisiejszej Polski według województwa miasta
@@ -651,11 +653,42 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     z tego kraju wg występów (w tych klubach), z golami, latami i klubami. Obie możliwości są opcjonalne we wspólnym
     `KvMapRegionDetails` — inne mapy bez zmian; Polska → Wg lat / Wg dekad → wykres
     `components/clubs/ClubsForeignChart.tsx` — słupki 0–100% udziału występów w klubach zagranicznych (jedna seria,
-    bez legendy; dymek z liczbami i klubami; kliknięcie słupka — tabela z otwartym rokiem; Wg lat — znaczniki
-    turniejów). Na wykresie bez przełączników Polskie / Zagraniczne (wykres porównuje obie grupy, jak „Polacy
+    bez legendy; tytuł i legenda turniejów nad wykresem — HTML, zawija się na telefonie; dymek z liczbami i klubami;
+    kliknięcie słupka — tabela z otwartym rokiem; Wg lat — znaczniki turniejów i ☑ Wygładź w belce „Na wykresie”
+    z samym polem — §28, `UiState.smooth`). Na wykresie bez przełączników Polskie / Zagraniczne (wykres porównuje obie grupy, jak „Polacy
     a zagraniczni” u Trenerów); Rywale — bez wykresu;
   - „Oznacz dekady kolorem”: klub — dekada, w której jego zawodnicy rozegrali najwięcej meczów (ze wszystkich, bez
     filtrów — `clubAppearanceYears` + `careerDecade`, jak u osób), rok / dekada — ich dekada, Wg krajów — wyszarzone.
+- Zakładka **Skład** (2026-12-27, tabela 9 punktów zaakceptowana przez użytkownika; `components/clubs/ClubSquadTab.tsx`,
+  dane `lib/public/clubs/squad.ts`): z ilu klubów składa się drużyna w meczu. Zbudowana jak zakładki karty Mecze (hook
+  `useClubSquadTab` → `{stats, label, isDefault, content, decadesReason, decadesMeaning}`, stan `parseSquadUi` /
+  `writeSquadUi` pod `tab=squad` — w adresie tylko aktywna zakładka; przy zmianie zakładki zostaje widok o tej samej
+  nazwie: Wszystkie / Wg lat / Wg dekad). Liczą się zawodnicy, którzy zagrali (1. skład osobno), klub i jego kraj —
+  z dnia meczu jak w Ogólnych; „Brak klubu” — do „na boisku”, nie do klubów i krajów; mecz bez klubu żadnego zawodnika
+  (np. Korea Północna 1986) — pominięty. Bez przełączników Polskie / Zagraniczne i „>1” (wiersz to mecz). Szukaj —
+  mecze z zawodnikiem klubu o tej nazwie (także dawnej).
+  - Wszystkie: mecz (jak w Meczach, numer meczu — `lib/public/matches/numbers.ts`, wspólny z kartą Mecze) · Kluby: Na
+    boisku · 1. skład · Kraje · Zawodnicy: Z polskich · Z zagranicznych (Rywale: **Spoza kraju** — kraj klubu w dniu
+    meczu inny niż kraj rywala w dniu meczu; Dynamo Kijów w 1985 r. to dla ZSRR klub własny) · Z jednego klubu (dymek —
+    klub i zawodnicy, przy remisie wszystkie). Sześć kolumn w jednej ścieżce siatki, kreski między grupami jak między
+    kolumnami, nazwa meczu min. 11,5rem — tabela mieści się na 1366 px (na 1280 przewija się jak zakładki Meczów).
+    Rozwinięcie: skład klub po klubie — flaga kraju klubu **w dniu meczu**, nazwa z dnia meczu, liczba, zawodnicy
+    (1. skład od bramkarza, potem ▲ z ławki) z golami; kluby od największej liczby zawodników; na końcu „Bez klubu”.
+  - Rekordy (z bieżącej listy; Rekord · Wartość · Mecz, „+N”; rozwinięcie — 10 najbliżej, przy „pierwszy / ostatni”
+    wszystkie takie mecze): z jednego klubu (na boisku, w 1. składzie, gole), najwięcej / najmniej klubów, najwięcej
+    krajów, z klubów zagranicznych, z polskich, pierwszy 1. skład i pierwszy mecz bez klubu polskiego, ostatni bez
+    zagranicznego; Rywale — z jednego klubu, kluby, spoza kraju, z polskich. **Bez serii meczów z zawodnikiem klubu** —
+    ta na karcie Serie (decyzja użytkownika 2026-12-27).
+  - Wg lat / Wg dekad: Mecze i te same kolumny średnio na mecz (Z jednego klubu — najwięcej w meczu okresu).
+  - Ramka: Mecze · Kluby na mecz · Z zagranicy (Rywale: Spoza kraju) na mecz; Rekordy — Z jednego klubu · Najwięcej
+    klubów · Najwięcej krajów (Rywale: Najwięcej spoza kraju). Telefon: Kluby (stała) + zmienna (na start Z zagr. /
+    Spoza); lata i dekady — Mecze + zmienna (na start Kluby).
+  - Wykresy (ikonka): Wszystkie — Mecze wg liczby klubów (słupek → lista tylko z tymi meczami, „Pokaż wszystkie”);
+    Wg lat / Wg dekad — „Na wykresie”: Kluby w meczu (dwie linie: na boisku, w 1. składzie) i **Ligi** (Polska —
+    `components/clubs/ClubLeaguesChart.tsx`, słupki 100% występów według kraju klubu w dniu meczu: Polska, Niemcy
+    z RFN, Włochy, Anglia, Francja, inne — pięć lig na stałe, stałe kolory `--kv-chart-league-*`, sprawdzone
+    walidatorem) albo Spoza kraju (Rywale — słupki średniej). Kliknięcie okresu — tabela z otwartym rokiem / dekadą.
+    Wg lat — ☑ Wygładź przy Kluby w meczu i Spoza kraju (§28, `SquadUi.smooth`); Ligi (100%) i Wg dekad — bez pola.
 - **Klub polski / zagraniczny = kraj miasta klubu w dniu meczu** (migracja 104, zasady historii miast z §19): Pogoń
   Lwów w 1921 r. to klub polski, Dynamo Kijów w 1985 — ZSRR. `clubCountryOn` / `clubLocationOn`: okres z
   `countries` obejmujący dzień meczu (obie daty włącznie), poza okresami — obecny kraj; klub bez kraju („Brak klubu”)
@@ -2170,7 +2203,10 @@ z dziesięcioma. Decyzja użytkownika: „Dodaj Wygładź do wszystkich wykresó
   liczy z nich liczby); Kartki → PL/rywal na mecz, Razem na mecz; Skład → Zmiany na mecz, Rotacja składu, Doświadczenie,
   Debiutanci na mecz; Frekwencja (widzowie ÷ mecze z liczbą widzów — `MatchGroup.attCount`); Piłkarze → Debiuty → Wg lat
   → Średni wiek (suma wieku ÷ debiutanci ze znaną datą urodzenia); Mecze → Wiek → Wiek składu i Wiek strzelców (suma
-  wieku ÷ składy, wejścia z ławki, gole — §30; kreska od najmłodszego do najstarszego — zawsze z samego roku). Nie: liczby (Bilans, Zwycięstwa / porażki,
+  wieku ÷ składy, wejścia z ławki, gole — §30; kreska od najmłodszego do najstarszego — zawsze z samego roku); Kluby
+  (§16; decyzja użytkownika 2026-12-27) → Ogólne → Polska → Wg lat — udział występów w klubach zagranicznych (występy
+  zagraniczne ÷ wszystkie występy z pięciu lat; jedna liczba, oś 0–100% i tak stała), Skład → Kluby w meczu (kluby na
+  boisku i w 1. składzie ÷ mecze) i Rywale → Spoza kraju (zawodnicy spoza kraju ÷ mecze). Nie: liczby (Bilans, Zwycięstwa / porażki,
   Rozgrywki, Debiutanci), udziały 100%, Wg dekad (dekada już wygładza), osie bez czasu (rozgrywki, minuty, przedziały).
 - Rok bez danych wykresu (bez meczów, bez rotacji, bez pełnego składu) — bez liczby; lata bez danych nie wchodzą do sum
   ani do zakresu lat w dymku. Średnia całej listy (przerywana linia) — bez zmian, z liczb lat.
@@ -2183,8 +2219,10 @@ z dziesięcioma. Decyzja użytkownika: „Dodaj Wygładź do wszystkich wykresó
 - Dymek: najpierw liczba wygładzona z latami i liczbą meczów („wygładzone: lata 2003–2007 razem, 72 mecze”), potem liczba
   samego roku; tytuł wykresu z dopiskiem „; wygładzone (rok ± 2 lata)” (`SMOOTH_TITLE_SUFFIX`).
 - Adres: `smooth=1` tylko na takim wykresie (Mecze, Gole, Frekwencja — `UiState.smooth`; Kartki — `CardsUi.smooth`;
-  Skład — `SquadUi.smooth`; Piłkarze — `UiState.smooth`); wejście na wykres ikonką — pole wyłączone (zasada „nowy widok
-  — tabela”); przełączanie „Na wykresie” w tym samym widoku zostawia pole.
+  Skład — `SquadUi.smooth`; Piłkarze — `UiState.smooth`; Kluby — `UiState.smooth` w Ogólnych, `SquadUi.smooth`
+  w Składzie); wejście na wykres ikonką — pole wyłączone (zasada „nowy widok — tabela”); przełączanie „Na wykresie”
+  w tym samym widoku zostawia pole. Wykres bez wyboru miary (Kluby → Ogólne → Wg lat) — belka „Na wykresie” z samym
+  polem (`KvViewBar` z pustymi `options`; kreska przed polami tylko po przyciskach).
 - „Wygładź” to tylko rok ± 2 lata — jedna operacja pod jedną nazwą (uwaga użytkownika 2026-12-23: pole robiło dwie
   różne rzeczy). Wykresy zależności od liczby mają zamiast niego przyciski **Słupki / Linia** (decyzje użytkownika
   2026-12-23: „jeśli wykres pokazuje tę samą zależność, ale w innej formie, to może nie warto robić odrębnego wykresu,

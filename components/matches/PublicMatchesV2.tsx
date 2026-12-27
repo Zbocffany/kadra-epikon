@@ -156,6 +156,7 @@ import {
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
 import { decodeMatchCatalog, goalsOfSide, otherSide, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
+import { buildMatchNumbers } from '@/lib/public/matches/numbers'
 import type { StageKey } from '@/lib/public/matches/competition'
 import { decadeStartForYear, monthOfDate, MONTH_NAMES, weekdayOfDate, WEEKDAY_NAMES } from '@/lib/public/matches/periods'
 import { polandGlobalStats, polandResultStats } from '@/lib/public/matches/stats'
@@ -591,14 +592,7 @@ type MatchEntry = {
   flow: MatchFlow | null
 }
 
-// Numer meczu: chronologicznie wśród faktycznie rozegranych meczów publicznych (data, godzina, id).
-// Walkower zostaje na liście, ale bez numeru (oznaczenie „W”) — numer ostatniego meczu = liczba meczów w ramce.
-function buildMatchNumbers(matches: readonly PublicMatch[]): Map<number, number> {
-  const played = matches
-    .filter((match) => match.status === 'FINISHED' && match.resultType !== 'WALKOVER')
-    .sort((a, b) => dateValue(a) - dateValue(b) || a.id.localeCompare(b.id))
-  return new Map(played.map((match, index) => [match.idx, index + 1]))
-}
+// Numer meczu: lib/public/matches/numbers.ts (wspólny z kartą Kluby).
 
 function entryOf(match: PublicMatch, numbers: Map<number, number>, flows: ReadonlyMap<number, MatchFlow>): MatchEntry {
   const hasScore = Boolean(match.finalScore) && match.resultType !== 'WALKOVER' && match.polandSide !== 0

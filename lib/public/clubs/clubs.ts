@@ -9,7 +9,7 @@ import { clubNameOn, type ClubNamePeriod } from '@/lib/clubs/clubName'
 import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
 import { FEDERATION_OPTIONS } from '@/lib/public/filters/matchFilters'
 import { decadeStartForYear } from '@/lib/public/matches/periods'
-import type { PublicMatch } from '@/lib/public/matches/catalog'
+import { teamFifaOfSide, teamNameOfSide, type PublicMatch, type Side } from '@/lib/public/matches/catalog'
 import type { PublicPlayer } from '@/lib/public/players/players'
 import { displayName, POLISH_COLLATOR } from '@/lib/public/people'
 
@@ -163,6 +163,8 @@ export type ClubPlayerEntry = {
   // Pierwszy i ostatni mecz zawodnika jako gracza tego klubu (wg filtrów).
   first: PublicMatch
   last: PublicMatch
+  // Reprezentacje, w których grał jako gracz tego klubu (wg filtrów), od najwcześniejszej (`first` — pierwszy mecz w niej) — flagi przy rywalach.
+  teams: Array<{ name: string; fifa: string | null; first: PublicMatch }>
 }
 
 export type ClubRow = {
@@ -186,6 +188,17 @@ export type ClubRow = {
   otherCountries: ClubOtherCountry[]
   // Konfederacje z dni meczów inne niż dzisiejsza (dymek widoku „Wg konfederacji”; null — poza konfederacjami).
   otherFederations: Array<{ federation: string | null; fromYear: number; toYear: number }>
+}
+
+// Drużyna zawodnika w meczu (strona z kadry meczu) — do listy reprezentacji wpisu, od najwcześniejszego meczu w każdej.
+function addTeam(teams: ClubPlayerEntry['teams'], match: PublicMatch, side: Side) {
+  const name = teamNameOfSide(match, side)
+  if (!name) return
+  const known = teams.find((team) => team.name === name)
+  if (!known) teams.push({ name, fifa: teamFifaOfSide(match, side), first: match })
+  else if (earlier(match, known.first)) known.first = match
+  else return
+  if (teams.length > 1) teams.sort((a, b) => (earlier(a.first, b.first) ? -1 : earlier(b.first, a.first) ? 1 : 0))
 }
 
 function earlier(a: PublicMatch, b: PublicMatch): boolean {
@@ -272,10 +285,13 @@ function collectClubs(
         entry.appearances += 1
         entry.goals += row.goals
         entry.assists += row.assists
+        addTeam(entry.teams, row.match, row.side)
         if (earlier(row.match, entry.first)) entry.first = row.match
         if (earlier(entry.last, row.match)) entry.last = row.match
       } else {
-        acc.byPlayer.set(player.id, { player, appearances: 1, goals: row.goals, assists: row.assists, first: row.match, last: row.match })
+        const teams: ClubPlayerEntry['teams'] = []
+        addTeam(teams, row.match, row.side)
+        acc.byPlayer.set(player.id, { player, appearances: 1, goals: row.goals, assists: row.assists, first: row.match, last: row.match, teams })
       }
       const nameThen = clubNameOn(club.name, club.periods, row.match.date)
       if (nameThen !== club.name) addYear(acc.names, nameThen, row.match.year)

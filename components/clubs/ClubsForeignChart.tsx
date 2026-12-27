@@ -6,10 +6,14 @@
 // najechanie (telefon: dotknięcie) — dymek z liczbami, kliknięcie słupka (telefon: drugie dotknięcie) — tabela w tym
 // samym widoku z rozwiniętym rokiem / dekadą (`onSelect`). Klawiatura: strzałki i Enter. Lata bez meczów — puste
 // miejsce na osi. Wg lat — znaczniki turniejów pod osią (jak na innych wykresach z osią lat).
+// Wygładź (Wg lat, `smooth`; decyzja użytkownika 2026-12-27; copilot-instructions §28): udział roku z pięciu lat razem
+// (rok ± 2 lata — występy w klubach zagranicznych ÷ wszystkie występy z tych lat, nie średnia udziałów); oś 0–100% bez
+// zmian; dymek — najpierw udział wygładzony z latami i liczbą występów, potem udział samego roku.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
-import { markBandOf, TournamentDetails, TournamentTick, type TournamentMarks } from '@/components/matches/TournamentMarks'
+import { markBandOf, TournamentDetails, TournamentLegend, TournamentTick, type TournamentMarks } from '@/components/matches/TournamentMarks'
 import { formatNumber, pluralPl } from '@/lib/public/format'
+import { pooledSums, SMOOTH_RADIUS, SMOOTH_TITLE_SUFFIX, smoothYears } from '@/lib/public/smoothing'
 
 export type ClubsForeignChartGroup = {
   start: number
@@ -21,11 +25,14 @@ export type ClubsForeignChartGroup = {
   topForeign: string[]
 }
 
-type Slot = { start: number; label: string; group: ClubsForeignChartGroup | null; share: number | null }
+// `share` — wysokość słupka (przy ☑ Wygładź — udział wygładzony), `ownShare` — udział samego roku / dekady.
+type SlotSmooth = { share: number; from: number; to: number; appearances: number }
+type Slot = { start: number; label: string; group: ClubsForeignChartGroup | null; share: number | null; ownShare: number | null; smooth: SlotSmooth | null }
 
 const PAD_LEFT = 40
 const PAD_RIGHT = 10
-const TITLE_BAND = 24
+// Tytuł i legenda turniejów — nad wykresem (HTML, zawija się na telefonie); w SVG tylko odstęp nad 100%.
+const TITLE_BAND = 10
 const AXIS_BAND = 24
 const MAX_BAR = 24
 const PERCENT_TICKS = [0, 25, 50, 75, 100]
@@ -43,11 +50,14 @@ export default function ClubsForeignChart({
   groups,
   onSelect,
   marks = null,
+  smooth = false,
 }: {
   grouping: 'year' | 'decade'
   groups: readonly ClubsForeignChartGroup[]
   onSelect: (start: number) => void
   marks?: TournamentMarks | null
+  // ☑ Wygładź — tylko Wg lat.
+  smooth?: boolean
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
@@ -67,13 +77,21 @@ export default function ClubsForeignChart({
   const step = grouping === 'decade' ? 10 : 1
   const byStart = new Map(groups.map((group) => [group.start, group]))
   const slots: Slot[] = []
+  const pooled = smooth && grouping === 'year'
+    ? pooledSums(groups.map((group) => ({ at: group.start, present: group.polish + group.foreign > 0, sums: { foreign: group.foreign, total: group.polish + group.foreign } })), SMOOTH_RADIUS)
+    : null
   if (groups.length > 0) {
     const first = Math.min(...groups.map((group) => group.start))
     const last = Math.max(...groups.map((group) => group.start))
     for (let start = first; start <= last; start += step) {
       const group = byStart.get(start) ?? null
       const total = group ? group.polish + group.foreign : 0
-      slots.push({ start, label: grouping === 'decade' ? decadeLabel(start) : String(start), group, share: group && total > 0 ? group.foreign / total : null })
+      const ownShare = group && total > 0 ? group.foreign / total : null
+      const window = ownShare !== null ? pooled?.get(start) : undefined
+      const smoothed = window && window.sums.total > 0
+        ? { share: window.sums.foreign / window.sums.total, from: window.from, to: window.to, appearances: window.sums.total }
+        : null
+      slots.push({ start, label: grouping === 'decade' ? decadeLabel(start) : String(start), group, share: smoothed?.share ?? ownShare, ownShare, smooth: smoothed })
     }
   }
 
@@ -145,12 +163,19 @@ export default function ClubsForeignChart({
   const tooltipLeft = active !== null
     ? (xCenter(active) + 14 + tooltipWidth <= width ? xCenter(active) + 14 : Math.max(0, xCenter(active) - 14 - tooltipWidth))
     : 0
-  const periodWord = grouping === 'decade' ? 'dekady' : 'roku'
+  const periodWord = grouping === 'decade' ? 'tej dekady' : 'tego roku'
   const first = slots[0]
   const last = slots[slots.length - 1]
 
   return (
     <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-1 pt-2 sm:px-3">
+      {/* Tytuł (jedna seria — bez legendy serii) i legenda znaczników turniejów. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1" style={{ paddingLeft: narrow ? undefined : PAD_LEFT - 8 }}>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">
+          Występy w klubach zagranicznych (%){pooled ? SMOOTH_TITLE_SUFFIX : ''}
+        </span>
+        <TournamentLegend marks={markBand ? marks : null} />
+      </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         {slots.length > 0 ? (
           <svg
@@ -167,18 +192,6 @@ export default function ClubsForeignChart({
             onKeyDown={onKeyDown}
             onBlur={() => setActive(null)}
           >
-            {/* Tytuł (jedna seria — bez legendy). */}
-            <text x={PAD_LEFT} y={panelTop - 9} className="fill-[var(--kv-text-subtle)] text-[11px] font-bold uppercase tracking-wider">
-              Występy w klubach zagranicznych (%)
-            </text>
-            {/* Legenda znaczników turniejów (jak na wykresie Debiutów). */}
-            {markBand ? (
-              <g>
-                <path d={`M${PAD_LEFT + plotW - 128},${panelTop - 18}l4,7h-8z`} fill="var(--kv-text-muted)" />
-                <text x={PAD_LEFT + plotW - 120} y={panelTop - 11} className="fill-[var(--kv-text-muted)] text-[12px]">turniej (MŚ, ME, IO)</text>
-              </g>
-            ) : null}
-
             {/* Siatka i podziałki (włoskowate). */}
             {PERCENT_TICKS.map((value) => (
               <g key={value}>
@@ -229,7 +242,7 @@ export default function ClubsForeignChart({
             style={{ left: tooltipLeft, width: tooltipWidth }}
             role="status"
           >
-            <SlotDetails slot={activeSlot} grouping={grouping} mark={markOf(activeSlot)} hint={activeSlot.group ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć kluby z tego ${periodWord}` : null} />
+            <SlotDetails slot={activeSlot} grouping={grouping} mark={markOf(activeSlot)} hint={activeSlot.group ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć kluby z ${periodWord}` : null} />
           </div>
         ) : null}
       </div>
@@ -237,7 +250,7 @@ export default function ClubsForeignChart({
       {narrow ? (
         <div className="min-h-[7.25rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
           {activeSlot ? (
-            <SlotDetails slot={activeSlot} grouping={grouping} mark={markOf(activeSlot)} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć kluby z tego ${periodWord}` : null} />
+            <SlotDetails slot={activeSlot} grouping={grouping} mark={markOf(activeSlot)} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć kluby z ${periodWord}` : null} />
           ) : (
             <div className="pt-1 text-[var(--kv-text-subtle)]">
               Dotknij {grouping === 'decade' ? 'dekady' : 'roku'} na wykresie — tu pojawią się liczby; drugie dotknięcie otwiera kluby w tabeli.
@@ -256,10 +269,16 @@ function SlotDetails({ slot, grouping, mark, hint }: { slot: Slot; grouping: 'ye
     <>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <span className="text-[15px] font-bold text-[var(--kv-text)]">
-          {slot.share !== null ? `${percentText(slot.share)} w klubach zagranicznych` : 'Brak meczów'}
+          {slot.share !== null ? `${percentText(slot.share)} w klubach zagranicznych${slot.smooth ? ' (wygładzone)' : ''}` : 'Brak meczów'}
         </span>
       </div>
       <div className="text-[var(--kv-text-muted)]">{grouping === 'decade' ? `Dekada ${slot.label}` : `Rok ${slot.label}`}</div>
+      {slot.smooth ? (
+        <div className="text-[12px] text-[var(--kv-text-muted)]">
+          wygładzone: {smoothYears(slot.smooth.from, slot.smooth.to)} razem, {formatNumber(slot.smooth.appearances)} {pluralPl(slot.smooth.appearances, 'występ', 'występy', 'występów')}
+          {slot.ownShare !== null ? <> · w samym roku <span className="font-semibold text-[var(--kv-text)]">{percentText(slot.ownShare)}</span></> : null}
+        </div>
+      ) : null}
       {group && total > 0 ? (
         <div className="text-[12px] text-[var(--kv-text-muted)]">
           <span className="font-semibold text-[var(--kv-text)]">{formatNumber(group.foreign)}</span> z {formatNumber(total)} {pluralPl(total, 'występu', 'występów', 'występów')}
