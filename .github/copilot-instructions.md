@@ -606,28 +606,46 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko gdy pole jest puste, nikt inny go nie ma, a Wikidata opisuje go jako ten klub (klub, kraj, nazwa). Ręcznie —
   pole „Wikidata” na stronie klubu w adminie. Kolumna nie jest publiczna.
 
-## 16) Kluby (karta V2, migracje 072 i 104)
+## 16) Kluby (karta V2, migracje 072, 104 i 105)
 
 - Karta `/clubs` (`components/clubs/PublicClubsV2.tsx`, logika `lib/public/clubs/`). Przełącznik Polska / Rywale
   (`clubMode=rivals`). Od 2026-12-23 na szkielecie kart Piłkarze / Trenerzy / Sędziowie (`KvHeadGroup`,
   `KvHeadCount`, `KvMobileSort`, `kvGroupRowClass`, `KvExpansion`; stare `KvTable` / `KvSortHeaderGroup` /
   `<details>` usunięte z karty). Zakładka **Ogólne** (tabela 9 punktów zaakceptowana przez użytkownika 2026-12-23):
-  - kolumny Zawodnicy · Mecze · Występy · Gole · Asysty pod podpisem „Reprezentanci Polski” / „Zawodnicy rywali”,
+  - kolumny Zawodnicy · Mecze · **% meczów** (2026-12-27: mecze z zawodnikiem klubu z meczów z zakresu filtrów; w roku /
+    dekadzie — z meczów tego okresu; liczba całkowita, „<1%”) · Występy · Gole · Asysty pod podpisem „Reprezentanci Polski” / „Zawodnicy rywali”,
     na start ▼ Występy; Lp; przy nazwie flaga obecnego kraju miasta klubu, dopisek o dawnych nazwach i okres
     w nawiasie (lata meczów z zawodnikiem klubu, wg filtrów; dymek — daty; tylko komputer; w roku widoku Wg lat bez
     okresu). Dymek nazwy — miasto i kraj klubu (od 104);
   - telefon: „Według” + kolumna stała Zawodnicy + zmienna (na start Występy, `show` jak w Sędziach);
   - ramka: Kluby · Kraje · Zawodnicy (z listy);
-  - „Pokaż”: Wszystkie / Wg krajów (obecny kraj klubu) / Wg lat / Wg dekad (w okresie kluby z występami z tego okresu,
+  - „Pokaż”: Wszystkie / Wg krajów (obecny kraj klubu) / **Wg konfederacji** (2026-12-27, migracja 105: dzisiejsza
+    konfederacja dzisiejszego kraju klubu, jeden klub = jeden wiersz; dymek grupy — „W tym kluby, których kraj w dniu
+    meczu był w innej konfederacji: …” pod pełną nazwą z regionem; w wierszu sam skrót, bez regionu) / Wg lat / Wg dekad (w okresie kluby z występami z tego okresu,
     liczby klubu z tego okresu — `groupClubsByPeriod`; nad nazwą przycisk Rok / Dekada, na start ▼ od najnowszego,
-    bez liczby w nagłówku — jak w Debiutach). W wierszu roku / dekady (Polska) — „· 84% z zagranicy” (udział
-    występów w klubach zagranicznych, dymek z liczbami). Przełączniki (pola wyboru, łączą się z każdym widokiem):
-    „>1” — kluby z więcej niż jednym zawodnikiem (w roku / dekadzie — w tym okresie) oraz tylko Polska —
-    **Polskie / Zagraniczne** (wykluczają się nawzajem; parametr `loc=pl|foreign`);
+    bez liczby w nagłówku — jak w Debiutach). W widokach grupujących pierwsza kolumna **Kluby** (kluby grupy z listy —
+    z „>1” i wyszukiwarką), w Polska → Wg lat / Wg dekad za Występami **% z zagranicy** (udział występów w klubach
+    zagranicznych, dymek z liczbami i liczbą klubów zagranicznych; przy Polskie / Zagraniczne — „–”); obie sortowalne,
+    w rozwiniętych klubach puste (uwaga użytkownika 2026-12-27: liczby nie w dopisku w wierszu, tylko we własnej
+    kolumnie). Klub „Brak klubu” — w Wg krajów i Wg konfederacji grupa **„Bez klubu”**: zawsze na końcu, bez flagi,
+    bez liczenia w nagłówku i w „Kraje” w ramce. Nazwa: najmniej 16rem, w latach / dekadach 11rem (wiersz to rok;
+    osiem kolumn mieści się na 1280 px jak w innych kartach). Przełączniki (pola wyboru, łączą się z każdym widokiem):
+    „>1” — kluby z więcej niż jednym zawodnikiem (w roku / dekadzie — w tym okresie), Polska —
+    **Polskie / Zagraniczne** (wykluczają się nawzajem; parametr `loc=pl|foreign`), Rywale — samo **Polskie**
+    (2026-12-27: zawodnicy rywali z polskich klubów, „piłkarze z polskich klubów przeciw Polsce”);
   - rozwinięcie — zawodnicy klubu (`ClubPlayerLine`): lata gry w kadrze jako gracz klubu, występy, gole, asysty
-    (kolejność i liczba na telefonie wg „Według”: występy, gole albo asysty), stopka „Strona klubu →”;
+    (kolejność i liczba na telefonie wg „Według”: występy, gole albo asysty), stopka „Strona klubu →”; Polska →
+    Wszystkie — na górze skrót „Jedenastka →” (Jedenastka tego klubu);
   - formy (na start zawsze tabela): Wszystkie → mapa świata (`KvWorldMap`, kraje klubów, „Na mapie”: Kluby ·
-    Zawodnicy · Występy — Zawodnicy i Występy ustawiają też sortowanie tabeli). Szczegóły kraju (uwaga użytkownika
+    Zawodnicy · Występy · Gole — Zawodnicy, Występy i Gole ustawiają też sortowanie tabeli); ujęcia Europa · Świat ·
+    **Polska** (2026-12-27: `KvPolandMap` w miejscu mapy świata — kluby z dzisiejszej Polski według województwa miasta
+    klubu, dopisek o dawnych polskich miastach na mapie świata; przełącznik ujęć `KvMapFrameSwitch` w nagłówku obu
+    map, `mregion=poland`; mapa świata — opcjonalne `extraFrames`). Polska → Wszystkie → **Wykres** „Kluby polskie
+    a zagraniczne” (`CoachesVersusChart` z własnym nagłówkiem i dopiskiem; `clubLocationTotals`: Razem — kluby,
+    zawodnicy, występy, gole; Na występ — gole, asysty, minuty, odsetek w 1. składzie; bez przełączników Polskie /
+    Zagraniczne) i **Jedenastka** (§26: przełącznik klubów w kolejności tabeli, `eg` = id klubu; tylko występy jako
+    gracze klubu — `buildBestEleven(…, keepRow)`, formacja z meczów z zawodnikiem klubu; liczby grupy „goli
+    zawodników klubu” — `KvElevenGroups.goalsOf`). Szczegóły kraju (uwaga użytkownika
     2026-12-23): zakładki **Kluby / Zawodnicy** nad listą (`MapRegion.lists`); klub rozwija się strzałką
     (`MapRow.children`) — zawodnicy klubu z występami i golami („Pokaż więcej” po 10); Zawodnicy — zawodnicy klubów
     z tego kraju wg występów (w tych klubach), z golami, latami i klubami. Obie możliwości są opcjonalne we wspólnym
@@ -644,8 +662,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   — ani polski, ani zagraniczny (poza przełącznikami i udziałem). Flaga, „Wg krajów” i mapa — obecny kraj (jeden klub
   = jeden wiersz), z dymkiem (decyzja użytkownika 2026-12-23): przy kraju w Wg krajów i pod nazwą kraju na mapie —
   „W tym kluby, które w dniu meczu były w innym kraju: Pogoń Lwów (Polska, 1921)” (`ClubRow.otherCountries`,
-  `ClubCountryGroup.otherCountryClubs`; także RFN pod Niemcami), przy nazwie klubu — miasto, kraj i „W dniu meczu: …”. W trybie Rywale bez przełączników (klub „zagraniczny” zależy tam od reprezentacji zawodnika).
-- Zbiór `player-clubs-*` format 2 (104, nałożona 2026-12-23): klub `[id, nazwa, FIFA, kraj, miasto, województwo]` (województwo tylko dla
+  `ClubCountryGroup.otherCountryClubs`; także RFN pod Niemcami), przy nazwie klubu — miasto, kraj i „W dniu meczu: …”. W trybie Rywale tylko „Polskie” (klub „zagraniczny” zależy tam od reprezentacji zawodnika).
+- Zbiór `player-clubs-*` format 3 (105, 2026-12-27): `federations: [[FIFA, kraj, obecna konfederacja, [[konfederacja,
+  od, do]]]]` — kraje miast klubów i krajów z okresów miast (`federationOn` jak `federation_of_country_on` z 070); serwer
+  bez pola rzuca błąd „nałóż migrację 105”. Format 2 (104, nałożona 2026-12-23): klub `[id, nazwa, FIFA, kraj, miasto, województwo]` (województwo tylko dla
   klubów z dzisiejszej Polski — pod przyszłą mapę Polski klubów) i `countries: [[clubIdx, FIFA, kraj, od, do]]`
   (okresy miasta klubu z `tbl_City_Country_Periods`, tylko miasta z historią). Serwer bez pola `countries` rzuca błąd
   „nałóż migrację 104”.
@@ -1972,8 +1992,8 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
 - Gdzie: Mecze → Mecze → Wszystkie (mecze z listy po filtrach), Wg lat, Wg dekad, Wg rozgrywek (wiersz tabeli —
   ten sam podział „W tabeli”); Trenerzy → Polska → Zawodnicy → Wszyscy i Ulubieni — kadencja (uwaga użytkownika
   2026-12-21: dwie kadencje to dwie drużyny — Piechniczek 1981–1986 i 1996–1997 osobno; zastępstwa bez Jedenastki — to
-  nie kadencja, a 1–3 mecze to skład tych meczów, nie „najczęściej grający”). Tylko Polacy. Później:
-  Kluby (zawodnicy klubu) i Rywale.
+  nie kadencja, a 1–3 mecze to skład tych meczów, nie „najczęściej grający”); Kluby → Polska → Ogólne → Wszystkie
+  (2026-12-27, klub po klubie — tylko występy jako gracze klubu, §16). Tylko Polacy. Później: Rywale.
 - Zasady liczenia: kolejność — występy, minuty, gole, asysty, alfabetycznie. Formacja = obrońcy-pomocnicy-napastnicy
   wyjściowej jedenastki (baza zna 4 linie, więc 4-2-3-1 to 4-5-1); najczęstsza w zestawie, remis — z nowszym meczem;
   liczą się mecze z 11 wyjściowymi, jednym bramkarzem i znanymi pozycjami. Pozycja zawodnika — najczęstsza w jego

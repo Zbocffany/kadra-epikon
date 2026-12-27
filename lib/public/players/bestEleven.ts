@@ -12,7 +12,11 @@
 
 import { comparePeopleByName } from '@/lib/public/people'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
-import type { PlayerPosition, PublicPlayer } from '@/lib/public/players/players'
+import type { PlayerPosition, PlayerRow, PublicPlayer } from '@/lib/public/players/players'
+
+// Które występy zawodnika liczą się do kolejności (Kluby: tylko występy jako gracz danego klubu); formacja — zawsze
+// ze wszystkich wyjściowych jedenastek zestawu.
+export type ElevenRowFilter = (player: PublicPlayer, row: PlayerRow) => boolean
 
 export const ELEVEN_LINES: readonly PlayerPosition[] = ['GK', 'DEF', 'MID', 'ATT']
 export const ELEVEN_BENCH_SIZE = 5
@@ -105,13 +109,14 @@ function formationOf(players: readonly PublicPlayer[], inSet: ReadonlySet<number
 }
 
 // Występy Polaków w zestawie, zawodnik po zawodniku (z pozycją, kolejnością i pierwszym / ostatnim meczem).
-export function elevenCandidates(players: readonly PublicPlayer[], inSet: ReadonlySet<number>): ElevenPlayer[] {
+export function elevenCandidates(players: readonly PublicPlayer[], inSet: ReadonlySet<number>, keepRow?: ElevenRowFilter): ElevenPlayer[] {
   const candidates: ElevenPlayer[] = []
   for (const player of players) {
     let entry: ElevenPlayer | null = null
     const lastMatchAt: Partial<Record<PlayerPosition, PublicMatch>> = {}
     for (const row of player.rows) {
       if (!row.isPolandPlayer || !row.played || !inSet.has(row.match.idx)) continue
+      if (keepRow && !keepRow(player, row)) continue
       if (!entry) {
         entry = {
           player, position: 'MID', rank: 0, apps: 0, starts: 0, minutes: 0, goals: 0, assists: 0, captain: 0,
@@ -152,9 +157,9 @@ export function elevenCandidates(players: readonly PublicPlayer[], inSet: Readon
   return candidates
 }
 
-export function buildBestEleven(players: readonly PublicPlayer[], inSet: ReadonlySet<number>, benchSize = ELEVEN_BENCH_SIZE): BestEleven {
+export function buildBestEleven(players: readonly PublicPlayer[], inSet: ReadonlySet<number>, benchSize = ELEVEN_BENCH_SIZE, keepRow?: ElevenRowFilter): BestEleven {
   const formation = formationOf(players, inSet)
-  const candidates = elevenCandidates(players, inSet)
+  const candidates = elevenCandidates(players, inSet, keepRow)
   const matches = new Set(candidates.flatMap((candidate) => candidate.matches.map((match) => match.idx))).size
   const lines = emptyLines()
   if (!formation) return { formation, lines, bench: candidates.slice(0, benchSize), matches }

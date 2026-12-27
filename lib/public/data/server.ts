@@ -138,6 +138,10 @@ const SOURCES = {
       if (!Array.isArray(data.poland?.countries) || !Array.isArray(data.rivals?.countries)) {
         throw new Error('get_public_player_clubs zwraca zbiór bez kraju miasta klubu w okresach — nałóż migrację 104')
       }
+      // Format 3 wymaga migracji 105 (konfederacje krajów klubów).
+      if (!Array.isArray(data.poland?.federations) || !Array.isArray(data.rivals?.federations)) {
+        throw new Error('get_public_player_clubs zwraca zbiór bez konfederacji krajów klubów — nałóż migrację 105')
+      }
       return {
         'player-clubs-poland': { version: data.version, ...data.poland },
         'player-clubs-rivals': { version: data.version, ...data.rivals },

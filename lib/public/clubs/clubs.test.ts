@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
 import { decodePlayers, type PlayersDataset } from '@/lib/public/players/players'
+import { buildBestEleven } from '@/lib/public/players/bestEleven'
 import {
   buildClubRows,
   clubAppearanceYears,
   clubCountryOn,
   clubLocationOn,
+  clubLocationTotals,
   decodePlayerClubs,
   foreignShare,
   groupClubsByCountry,
+  groupClubsByFederation,
   groupClubsByPeriod,
+  matchShare,
   narrowClubPeriodGroup,
   sumClubStats,
   type PlayerClubsDataset,
 } from '@/lib/public/clubs/clubs'
 import type { PublicPersonTuple } from '@/lib/public/people'
+import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
 
 function match(id: string, date: string): MatchCatalogTuple {
   return [id, date, null, 'FINISHED', 'REGULAR_TIME', 'VERIFIED', null, null, 0, 1, 1, 1, 0, null, null, 0, null, null, null, 1, null, null, true]
@@ -74,6 +79,17 @@ const clubsDataset: PlayerClubsDataset = {
   ],
   people: ['p-a', 'p-b', 'p-c', 'p-d'],
   facts: [[0, 0, 0], [0, 1, 0], [0, 2, 1], [1, 1, 0], [2, 1, 0], [3, 3, 3], [3, 2, 2]],
+}
+
+// (105) Konfederacje: Polska poza konfederacjami do powstania UEFA (przykład testowy), reszta w UEFA.
+const federationsDataset: PlayerClubsDataset = {
+  ...clubsDataset,
+  federations: [
+    ['POL', 'Polska', 'UEFA', [[null, null, '1954-06-14']]],
+    ['GER', 'Niemcy', 'UEFA', []],
+    ['UKR', 'Ukraina', 'UEFA', []],
+    ['USR', 'ZSRR', 'UEFA', []],
+  ],
 }
 
 const decodedPlayers = decodePlayers(players, matches)
@@ -167,6 +183,47 @@ describe('karta Kluby', () => {
 
     expect(foreignShare(1, 1)).toBe(0.5)
     expect(foreignShare(0, 0)).toBeNull()
+  })
+
+  it('konfederacje: dzisiejsza konfederacja kraju klubu, w dymku — inna w dniu meczu', () => {
+    const withFederations = decodePlayerClubs(federationsDataset)
+    expect(withFederations.clubs.map((item) => item.federation)).toEqual(['UEFA', 'UEFA', 'UEFA', 'UEFA', null])
+    expect(withFederations.federationOn({ fifa: 'POL', name: 'Polska' }, '1930-05-01')).toBeNull()
+    expect(withFederations.federationOn({ fifa: 'POL', name: 'Polska' }, '1955-05-01')).toBe('UEFA')
+    expect(withFederations.federationOn({ fifa: null, name: 'ZSRR' }, '1960-01-01')).toBe('UEFA')
+    expect(withFederations.federationOn({ fifa: 'XXX', name: 'Atlantyda' }, '1960-01-01')).toBeNull()
+    // Zbiór sprzed 105 — bez konfederacji.
+    expect(playerClubs.clubs[0].federation).toBeNull()
+
+    const groups = groupClubsByFederation(buildClubRows(decodedPlayers, withFederations, allowAll))
+    expect(groups.map((group) => [group.key, group.label, group.region, group.rows.length])).toEqual([['UEFA', 'UEFA', 'Europa', 4]])
+    expect(groups[0].stats).toEqual({ players: 3, matches: 4, appearances: 6, goals: 4, assists: 2 })
+    // Pogoń Lwów w 1930 r. — Polska, wtedy poza konfederacjami.
+    expect(groups[0].otherFederationClubs).toEqual([{ club: 'Pogoń Lwów', federation: null, fromYear: 1930, toYear: 1930 }])
+    expect(groupClubsByFederation(buildClubRows(decodedPlayers, playerClubs, allowAll)).map((group) => [group.key, group.label])).toEqual([['none', 'Bez konfederacji']])
+  })
+
+  it('„Brak klubu” — grupa „Bez klubu” w Wg krajów i Wg konfederacji', () => {
+    const withNoClub = decodePlayerClubs({ ...federationsDataset, clubs: [...federationsDataset.clubs.slice(0, 4), [UNKNOWN_CLUB_ID, 'Brak klubu', null, null]], facts: [...federationsDataset.facts, [2, 0, 4]] })
+    const benchPlayed = decodePlayers({ ...players, facts: [...players.facts, [2, 0, 1, PLAYED, 0, 0, 0, 0, 90, 0]] }, matches)
+    const rows = buildClubRows(benchPlayed, withNoClub, allowAll)
+    expect(groupClubsByCountry(rows).find((group) => group.key === 'noclub')).toMatchObject({ name: 'Bez klubu', fifa: null })
+    expect(groupClubsByFederation(rows).map((group) => [group.key, group.label])).toEqual([['UEFA', 'UEFA'], ['noclub', 'Bez klubu']])
+  })
+
+  it('% meczów, kluby polskie a zagraniczne i Jedenastka klubu', () => {
+    expect(matchShare(3, 4)).toBe(0.75)
+    expect(matchShare(1, 0)).toBe(0)
+
+    const totals = clubLocationTotals(decodedPlayers, playerClubs, allowAll, null)
+    expect(totals.polish).toEqual({ clubs: 3, players: 3, matches: 4, appearances: 5, starts: 0, minutes: 450, goals: 4, assists: 1 })
+    expect(totals.foreign).toEqual({ clubs: 1, players: 1, matches: 1, appearances: 1, starts: 0, minutes: 90, goals: 0, assists: 1 })
+    expect(clubLocationTotals(decodedPlayers, playerClubs, allowAll, new Set(['c-legia'])).polish).toMatchObject({ clubs: 1, players: 2, appearances: 3 })
+
+    // Jedenastka Legii: tylko występy jako gracze Legii (Alfa w 2012 r. grał w Lechu).
+    const legia = buildClubRows(decodedPlayers, playerClubs, allowAll).find((row) => row.club.id === 'c-legia')!
+    const eleven = buildBestEleven(decodedPlayers, legia.matchIdxs, undefined, (player, row) => playerClubs.clubOf(player.id, row.match.idx)?.id === 'c-legia')
+    expect(eleven.bench.map((entry) => [entry.player.last_name, entry.apps])).toEqual([['Alfa', 2], ['Beta', 1]])
   })
 
   it('lata wszystkich występów w klubie (kolor dekady) — bez filtrów i bez ławki', () => {

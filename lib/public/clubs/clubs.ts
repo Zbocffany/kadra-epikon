@@ -2,9 +2,12 @@
 // (players-poland / players-rivals) po (osoba, numer meczu). Występ, gol i asysta liczą się tak jak na karcie Piłkarze;
 // ten zbiór dokłada tylko klub zawodnika w dniu meczu. Nazwa klubu w meczu — dawne nazwy z 071 (clubNameOn).
 // Kraj klubu w dniu meczu (polski / zagraniczny) — historia przynależności miasta klubu (104; Pogoń Lwów w 1921 r. to
-// klub polski). Zbiór sprzed 104 nie ma tej historii — wtedy obecny kraj miasta.
+// klub polski). Zbiór sprzed 104 nie ma tej historii — wtedy obecny kraj miasta. Konfederacje krajów klubów (105) —
+// widok „Wg konfederacji” (dzisiejsza konfederacja dzisiejszego kraju klubu; w dymku — inna w dniu meczu).
 
 import { clubNameOn, type ClubNamePeriod } from '@/lib/clubs/clubName'
+import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
+import { FEDERATION_OPTIONS } from '@/lib/public/filters/matchFilters'
 import { decadeStartForYear } from '@/lib/public/matches/periods'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import type { PublicPlayer } from '@/lib/public/players/players'
@@ -19,6 +22,9 @@ export type PlayerClubsDataset = {
   // (104) Kraj miasta klubu w okresach: [clubIdx, kod FIFA, nazwa kraju, od (null = od początku), do (null = do dziś)].
   // Tylko kluby, których miasto ma historię przynależności.
   countries?: Array<[number, string | null, string | null, string | null, string | null]>
+  // (105) Konfederacje krajów klubów (obecnych i z okresów miast): [kod FIFA, nazwa kraju, obecna konfederacja (skrót
+  // albo null), [[konfederacja w okresie (null = poza konfederacjami), od (null = od początku), do]]].
+  federations?: Array<[string | null, string | null, string | null, Array<[string | null, string | null, string]>]>
   people: string[]
   // [personIdx, matchIdx (katalog), clubIdx]
   facts: Array<[number, number, number]>
@@ -34,6 +40,8 @@ export type PublicClub = {
   // Obecny kraj miasta klubu (flaga, „Wg krajów”, mapa świata).
   fifa: string | null
   countryName: string | null
+  // Dzisiejsza konfederacja dzisiejszego kraju klubu (skrót, np. UEFA); null — poza konfederacjami albo brak danych.
+  federation: string | null
   cityName: string | null
   voivodeship: string | null
   periods: ClubNamePeriod[]
@@ -45,7 +53,11 @@ export type PublicClub = {
 export type PlayerClubs = {
   clubs: PublicClub[]
   clubOf: (personId: string, matchIdx: number) => PublicClub | null
+  // Konfederacja kraju w danym dniu (okres z 070, inaczej obecna); kraj bez wpisu — null.
+  federationOn: (country: ClubCountry, date: string) => string | null
 }
+
+type FederationEntry = { current: string | null; periods: Array<{ federation: string | null; from: string | null; to: string }> }
 
 const decoded = new WeakMap<PlayerClubsDataset, PlayerClubs>()
 
@@ -53,12 +65,22 @@ export function decodePlayerClubs(dataset: PlayerClubsDataset): PlayerClubs {
   const cached = decoded.get(dataset)
   if (cached) return cached
 
+  const federations = new Map<string, FederationEntry>()
+  for (const [fifa, countryName, current, periods] of dataset.federations ?? []) {
+    const entry: FederationEntry = { current: current ?? null, periods: (periods ?? []).map(([federation, from, to]) => ({ federation: federation ?? null, from: from ?? null, to })) }
+    if (fifa) federations.set(`fifa:${fifa}`, entry)
+    if (countryName) federations.set(`name:${countryName}`, entry)
+  }
+  const federationEntry = (country: ClubCountry) =>
+    (country.fifa ? federations.get(`fifa:${country.fifa}`) : undefined) ?? (country.name ? federations.get(`name:${country.name}`) : undefined) ?? null
+
   const clubs: PublicClub[] = dataset.clubs.map(([id, name, fifa, countryName, cityName, voivodeship], idx) => ({
     idx,
     id,
     name,
     fifa: fifa ?? null,
     countryName: countryName ?? null,
+    federation: federationEntry({ fifa: fifa ?? null, name: countryName ?? null })?.current ?? null,
     cityName: cityName ?? null,
     voivodeship: voivodeship ?? null,
     periods: [],
@@ -86,6 +108,13 @@ export function decodePlayerClubs(dataset: PlayerClubsDataset): PlayerClubs {
     clubOf: (personId, matchIdx) => {
       const clubIdx = byKey.get(`${personId}|${matchIdx}`)
       return clubIdx === undefined ? null : clubs[clubIdx] ?? null
+    },
+    federationOn: (country, date) => {
+      const entry = federationEntry(country)
+      if (!entry) return null
+      const day = date.slice(0, 10)
+      const period = entry.periods.find((candidate) => (!candidate.from || candidate.from <= day) && day <= candidate.to)
+      return period ? period.federation : entry.current
     },
   }
   decoded.set(dataset, result)
@@ -155,6 +184,8 @@ export type ClubRow = {
   foreignAppearances: number
   // Kraje z dni meczów inne niż obecny kraj klubu (dymki: flaga i „Wg krajów” są według dzisiejszych granic).
   otherCountries: ClubOtherCountry[]
+  // Konfederacje z dni meczów inne niż dzisiejsza (dymek widoku „Wg konfederacji”; null — poza konfederacjami).
+  otherFederations: Array<{ federation: string | null; fromYear: number; toYear: number }>
 }
 
 function earlier(a: PublicMatch, b: PublicMatch): boolean {
@@ -174,7 +205,15 @@ type ClubAcc = {
   first: PublicMatch
   last: PublicMatch
   otherCountries: Map<string, { fromYear: number; toYear: number }>
+  otherFederations: Map<string, { fromYear: number; toYear: number }>
 }
+
+// Klucz konfederacji w mapach (null — poza konfederacjami).
+const NO_FEDERATION = 'none'
+// Grupa pseudoklubu „Brak klubu” (zawodnik bez klubu) w widokach Wg krajów i Wg konfederacji (decyzja użytkownika
+// 2026-12-27: „Bez klubu” zamiast „Kraj nieznany” / „Bez konfederacji”).
+export const NO_CLUB_GROUP = 'noclub'
+const NO_CLUB_LABEL = 'Bez klubu'
 
 function addYear(map: Map<string, { fromYear: number; toYear: number }>, name: string, year: number) {
   const years = map.get(name)
@@ -212,7 +251,7 @@ function collectClubs(
       }
       let acc = byClub.get(club.idx)
       if (!acc) {
-        acc = { club, names: new Map(), byPlayer: new Map(), matchIdxs: new Set(), appearances: 0, goals: 0, assists: 0, polish: 0, foreign: 0, first: row.match, last: row.match, otherCountries: new Map() }
+        acc = { club, names: new Map(), byPlayer: new Map(), matchIdxs: new Set(), appearances: 0, goals: 0, assists: 0, polish: 0, foreign: 0, first: row.match, last: row.match, otherCountries: new Map(), otherFederations: new Map() }
         byClub.set(club.idx, acc)
       }
       acc.appearances += 1
@@ -221,6 +260,10 @@ function collectClubs(
       if (where === 'polish') acc.polish += 1
       else if (where === 'foreign') acc.foreign += 1
       if (country.name && country.name !== club.countryName) addYear(acc.otherCountries, country.name, row.match.year)
+      if (country.fifa || country.name) {
+        const federationThen = playerClubs.federationOn(country, row.match.date)
+        if (federationThen !== club.federation) addYear(acc.otherFederations, federationThen ?? NO_FEDERATION, row.match.year)
+      }
       acc.matchIdxs.add(row.match.idx)
       if (earlier(row.match, acc.first)) acc.first = row.match
       if (earlier(acc.last, row.match)) acc.last = row.match
@@ -260,6 +303,9 @@ function toRow(acc: ClubAcc, keyPrefix: string): ClubRow {
     polishAppearances: acc.polish,
     foreignAppearances: acc.foreign,
     otherCountries: [...acc.otherCountries.entries()].sort((a, b) => a[1].fromYear - b[1].fromYear).map(([name, years]) => ({ name, ...years })),
+    otherFederations: [...acc.otherFederations.entries()]
+      .sort((a, b) => a[1].fromYear - b[1].fromYear)
+      .map(([key, years]) => ({ federation: key === NO_FEDERATION ? null : key, ...years })),
   }
 }
 
@@ -312,10 +358,11 @@ export type ClubCountryGroup = {
 export function groupClubsByCountry(rows: readonly ClubRow[]): ClubCountryGroup[] {
   const byCountry = new Map<string, { name: string; fifa: string | null; rows: ClubRow[] }>()
   for (const row of rows) {
-    const key = row.club.fifa ?? row.club.countryName ?? 'none'
+    const noClub = row.club.id === UNKNOWN_CLUB_ID
+    const key = noClub ? NO_CLUB_GROUP : row.club.fifa ?? row.club.countryName ?? 'none'
     let group = byCountry.get(key)
     if (!group) {
-      group = { name: row.club.countryName ?? 'Kraj nieznany', fifa: row.club.fifa, rows: [] }
+      group = { name: noClub ? NO_CLUB_LABEL : row.club.countryName ?? 'Kraj nieznany', fifa: noClub ? null : row.club.fifa, rows: [] }
       byCountry.set(key, group)
     }
     group.rows.push(row)
@@ -329,6 +376,48 @@ export function groupClubsByCountry(rows: readonly ClubRow[]): ClubCountryGroup[
       .flatMap((row) => row.otherCountries.map((other) => ({ club: row.club.name, ...other })))
       .sort((a, b) => a.fromYear - b.fromYear || POLISH_COLLATOR.compare(a.club, b.club)),
   }))
+}
+
+export type ClubFederationGroup = {
+  // Skrót konfederacji albo 'none' (kraj poza konfederacjami / bez danych).
+  key: string
+  label: string
+  // Kontynent konfederacji („Europa”), jak w widoku Wg konfederacji karty Rywale.
+  region: string
+  rows: ClubRow[]
+  stats: ClubStats
+  first: PublicMatch
+  last: PublicMatch
+  // Kluby, których kraj w dniu meczu był w innej konfederacji (null — poza konfederacjami).
+  otherFederationClubs: Array<{ club: string; federation: string | null; fromYear: number; toYear: number }>
+}
+
+// Widok „Wg konfederacji” (decyzja użytkownika 2026-12-27): kluby pogrupowane po dzisiejszej konfederacji dzisiejszego
+// kraju klubu — jeden klub = jeden wiersz, jak „Wg krajów”; inna konfederacja z dnia meczu — w dymku grupy.
+export function groupClubsByFederation(rows: readonly ClubRow[]): ClubFederationGroup[] {
+  const byFederation = new Map<string, ClubRow[]>()
+  for (const row of rows) {
+    const key = row.club.id === UNKNOWN_CLUB_ID ? NO_CLUB_GROUP : row.club.federation ?? NO_FEDERATION
+    const list = byFederation.get(key)
+    if (list) list.push(row)
+    else byFederation.set(key, [row])
+  }
+  return [...byFederation.entries()].map(([key, list]) => ({
+    key,
+    label: key === NO_CLUB_GROUP ? NO_CLUB_LABEL : key === NO_FEDERATION ? 'Bez konfederacji' : key,
+    region: FEDERATION_OPTIONS.find((option) => option.key === key)?.region ?? (key === NO_FEDERATION ? 'kraje poza konfederacjami' : ''),
+    rows: list,
+    stats: sumClubStats(list),
+    ...firstAndLast(list),
+    otherFederationClubs: list
+      .flatMap((row) => row.otherFederations.map((other) => ({ club: row.club.name, ...other })))
+      .sort((a, b) => a.fromYear - b.fromYear || POLISH_COLLATOR.compare(a.club, b.club)),
+  }))
+}
+
+// Mecze, w których zagrał zawodnik klubu, jako udział w meczach zestawu (0–1; zestaw bez meczów — 0).
+export function matchShare(matches: number, total: number): number {
+  return total > 0 ? matches / total : 0
 }
 
 export type ClubPeriodUnit = 'year' | 'decade'
@@ -395,6 +484,59 @@ export function narrowClubPeriodGroup(group: ClubPeriodGroup, keep: (row: ClubRo
   const rows = group.rows.filter(keep)
   if (rows.length === 0) return null
   return rows.length === group.rows.length ? group : periodGroupOf(group.unit, group.start, rows)
+}
+
+// Wykres „Polskie a zagraniczne” (Polska → Ogólne → Wszystkie; pomysł użytkownika 2026-12-27): występy w klubach
+// polskich i zagranicznych (kraj klubu w dniu meczu) — sumy i średnie na występ. `keep` — kluby z listy (wyszukiwarka,
+// „>1”); zawodnik grający w obu rodzajach klubów liczy się w obu grupach.
+export type ClubLocationTotals = {
+  clubs: number
+  players: number
+  matches: number
+  appearances: number
+  starts: number
+  minutes: number
+  goals: number
+  assists: number
+}
+
+export function clubLocationTotals(
+  players: readonly PublicPlayer[],
+  playerClubs: PlayerClubs,
+  allowed: Uint8Array,
+  keep: ReadonlySet<string> | null,
+): Record<ClubLocation, ClubLocationTotals> {
+  const empty = () => ({ clubs: new Set<string>(), players: new Set<string>(), matches: new Set<number>(), appearances: 0, starts: 0, minutes: 0, goals: 0, assists: 0 })
+  const acc = { polish: empty(), foreign: empty() }
+  for (const player of players) {
+    for (const row of player.rows) {
+      if (!row.played || allowed[row.match.idx] !== 1) continue
+      const club = playerClubs.clubOf(player.id, row.match.idx)
+      if (!club || (keep && !keep.has(club.id))) continue
+      const where = clubLocationOn(club, row.match.date)
+      if (!where) continue
+      const side = acc[where]
+      side.clubs.add(club.id)
+      side.players.add(player.id)
+      side.matches.add(row.match.idx)
+      side.appearances += 1
+      if (row.isStarting === true) side.starts += 1
+      side.minutes += row.minutes
+      side.goals += row.goals
+      side.assists += row.assists
+    }
+  }
+  const totals = (side: ReturnType<typeof empty>): ClubLocationTotals => ({
+    clubs: side.clubs.size,
+    players: side.players.size,
+    matches: side.matches.size,
+    appearances: side.appearances,
+    starts: side.starts,
+    minutes: side.minutes,
+    goals: side.goals,
+    assists: side.assists,
+  })
+  return { polish: totals(acc.polish), foreign: totals(acc.foreign) }
 }
 
 // Udział występów w klubach zagranicznych (0–1); bez występów w klubach z krajem — null.

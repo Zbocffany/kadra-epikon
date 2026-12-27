@@ -2477,3 +2477,35 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   strzałką do listy zawodników z występami i golami; dymek „W tym kluby, które w dniu meczu były w innym kraju” przy
   kraju (Wg krajów, mapa) i „W dniu meczu: …” przy nazwie klubu. Wspólne `KvMapRegionDetails` dostało to jako opcje
   (`lists`, `children`) — mapa Sędziów sprawdzona bez zmian. Edge 1440 / 390: bez przewijania w bok i błędów.
+
+## [2026-12-27] Kluby — układ zakładek i dopiski w Ogólnych (migracja 105)
+
+- Lista użytkownika (piłkarze wg liczby klubów, kartki, porównanie polskich i zagranicznych, piłkarze z polskich klubów
+  przeciw Polsce, wiek, rekordy, kluby wg federacji, mapki z występami i golami, mecze z zawodnikiem klubu i ich
+  procent, z ilu klubów składa się reprezentacja) ułożona w zakładki — przyjęte przez użytkownika 2026-12-27 razem
+  z dodatkowymi pomysłami (wykres „Ligi”, Jedenastka klubu); plan w `TODO.md` (punkt 1, Kluby).
+- Ogólne (zrobione): kolumna **% meczów** (mecze z zawodnikiem klubu z meczów zestawu; w roku / dekadzie — z meczów
+  okresu; Legia 71%, Lech 49%, Wisła 39%; Wg krajów — Polska 95%, Niemcy 67%, Włochy 43%); widok **Wg konfederacji**
+  (dzisiejsza konfederacja kraju klubu, inna z dnia meczu w dymku — decyzja użytkownika); mapa: „Na mapie” + **Gole**,
+  ujęcie **Polska** (województwa — Mazowieckie 5 klubów, 115 zawodników, 78 goli); Rywale — przełącznik **Polskie**
+  (22 kluby, 46 zawodników rywali z polskich klubów); wykres **Kluby polskie a zagraniczne** („pojedynek” jak
+  u Trenerów: kluby 46 / 237, zawodnicy 471 / 243, występy 4139 / 4325, gole 384 / 481, gole na występ 0,09 / 0,11,
+  minuty na występ 64 / 70, w 1. składzie 69% / 80%); **Jedenastka klubu** (ikonka i skrót w rozwinięciu; Legia 4-4-2
+  w 217 z 407 meczów, tylko występy jako gracze klubu — `buildBestEleven` z filtrem występów).
+- Migracja 105: konfederacje krajów klubów w zbiorze `player-clubs-*` (format 3) — zapytanie sprawdzone na bazie
+  tylko do odczytu: ok. 3 s, część Polski 40 krajów, rywali 99 (Izrael w AFC do 1974, Kazachstan w AFC 1992–2001,
+  Australia w OFC do 2005).
+- tsc, eslint, vitest 398 czyste; Edge 1440 / 1024 / 390 px przed 105 (serwer na chwilę bez sprawdzania pola
+  konfederacji): pasek „Pokaż” 39,5 px we wszystkich widokach i formach, kreski kolumn nagłówka i wierszy w tych samych
+  miejscach, telefon bez przewijania w bok, wykres Trenerów i mapa Sędziów bez zmian, bez błędów w konsoli.
+- Po nałożeniu 105 przez użytkownika (Edge): Polska — UEFA 264 kluby, CONCACAF 9, AFC 8, CONMEBOL 2, Bez klubu 1;
+  Rywale — dymki klubów Izraela (1988 „poza konfederacjami”) i Australii (OFC 1999 / 2002).
+- Uwaga użytkownika 2026-12-27: liczby z dopisków w wierszu mają mieć własne sortowalne kolumny. Zrobione: kolumna
+  **Kluby** w Wg krajów / Wg konfederacji / Wg lat / Wg dekad i **% z zagranicy** w Polska → Wg lat / Wg dekad (dymek:
+  „Występy w klubach zagranicznych: 134 z 140 …; 22 kluby zagraniczne”; przy Polskie / Zagraniczne „–”; ▼ 2019 96%,
+  ▲ 1921 0%, ▼ Kluby — 2013 r., 42 kluby); dopiski w wierszach i region „Europa” usunięte; „Brak klubu” jako grupa
+  „Bez klubu”, zawsze na końcu i bez liczenia w nagłówku. Osiem kolumn w latach / dekadach dawało 1008 px przy 907 px
+  miejsca (1280) i 986 (1366 / 1440): węższe kolumny (Kluby 4,25, Zawodnicy 5,25, % meczów 4,75, Występy 5,
+  % z zagranicy 6 rem) i nazwa od 11 rem w latach / dekadach (wiersz to rok) — wszystkie karty i widoki 907 / 907
+  i 986 / 986, nazwy klubów w rozwiniętym roku bez obcinania.
+- tsc, eslint, vitest 399 czyste.

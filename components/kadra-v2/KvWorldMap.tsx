@@ -30,6 +30,7 @@ import {
   KvMapLegend,
   KvMapListHeader,
   KvMapRegionChip,
+  KvMapFrameSwitch,
   KvMapRegionDetails,
   KvMapRegionFlag,
   KvMapRegionList,
@@ -39,6 +40,7 @@ import {
   MAP_ROWS_PAGE,
   regionBarOf,
   regionOrderOf,
+  type MapFrameOption,
   type MapMetric,
   type MapRegion,
   type MapRow,
@@ -132,6 +134,8 @@ export default function KvWorldMap({
   metric,
   frame,
   onFrameChange,
+  extraFrames,
+  onExtraFrame,
   title,
   listTitle,
   regionWords,
@@ -147,6 +151,9 @@ export default function KvWorldMap({
   metric: WorldMapMetric
   frame: WorldMapFrame
   onFrameChange: (frame: WorldMapFrame) => void
+  // Dodatkowe ujęcia po Europie i Świecie — inna mapa w tym miejscu (Kluby: „Polska”, mapa województw); wybór robi karta.
+  extraFrames?: readonly MapFrameOption[]
+  onExtraFrame?: (key: string) => void
   // Nagłówek mapy („Kraj sędziego”) i listy („Kraje”); liczba krajów w nagłówku listy.
   title: string
   listTitle: string
@@ -329,22 +336,15 @@ export default function KvWorldMap({
         <section className={`${PANEL} p-3`} aria-label={ariaLabel}>
           <div className="flex items-center justify-between gap-2">
             <h3 className={`${CAPS} min-w-0 truncate`}>{title} · {metric.label}</h3>
-            {/* Ujęcie: Europa (na start) albo cały świat. */}
-            <div className="flex shrink-0 gap-1" role="group" aria-label="Ujęcie mapy">
-              {(['europe', 'world'] as const).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={frame === key}
-                  onClick={() => {
-                    if (key !== frame) onFrameChange(key)
-                  }}
-                  className={`kv-side-item rounded-md px-2 py-0.5 text-[12px] font-semibold ${frame === key ? 'kv-side-item--active' : ''}`}
-                >
-                  {FRAME_LABELS[key]}
-                </button>
-              ))}
-            </div>
+            {/* Ujęcie: Europa (na start) albo cały świat (i dodatkowe ujęcia karty). */}
+            <KvMapFrameSwitch
+              options={[...(['europe', 'world'] as const).map((key) => ({ key, label: FRAME_LABELS[key] })), ...(extraFrames ?? [])]}
+              active={frame}
+              onChange={(key) => {
+                if (key === 'europe' || key === 'world') onFrameChange(key)
+                else onExtraFrame?.(key)
+              }}
+            />
           </div>
           {/* Wąsko mapa do krawędzi panelu (bez wewnętrznego marginesu — każdy piksel na telefonie się liczy). */}
           <div

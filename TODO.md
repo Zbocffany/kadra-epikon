@@ -34,9 +34,28 @@ Rywalami** — część statystyk według krajów może przejść do Klubów (kr
 w praniu”. **Kluby → Ogólne** przebudowane 2026-12-23 (kronika, dokumentacja §16; wysłane 2026-12-23, 3abd940): migracja 104 nałożona przez
 użytkownika 2026-12-23 i sprawdzona (Edge); po uwagach dodane w szczegółach kraju na mapie zakładki Kluby / Zawodnicy,
 rozwijane kluby (zawodnicy z występami i golami) i dymek „kluby, które w dniu meczu były w innym kraju”; czeka na przegląd. Rywale w menu zostają w grupie „Miejsca” (decyzja
-użytkownika 2026-12-23: „na razie nie przenoś”). Dalej w Klubach: mapa Polski klubów według województw (dane są od 104), kolejne
-zakładki z propozycji 2026-12-23 — Debiuty (debiutanci z klubu) i W meczu (najwięcej zawodników klubu w jednym meczu:
-Legia 8 w 1996 r.) — do tabeli 9 punktów. Każdą kartę przebudować raz, w całości. Przed każdą
+użytkownika 2026-12-23: „na razie nie przenoś”). **Układ karty Kluby** (lista
+użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową — tabela 9 punktów):
+  - **Ogólne** — dopiski zrobione 2026-12-27 (niewysłane; migracja 105 nałożona przez użytkownika): % meczów,
+    Wg konfederacji (dzisiejsza konfederacja, historia w dymku), mapa: Gole i ujęcie Polska (województwa), Rywale →
+    Polskie, wykres „Kluby polskie a zagraniczne”, Jedenastka klubu; sortowalne kolumny Kluby (widoki grupujące)
+    i % z zagranicy (Polska → lata / dekady) zamiast dopisków w wierszu, grupa „Bez klubu”; czeka na przegląd.
+  - **Skład** (wiersz = mecz / rok / dekada; liczymy zawodników na boisku, jak Ogólne — 1. skład osobną kolumną i rekordem):
+    Wszystkie — kluby w meczu, kraje klubów, z polskich / z zagranicznych, najwięcej z jednego klubu, rozwinięcie — skład
+    po klubach; **Rekordy** (widok, jak w Meczach): najwięcej zawodników jednego klubu w meczu (na boisku i w 1. składzie;
+    Legia 8 w 1996 r. — dawne „W meczu”), najwięcej goli zawodników jednego klubu, najwięcej / najmniej klubów, najwięcej
+    z zagranicznych / z polskich, pierwszy 1. skład bez nikogo z polskiego klubu, najdłuższa seria meczów z zawodnikiem
+    klubu; Wg lat / Wg dekad — średnie na mecz, wykres „kluby w meczu” i wykres **Ligi** (słupki 100% wg kraju klubu:
+    Polska, Niemcy, Anglia, Włochy, Francja, inne). Rywale: z ilu klubów, ilu z polskich, ilu spoza własnego kraju.
+  - **Debiuty** — kluby wg liczby debiutantów (rozwinięcie — debiutanci z meczem), Wszystkie / Wg lat / Wg dekad, mapa;
+    widok **Pierwszy reprezentant** (kiedy klub dał kadrze pierwszego zawodnika) z wykresem „nowe kluby w kadrze”. Tylko Polska.
+  - **Zawodnicy** (wiersz = zawodnik) — liczba klubów, kraje klubów, występy, gole; rozwinięcie — kluby z latami
+    i występami; „>1” = więcej niż jeden klub. Tylko Polska.
+  - **Wiek** — Wszystkie: klub — średni wiek przy występach, najmłodszy i najstarszy zawodnik; Wg lat / Wg dekad —
+    średni wiek z polskich i z zagranicznych klubów, różnica, wykres dwóch linii (jak Mecze → Wiek „Polska a rywale”).
+  - **Kartki** — żółte, czerwone, kartki na mecz (jak Piłkarze → Kartki); Wszystkie / Wg lat / Wg dekad.
+  - Przełączniki Polskie / Zagraniczne i „>1” na każdej zakładce, gdzie wiersz to klub. Kolejność prac: Ogólne → Skład
+    z Rekordami → Debiuty → Zawodnicy → Wiek → Kartki. Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
 rozwijane wiersze, panel filtrów) — dokumentacja, sekcje 7 i 18.
 

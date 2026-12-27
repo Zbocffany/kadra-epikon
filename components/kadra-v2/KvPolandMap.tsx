@@ -10,7 +10,7 @@
 // szerokość byłaby wyższa niż ekran), wąsko — jedna pod drugą. Obszary bez kształtu (np. miasta bez wpisanego
 // województwa) — kafelki pod zestawieniem.
 
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import KvMapReadout from '@/components/kadra-v2/KvMapReadout'
 import {
   byRegionValue,
@@ -44,6 +44,7 @@ export default function KvPolandMap({
   offMapTitle,
   offMapNote,
   ariaLabel,
+  frames,
 }: {
   // Klucz obszaru = nazwa województwa małymi literami (jak w ścieżkach mapy); inne klucze — kafelki pod zestawieniem.
   regions: readonly MapRegion[]
@@ -60,6 +61,8 @@ export default function KvPolandMap({
   offMapTitle: string
   offMapNote: string
   ariaLabel: string
+  // Przełącznik ujęć w nagłówku (Kluby: Europa · Świat · Polska — jak na mapie świata); dopisek przechodzi wtedy pod nagłówek.
+  frames?: ReactNode
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [hoverKey, setHoverKey] = useState<string | null>(null)
@@ -147,10 +150,20 @@ export default function KvPolandMap({
       <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         {/* Mapa */}
         <section className={`${MAP_PANEL} p-3 @3xl:sticky @3xl:top-28 @3xl:self-start`} aria-label={ariaLabel}>
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className={`${MAP_CAPS} min-w-0 truncate`}>{title} · {metric.label}</h3>
-            <span className="shrink-0 text-[12px] text-[var(--kv-text-subtle)]">{subtitle}</span>
-          </div>
+          {frames ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className={`${MAP_CAPS} min-w-0 truncate`}>{title} · {metric.label}</h3>
+                {frames}
+              </div>
+              <div className="pt-0.5 text-[12px] text-[var(--kv-text-subtle)]">{subtitle}</div>
+            </>
+          ) : (
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className={`${MAP_CAPS} min-w-0 truncate`}>{title} · {metric.label}</h3>
+              <span className="shrink-0 text-[12px] text-[var(--kv-text-subtle)]">{subtitle}</span>
+            </div>
+          )}
           {/* Wąsko (mapa nad listą) — do krawędzi panelu, bez wewnętrznego marginesu. */}
           <div
             ref={mapBoxRef}

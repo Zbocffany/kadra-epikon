@@ -284,6 +284,10 @@ export type KvElevenGroups = {
   nextLabel: string
   placeholder: string
   playLabel?: string
+  // Czyje gole przy liczbach grupy i opis w dymku (na start Polska; Kluby — zawodnicy klubu, 2026-12-27).
+  goalsOf?: string
+  goalsTitle?: string
+  matchesTitle?: string
 }
 
 function ArrowIcon({ dir }: { dir: 'prev' | 'next' }) {
@@ -398,7 +402,7 @@ function ElevenSwitcher({
   const totals = current && current.matches !== undefined ? (
     <span
       className="whitespace-nowrap text-[13px] text-[var(--kv-text-muted)]"
-      data-tooltip={`${current.label}, w zakresie filtrów:\nmecze — ${formatNumber(current.matches)}${current.goals !== undefined ? `\ngole strzelone przez Polskę — ${formatNumber(current.goals)}` : ''}`}
+      data-tooltip={`${current.label}, w zakresie filtrów:\n${groups.matchesTitle ?? 'mecze'} — ${formatNumber(current.matches)}${current.goals !== undefined ? `\n${groups.goalsTitle ?? 'gole strzelone przez Polskę'} — ${formatNumber(current.goals)}` : ''}`}
     >
       <span className="font-barlow text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{formatNumber(current.matches)}</span>
       {' '}{pluralPl(current.matches, 'mecz', 'mecze', 'meczów')}
@@ -406,7 +410,7 @@ function ElevenSwitcher({
         <>
           {' · '}
           <span className="font-barlow text-[17px] font-bold tabular-nums text-[var(--kv-text)]">{formatNumber(current.goals)}</span>
-          {' '}{pluralPl(current.goals, 'gol', 'gole', 'goli')} Polski
+          {' '}{pluralPl(current.goals, 'gol', 'gole', 'goli')} {groups.goalsOf ?? 'Polski'}
         </>
       ) : null}
     </span>

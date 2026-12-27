@@ -64,6 +64,30 @@ export const MAP_ROWS_PAGE = 12
 // Rozwinięty wiersz listy: tyle pozycji na start i po każdym „Pokaż więcej”.
 const SUB_ROWS_PAGE = 10
 export const MAP_CAPS = 'text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]'
+
+// Ujęcie mapy (Europa / Świat; Kluby — także Polska: mapa województw w miejscu mapy świata, 2026-12-27) — przyciski
+// w nagłówku mapy, w tym samym miejscu na mapie świata i mapie Polski.
+export type MapFrameOption = { key: string; label: string }
+
+export function KvMapFrameSwitch({ options, active, onChange }: { options: readonly MapFrameOption[]; active: string; onChange: (key: string) => void }) {
+  return (
+    <div className="flex shrink-0 gap-1" role="group" aria-label="Ujęcie mapy">
+      {options.map((option) => (
+        <button
+          key={option.key}
+          type="button"
+          aria-pressed={active === option.key}
+          onClick={() => {
+            if (option.key !== active) onChange(option.key)
+          }}
+          className={`kv-side-item rounded-md px-2 py-0.5 text-[12px] font-semibold ${active === option.key ? 'kv-side-item--active' : ''}`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
+}
 export const MAP_PANEL = 'rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)]'
 
 // Kolejność: wartość malejąco (brak — na końcu), potem nazwa.

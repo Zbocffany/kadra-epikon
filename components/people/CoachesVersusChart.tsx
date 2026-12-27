@@ -7,6 +7,7 @@
 // mniejsza przygaszona; przy równych liczbach obie zwykłe. „Większa” to nie „lepsza” (np. gole stracone).
 // Ta sama lista co tabela (filtry, progi, wyszukiwarka). Działa też na telefonie: nazwa średniej nad słupkami.
 // Odrzucony 2026-12-07 wykres punktowy „Mecze a skuteczność” (kropka = trener) — testerzy woleli proste porównanie.
+// Ten sam wykres w Kluby → Ogólne → Wszystkie („Kluby polskie a zagraniczne”, 2026-12-27) — własny nagłówek i dopisek.
 
 import { infoTooltip, useKvFilterCount } from '@/components/kadra-v2/KadraV2Tooltip'
 
@@ -60,11 +61,28 @@ function Bar({ value, ratio, side, dim }: { value: VersusValue; ratio: number; s
   )
 }
 
-export default function CoachesVersusChart({ polish, foreign, groups }: { polish: VersusSide; foreign: VersusSide; groups: readonly VersusGroup[] }) {
+const COACHES_NOTE = 'Ta sama lista co tabela — działają filtry, progi „>1” / „>5” i wyszukiwarka. Średnie na mecz — z meczów grupy (każdy mecz raz); mecze na trenera i wiek — średnia trenerów. W każdym wierszu dłuższy, wyróżniony słupek = większa wartość (nie zawsze lepsza — np. gole stracone).'
+
+export default function CoachesVersusChart({
+  polish,
+  foreign,
+  groups,
+  title = 'Polacy a zagraniczni · średnie',
+  ariaLabel = 'Polacy a zagraniczni — średnie',
+  note = COACHES_NOTE,
+}: {
+  polish: VersusSide
+  foreign: VersusSide
+  groups: readonly VersusGroup[]
+  // Nagłówek nad wykresem, opis dla czytników i dopisek pod wykresem (na start — Trenerzy).
+  title?: string
+  ariaLabel?: string
+  note?: string
+}) {
   const filterCount = useKvFilterCount()
   return (
-    <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-3 pt-2 sm:px-3" role="group" aria-label="Polacy a zagraniczni — średnie">
-      <div className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Polacy a zagraniczni · średnie</div>
+    <div className="kv-table-clip rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] px-2 pb-3 pt-2 sm:px-3" role="group" aria-label={ariaLabel}>
+      <div className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</div>
       <div className="mx-auto max-w-[42rem]">
         <div className="grid grid-cols-2 border-b border-[var(--kv-bar-border)] pb-2 pt-1">
           {([polish, foreign] as const).map((side, index) => (
@@ -100,11 +118,7 @@ export default function CoachesVersusChart({ polish, foreign, groups }: { polish
           </section>
         ))}
       </div>
-      <div className="px-1 pt-3 text-[12px] text-[var(--kv-text-subtle)]">
-        Ta sama lista co tabela — działają filtry, progi „&gt;1” / „&gt;5” i wyszukiwarka. Średnie na mecz — z meczów grupy
-        (każdy mecz raz); mecze na trenera i wiek — średnia trenerów. W każdym wierszu dłuższy, wyróżniony słupek = większa
-        wartość (nie zawsze lepsza — np. gole stracone).
-      </div>
+      <div className="px-1 pt-3 text-[12px] text-[var(--kv-text-subtle)]">{note}</div>
     </div>
   )
 }
