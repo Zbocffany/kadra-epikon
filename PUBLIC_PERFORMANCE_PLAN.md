@@ -2646,7 +2646,7 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 ## [2026-12-28] Kluby → Kartki — kartki zawodników według klubu
 
 - Tabela 9 punktów zaakceptowana przez użytkownika 2026-12-28 z decyzjami: tryb Rywale — tak, Wg krajów — tak, słupki
-  20 klubów — tak, widok „Bez kartki” — nie, „>1” — zawodnicy (jak Ogólne i Wiek). Kod: `components/clubs/ClubCardsTab.tsx`
+  20 klubów — tak, widok „Bez kartki” — nie, „>1” — zawodnicy (jak Ogólne i Wiek; zmienione niżej). Kod: `components/clubs/ClubCardsTab.tsx`
   (hook jak Wiek), `lib/public/clubs/cards.ts` (+ testy), wykres `components/clubs/ClubCardsRateChart.tsx`. Dokumentacja §16.
   Ostatnia zakładka z układu karty Kluby (Ogólne → Skład → Debiuty → Zawodnicy → Wiek → Kartki).
 - Tylko mecze od 31 maja 1970 r. (zasada kart kartek). Żółte z drugą żółtą (jak Piłkarze → Kartki), Czerwone — Razem ·
@@ -2667,3 +2667,28 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   po minutach), przełączniki (Zagraniczne, „>1” — 137 klubów, Rywale — Polskie, `loc=foreign` u rywali bez zmian),
   szukaj „cwks”, filtr do 1969 r. (komunikat o kartkach od 1970 r.), wykresy i kliknięcia (dekada 2001–2010, AJ Auxerre,
   Rumunia), Wiek Wg dekad → Kartki (widok zostaje), Polska → Rywale na zakładce.
+- Poprawka 2026-12-28 (zmiana użytkownika: „>1 to ma być więcej niż 1 mecz”): „>1” — kluby z więcej niż jednym meczem
+  (mecz z występem zawodnika klubu, od 1970 r., wg filtrów i przełączników; w latach / dekadach — w tym okresie), jak na
+  innych kartach; wcześniej — więcej niż jeden zawodnik. Liczba meczów klubu — w dymku Występów (`ClubCardRow.matches`).
+  Ogólne, Debiuty i Wiek bez zmian (decyzja użytkownika: „na razie zostaje”).
+
+## [2026-12-28] Kluby → Skład — wykresy „Kluby i kraje” i „Trzon składu”
+
+- Prośba użytkownika 2026-12-28 (obrazek „Z ilu klubów składała się reprezentacja?” — średnia liczba klubów i krajów
+  klubów w 1. składzie): „Zrób oba wykresy”. Miejsce — Kluby → Skład → Wg lat / Wg dekad, belka „Na wykresie”, obok
+  Kluby w meczu i Ligi / Spoza kraju; Polska i Rywale. Kod: `components/clubs/ClubSquadTab.tsx`
+  (`PERIOD_CHART_SUMS` — sumy okresu na linię ciągłą i przerywaną), `lib/public/clubs/squad.ts` (+ testy). Dokumentacja §16, §28.
+- **Kluby i kraje** — kluby zawodników 1. składu i kraje tych klubów (kraj klubu w dniu meczu; `SquadMatch.starterCountries`),
+  średnio na mecz. **Trzon składu** — zawodnicy 1. składu z klubu, który dał ich najwięcej (`topStart`), i z trzech
+  takich klubów razem (`startTop3`). Z 1. składu, nie z boiska: zmian przybyło z 2 do 5, więc „na boisku” zawyża nowsze lata.
+  Średnie z wszystkich meczów z listy (jak linia „W 1. składzie” w Kluby w meczu), bez osobnego progu pełnej jedenastki.
+- Dane (Polska, dekady; kluby w 1. składzie / kraje / z największego / z trzech największych): 1981–1990 7,0 / 2,1 /
+  3,3 / 6,9 · 1991–2000 9,0 / 4,7 / 2,4 / 5,0 · 2001–2010 9,0 / 6,1 / 2,4 / 5,0 · 2011–2020 9,8 / 6,1 / 1,9 / 4,2 ·
+  2021–2030 10,6 / 6,5 / 1,4 / 3,4. Rywale 2011–2020: 8,8 / 4,8 / 2,4 / 5,1.
+- Wg lat — ☑ Wygładź (sumy pięciu lat ÷ mecze), znaczniki turniejów; kliknięcie — tabela z otwartym rokiem / dekadą.
+  Dymki: obie liczby, w Kluby i kraje także kraje klubów wszystkich, którzy zagrali, w Trzonie — kluby w 1. składzie.
+- Rekordy: „Pierwszy 1. skład bez klubu polskiego” → „1. skład bez klubu polskiego” (uwaga użytkownika: „pierwszy” było
+  zdublowane; rozwinięcie dalej od pierwszego takiego meczu).
+- tsc, eslint, vitest 429 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, oba tryby, bez błędów w konsoli: belka
+  (Kluby w meczu · Kluby i kraje · Trzon składu · Ligi / Spoza kraju · Wygładź) mieści się od 1280 px, na telefonie „+N”; dymki z Wygładź
+  i bez; klik dekady; przełączenie przyciskiem (`cshow=core`).

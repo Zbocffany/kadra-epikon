@@ -74,6 +74,10 @@ export type SquadMatch = {
   clubs: number
   starterClubs: number
   countries: number
+  // Kraje klubów zawodników 1. składu (kraj klubu w dniu meczu).
+  starterCountries: number
+  // Zawodnicy 1. składu z trzech klubów, które dały ich najwięcej (trzon składu; razem).
+  startTop3: number
   // Zawodnicy z klubów polskich / zagranicznych (kraj klubu w dniu meczu) i — u rywali — spoza kraju rywala.
   polish: number
   foreign: number
@@ -148,6 +152,7 @@ export function buildSquadMatches(
     if (!list || list.length === 0) continue
     const clubs = new Map<number, SquadClub>()
     const countries = new Set<string>()
+    const starterCountries = new Set<string>()
     const leagues = emptyLeagues()
     let polish = 0
     let foreign = 0
@@ -173,6 +178,7 @@ export function buildSquadMatches(
       squadClub.goals += entry.row.goals
       if (known) {
         countries.add(country.fifa ?? `name:${country.name}`)
+        if (entry.row.isStarting) starterCountries.add(country.fifa ?? `name:${country.name}`)
         if (isPolish) polish += 1
         else foreign += 1
         if (!own) outside += 1
@@ -190,6 +196,8 @@ export function buildSquadMatches(
       clubs: squad.length,
       starterClubs: squad.filter((squadClub) => squadClub.starters > 0).length,
       countries: countries.size,
+      starterCountries: starterCountries.size,
+      startTop3: squad.map((squadClub) => squadClub.starters).sort((a, b) => b - a).slice(0, 3).reduce((sum, value) => sum + value, 0),
       polish,
       foreign,
       outside,
@@ -209,7 +217,18 @@ export function buildSquadMatches(
 // Lata i dekady
 // ---------------------------------------------------------------------------
 
-export type SquadSums = { clubs: number; starterClubs: number; countries: number; polish: number; foreign: number; outside: number }
+export type SquadSums = {
+  clubs: number
+  starterClubs: number
+  countries: number
+  starterCountries: number
+  // Zawodnicy 1. składu z największego klubu i z trzech największych (sumy z meczów).
+  topStart: number
+  startTop3: number
+  polish: number
+  foreign: number
+  outside: number
+}
 
 export type SquadPeriod = {
   key: string
@@ -237,13 +256,16 @@ export function groupSquadByPeriod(entries: readonly SquadMatch[], unit: 'year' 
   }
   return [...byStart.entries()].map(([start, list]) => {
     const sorted = [...list].sort(newerFirst)
-    const sums: SquadSums = { clubs: 0, starterClubs: 0, countries: 0, polish: 0, foreign: 0, outside: 0 }
+    const sums: SquadSums = { clubs: 0, starterClubs: 0, countries: 0, starterCountries: 0, topStart: 0, startTop3: 0, polish: 0, foreign: 0, outside: 0 }
     const leagues = emptyLeagues()
     let best = sorted[0]
     for (const entry of sorted) {
       sums.clubs += entry.clubs
       sums.starterClubs += entry.starterClubs
       sums.countries += entry.countries
+      sums.starterCountries += entry.starterCountries
+      sums.topStart += entry.topStart.value
+      sums.startTop3 += entry.startTop3
       sums.polish += entry.polish
       sums.foreign += entry.foreign
       sums.outside += entry.outside

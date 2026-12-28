@@ -97,6 +97,8 @@ describe('Kluby → Kartki', () => {
     expect(minutesPerYellow(legia.stats)).toBe((70 + 90 + 90) / 4)
     expect(minutesPerYellow(rows[1].stats)).toBe(Number.POSITIVE_INFINITY)
     expect(legia.first.id).toBe('m1')
+    // Mecze z występem: m1 i m3 (m3 — Alfa; Gamma na ławce się nie liczy); Borussia — jeden mecz.
+    expect(rows.map((row) => row.matches)).toEqual([2, 1])
     expect(legia.last.id).toBe('m3')
   })
 

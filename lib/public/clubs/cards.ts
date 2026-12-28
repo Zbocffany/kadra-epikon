@@ -91,6 +91,8 @@ export type ClubCardRow = {
   stats: CardStats
   // Zawodnicy z występem (bez powtórzeń).
   playerIds: Set<string>
+  // Mecze z występem zawodnika klubu (do „>1”).
+  matches: number
   // Ukarani — od najwięcej kartek; bez kartki — tylko liczba.
   punished: ClubCardEntry[]
   unpunished: number
@@ -130,6 +132,7 @@ type RowAcc = {
   stats: CardStats
   byPlayer: Map<string, ClubCardEntry>
   playerIds: Set<string>
+  matchIdx: Set<number>
   reds: CardRed[]
   first: PublicMatch | null
   last: PublicMatch | null
@@ -175,7 +178,7 @@ function collect(
       }
       let acc = byClub.get(club.idx)
       if (!acc) {
-        acc = { club, stats: emptyStats(), byPlayer: new Map(), playerIds: new Set(), reds: [], first: null, last: null, names: new Map(), countries: new Map() }
+        acc = { club, stats: emptyStats(), byPlayer: new Map(), playerIds: new Set(), matchIdx: new Set(), reds: [], first: null, last: null, names: new Map(), countries: new Map() }
         byClub.set(club.idx, acc)
       }
       const stats = acc.stats
@@ -184,6 +187,7 @@ function collect(
         stats.minutes += row.minutes
         if (part) stats[part].appearances += 1
         acc.playerIds.add(player.id)
+        acc.matchIdx.add(row.match.idx)
         if (!acc.first || earlier(row.match, acc.first)) acc.first = row.match
         if (!acc.last || earlier(acc.last, row.match)) acc.last = row.match
       }
@@ -248,6 +252,7 @@ function toRow(acc: RowAcc, keyPrefix: string): ClubCardRow {
     club: acc.club,
     stats: acc.stats,
     playerIds: acc.playerIds,
+    matches: acc.matchIdx.size,
     punished,
     unpunished: entries.filter((entry) => entry.cards === 0).length,
     reds: acc.reds.sort(byDate),
@@ -372,7 +377,7 @@ function cardPeriodOf(unit: ClubPeriodUnit, start: number, rows: ClubCardRow[]):
   return { ...groupOf(`${unit}:${start}`, clubPeriodLabel(unit, start), rows), unit, start }
 }
 
-// Okres zawężony do części klubów (szukaj, „>1”) — liczby okresu z tych klubów; bez klubów — null.
+// Okres zawężony do części klubów (szukaj, „>1” — mecze klubu z tego okresu) — liczby okresu z tych klubów; bez klubów — null.
 export function narrowCardPeriod(group: CardPeriodGroup, keep: (row: ClubCardRow) => boolean): CardPeriodGroup | null {
   const rows = group.rows.filter(keep)
   if (rows.length === 0) return null

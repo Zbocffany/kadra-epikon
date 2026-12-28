@@ -106,6 +106,8 @@ describe('Kluby → Skład: mecz', () => {
     expect(entry.clubs).toBe(2)
     expect(entry.starterClubs).toBe(1)
     expect(entry.countries).toBe(2)
+    expect(entry.starterCountries).toBe(1)
+    expect(entry.startTop3).toBe(2)
     expect(entry.polish).toBe(2)
     expect(entry.foreign).toBe(1)
   })
@@ -171,7 +173,7 @@ describe('Kluby → Skład: lata, dekady i rekordy', () => {
     const decades = groupSquadByPeriod(poland, 'decade')
     const recent = decades.find((group) => group.start === 2001)!
     expect(recent.entries.map((entry) => entry.match.id)).toEqual(['m1', 'm2'])
-    expect(recent.sums).toMatchObject({ clubs: 4, polish: 3, foreign: 2 })
+    expect(recent.sums).toMatchObject({ clubs: 4, polish: 3, foreign: 2, starterClubs: 3, starterCountries: 3, topStart: 3, startTop3: 4 })
     expect(recent.best.match.id).toBe('m1')
     expect(recent.leagues).toMatchObject({ POL: 3, GER: 2 })
   })

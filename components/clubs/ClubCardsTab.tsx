@@ -1,15 +1,15 @@
 'use client'
 
-// Kluby → Kartki (2026-12-28, tabela 9 punktów zaakceptowana przez użytkownika; bez widoku „Bez kartki”, „>1” —
-// zawodnicy): kartki zawodników przy występach w kadrze według klubu z dnia meczu. Polska i Rywale. Moduł zakładki karty
+// Kluby → Kartki (2026-12-28, tabela 9 punktów zaakceptowana przez użytkownika; bez widoku „Bez kartki”; „>1” — mecze,
+// zmiana użytkownika tego samego dnia): kartki zawodników przy występach w kadrze według klubu z dnia meczu. Polska i Rywale. Moduł zakładki karty
 // Kluby (PublicClubsV2), zbudowany jak ClubAgeTab: stan w adresie (`parseCardsUi` / `writeCardsUi`, zapisuje się tylko
 // aktywna zakładka), pasek „Pokaż”, belki, tabele, ramka i wykresy. Filtry, szukaj i układ karty — PublicClubsV2. Dane —
 // lib/public/clubs/cards.ts.
 //
 // - Tylko mecze od 31 maja 1970 r. (zasada, nie przełącznik — CARDS_SINCE_NOTE w dymkach ramki). Klub z dnia meczu.
 //   Przełączniki: Polska — Polskie / Zagraniczne (kraj klubu w dniu meczu; wykluczają się), Rywale — Polskie; na
-//   wykresach ich nie ma. „>1” — kluby z więcej niż jednym zawodnikiem (decyzja użytkownika 2026-12-28, jak w Wieku;
-//   w latach / dekadach — w tym okresie). Szukaj — nazwa klubu, także dawna.
+//   wykresach ich nie ma. „>1” — kluby z więcej niż jednym meczem (mecz z występem zawodnika klubu; decyzja użytkownika
+//   2026-12-28 — wcześniej tego dnia zawodnicy; w latach / dekadach — w tym okresie). Szukaj — nazwa klubu, także dawna.
 // - Wszystkie — klub · W kadrze: Zawodnicy · Występy · Kartki: Żółte · Na występ · Żółta/min · Czerwone: Razem ·
 //   Bezpośr. · 2. żółta (kolumny Piłkarze → Kartki; na start ▼ Żółte). Żółte — z drugą żółtą; Na występ — kartki (żółte
 //   i bezpośrednie czerwone) ÷ występy; Żółta/min — co ile minut żółta („nigdy” — bez żółtej; pierwsze kliknięcie —
@@ -104,7 +104,7 @@ export type CardsUi = {
   dir: KvSortDir
   // Telefon: statystyka w kolumnie zmiennej, gdy „Według” wskazuje kolumnę stałą albo rok (ostatnio wybrana).
   show: SortKey | null
-  // „>1” — więcej niż jeden zawodnik.
+  // „>1” — więcej niż jeden mecz (z występem zawodnika klubu).
   gt1: boolean
   loc: 'all' | ClubLocation
   as: 'table' | 'chart'
@@ -318,11 +318,13 @@ type Cells = {
   rows: readonly ClubCardRow[]
   punished: readonly ClubCardEntry[]
   reds: readonly CardRed[]
+  // Mecze z występem zawodnika klubu (tylko wiersz klubu).
+  matches: number
 }
 // Kolumny podziału w tabeli (lata, dekady) — wtedy dymek Na występ nie powtarza podziału.
 type Ctx = { parts: Parts; split: boolean }
 
-const clubCells = (row: ClubCardRow): Cells => ({ kind: 'club', stats: row.stats, players: row.playerIds.size, clubs: null, first: row.first, last: row.last, rows: [], punished: row.punished, reds: row.reds })
+const clubCells = (row: ClubCardRow): Cells => ({ kind: 'club', stats: row.stats, players: row.playerIds.size, clubs: null, first: row.first, last: row.last, rows: [], punished: row.punished, reds: row.reds, matches: row.matches })
 const groupCells = (group: CardCountryGroup | CardPeriodGroup): Cells => ({
   kind: 'group',
   stats: group.stats,
@@ -333,6 +335,7 @@ const groupCells = (group: CardCountryGroup | CardPeriodGroup): Cells => ({
   rows: group.rows,
   punished: [],
   reds: group.reds,
+  matches: 0,
 })
 
 function cellValue(cells: Cells, key: StatKey): number | null {
@@ -415,6 +418,7 @@ function cellTooltip(cells: Cells, key: StatKey, ctx: Ctx): string | undefined {
       return [
         `Występy (wg filtrów, od 31 maja 1970 r.): ${formatNumber(stats.appearances)} — ${datesText(cells.first, cells.last)}`,
         `Minuty na boisku: ${formatNumber(stats.minutes)}`,
+        cells.kind === 'club' ? `Mecze z zawodnikiem klubu: ${formatNumber(cells.matches)}` : null,
         cells.kind === 'group' ? `Zawodnicy bez powtórzeń: ${formatNumber(cells.players)}` : null,
       ].filter(Boolean).join('\n')
     case 'yellow':
@@ -451,7 +455,7 @@ function clubMatches(club: ClubCardRow['club'], query: string): boolean {
   return !query || club.searchNames.some((name) => normalizeText(name).includes(query))
 }
 
-const keepRow = (row: ClubCardRow, query: string, gt1: boolean) => clubMatches(row.club, query) && (!gt1 || row.playerIds.size > 1)
+const keepRow = (row: ClubCardRow, query: string, gt1: boolean) => clubMatches(row.club, query) && (!gt1 || row.matches > 1)
 
 // Wykres słupków: 20 z największą liczbą występów, od najczęściej karanych.
 const RATE_TOP = 20
@@ -1228,7 +1232,7 @@ export function useClubCardsTab({
     {
       key: 'gt1',
       label: '>1',
-      title: 'Tylko kluby z więcej niż jednym zawodnikiem (z uwzględnieniem filtrów; w widokach Wg lat / Wg dekad — w danym roku / dekadzie). Łączy się z każdym wyborem w „Pokaż”.',
+      title: 'Tylko kluby z więcej niż jednym meczem — meczem, w którym zagrał co najmniej jeden zawodnik klubu (z uwzględnieniem filtrów, od 1970 r.; w widokach Wg lat / Wg dekad — w danym roku / dekadzie). Łączy się z każdym wyborem w „Pokaż”.',
       active: gt1,
       onToggle: () => change({ gt1: !gt1 }),
     },

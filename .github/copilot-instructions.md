@@ -676,7 +676,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     (1. skład od bramkarza, potem ▲ z ławki) z golami; kluby od największej liczby zawodników; na końcu „Bez klubu”.
   - Rekordy (z bieżącej listy; Rekord · Wartość · Mecz, „+N”; rozwinięcie — 10 najbliżej, przy „pierwszy / ostatni”
     wszystkie takie mecze): z jednego klubu (na boisku, w 1. składzie, gole), najwięcej / najmniej klubów, najwięcej
-    krajów, z klubów zagranicznych, z polskich, pierwszy 1. skład i pierwszy mecz bez klubu polskiego, ostatni bez
+    krajów, z klubów zagranicznych, z polskich, 1. skład bez klubu polskiego (od pierwszego takiego meczu; nazwa bez
+    „Pierwszy” — uwaga użytkownika 2026-12-28: „pierwszy” było zdublowane) i pierwszy mecz bez klubu polskiego, ostatni bez
     zagranicznego; Rywale — z jednego klubu, kluby, spoza kraju, z polskich. **Bez serii meczów z zawodnikiem klubu** —
     ta na karcie Serie (decyzja użytkownika 2026-12-27).
   - Wg lat / Wg dekad: Mecze i te same kolumny średnio na mecz (Z jednego klubu — najwięcej w meczu okresu).
@@ -684,11 +685,16 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     klubów · Najwięcej krajów (Rywale: Najwięcej spoza kraju). Telefon: Kluby (stała) + zmienna (na start Z zagr. /
     Spoza); lata i dekady — Mecze + zmienna (na start Kluby).
   - Wykresy (ikonka): Wszystkie — Mecze wg liczby klubów (słupek → lista tylko z tymi meczami, „Pokaż wszystkie”);
-    Wg lat / Wg dekad — „Na wykresie”: Kluby w meczu (dwie linie: na boisku, w 1. składzie) i **Ligi** (Polska —
+    Wg lat / Wg dekad — „Na wykresie”: Kluby w meczu (dwie linie: na boisku, w 1. składzie), **Kluby i kraje** (kluby
+    1. składu i kraje tych klubów — `SquadMatch.starterCountries`), **Trzon składu** (zawodnicy 1. składu z największego
+    klubu i z trzech największych — `topStart`, `startTop3`; dwa wykresy na prośbę użytkownika 2026-12-28, z obrazka
+    „Z ilu klubów składała się reprezentacja?”; liczone z 1. składu, bo zmian przybyło z 2 do 5), oba w obu trybach,
+    i **Ligi** (Polska —
     `components/clubs/ClubLeaguesChart.tsx`, słupki 100% występów według kraju klubu w dniu meczu: Polska, Niemcy
     z RFN, Włochy, Anglia, Francja, inne — pięć lig na stałe, stałe kolory `--kv-chart-league-*`, sprawdzone
     walidatorem) albo Spoza kraju (Rywale — słupki średniej). Kliknięcie okresu — tabela z otwartym rokiem / dekadą.
-    Wg lat — ☑ Wygładź przy Kluby w meczu i Spoza kraju (§28, `SquadUi.smooth`); Ligi (100%) i Wg dekad — bez pola.
+    Wg lat — ☑ Wygładź przy Kluby w meczu, Kluby i kraje, Trzon składu i Spoza kraju (§28, `SquadUi.smooth`); Ligi
+    (100%) i Wg dekad — bez pola.
 - Zakładka **Debiuty** (2026-12-27, tabela 9 punktów zaakceptowana przez użytkownika; bez Rekordów i bez Wg
   konfederacji; `components/clubs/ClubDebutsTab.tsx`, dane `lib/public/clubs/debuts.ts`, wykres
   `components/clubs/ClubSplitChart.tsx`): **tylko Polska** — w trybie Rywale zakładki nie ma, adres `tab=debuts`
@@ -803,7 +809,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Kartki); Czerwone — Razem · Bezpośr. · 2. żółta; **kartki** (Na występ) = żółte + bezpośrednie czerwone ÷ występy.
     Kartka na ławce (Rywale: 3) liczy się do klubu, nie do występów (jak w Piłkarzach; w rozwinięciu „ławka”). Podział
     i przełączniki jak w Wieku (Polska — kluby polskie / zagraniczne, Rywale — własny kraj / spoza kraju; Rywale — tylko
-    Polskie); **„>1” — kluby z więcej niż jednym zawodnikiem** (decyzja użytkownika 2026-12-28, jak Ogólne i Wiek).
+    Polskie); **„>1” — kluby z więcej niż jednym meczem** (mecz z występem zawodnika klubu; zmiana użytkownika
+    2026-12-28 — najpierw było „więcej niż jeden zawodnik”, jak Ogólne i Wiek; liczba meczów — w dymku Występów).
   - Wszystkie: klub · **W kadrze**: Zawodnicy (w dymku: ukarani „40 z 87” i najwięcej kartek) · Występy · **Kartki**:
     Żółte · Na występ (dwa miejsca; dymek „66 kartek w 852 występach — średnio co 13 występów”) · Żółta/min (minuty ÷
     żółte, „nigdy” bez żółtej; pierwsze kliknięcie rosnąco — „najczęściej”, „nigdy” między sobą po minutach) ·
@@ -2338,7 +2345,8 @@ z dziesięcioma. Decyzja użytkownika: „Dodaj Wygładź do wszystkich wykresó
   wieku ÷ składy, wejścia z ławki, gole — §30; kreska od najmłodszego do najstarszego — zawsze z samego roku); Kluby
   (§16; decyzja użytkownika 2026-12-27) → Ogólne → Polska → Wg lat — udział występów w klubach zagranicznych (występy
   zagraniczne ÷ wszystkie występy z pięciu lat; jedna liczba, oś 0–100% i tak stała), Skład → Kluby w meczu (kluby na
-  boisku i w 1. składzie ÷ mecze) i Rywale → Spoza kraju (zawodnicy spoza kraju ÷ mecze). Nie: liczby (Bilans, Zwycięstwa / porażki,
+  boisku i w 1. składzie ÷ mecze), Kluby i kraje (kluby i kraje klubów 1. składu ÷ mecze), Trzon składu (zawodnicy
+  1. składu z największego klubu i z trzech największych ÷ mecze) i Rywale → Spoza kraju (zawodnicy spoza kraju ÷ mecze). Nie: liczby (Bilans, Zwycięstwa / porażki,
   Rozgrywki, Debiutanci), udziały 100%, Wg dekad (dekada już wygładza), osie bez czasu (rozgrywki, minuty, przedziały).
 - Rok bez danych wykresu (bez meczów, bez rotacji, bez pełnego składu) — bez liczby; lata bez danych nie wchodzą do sum
   ani do zakresu lat w dymku. Średnia całej listy (przerywana linia) — bez zmian, z liczb lat.

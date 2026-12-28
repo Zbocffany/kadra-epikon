@@ -86,6 +86,7 @@ import {
   type SquadPlayer,
   type SquadRecordKey,
   type SquadRecordResult,
+  type SquadSums,
   type SquadTop,
 } from '@/lib/public/clubs/squad'
 import { decadeOfYear } from '@/lib/public/decades'
@@ -102,9 +103,10 @@ import { pooledSums, SMOOTH_LABEL, SMOOTH_RADIUS, SMOOTH_TITLE_SUFFIX, smoothTog
 
 export type SquadView = 'all' | 'records' | 'years' | 'decades'
 export const SQUAD_VIEWS: readonly SquadView[] = ['all', 'records', 'years', 'decades']
-// Na wykresie (Wg lat / Wg dekad): kluby w meczu; Polska — ligi, Rywale — zawodnicy spoza kraju.
-type SquadChartShow = 'clubs' | 'leagues' | 'outside'
-const CHART_SHOW_KEYS: readonly SquadChartShow[] = ['clubs', 'leagues', 'outside']
+// Na wykresie (Wg lat / Wg dekad): kluby w meczu, kluby i kraje 1. składu, trzon 1. składu (zawodnicy z największego
+// klubu i z trzech największych); Polska — ligi, Rywale — zawodnicy spoza kraju.
+type SquadChartShow = 'clubs' | 'countries' | 'core' | 'leagues' | 'outside'
+const CHART_SHOW_KEYS: readonly SquadChartShow[] = ['clubs', 'countries', 'core', 'leagues', 'outside']
 type SortDir = 'asc' | 'desc'
 // `date` — pierwsza kolumna widoku (data meczu, rok, dekada).
 type SquadSortKey = 'date' | 'matches' | 'clubs' | 'starterClubs' | 'countries' | 'polish' | 'foreign' | 'outside' | 'top'
@@ -118,7 +120,7 @@ export type SquadUi = {
   show: SquadSortKey | null
   as: 'table' | 'chart'
   cshow: SquadChartShow | null
-  // ☑ Wygładź (Wg lat: Kluby w meczu, Spoza kraju).
+  // ☑ Wygładź (Wg lat: wszystkie wykresy poza Ligami).
   smooth: boolean
 }
 
@@ -356,7 +358,7 @@ const POLAND_RECORDS: readonly RecordDef[] = [
   { key: 'mostPolish', label: 'Najwięcej z klubów polskich', title: 'Mecz z największą liczbą zawodników z klubów polskich na boisku (kraj klubu w dniu meczu)' },
   {
     key: 'xiNoPolish',
-    label: 'Pierwszy 1. skład bez klubu polskiego',
+    label: '1. skład bez klubu polskiego',
     title: 'Pierwszy mecz, w którym w pełnym 1. składzie nie było nikogo z klubu polskiego. Wartość — ile takich meczów jest na liście; rozwinięcie — wszystkie, od pierwszego',
   },
   {
@@ -433,6 +435,8 @@ const VIEW_LABELS: Record<SquadView, string> = { all: 'Wszystkie', records: 'Rek
 function chartOptions(mode: ClubsMode): ReadonlyArray<{ key: SquadChartShow; label: string; title: string }> {
   return [
     { key: 'clubs', label: 'Kluby w meczu', title: 'Kluby na mecz: zawodników, którzy zagrali (linia ciągła), i 1. składu (przerywana)' },
+    { key: 'countries', label: 'Kluby i kraje', title: 'Z ilu klubów i z ilu krajów (kraj klubu w dniu meczu) był 1. skład — kluby (linia ciągła) i kraje (przerywana), średnio na mecz' },
+    { key: 'core', label: 'Trzon składu', title: 'Ilu zawodników 1. składu było z klubu, który dał ich najwięcej (linia ciągła), i z trzech takich klubów razem (przerywana) — średnio na mecz' },
     mode === 'poland'
       ? { key: 'leagues', label: 'Ligi', title: 'Występy reprezentantów według kraju klubu w dniu meczu: Polska, Niemcy (z RFN), Włochy, Anglia, Francja i inne — słupki 100%' }
       : { key: 'outside', label: 'Spoza kraju', title: 'Zawodnicy rywala z klubów spoza jego kraju — średnio na mecz' },
@@ -443,14 +447,47 @@ function chartTitleOf(view: SquadView, mode: ClubsMode): string {
   if (view === 'all') return 'mecze według liczby klubów zawodników, którzy zagrali'
   const unit = view === 'years' ? 'latach' : 'dekadach'
   return mode === 'poland'
-    ? `kluby w meczu i ligi (kraje klubów) w kolejnych ${unit}`
-    : `kluby w meczu i zawodnicy spoza kraju rywala w kolejnych ${unit}`
+    ? `kluby i kraje w meczu, trzon 1. składu i ligi (kraje klubów) w kolejnych ${unit}`
+    : `kluby i kraje w meczu, trzon 1. składu i zawodnicy spoza kraju rywala w kolejnych ${unit}`
+}
+
+// Wykresy z liniami (Wg lat / Wg dekad): sumy okresu na linię ciągłą i przerywaną (null — jedna linia).
+const PERIOD_CHART_SUMS: Record<Exclude<SquadChartShow, 'leagues'>, readonly [keyof SquadSums, keyof SquadSums | null]> = {
+  clubs: ['clubs', 'starterClubs'],
+  countries: ['starterClubs', 'starterCountries'],
+  core: ['topStart', 'startTop3'],
+  outside: ['outside', null],
+}
+
+// Pierwsza linia dymku przy ☑ Wygładź: liczby z pięciu lat.
+function smoothText(show: SquadChartShow, a: number, b: number | null): string {
+  if (show === 'outside') return `${formatPerMatch(a)} zawodnika spoza kraju na mecz`
+  if (show === 'countries') return `w 1. składzie ${formatPerMatch(a)} klubu z ${formatPerMatch(b)} kraju na mecz`
+  if (show === 'core') return `z największego klubu ${formatPerMatch(a)} · z 3 największych ${formatPerMatch(b)} zawodnika 1. składu na mecz`
+  return `na boisku ${formatPerMatch(a)} · w 1. składzie ${formatPerMatch(b)} klubu na mecz`
+}
+
+// Tytuł wykresu z liniami i jego legenda (kolory par linii z Meczów → Skład).
+function periodChartTitle(show: SquadChartShow, years: boolean): string {
+  const unit = years ? 'latach' : 'dekadach'
+  if (show === 'outside') return `Zawodnicy rywala spoza jego kraju — średnio na mecz w kolejnych ${unit}`
+  if (show === 'countries') return `Z ilu klubów i z ilu krajów był 1. skład — średnio na mecz w kolejnych ${unit}`
+  if (show === 'core') return `Trzon 1. składu — zawodnicy z największego klubu i z trzech największych, średnio na mecz w kolejnych ${unit}`
+  return `Kluby w meczu — na boisku i w 1. składzie, średnio w kolejnych ${unit}`
 }
 
 // Kluby na boisku i w 1. składzie — para kolorów linii z Meczów → Skład (sprawdzona dla daltonistów).
 const CLUB_SERIES: CardsChartSeries[] = [
   { label: 'Na boisku', color: 'var(--kv-chart-home)' },
   { label: 'W 1. składzie', color: 'var(--kv-chart-away)' },
+]
+const COUNTRY_SERIES: CardsChartSeries[] = [
+  { label: 'Kluby w 1. składzie', color: 'var(--kv-chart-home)' },
+  { label: 'Kraje tych klubów', color: 'var(--kv-chart-away)' },
+]
+const CORE_SERIES: CardsChartSeries[] = [
+  { label: 'Z największego klubu', color: 'var(--kv-chart-home)' },
+  { label: 'Z 3 największych klubów', color: 'var(--kv-chart-away)' },
 ]
 const SINGLE_COLOR = 'var(--kv-chart-mark)'
 
@@ -653,7 +690,7 @@ export function useClubSquadTab({
 
   const presentationAvailable = view !== 'records'
   const presentation: KvPresentation = presentationAvailable && state.as === 'chart' ? 'chart' : 'table'
-  const chartShows: readonly SquadChartShow[] = poland ? ['clubs', 'leagues'] : ['clubs', 'outside']
+  const chartShows: readonly SquadChartShow[] = poland ? ['clubs', 'countries', 'core', 'leagues'] : ['clubs', 'countries', 'core', 'outside']
   const chartShow: SquadChartShow = chartShows.find((key) => key === state.cshow) ?? 'clubs'
   const smoothAvailable = presentation === 'chart' && view === 'years' && chartShow !== 'leagues'
   const smoothOn = smoothAvailable && state.smooth
@@ -777,46 +814,46 @@ export function useClubSquadTab({
     const slots: CardsChartSlot[] = []
     let outsideSum = 0
     for (const period of periods) outsideSum += period.sums.outside
-    // ☑ Wygładź — sumy pięciu lat (mecze, kluby, zawodnicy spoza kraju), liczba na mecz z sum; skala — z liczb samych lat
+    // Linie wykresu: ciągła (`a`) i przerywana (`b`; Spoza kraju — jedna). Ligi — osobny wykres.
+    const [keyA, keyB] = PERIOD_CHART_SUMS[chartShow === 'leagues' ? 'clubs' : chartShow]
+    // ☑ Wygładź — sumy pięciu lat (mecze i sumy okresu), liczba na mecz z sum; skala — z liczb samych lat
     // (`scaleMax`), pole zmienia linie / słupki, nie oś.
     const pooled = smoothOn
-      ? pooledSums(periods.map((period) => ({ at: period.start, sums: { n: period.entries.length, clubs: period.sums.clubs, starterClubs: period.sums.starterClubs, outside: period.sums.outside } })), SMOOTH_RADIUS)
+      ? pooledSums(periods.map((period) => ({ at: period.start, sums: { n: period.entries.length, ...period.sums } })), SMOOTH_RADIUS)
       : null
     let scaleMax = 0
     for (let start = Math.min(...starts); start <= Math.max(...starts); start += step) {
       const period = byStart.get(start)
       const n = period?.entries.length ?? 0
-      const clubs = period ? period.sums.clubs / n : null
-      const starters = period ? period.sums.starterClubs / n : null
-      const outside = period ? period.sums.outside / n : null
-      scaleMax = Math.max(scaleMax, chartShow === 'outside' ? outside ?? 0 : Math.max(clubs ?? 0, starters ?? 0))
+      const per = (key: keyof SquadSums) => (period ? period.sums[key] / n : null)
+      const a = per(keyA)
+      const b = keyB ? per(keyB) : null
+      scaleMax = Math.max(scaleMax, a ?? 0, b ?? 0)
       const window = period ? pooled?.get(start) : undefined
-      const smooth = window && window.sums.n > 0
-        ? {
-          clubs: window.sums.clubs / window.sums.n,
-          starters: window.sums.starterClubs / window.sums.n,
-          outside: window.sums.outside / window.sums.n,
-          head: `Wygładzone (${smoothYears(window.from, window.to)}, ${matchesText(window.sums.n)})`,
-        }
-        : null
-      const smoothLines = !smooth
+      const smoothOf = window && window.sums.n > 0 ? (key: keyof SquadSums) => window.sums[key] / window.sums.n : null
+      const smoothA = smoothOf ? smoothOf(keyA) : null
+      const smoothB = smoothOf && keyB ? smoothOf(keyB) : null
+      const smoothHead = window ? `Wygładzone (${smoothYears(window.from, window.to)}, ${matchesText(window.sums.n)})` : ''
+      const smoothLines = smoothA === null
         ? []
-        : chartShow === 'outside'
-          ? [`${smooth.head}: ${formatPerMatch(smooth.outside)} zawodnika spoza kraju na mecz`, 'W samym roku:']
-          : [`${smooth.head}: na boisku ${formatPerMatch(smooth.clubs)} · w 1. składzie ${formatPerMatch(smooth.starters)} klubu na mecz`, 'W samym roku:']
+        : [`${smoothHead}: ${smoothText(chartShow, smoothA, smoothB)}`, 'W samym roku:']
       const lines = !period
         ? ['Brak meczów']
         : chartShow === 'outside'
-          ? [...smoothLines, `Spoza kraju: ${formatPerMatch(outside)} zawodnika na mecz (razem ${formatNumber(period.sums.outside)})`, `Kluby na boisku: ${formatPerMatch(clubs)} na mecz`, matchesText(n)]
-          : [...smoothLines, `Na boisku: ${formatPerMatch(clubs)} klubu na mecz`, `W 1. składzie: ${formatPerMatch(starters)} klubu na mecz`, `Kraje klubów: ${formatPerMatch(period.sums.countries / n)} na mecz`, matchesText(n)]
+          ? [...smoothLines, `Spoza kraju: ${formatPerMatch(a)} zawodnika na mecz (razem ${formatNumber(period.sums.outside)})`, `Kluby na boisku: ${formatPerMatch(per('clubs'))} na mecz`, matchesText(n)]
+          : chartShow === 'countries'
+            ? [...smoothLines, `Kluby w 1. składzie: ${formatPerMatch(a)} na mecz`, `Kraje tych klubów: ${formatPerMatch(b)} na mecz`, `Kraje klubów wszystkich, którzy zagrali: ${formatPerMatch(per('countries'))} na mecz`, matchesText(n)]
+            : chartShow === 'core'
+              ? [...smoothLines, `Z największego klubu: ${formatPerMatch(a)} zawodnika 1. składu na mecz`, `Z 3 największych klubów: ${formatPerMatch(b)} zawodnika na mecz`, `Kluby w 1. składzie: ${formatPerMatch(per('starterClubs'))} na mecz`, matchesText(n)]
+              : [...smoothLines, `Na boisku: ${formatPerMatch(a)} klubu na mecz`, `W 1. składzie: ${formatPerMatch(b)} klubu na mecz`, `Kraje klubów: ${formatPerMatch(per('countries'))} na mecz`, matchesText(n)]
       slots.push({
         id: String(start),
         label: decade ? `${start}–${start + 9}` : String(start),
         short: decade ? `${String(start).slice(2)}–${String(start + 9).slice(2)}` : undefined,
         note: decade ? matchesText(n) : undefined,
         noteShort: decade ? formatNumber(n) : undefined,
-        a: chartShow === 'outside' ? smooth?.outside ?? outside : smooth?.clubs ?? clubs,
-        b: chartShow === 'outside' ? null : smooth?.starters ?? starters,
+        a: smoothA ?? a,
+        b: keyB ? smoothB ?? b : null,
         lines,
       })
     }
@@ -1239,7 +1276,7 @@ export function useClubSquadTab({
       return <ClubLeaguesChart grouping={unit} groups={periodChart.leagues} onSelect={open} marks={years ? marks : null} />
     }
     if (chartShow === 'outside') {
-      const title = `Zawodnicy rywala spoza jego kraju — średnio na mecz w kolejnych ${years ? 'latach' : 'dekadach'}${smoothOn ? SMOOTH_TITLE_SUFFIX : ''}`
+      const title = `${periodChartTitle(chartShow, years)}${smoothOn ? SMOOTH_TITLE_SUFFIX : ''}`
       return (
         <CardsBarsChart
           title={title}
@@ -1258,13 +1295,13 @@ export function useClubSquadTab({
         />
       )
     }
-    const title = `Kluby w meczu — na boisku i w 1. składzie, średnio w kolejnych ${years ? 'latach' : 'dekadach'}${smoothOn ? SMOOTH_TITLE_SUFFIX : ''}`
+    const title = `${periodChartTitle(chartShow, years)}${smoothOn ? SMOOTH_TITLE_SUFFIX : ''}`
     return (
       <CardsBarsChart
         title={title}
         mode="lines"
         slots={periodChart.slots}
-        series={CLUB_SERIES}
+        series={chartShow === 'countries' ? COUNTRY_SERIES : chartShow === 'core' ? CORE_SERIES : CLUB_SERIES}
         decimals={1}
         scaleMax={periodChart.scaleMax}
         time={years}
@@ -1327,7 +1364,7 @@ export function useClubSquadTab({
       toggles={smoothAvailable ? [{
         key: 'smooth',
         label: SMOOTH_LABEL,
-        title: smoothToggleTitle(chartShow === 'outside' ? 'zawodnicy spoza kraju i mecze' : 'kluby i mecze'),
+        title: smoothToggleTitle(chartShow === 'outside' ? 'zawodnicy spoza kraju i mecze' : chartShow === 'countries' ? 'kluby, kraje i mecze' : chartShow === 'core' ? 'zawodnicy 1. składu i mecze' : 'kluby i mecze'),
         active: state.smooth,
         onToggle: () => change({ smooth: !state.smooth }),
       }] : undefined}

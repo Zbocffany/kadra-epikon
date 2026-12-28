@@ -44,6 +44,8 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     Wszystkie (kluby na boisku i w 1. składzie, kraje, z polskich / z zagranicznych — Rywale: spoza kraju, z jednego
     klubu; rozwinięcie — skład po klubach), Rekordy, Wg lat / Wg dekad (średnie na mecz), wykresy Mecze wg liczby klubów,
     Kluby w meczu, **Ligi** (Polska) / Spoza kraju (Rywale); ☑ Wygładź na Kluby w meczu, Spoza kraju i Ogólne → Wg lat;
+    dodane 2026-12-28 (prośba użytkownika): wykresy **Kluby i kraje** i **Trzon składu** (Wg lat / Wg dekad, obie wersje,
+    z Wygładź), rekord „1. skład bez klubu polskiego” (bez zdublowanego „Pierwszy”);
     flagi reprezentacji przy zawodnikach rywali w rozwinięciu klubu (Ogólne). Najdłuższa seria meczów z zawodnikiem klubu — na karcie
     Serie (decyzja użytkownika 2026-12-27). Czeka na przegląd. Polska – Litwa 1997-02-14 (towarzyski, Ajia Napa) — wszyscy 15
     zawodnicy Litwy z FBK Kaunas: dane poprawne, taki był skład (potwierdzenie użytkownika 2026-12-27).
@@ -63,7 +65,7 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     zawodnicy od najmłodszego („19,3 → 24,1”); wykresy dwóch linii z Wygładź, kropek dekad i zakresów (20 klubów /
     krajów). Czeka na przegląd.
   - ~~**Kartki**~~ — zrobione 2026-12-28 (tabela 9 punktów zaakceptowana: Rywale, Wg krajów i słupki 20 klubów — tak,
-    widok „Bez kartki” — nie, „>1” — zawodnicy; kronika, dokumentacja §16; wysłane 2026-12-28 razem z Debiutami, Zawodnikami
+    widok „Bez kartki” — nie, „>1” — mecze (zmiana użytkownika 2026-12-28, najpierw zawodnicy); kronika, dokumentacja §16; wysłane 2026-12-28 razem z Debiutami, Zawodnikami
     i Wiekiem): mecze od 31 maja 1970 r.; Wszystkie —
     Zawodnicy · Występy · Żółte · Na występ · Żółta/min · Czerwone: Razem · Bezpośr. · 2. żółta; Wg krajów (Kluby zamiast
     Zawodników) / Wg lat / Wg dekad — kartki na występ z klubów polskich i zagranicznych (Rywale: własny kraj / spoza
