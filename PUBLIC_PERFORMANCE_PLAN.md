@@ -2608,3 +2608,37 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   kliknięcie słupka (dekada 2021–2030 i grupa „3 kluby” otwarte w tabeli), sortowanie grupy (▲ na start → ▼ → ▲),
   przełączniki, szukaj „cwks” (107 zawodników Legii i Śląska), filtr MŚ, kolory dekad, przejścia zakładek z zachowaniem
   widoku (Ogólne Wg dekad → Zawodnicy → Debiuty), Zawodnicy → Rywale (Ogólne, `view=decades`).
+- Poprawka 2026-12-28 (uwaga użytkownika: „>1 ma działać standardowo”): „>1” — zawodnicy z więcej niż jednym meczem
+  w kadrze (wg filtrów; przy Polskie / Zagraniczne — mecze jako gracz takiego klubu), jak na innych kartach; wcześniej
+  — więcej niż jeden klub.
+
+## [2026-12-27] Kluby → Wiek — wiek zawodników w dniu meczu według klubu
+
+- Tabela 9 punktów zaakceptowana przez użytkownika 2026-12-27 („rób” — z trzema dodatkami: Rywale z podziałem „własny
+  kraj / spoza kraju”, widok Wg krajów, wykres kropek z zakresem w Wszystkich). Kod: `components/clubs/ClubAgeTab.tsx`
+  (hook jak Debiuty i Zawodnicy), `lib/public/clubs/ages.ts` (+ testy), wykres `components/clubs/ClubAgeRangeChart.tsx`.
+  Dokumentacja §16.
+- Polska i Rywale (przełączenie trybu zostaje na zakładce). Wiek z występów — każdy występ się liczy, średnia z sum dni;
+  występ bez daty urodzenia liczy się do Występów, nie do wieku. Podział: Polska — klub polski / zagraniczny (kraj klubu
+  w dniu meczu); Rywale — klub z kraju reprezentacji zawodnika / spoza kraju (jak „Spoza kraju” w Składzie).
+- Dane (Polska, bez filtrów): 26,5 lat średnio; kluby polskie 25,5, zagraniczne 27,5. Legia: 852 występy, 26,2,
+  najmłodszy Borysiuk 19,3, najstarszy J. Zieliński 36,1. Najmłodszy występ — Kozłowski 17,4 (Pogoń, 2021), najstarszy
+  w ostatnich latach — Lewandowski 38,2 (Chicago Fire, 2026); 2011–2020 — Dudek 40,2 (mecz pożegnalny 2013, „Brak
+  klubu”). Różnica zagraniczne − polskie w dekadach: 1981–1990 +4,0, 1991–2000 +1,7, 2001–2010 +2,4, 2011–2020 +0,5,
+  2021–2030 0,0; dekada 1971–1980 (+7,1) stoi na meczach z 1980 r., 1921–1930 — na jednym meczu z 1921 r. (mecze
+  1922–1979 nie są jeszcze wczytane; bez dopisku na stronie — zasada: projekt pod pełne dane). Rywale: 26,6; własny kraj
+  26,2, spoza kraju 27,0; 1319 klubów z 93 krajów.
+- Wykresy: Wg lat — dwie linie (`--kv-chart-home` / `--kv-chart-away`, druga przerywana — para jak w Mecze → Wiek
+  i Skład, sprawdzona dla daltonistów), ☑ Wygładź (sumy dni i występów z pięciu lat), znaczniki turniejów (Polska);
+  Wg dekad — kropki z kreską różnicy; Wszystkie / Wg krajów — `ClubAgeRangeChart`: 20 klubów / krajów z największą
+  liczbą występów, od najmłodszego średniego wieku, kropka (`--kv-chart-mark` z obwódką w kolorze tła) i kreska tej
+  samej barwy (przygaszona) od najmłodszego do najstarszego, przerywana średnia listy. Bez nowych zmiennych CSS.
+- Kliknięcie klubu na wykresie Wszystkich otwiera jego wiersz także wtedy, gdy przy innym sortowaniu jest dalej niż
+  50. wiersz (licznik „Pokaż więcej” liczony bez formy: `listKeyOf`).
+- Szerokość: wszystkie cztery widoki w obu trybach mieszczą się na 1280 px (907 / 907) i 1366 / 1440 px (986 / 986);
+  kreski w belce i w wierszach w tych samych miejscach; w belce nic nie jest ucięte; telefon 390 px bez przewijania.
+- tsc, eslint, vitest 425 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli: dymki wierszy
+  i wykresów, kliknięcia (klub, kraj, rok 2024 z Wygładź, dekada 2001–2010), sortowanie (▼ → ▲ → start), przełączniki
+  (Rywale — tylko Polskie; `loc=foreign` u rywali działa jak bez przełącznika), szukaj „cwks”, kolory dekad (Wg krajów
+  wyszarzone), przejścia zakładek z zachowaniem widoku, Polska ↔ Rywale na zakładce Wiek (sortowanie i przełącznik
+  wracają do startu).

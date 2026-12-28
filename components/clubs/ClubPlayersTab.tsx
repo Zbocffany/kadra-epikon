@@ -8,7 +8,8 @@
 //
 // - Wiersz = reprezentant; kluby z dni meczów kadry (nie cała kariera klubowa). Filtry wybierają mecze; przełączniki:
 //   Polskie / Zagraniczne (liczą się tylko mecze jako gracz klubu polskiego / zagranicznego; wykluczają się; na
-//   wykresach ich nie ma) i „>1” (więcej niż jeden klub). Szukaj — klub (także dawna nazwa) albo nazwisko.
+//   wykresach ich nie ma) i „>1” (więcej niż jeden mecz — jak na innych kartach; uwaga użytkownika 2026-12-28, wcześniej
+//   więcej niż jeden klub). Szukaj — klub (także dawna nazwa) albo nazwisko.
 // - Wszystkie — Zawodnik (lata w kadrze) · Kluby: Kluby · Kraje · Zmiany · W kadrze: Mecze · % z zagranicy · Gole (na
 //   start ▼ Kluby; równe — więcej meczów wyżej).
 // - Wg liczby klubów / Wg dekad (dekada debiutu w kadrze, z całej kariery) — wiersz grupy z zawodnikami w rozwinięciu
@@ -89,7 +90,7 @@ export type PlayersUi = {
   dir: KvSortDir
   // Telefon: statystyka w kolumnie zmiennej, gdy „Według” wskazuje kolumnę stałą albo grupę (ostatnio wybrana).
   show: SortKey | null
-  // „>1” — więcej niż jeden klub.
+  // „>1” — więcej niż jeden mecz w kadrze (wg filtrów; przy Polskie / Zagraniczne — jako gracz takiego klubu).
   gt1: boolean
   loc: 'all' | ClubLocation
   as: 'table' | 'chart'
@@ -505,7 +506,7 @@ export function useClubPlayersTab({
   // --- Dane ---
 
   const allPaths = useMemo(() => (active && data ? buildPlayerPaths(data.players, data.clubs, allowed, location) : []), [active, data, allowed, location])
-  const listPaths = useMemo(() => allPaths.filter((path) => pathMatchesQuery(path, query) && (!gt1 || path.clubs > 1)), [allPaths, query, gt1])
+  const listPaths = useMemo(() => allPaths.filter((path) => pathMatchesQuery(path, query) && (!gt1 || path.matches > 1)), [allPaths, query, gt1])
   const ctx = useMemo<Ctx>(() => ({ total: listPaths.length, location }), [listPaths.length, location])
 
   // --- Sortowanie ---
@@ -945,7 +946,7 @@ export function useClubPlayersTab({
     {
       key: 'gt1',
       label: '>1',
-      title: 'Tylko zawodnicy z więcej niż jednym klubem w kadrze (z uwzględnieniem filtrów). Łączy się z każdym wyborem w „Pokaż”.',
+      title: 'Tylko zawodnicy z więcej niż jednym meczem w kadrze (z uwzględnieniem filtrów; przy Polskie / Zagraniczne — mecze jako gracz takiego klubu). Łączy się z każdym wyborem w „Pokaż”.',
       active: gt1,
       onToggle: () => change({ gt1: !gt1 }),
     },

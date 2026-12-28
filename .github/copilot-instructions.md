@@ -606,7 +606,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko gdy pole jest puste, nikt inny go nie ma, a Wikidata opisuje go jako ten klub (klub, kraj, nazwa). Ręcznie —
   pole „Wikidata” na stronie klubu w adminie. Kolumna nie jest publiczna.
 
-## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne, Skład, Debiuty i Zawodnicy)
+## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne, Skład, Debiuty, Zawodnicy i Wiek)
 
 - Karta `/clubs` (`components/clubs/PublicClubsV2.tsx`, logika `lib/public/clubs/`). Przełącznik Polska / Rywale
   (`clubMode=rivals`). Od 2026-12-23 na szkielecie kart Piłkarze / Trenerzy / Sędziowie (`KvHeadGroup`,
@@ -740,7 +740,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     gracz tego samego klubu; **powrót do klubu to osobny etap** (Saganowski: ŁKS → Feyenoord → ŁKS → … → Legia), Zmiany
     = etapy − 1. „Brak klubu” liczy się do meczów i goli, nie do klubów i nie przerywa etapu. Polskie / Zagraniczne —
     liczą się tylko mecze jako gracz klubu polskiego / zagranicznego (na wykresach ich nie ma); „>1” — więcej niż
-    jeden klub.
+    jeden mecz w kadrze (jak na innych kartach; uwaga użytkownika 2026-12-28 — wcześniej więcej niż jeden klub).
   - Wszystkie: Zawodnik (lata w kadrze wg filtrów) · grupa **Kluby**: Kluby · Kraje · Zmiany · grupa **W kadrze**:
     Mecze · % z zagranicy (mecze jako gracz klubu zagranicznego; przy Polskie / Zagraniczne „–”) · Gole; na start
     ▼ Kluby, równe — więcej meczów wyżej.
@@ -760,6 +760,39 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Składu to jego nakładka).
   - „Oznacz dekady kolorem”: zawodnik — dekada, w której rozegrał najwięcej meczów w kadrze (bez filtrów), Wg dekad —
     dekada wiersza, Wg liczby klubów — wyszarzone.
+- Zakładka **Wiek** (2026-12-27, tabela 9 punktów zaakceptowana przez użytkownika; `components/clubs/ClubAgeTab.tsx`,
+  dane `lib/public/clubs/ages.ts`, wykres `components/clubs/ClubAgeRangeChart.tsx`): wiek zawodników w dniu meczu
+  według klubu z dnia meczu. **Polska i Rywale** — przełączenie trybu zostaje na zakładce (sortowanie, `show` i `loc`
+  wracają do startu). Hook `useClubAgeTab` (`parseAgeUi` / `writeAgeUi` pod `tab=age`: `view=countries|years|decades`,
+  `sort`, `dir`, `show`, `min`, `loc`, `as=chart`, `smooth`). Szukaj — nazwa klubu, także dawna.
+  - **Wiek z występów**: każdy występ się liczy, średnia z sum dni (nie średnia średnich); występ bez daty urodzenia
+    liczy się do Występów, nie do wieku. Podział: Polska — klub polski / zagraniczny (kraj klubu w dniu meczu); Rywale —
+    klub z kraju reprezentacji zawodnika / spoza kraju (`opponentCountryFifa`, jak „Spoza kraju” w Składzie); „Brak
+    klubu” — w żadnej części. Przełączniki: Polska — Polskie / Zagraniczne, Rywale — tylko Polskie (`loc=foreign`
+    u rywali działa jak bez przełącznika); na wykresach ich nie ma; „>1” — kluby z więcej niż jednym zawodnikiem.
+  - Wszystkie: klub (flaga, nazwa, okres) · grupa **W kadrze**: Zawodnicy · Występy · grupa **Wiek**: Średni ·
+    Najmłodszy · Najstarszy (lata z przecinkiem „19,3”; kto, ile lat i dni, mecz — w dymku); na start ▼ Występy, bez
+    wartości — na końcu, równe — więcej występów wyżej. Wg krajów (obecny kraj klubu, „Bez klubu” na końcu) — te same
+    kolumny i Kluby.
+  - Wg lat / Wg dekad: W kadrze: Występy · grupa **Średni wiek**: Wszyscy · Kluby polskie · Zagraniczne (Rywale: Własny
+    kraj · Spoza kraju) · **Różnica** (b − a ze znakiem: „+2,4”, „−0,7”) · Najmłodszy · Najstarszy; kluby w rozwinięciu
+    z liczbami z tego okresu — klub bez jednej części ma puste komórki, wiersz okresu — „–”. Siatka 56rem (1280 px).
+  - Rozwinięcie klubu — zawodnicy od najmłodszego w pierwszym występie jako gracz klubu (bez daty urodzenia — na
+    końcu): lata, występy, wiek w pierwszym → ostatnim występie („19,3 → 24,1”; jeden występ — jedna liczba); u rywali
+    flaga reprezentacji; „Strona klubu →”.
+  - Ramka: Średni wiek · Kluby polskie · Kluby zagraniczne (Rywale: Średni wiek · Własny kraj · Spoza kraju). Telefon:
+    kolumna stała Średni wiek + zmienna z „Według” (na start Występy; lata i dekady — Różnica); kolejność słowami —
+    wiek „najstarsi / najmłodsi”, Różnica „największa / najmniejsza”.
+  - Wykresy (ikonka; na start tabela): Wg lat — dwie linie części podziału (`CardsBarsChart` `lines`,
+    `--kv-chart-home` / `--kv-chart-away` przerywana), ☑ Wygładź (§28: sumy dni i występów z pięciu lat, oś z liczb
+    samych lat), znaczniki turniejów (Polska); Wg dekad — kropki z kreską różnicy (`dots`); Wszystkie / Wg krajów —
+    `ClubAgeRangeChart` (poziome wiersze: 20 klubów / krajów z największą liczbą występów z listy, od najmłodszego
+    średniego wieku; kropka — średni wiek, kreska — od najmłodszego do najstarszego występu, przerywana pionowa —
+    średnia listy, liczba średniej za wierszem; telefon — pole pod wykresem). Kliknięcie — tabela z otwartym okresem /
+    krajem / klubem (klub dalej niż pokazane wiersze — lista się wydłuża; licznik „Pokaż więcej” bez formy, `listKeyOf`).
+    Bez mapy.
+  - „Oznacz dekady kolorem”: klub — dekada, w której jego zawodnicy rozegrali najwięcej meczów (jak Ogólne), rok /
+    dekada — ich dekada, Wg krajów — wyszarzone.
 - **Klub polski / zagraniczny = kraj miasta klubu w dniu meczu** (migracja 104, zasady historii miast z §19): Pogoń
   Lwów w 1921 r. to klub polski, Dynamo Kijów w 1985 — ZSRR. `clubCountryOn` / `clubLocationOn`: okres z
   `countries` obejmujący dzień meczu (obie daty włącznie), poza okresami — obecny kraj; klub bez kraju („Brak klubu”)

@@ -57,8 +57,11 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     klubów / Wg dekad (dekada debiutu); rozwinięcie — pasek ścieżki i etapy (powrót do klubu — osobny etap); wykresy
     „Zawodnicy według liczby klubów” i 100% „tylko polskie / polskie i zagraniczne / tylko zagraniczne”; szukaj — klub
     albo nazwisko. Tylko Polska. Czeka na przegląd.
-  - **Wiek** — Wszystkie: klub — średni wiek przy występach, najmłodszy i najstarszy zawodnik; Wg lat / Wg dekad —
-    średni wiek z polskich i z zagranicznych klubów, różnica, wykres dwóch linii (jak Mecze → Wiek „Polska a rywale”).
+  - ~~**Wiek**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana z trzema dodatkami; kronika, dokumentacja §16;
+    **niewysłane**): Polska i Rywale (własny kraj / spoza kraju); Wszystkie — Zawodnicy · Występy · Średni · Najmłodszy ·
+    Najstarszy; Wg krajów; Wg lat / Wg dekad — średni wiek z klubów polskich i zagranicznych, różnica; rozwinięcie —
+    zawodnicy od najmłodszego („19,3 → 24,1”); wykresy dwóch linii z Wygładź, kropek dekad i zakresów (20 klubów /
+    krajów). Czeka na przegląd.
   - **Kartki** — żółte, czerwone, kartki na mecz (jak Piłkarze → Kartki); Wszystkie / Wg lat / Wg dekad.
   - Przełączniki Polskie / Zagraniczne i „>1” na każdej zakładce, gdzie wiersz to klub. Kolejność prac: Ogólne → Skład
     z Rekordami → Debiuty → Zawodnicy → Wiek → Kartki. Każdą kartę przebudować raz, w całości. Przed każdą
