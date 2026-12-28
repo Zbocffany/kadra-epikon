@@ -438,14 +438,20 @@ export function CardsBarsChart({
                   const r = active === index ? markR + 1.5 : markR
                   const a = slot.a
                   const b = slot.b
-                  // Liczby: wyższa wartość nad swoim kółkiem, niższa pod nim (linie się nie zasłaniają).
+                  // Liczby: wyższa wartość nad swoim kółkiem, niższa pod nim (linie się nie zasłaniają). Niższa przy osi
+                  // (Kluby → Kartki: 0,00) — nad kółkiem, a wyższa nad nią, żeby nie weszła na podpisy osi.
                   const aAbove = a !== null && (b === null || a >= b)
+                  const high = aAbove ? a : b
+                  const low = aAbove ? b : a
+                  const lowUp = low !== null && y(low) + 19 > plotBottom - 2
+                  const lowY = low === null ? 0 : lowUp ? y(low) - 10 : y(low) + 19
+                  const highY = high === null ? 0 : lowUp ? Math.min(y(high) - 10, lowY - 14) : y(high) - 10
                   return (
                     <g key={slot.id}>
                       {b !== null ? <circle cx={xCenter(index)} cy={y(b)} r={r} fill={series[1].color} stroke="var(--kv-row-bg)" strokeWidth={2} /> : null}
                       {a !== null ? <circle cx={xCenter(index)} cy={y(a)} r={r} fill={series[0].color} stroke="var(--kv-row-bg)" strokeWidth={2} /> : null}
-                      {valueLabels && a !== null ? valueText(xCenter(index), aAbove ? y(a) - 10 : y(a) + 19, text(a)) : null}
-                      {valueLabels && b !== null ? valueText(xCenter(index), aAbove ? y(b) + 19 : y(b) - 10, text(b)) : null}
+                      {valueLabels && a !== null ? valueText(xCenter(index), aAbove ? highY : lowY, text(a)) : null}
+                      {valueLabels && b !== null ? valueText(xCenter(index), aAbove ? lowY : highY, text(b)) : null}
                     </g>
                   )
                 })}

@@ -2642,3 +2642,28 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   (Rywale — tylko Polskie; `loc=foreign` u rywali działa jak bez przełącznika), szukaj „cwks”, kolory dekad (Wg krajów
   wyszarzone), przejścia zakładek z zachowaniem widoku, Polska ↔ Rywale na zakładce Wiek (sortowanie i przełącznik
   wracają do startu).
+
+## [2026-12-28] Kluby → Kartki — kartki zawodników według klubu
+
+- Tabela 9 punktów zaakceptowana przez użytkownika 2026-12-28 z decyzjami: tryb Rywale — tak, Wg krajów — tak, słupki
+  20 klubów — tak, widok „Bez kartki” — nie, „>1” — zawodnicy (jak Ogólne i Wiek). Kod: `components/clubs/ClubCardsTab.tsx`
+  (hook jak Wiek), `lib/public/clubs/cards.ts` (+ testy), wykres `components/clubs/ClubCardsRateChart.tsx`. Dokumentacja §16.
+  Ostatnia zakładka z układu karty Kluby (Ogólne → Skład → Debiuty → Zawodnicy → Wiek → Kartki).
+- Tylko mecze od 31 maja 1970 r. (zasada kart kartek). Żółte z drugą żółtą (jak Piłkarze → Kartki), Czerwone — Razem ·
+  Bezpośr. · 2. żółta, Na występ — kartki (żółte + bezpośrednie czerwone) ÷ występy, Żółta/min — minuty ÷ żółte. Kartka
+  na ławce liczy się do klubu, nie do występów (Rywale: Ciganiks, Săpunaru, Veseli).
+- Dane (Polska, bez filtrów): 721 żółtych, 27 czerwonych (18 za drugą żółtą), 0,09 kartki na występ; kluby polskie 0,07,
+  zagraniczne 0,10. Legia: 65 żółtych, 66 kartek w 852 występach (0,08), ukaranych 40 z 87 zawodników, najwięcej
+  J. Zieliński (7). W dekadach (polskie | zagraniczne): 1981–1990 0,04 | 0,03, 1991–2000 0,09 | 0,12, 2001–2010 0,09 |
+  0,09, 2011–2020 0,08 | 0,10, 2021–2030 0,07 | 0,13; dekada 1971–1980 stoi na 18 meczach z 1980 r. (bez dopisku na
+  stronie). Rywale: 857 żółtych, 31 czerwonych, 0,10; własny kraj 0,09, spoza kraju 0,13; 1318 klubów.
+- Szerokość: Wszystkie i Wg krajów mają osiem kolumn — Czerwone w osobnej grupie (Razem · Bezpośr. · 2. żółta),
+  w Wg krajów Kluby zamiast Zawodników; wszystkie cztery widoki w obu trybach mieszczą się na 1280 px (907 / 907)
+  i 1366 / 1440 px (986 / 986); kreski w belce i w wierszach w tych samych miejscach; telefon 390 px bez przewijania.
+- `CardsBarsChart` `lines`: niższa liczba przy osi (Kartki Wg dekad: zagraniczne 0,00 w 1971–1980) wchodziła na podpis
+  osi — teraz nad kółkiem, a wyższa nad nią (pozostałe wykresy bez zmian).
+- tsc, eslint, vitest 429 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli: dymki wierszy
+  i ramki, rozwinięcie Legii (ukarani, „Bez kartki: 47 zawodników”), sortowanie (Żółta/min: ▲ najczęściej → ▼ „nigdy”
+  po minutach), przełączniki (Zagraniczne, „>1” — 137 klubów, Rywale — Polskie, `loc=foreign` u rywali bez zmian),
+  szukaj „cwks”, filtr do 1969 r. (komunikat o kartkach od 1970 r.), wykresy i kliknięcia (dekada 2001–2010, AJ Auxerre,
+  Rumunia), Wiek Wg dekad → Kartki (widok zostaje), Polska → Rywale na zakładce.

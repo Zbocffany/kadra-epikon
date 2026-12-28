@@ -33,6 +33,7 @@ import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import ClockIcon from '@/components/icons/ClockIcon'
+import { YellowCardIcon } from '@/components/icons'
 import { LineupIcon, PeopleIcon, PersonIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
@@ -75,6 +76,7 @@ import { DEFAULT_SQUAD_UI, parseSquadUi, SQUAD_VIEWS, useClubSquadTab, writeSqua
 import { DEBUTS_VIEWS, DEFAULT_DEBUTS_UI, parseDebutsUi, useClubDebutsTab, writeDebutsUi, type DebutsUi, type DebutsView } from '@/components/clubs/ClubDebutsTab'
 import { DEFAULT_PLAYERS_UI, parsePlayersUi, PLAYERS_VIEWS, useClubPlayersTab, writePlayersUi, type PlayersUi, type PlayersView } from '@/components/clubs/ClubPlayersTab'
 import { AGE_VIEWS, DEFAULT_AGE_UI, parseAgeUi, useClubAgeTab, writeAgeUi, type AgeUi, type AgeView } from '@/components/clubs/ClubAgeTab'
+import { CARDS_VIEWS, DEFAULT_CARDS_UI, parseCardsUi, useClubCardsTab, writeCardsUi, type CardsUi, type CardsView } from '@/components/clubs/ClubCardsTab'
 import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
 import {
   allowedMatches,
@@ -126,7 +128,7 @@ import {
 // ---------------------------------------------------------------------------
 
 export type ClubsMode = 'poland' | 'rivals'
-type Tab = 'general' | 'squad' | 'debuts' | 'players' | 'age'
+type Tab = 'general' | 'squad' | 'debuts' | 'players' | 'age' | 'cards'
 type View = 'all' | 'countries' | 'federations' | 'years' | 'decades'
 // Próg „>1” — kluby z więcej niż jednym zawodnikiem (w widokach Wg lat / Wg dekad — w danym okresie).
 type MinPlayers = 'all' | 'gt1'
@@ -182,8 +184,9 @@ type UiState = MatchFilterState & {
   // Zakładki Debiuty i Zawodnicy (tylko Polska) — własny stan.
   debuts: DebutsUi
   players: PlayersUi
-  // Zakładka Wiek (Polska i Rywale) — własny stan.
+  // Zakładki Wiek i Kartki (Polska i Rywale) — własny stan.
   age: AgeUi
+  cards: CardsUi
 }
 
 function parseUiState(search: string): UiState {
@@ -192,17 +195,20 @@ function parseUiState(search: string): UiState {
   const rawAs = params.get('as')
   const mode: ClubsMode = params.get('clubMode') === 'rivals' ? 'rivals' : 'poland'
   if (params.get('tab') === 'squad') {
-    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'squad', q: params.get('q') ?? '', squad: parseSquadUi(params), debuts: DEFAULT_DEBUTS_UI, players: DEFAULT_PLAYERS_UI, age: DEFAULT_AGE_UI }
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'squad', q: params.get('q') ?? '', squad: parseSquadUi(params), debuts: DEFAULT_DEBUTS_UI, players: DEFAULT_PLAYERS_UI, age: DEFAULT_AGE_UI, cards: DEFAULT_CARDS_UI }
   }
   if (params.get('tab') === 'age') {
-    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'age', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: DEFAULT_DEBUTS_UI, players: DEFAULT_PLAYERS_UI, age: parseAgeUi(params) }
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'age', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: DEFAULT_DEBUTS_UI, players: DEFAULT_PLAYERS_UI, age: parseAgeUi(params), cards: DEFAULT_CARDS_UI }
+  }
+  if (params.get('tab') === 'cards') {
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'cards', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: DEFAULT_DEBUTS_UI, players: DEFAULT_PLAYERS_UI, age: DEFAULT_AGE_UI, cards: parseCardsUi(params) }
   }
   // Debiuty i Zawodnicy tylko w trybie Polska — adres z Rywalami otwiera Ogólne.
   if (params.get('tab') === 'debuts' && mode === 'poland') {
-    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'debuts', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: parseDebutsUi(params), players: DEFAULT_PLAYERS_UI, age: DEFAULT_AGE_UI }
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'debuts', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: parseDebutsUi(params), players: DEFAULT_PLAYERS_UI, age: DEFAULT_AGE_UI, cards: DEFAULT_CARDS_UI }
   }
   if (params.get('tab') === 'players' && mode === 'poland') {
-    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'players', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: DEFAULT_DEBUTS_UI, players: parsePlayersUi(params), age: DEFAULT_AGE_UI }
+    return { ...readMatchFilters(params), ...GENERAL_DEFAULTS, mode, tab: 'players', q: params.get('q') ?? '', squad: DEFAULT_SQUAD_UI, debuts: DEFAULT_DEBUTS_UI, players: parsePlayersUi(params), age: DEFAULT_AGE_UI, cards: DEFAULT_CARDS_UI }
   }
   return {
     ...readMatchFilters(params),
@@ -224,6 +230,7 @@ function parseUiState(search: string): UiState {
     debuts: DEFAULT_DEBUTS_UI,
     players: DEFAULT_PLAYERS_UI,
     age: DEFAULT_AGE_UI,
+    cards: DEFAULT_CARDS_UI,
   }
 }
 
@@ -272,6 +279,13 @@ function buildSearch(state: UiState): string {
     if (state.q.trim()) params.set('q', state.q.trim())
     writeMatchFilters(params, state)
     writeAgeUi(params, state.age)
+    return `?${params.toString()}`
+  }
+  if (state.tab === 'cards') {
+    params.set('tab', 'cards')
+    if (state.q.trim()) params.set('q', state.q.trim())
+    writeMatchFilters(params, state)
+    writeCardsUi(params, state.cards)
     return `?${params.toString()}`
   }
   if (state.view !== 'all') params.set('view', state.view)
@@ -532,6 +546,7 @@ export default function PublicClubsV2({
   const debutsTab = ui.tab === 'debuts' && ui.mode === 'poland'
   const playersTab = ui.tab === 'players' && ui.mode === 'poland'
   const ageTab = ui.tab === 'age'
+  const cardsTab = ui.tab === 'cards'
   const modeData = data[ui.mode]
   const catalog = modeData?.matches ?? NO_MATCHES
   const players = modeData?.players ?? NO_PLAYERS
@@ -601,7 +616,7 @@ export default function PublicClubsV2({
     ?? (view === 'countries' ? kvDecadesRowsReason('kraje klubów') : view === 'federations' ? kvDecadesRowsReason('konfederacje krajów klubów') : undefined)
   const decadesMeaning = periodView ? `${view === 'years' ? 'dekada roku wiersza' : 'dekada wiersza'}; kluby w rozwinięciu — ${clubMeaning}` : clubMeaning
   const decadesStored = useKvDecades()
-  const decadesOn = decadesStored && !decadesReason && !squadTab && !debutsTab && !playersTab && !ageTab
+  const decadesOn = decadesStored && !decadesReason && !squadTab && !debutsTab && !playersTab && !ageTab && !cardsTab
 
   // Zakładka Skład (ClubSquadTab): mecze zestawu, filtry i szukaj karty; numer meczu i odnośnik do strony meczu.
   const matchNumbers = useMemo(() => buildMatchNumbers(catalog), [catalog])
@@ -667,7 +682,22 @@ export default function PublicClubsV2({
     basePath,
     resetKey: listHref,
   })
-  const tabView = squadTab ? squadView : debutsTab ? debutsView : playersTab ? playersView : ageTab ? ageView : null
+  // Zakładka Kartki (ClubCardsTab): kartki zawodników według klubu, Polska i Rywale, mecze od 1970 r.; szukaj — klub.
+  const cardsView = useClubCardsTab({
+    active: cardsTab,
+    mode: ui.mode,
+    data: modeData,
+    status: dataStatus[ui.mode],
+    allowed,
+    query,
+    state: ui.cards,
+    onChange: (patch, push) => update({ cards: { ...ui.cards, ...patch } }, push),
+    decades: decadesStored,
+    marks: tournamentMarks,
+    basePath,
+    resetKey: listHref,
+  })
+  const tabView = squadTab ? squadView : debutsTab ? debutsView : playersTab ? playersView : ageTab ? ageView : cardsTab ? cardsView : null
   const cardDecadesReason = tabView ? tabView.decadesReason : decadesReason
   const cardDecadesMeaning = tabView ? tabView.decadesMeaning : decadesMeaning
   const clubDecades = useMemo(() => {
@@ -1323,8 +1353,9 @@ export default function PublicClubsV2({
     ...(isPoland ? [{ key: 'debuts' as const, label: 'Debiuty', icon: (cls: string) => <PersonIcon className={cls} /> }] : []),
     // Zawodnicy — tylko Polska (ścieżki klubowe reprezentantów).
     ...(isPoland ? [{ key: 'players' as const, label: 'Zawodnicy', icon: (cls: string) => <PeopleIcon className={cls} /> }] : []),
-    // Wiek — Polska i Rywale.
+    // Wiek i Kartki — Polska i Rywale.
     { key: 'age', label: 'Wiek', icon: (cls) => <ClockIcon className={cls} /> },
+    { key: 'cards', label: 'Kartki', icon: (cls) => <YellowCardIcon className={cls} />, keepIconColors: true },
   ]
 
   const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = [
@@ -1518,6 +1549,7 @@ export default function PublicClubsV2({
               loc: 'all',
               squad: { ...ui.squad, sort: null, dir: 'desc', show: null, cshow: null },
               age: { ...ui.age, sort: null, dir: 'desc', show: null, loc: 'all' },
+              cards: { ...ui.cards, sort: null, dir: 'desc', show: null, loc: 'all' },
             }, true)
           }}
           options={[
@@ -1548,7 +1580,7 @@ export default function PublicClubsV2({
         </>
       }
       tabs={tabs}
-      activeTab={squadTab ? 'squad' : debutsTab ? 'debuts' : playersTab ? 'players' : ageTab ? 'age' : 'general'}
+      activeTab={squadTab ? 'squad' : debutsTab ? 'debuts' : playersTab ? 'players' : ageTab ? 'age' : cardsTab ? 'cards' : 'general'}
       tabsAriaLabel="Zakładki karty klubów"
       activeFilterCount={activeFilterCount}
       onTabChange={(next) => {
@@ -1556,11 +1588,12 @@ export default function PublicClubsV2({
         setExpandedKey(null)
         setOpenGroups(new Set())
         // Widok zostaje, jeśli jest na nowej zakładce (Wszystkie / Wg krajów / Wg lat / Wg dekad); inaczej — widok na start.
-        const current: string = squadTab ? ui.squad.view : debutsTab ? ui.debuts.view : playersTab ? ui.players.view : ageTab ? ui.age.view : ui.view
+        const current: string = squadTab ? ui.squad.view : debutsTab ? ui.debuts.view : playersTab ? ui.players.view : ageTab ? ui.age.view : cardsTab ? ui.cards.view : ui.view
         const squadNext: SquadView = next === 'squad' && (SQUAD_VIEWS as readonly string[]).includes(current) ? (current as SquadView) : 'all'
         const debutsNext: DebutsView = next === 'debuts' && (DEBUTS_VIEWS as readonly string[]).includes(current) ? (current as DebutsView) : 'all'
         const playersNext: PlayersView = next === 'players' && (PLAYERS_VIEWS as readonly string[]).includes(current) ? (current as PlayersView) : 'all'
         const ageNext: AgeView = next === 'age' && (AGE_VIEWS as readonly string[]).includes(current) ? (current as AgeView) : 'all'
+        const cardsNext: CardsView = next === 'cards' && (CARDS_VIEWS as readonly string[]).includes(current) ? (current as CardsView) : 'all'
         const generalNext: View = next === 'general' && (VIEWS as readonly string[]).includes(current) ? (current as View) : 'all'
         update({
           ...GENERAL_DEFAULTS,
@@ -1570,6 +1603,7 @@ export default function PublicClubsV2({
           debuts: { ...DEFAULT_DEBUTS_UI, view: debutsNext },
           players: { ...DEFAULT_PLAYERS_UI, view: playersNext },
           age: { ...DEFAULT_AGE_UI, view: ageNext },
+          cards: { ...DEFAULT_CARDS_UI, view: cardsNext },
         }, true)
       }}
     >

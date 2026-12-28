@@ -48,21 +48,27 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     Serie (decyzja użytkownika 2026-12-27). Czeka na przegląd. Polska – Litwa 1997-02-14 (towarzyski, Ajia Napa) — wszyscy 15
     zawodnicy Litwy z FBK Kaunas: dane poprawne, taki był skład (potwierdzenie użytkownika 2026-12-27).
   - ~~**Debiuty**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana: pierwszy występ, kolumny Mecze i 10+ meczów,
-    bez Rekordów; kronika, dokumentacja §16; **niewysłane**): Wszystkie (Liczba, % debiutantów, średni wiek, gole
+    bez Rekordów; kronika, dokumentacja §16; wysłane 2026-12-28, 3e6f093): Wszystkie (Liczba, % debiutantów, średni wiek, gole
     w debiucie, dorobek w kadrze; rozwinięcie — debiutanci), Wg krajów / Wg lat / Wg dekad, **Pierwszy reprezentant**
     (pierwszy mecz reprezentanta jako gracza klubu), mapa (Europa · Świat · Polska), wykresy „Debiutanci z klubów
     polskich i zagranicznych” i „Nowe kluby w kadrze”. Tylko Polska. Czeka na przegląd.
-  - ~~**Zawodnicy**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana; kronika, dokumentacja §16; **niewysłane**):
+  - ~~**Zawodnicy**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana; kronika, dokumentacja §16; wysłane 2026-12-28, 796fc2d):
     wiersz = reprezentant, kluby z dni meczów kadry — Kluby · Kraje · Zmiany · Mecze · % z zagranicy · Gole; Wg liczby
     klubów / Wg dekad (dekada debiutu); rozwinięcie — pasek ścieżki i etapy (powrót do klubu — osobny etap); wykresy
     „Zawodnicy według liczby klubów” i 100% „tylko polskie / polskie i zagraniczne / tylko zagraniczne”; szukaj — klub
     albo nazwisko. Tylko Polska. Czeka na przegląd.
   - ~~**Wiek**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana z trzema dodatkami; kronika, dokumentacja §16;
-    **niewysłane**): Polska i Rywale (własny kraj / spoza kraju); Wszystkie — Zawodnicy · Występy · Średni · Najmłodszy ·
+    wysłane 2026-12-28, 3fc363d): Polska i Rywale (własny kraj / spoza kraju); Wszystkie — Zawodnicy · Występy · Średni · Najmłodszy ·
     Najstarszy; Wg krajów; Wg lat / Wg dekad — średni wiek z klubów polskich i zagranicznych, różnica; rozwinięcie —
     zawodnicy od najmłodszego („19,3 → 24,1”); wykresy dwóch linii z Wygładź, kropek dekad i zakresów (20 klubów /
     krajów). Czeka na przegląd.
-  - **Kartki** — żółte, czerwone, kartki na mecz (jak Piłkarze → Kartki); Wszystkie / Wg lat / Wg dekad.
+  - ~~**Kartki**~~ — zrobione 2026-12-28 (tabela 9 punktów zaakceptowana: Rywale, Wg krajów i słupki 20 klubów — tak,
+    widok „Bez kartki” — nie, „>1” — zawodnicy; kronika, dokumentacja §16; wysłane 2026-12-28 razem z Debiutami, Zawodnikami
+    i Wiekiem): mecze od 31 maja 1970 r.; Wszystkie —
+    Zawodnicy · Występy · Żółte · Na występ · Żółta/min · Czerwone: Razem · Bezpośr. · 2. żółta; Wg krajów (Kluby zamiast
+    Zawodników) / Wg lat / Wg dekad — kartki na występ z klubów polskich i zagranicznych (Rywale: własny kraj / spoza
+    kraju); rozwinięcie — ukarani z ikonami kartek i „Bez kartki: N zawodników”; wykresy dwóch linii z Wygładź i poziomych
+    słupków 20 klubów / krajów. Czeka na przegląd.
   - Przełączniki Polskie / Zagraniczne i „>1” na każdej zakładce, gdzie wiersz to klub. Kolejność prac: Ogólne → Skład
     z Rekordami → Debiuty → Zawodnicy → Wiek → Kartki. Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,

@@ -606,7 +606,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   tylko gdy pole jest puste, nikt inny go nie ma, a Wikidata opisuje go jako ten klub (klub, kraj, nazwa). Ręcznie —
   pole „Wikidata” na stronie klubu w adminie. Kolumna nie jest publiczna.
 
-## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne, Skład, Debiuty, Zawodnicy i Wiek)
+## 16) Kluby (karta V2, migracje 072, 104 i 105; zakładki Ogólne, Skład, Debiuty, Zawodnicy, Wiek i Kartki)
 
 - Karta `/clubs` (`components/clubs/PublicClubsV2.tsx`, logika `lib/public/clubs/`). Przełącznik Polska / Rywale
   (`clubMode=rivals`). Od 2026-12-23 na szkielecie kart Piłkarze / Trenerzy / Sędziowie (`KvHeadGroup`,
@@ -793,6 +793,34 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     Bez mapy.
   - „Oznacz dekady kolorem”: klub — dekada, w której jego zawodnicy rozegrali najwięcej meczów (jak Ogólne), rok /
     dekada — ich dekada, Wg krajów — wyszarzone.
+- Zakładka **Kartki** (2026-12-28, tabela 9 punktów zaakceptowana przez użytkownika — z Rywalami, Wg krajów i słupkami
+  20 klubów, bez widoku „Bez kartki”; `components/clubs/ClubCardsTab.tsx`, dane `lib/public/clubs/cards.ts`, wykres
+  `components/clubs/ClubCardsRateChart.tsx`): kartki zawodników według klubu z dnia meczu. **Polska i Rywale** (jak Wiek:
+  tryb zostaje na zakładce). Hook `useClubCardsTab` (`parseCardsUi` / `writeCardsUi` pod `tab=cards`: te same parametry
+  co Wiek). Szukaj — nazwa klubu, także dawna.
+  - **Tylko mecze od 31 maja 1970 r.** (`cardsCount` — zasada kart kartek, nie przełącznik; `CARDS_SINCE_NOTE` w dymkach
+    ramki, filtry bez takiego meczu — `NO_CARD_MATCHES_MESSAGE`). Żółte — wszystkie, także druga żółta (jak Piłkarze →
+    Kartki); Czerwone — Razem · Bezpośr. · 2. żółta; **kartki** (Na występ) = żółte + bezpośrednie czerwone ÷ występy.
+    Kartka na ławce (Rywale: 3) liczy się do klubu, nie do występów (jak w Piłkarzach; w rozwinięciu „ławka”). Podział
+    i przełączniki jak w Wieku (Polska — kluby polskie / zagraniczne, Rywale — własny kraj / spoza kraju; Rywale — tylko
+    Polskie); **„>1” — kluby z więcej niż jednym zawodnikiem** (decyzja użytkownika 2026-12-28, jak Ogólne i Wiek).
+  - Wszystkie: klub · **W kadrze**: Zawodnicy (w dymku: ukarani „40 z 87” i najwięcej kartek) · Występy · **Kartki**:
+    Żółte · Na występ (dwa miejsca; dymek „66 kartek w 852 występach — średnio co 13 występów”) · Żółta/min (minuty ÷
+    żółte, „nigdy” bez żółtej; pierwsze kliknięcie rosnąco — „najczęściej”, „nigdy” między sobą po minutach) ·
+    **Czerwone**: Razem · Bezpośr. · 2. żółta (w dymku kto, mecz i data); na start ▼ Żółte. Wg krajów — **Kluby zamiast
+    Zawodników** (osiem kolumn na 1280 px; zawodnicy kraju — w dymku Występów).
+  - Wg lat / Wg dekad: W kadrze: Występy · **Kartki**: Żółte · Czerwone · **Kartki na występ**: Wszyscy · Kluby polskie ·
+    Zagraniczne (Rywale: Własny kraj · Spoza kraju); kluby w rozwinięciu z liczbami z okresu.
+  - Rozwinięcie klubu — ukarani od najwięcej kartek (równe — więcej czerwonych, więcej występów): lata, występy, ikony
+    kartek jak w Piłkarzach (żółta, druga żółta, bezpośrednia czerwona); pod nimi „Bez kartki: 47 zawodników”; u rywali
+    flaga reprezentacji; „Strona klubu →”.
+  - Ramka: Żółte · Czerwone · Na występ (w dymku podział). Telefon: kolumna stała Występy + zmienna z „Według” (na start
+    Żółte; lata i dekady — Na występ).
+  - Wykresy (ikonka; na start tabela): Wg lat / Wg dekad — dwie linie kartek na występ (`CardsBarsChart` `lines`, oś od
+    zera; Wg lat ☑ Wygładź — sumy kartek i występów z pięciu lat, znaczniki turniejów); niższa liczba przy osi (0,00) —
+    nad kółkiem, wyższa nad nią (2026-12-28, poprawka w `lines`). Wszystkie / Wg krajów — `ClubCardsRateChart`: poziome
+    słupki od zera (`--kv-chart-mark`, koniec zaokrąglony 4 px) dla 20 klubów / krajów z największą liczbą występów, od
+    najczęściej karanych, przerywana średnia listy, liczba za wierszem; obsługa jak `ClubAgeRangeChart`. Bez mapy.
 - **Klub polski / zagraniczny = kraj miasta klubu w dniu meczu** (migracja 104, zasady historii miast z §19): Pogoń
   Lwów w 1921 r. to klub polski, Dynamo Kijów w 1985 — ZSRR. `clubCountryOn` / `clubLocationOn`: okres z
   `countries` obejmujący dzień meczu (obie daty włącznie), poza okresami — obecny kraj; klub bez kraju („Brak klubu”)
