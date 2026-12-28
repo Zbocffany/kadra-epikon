@@ -2712,3 +2712,10 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   przewijania w bok (986 / 986 / 907 px), kreski nagłówka i wierszy równo, dymki, sortowanie po % z min. 5 meczów,
   przełączanie miary zostawia sortowanie, rozwinięcie, wykres z dymkiem i klik do tabeli, Rywale z `view=opponents` —
   Wszyscy, telefon — belka w jednej linii.
+- Po uwadze użytkownika („kraje po rozwinięciu belki piłkarza powinny być klikalne”): flaga z nazwą przeciwnika
+  w rozwinięciu to odnośnik do strony kraju (`/countries/{id}` — ten sam kraj-następca co na karcie Rywale), po
+  najechaniu nazwa na zielono. Edge 1440 / 390 px: odnośniki prowadzą na stronę kraju, dymek dawnych nazw zostaje.
+- Przy okazji: stara strona kraju `/countries/[id]` (także odnośniki z karty Rywale) dawała błąd 500 przy każdym
+  kraju — `mapAdminMatches` (`lib/db/matches.ts`) pobierał poziom meczu jednym `.in('id', …)` ze wszystkimi
+  meczami, adres był za długi („tbl_Matches (match_level_id): Bad Request”, odkąd meczów przybyło po imporcie
+  1971–1980). Teraz paczki po `CHUNK_SIZE` (80) równolegle; strona Ukrainy 200, 2,7 s na zimno. tsc, eslint, vitest 432 czyste.

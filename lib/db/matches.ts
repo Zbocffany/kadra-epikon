@@ -1526,13 +1526,19 @@ async function mapAdminMatches(
 
   if (compError) throw new Error(`tbl_Competitions: ${compError.message}`)
 
+  // Poziom meczu w paczkach po CHUNK_SIZE: wszystkie id w jednym .in() dawały za długi adres
+  // (od ok. 700 meczów — „Bad Request”, padała m.in. strona kraju /countries/[id]).
   let matchLevelIdByMatchId = new Map<string, string | null>()
-  const { data: matchesWithLevel, error: matchesWithLevelError } = await runSelectWithRetry(async () =>
+  const matchIds = matches.map((match) => match.id)
+  const levelChunks: string[][] = []
+  for (let i = 0; i < matchIds.length; i += CHUNK_SIZE) levelChunks.push(matchIds.slice(i, i + CHUNK_SIZE))
+  const levelResults = await Promise.all(levelChunks.map((chunk) => runSelectWithRetry(async () =>
     await supabase
       .from('tbl_Matches')
       .select('id, match_level_id')
-      .in('id', matches.map((match) => match.id))
-  )
+      .in('id', chunk)
+  )))
+  const matchesWithLevelError = levelResults.find((result) => result.error)?.error ?? null
 
   if (matchesWithLevelError) {
     if (!isMissingSchemaObjectMessage(matchesWithLevelError.message, 'match_level_id')) {
@@ -1540,7 +1546,7 @@ async function mapAdminMatches(
     }
   } else {
     matchLevelIdByMatchId = new Map(
-      (matchesWithLevel ?? []).map((row) => [
+      levelResults.flatMap((result) => result.data ?? []).map((row) => [
         row.id as string,
         (row.match_level_id as string | null | undefined) ?? null,
       ])

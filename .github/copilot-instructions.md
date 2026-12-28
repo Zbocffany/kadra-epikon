@@ -1000,7 +1000,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   równych — więcej przeciwników z miarą); telefon: Grał z + % („% z golem” / „% G lub A” / „% pokon.”). Lista —
   zawodnicy z występem; dymki: z kim najczęściej, komu najwięcej, w % — wszystkie trzy procenty. Ramka Zawodnicy ·
   Przeciwnicy · Przeciwnicy na zawodnika. Rozwinięcie — przeciwnicy od najczęstszego (flaga, nazwa, mecze, gole
-  i asysty, Z·R·P, lata), na dole „Bez gola: N przeciwników” i „Strona zawodnika”. Wykres (ikonka,
+  i asysty, Z·R·P, lata; flaga z nazwą — odnośnik do strony kraju `/countries/{id}`, jak na karcie Rywale — uwaga
+  użytkownika 2026-12-28), na dole „Bez gola: N przeciwników” i „Strona zawodnika”. Wykres (ikonka,
   `PlayerOpponentsChart`) — 20 zawodników z największą liczbą przeciwników: słupek = przeciwnicy, pełny odcinek =
   część z miary, blady = reszta, napis „39 z 69 · 57%”; podziałka dobierana do szerokości (telefon 0–75, nie 0–100);
   belka „Na wykresie” = ta sama miara; klik — tabela z otwartym wierszem.

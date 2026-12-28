@@ -1482,15 +1482,19 @@ function OpponentLineRow({ line, hit }: { line: OpponentLine; hit: boolean }) {
   const years = line.firstYear === line.lastYear ? String(line.firstYear) : `${line.firstYear}–${line.lastYear}`
   return (
     <div className="kv-row grid grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_7rem_6.5rem] items-center gap-3 py-2 pl-6 pr-4 text-[14px] max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:gap-2 max-md:px-2">
-      <span className="flex min-w-0 items-center gap-2">
+      <SmartPrefetchLink
+        href={`/countries/${line.id}`}
+        onClick={(event) => event.stopPropagation()}
+        className="group flex min-w-0 items-center gap-2 justify-self-start"
+      >
         <CountryFlag fifaCode={line.fifa} countryName={line.name} glossy className="h-[14px] w-[21px] shrink-0" />
         <span
-          className={`truncate ${hit ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+          className={`truncate group-hover:text-[var(--kv-green-bright)] ${hit ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
           data-tooltip={line.former.length > 0 ? `W tym mecze z: ${line.former.join(', ')}` : undefined}
         >
           {line.name}
         </span>
-      </span>
+      </SmartPrefetchLink>
       <span className="text-right tabular-nums text-[var(--kv-text-muted)]">{formatNumber(line.matches)} {pluralPl(line.matches, 'mecz', 'mecze', 'meczów')}</span>
       <span className="text-center font-semibold tabular-nums max-md:hidden" data-tooltip="Zwycięstwa · remisy · porażki (seria karnych = remis)">
         <span className={KV_TONE_CLASS.win}>{line.wins}</span>
