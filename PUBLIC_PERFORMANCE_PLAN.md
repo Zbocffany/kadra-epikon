@@ -2692,3 +2692,23 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - tsc, eslint, vitest 429 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, oba tryby, bez błędów w konsoli: belka
   (Kluby w meczu · Kluby i kraje · Trzon składu · Ligi / Spoza kraju · Wygładź) mieści się od 1280 px, na telefonie „+N”; dymki z Wygładź
   i bez; klik dekady; przełączenie przyciskiem (`cshow=core`).
+
+## [2026-12-28] Piłkarze → Ogólne → Przeciwnicy
+
+- Prośba użytkownika 2026-12-28: nowy widok w Piłkarze → Ogólne — z iloma rywalami zawodnik grał i ilu z nich strzelił,
+  z procentem. Po propozycji użytkownik: „a może te grupy przenieść do kolejnej dodatkowej belki… Nazwij ją przeciwnicy”,
+  potem „rób widok”. Kod: `lib/public/players/opponents.ts` (+ testy), `components/people/PlayerOpponentsChart.tsx`,
+  `components/people/PublicPlayersV2.tsx`. Dokumentacja — Piłkarze (Ogólne).
+- Przeciwnik = kraj-następca jak na karcie Rywale (ZSRR → Rosja, RFN → Niemcy). Tylko mecze zagrane; gole z karnymi,
+  bez samobójczych; seria karnych = remis. Druga belka „Przeciwnicy” (`om`): Z golem · Z golem lub asystą · Pokonani;
+  kolumny Mecze · Grał z · Gole / G+A / Zwycięstwa · Przeciwnicy · %; tylko Polska.
+- Dane: 550 zawodników z występem, 91 przeciwników, średnio 11,1 na zawodnika. Lewandowski — 172 mecze, 69 przeciwników,
+  39 z golem (57%), 48 z golem lub asystą (70%), 47 pokonanych (68%); najwięcej goli — Rumunia 8 (sprawdzone z meczami:
+  2016 — 2, 2017 — 3, 2026-10-02 — 3). Przy min. 5 meczach najwyższy % z golem: Lewandowski 57%, dalej Trzeciak,
+  Matusiak, Szarmach — po 50%.
+- Wykres — 20 zawodników z największą liczbą przeciwników, pełny odcinek = część z miary, blady = reszta. Na telefonie
+  podziałka 0–50–100 zostawiała 1/3 pustego miejsca — krok liczony od zaokrąglonej osi i krok 25 (teraz 0–75).
+- tsc, eslint, vitest 432 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli: tabela bez
+  przewijania w bok (986 / 986 / 907 px), kreski nagłówka i wierszy równo, dymki, sortowanie po % z min. 5 meczów,
+  przełączanie miary zostawia sortowanie, rozwinięcie, wykres z dymkiem i klik do tabeli, Rywale z `view=opponents` —
+  Wszyscy, telefon — belka w jednej linii.

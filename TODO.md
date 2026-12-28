@@ -76,6 +76,11 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
 rozwijane wiersze, panel filtrów) — dokumentacja, sekcje 7 i 18.
 
+Poza kolejnością: ~~**Piłkarze → Ogólne → Przeciwnicy**~~ — zrobione 2026-12-28 (prośba użytkownika; propozycja z osobną
+belką „Przeciwnicy” zaakceptowana; kronika, dokumentacja — Piłkarze; wysłane 2026-12-28): z iloma przeciwnikami
+(kraj-następca jak na karcie Rywale) zawodnik grał i ilu z nich strzelił gola · strzelił gola lub asystował · pokonał,
+% przeciwników; rozwinięcie — przeciwnicy z dorobkiem i bilansem; wykres 20 zawodników. Tylko Polska. Czeka na przegląd.
+
 Kolumny na telefonie pozostałych kart (propozycja z 2026-11-29 — do potwierdzenia w tabeli ustaleń):
 
 | Karta / zakładka | Kolumny na telefonie |

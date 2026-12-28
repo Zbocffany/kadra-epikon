@@ -989,6 +989,21 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Gole, Kartki, Bramkarze, Karne i ET; bez Wieku — własne kolumny, Okres w Rozpiętości) — lata pierwszego i ostatniego
   zagranego meczu przeciw Polsce (wg filtrów, `playerPeriod`), w nawiasie za flagami, mniejszą szarą czcionką, dymek
   z datami; telefon — „Okres” na początku linijki w rozwinięciu. Sama ławka — bez okresu. Polska — bez zmian.
+- Piłkarze → Ogólne → „Przeciwnicy” (`view=opponents`, 2026-12-28, prośba użytkownika: z iloma rywalami zawodnik grał
+  i ilu strzelił; decyzja — druga belka „Przeciwnicy”, nie grupy w „Pokaż”). Tylko Polska (w Rywalach widoku nie ma,
+  adres wraca do Wszyscy). Przeciwnik = kraj-następca jak na karcie Rywale (`opponentSuccessorId`; ZSRR → Rosja,
+  RFN → Niemcy; dawne nazwy w dymku nazwy w rozwinięciu); liczą się tylko mecze zagrane (sama ławka nie), gole
+  z karnymi, bez samobójczych, seria karnych = remis. Belka „Przeciwnicy” (`om`, w adresie tylko poza „Z golem”;
+  zmiana widoku, zakładki i trybu wraca do „Z golem”): Z golem · Z golem lub asystą · Pokonani (zwycięstwo z tym
+  krajem). Kolumny: Występy — Mecze · Przeciwnicy — Grał z · grupa miary — Gole / G+A / Zwycięstwa · Przeciwnicy · %
+  (`lib/public/players/opponents.ts` + testy, `rankGroupsFor(…, measure)`); na start kolejność wg Grał z (przy
+  równych — więcej przeciwników z miarą); telefon: Grał z + % („% z golem” / „% G lub A” / „% pokon.”). Lista —
+  zawodnicy z występem; dymki: z kim najczęściej, komu najwięcej, w % — wszystkie trzy procenty. Ramka Zawodnicy ·
+  Przeciwnicy · Przeciwnicy na zawodnika. Rozwinięcie — przeciwnicy od najczęstszego (flaga, nazwa, mecze, gole
+  i asysty, Z·R·P, lata), na dole „Bez gola: N przeciwników” i „Strona zawodnika”. Wykres (ikonka,
+  `PlayerOpponentsChart`) — 20 zawodników z największą liczbą przeciwników: słupek = przeciwnicy, pełny odcinek =
+  część z miary, blady = reszta, napis „39 z 69 · 57%”; podziałka dobierana do szerokości (telefon 0–75, nie 0–100);
+  belka „Na wykresie” = ta sama miara; klik — tabela z otwartym wierszem.
 - Piłkarze → Debiuty i pożegnania → „Pożegnania” (`dgroup=last`, 2026-12-21, uwaga testerów „gole w ostatnim meczu”;
   decyzje użytkownika: miejsce — dawne Debiuty, obok „Gole w debiucie”; tylko zawodnicy, którzy zakończyli karierę
   piłkarską = odznaczony w bazie znacznik „Aktywna osoba” (nie reguła „bez meczu od 2 lat”). **Zasada znacznika

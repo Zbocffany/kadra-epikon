@@ -49,6 +49,8 @@ import { birthPlaceLabel, isBornInPoland } from '@/lib/public/players/bornInPola
 import { goalSpeed, playerGoalClocks, type GoalSpeed } from '@/lib/public/players/goalSpeed'
 import { rowsOfMode, type CoachRow, type PublicCoach } from '@/lib/public/coaches/coaches'
 import { alsoCoachCountries, alsoCoachTooltip, dualTally, type DualTally } from '@/lib/public/dualRoles'
+import { opponentHit, opponentTally, opponentValue, OPPONENT_MEASURES, type OpponentLine, type OpponentMeasure, type OpponentTally } from '@/lib/public/players/opponents'
+import type { OpponentChartRow } from '@/components/people/PlayerOpponentsChart'
 import { KV_HEAD_HEIGHT, KV_ORDER_AGE, KV_ORDER_DATE, KV_RESPONSIVE_GRID, KV_TONE_CLASS, KvBadge, kvGridStyle, KvHeadCount, KvHeadGroup, KvMobileSort, KvSortHintIcon, type KvMobileSortOption, type KvOrderLabels, type KvTone } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate } from '@/lib/matches/display'
 import { matchCompetitionLabel, matchCompetitionTooltip } from '@/lib/public/matches/editions'
@@ -196,6 +198,14 @@ type StatKey =
   | 'coachPpm'
   | 'dualMatches'
   | 'dualPpm'
+  // Przeciwnicy (Ogólne, Polska, 2026-12-28): przeciwnicy, z którymi zagrał (`oppCount`), i według belki „Przeciwnicy”
+  // (`OpponentMeasure`) — liczba (gole / gole i asysty / zwycięstwa), przeciwnicy z tą miarą i jaka to część
+  // (`lib/public/players/opponents`). Te same klucze przy każdym przycisku belki — sortowanie zostaje na kolumnie.
+  // Liczone tylko w tym widoku (`entries`), poza nim — zera / null.
+  | 'oppCount'
+  | 'oppValue'
+  | 'oppHit'
+  | 'oppPct'
   // Powroty (Występy, Polska, 2026-12-07): najdłuższa przerwa między dwoma kolejnymi występami, co najmniej rok —
   // przerwa (dni; jedyna kolumna z sortowaniem), lata (rok odejścia → rok powrotu), opuszczone mecze kadry w czasie
   // przerwy, mecze i gole przed powrotem i po nim. Liczone tylko w tym widoku (`applyComeback`), poza nim — null.
@@ -230,8 +240,8 @@ type FastestStatKey = 'fgMatches' | 'fgMinutes' | 'fgMatch' | 'fgAge'
 const FASTEST_STAT_KEYS: readonly FastestStatKey[] = ['fgMatches', 'fgMinutes', 'fgMatch', 'fgAge']
 type DuetStatKey = 'dMatches' | 'dGoals' | 'dGoalShare' | 'dAssistShare' | 'pMatches' | 'pGoals' | 'pShare' | 'pPerMatch'
 const DUET_STAT_KEYS: readonly DuetStatKey[] = ['dMatches', 'dGoals', 'dGoalShare', 'dAssistShare', 'pMatches', 'pGoals', 'pShare', 'pPerMatch']
-type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'teamMatches' | 'teamShare' | 'age' | 'ageMatch' | 'birthPlace' | 'mSpan' | 'mEntry' | 'youngestPct' | 'oldestPct' | 'coachPpm' | 'dualPpm' | ComebackKey | FastestStatKey | DuetStatKey
-const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'birthPlace', 'mSpan', 'mEntry', 'youngestPct', 'oldestPct', 'coachPpm', 'dualPpm', ...COMEBACK_KEYS, ...FASTEST_STAT_KEYS, ...DUET_STAT_KEYS]
+type NullableStat = 'minutesPerYellow' | 'minutesPerGoal' | 'goalMatchesPct' | 'subGoalsPct' | 'penRate' | 'soRate' | 'minutesPerConceded' | 'gkPenSaveRate' | 'gkSoSaveRate' | 'startsPct' | 'subInPct' | 'captainPct' | 'ppm' | 'winPct' | 'period' | 'span' | 'teamMatches' | 'teamShare' | 'age' | 'ageMatch' | 'birthPlace' | 'mSpan' | 'mEntry' | 'youngestPct' | 'oldestPct' | 'coachPpm' | 'dualPpm' | 'oppPct' | ComebackKey | FastestStatKey | DuetStatKey
+const NULLABLE_STATS: readonly StatKey[] = ['minutesPerYellow', 'minutesPerGoal', 'goalMatchesPct', 'subGoalsPct', 'penRate', 'soRate', 'minutesPerConceded', 'gkPenSaveRate', 'gkSoSaveRate', 'startsPct', 'subInPct', 'captainPct', 'ppm', 'winPct', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'birthPlace', 'mSpan', 'mEntry', 'youngestPct', 'oldestPct', 'coachPpm', 'dualPpm', 'oppPct', ...COMEBACK_KEYS, ...FASTEST_STAT_KEYS, ...DUET_STAT_KEYS]
 // firstDay / lastDay — pierwszy i ostatni zagrany mecz (dzień od 1970-01-01; okres, rozpiętość) — liczby, jak reszta (mapa).
 // goalMatches — zagrane mecze z co najmniej jednym golem (licznik „% z golem”, do dymku).
 // (Powroty — lista przerw w PlayerEntry.comebacks; tu tylko liczby, jak reszta — mapa liczy na statystykach.)
@@ -297,6 +307,9 @@ type UiState = MatchFilterState & {
   // / „>3 gole” (`dmin=1` / `dmin=3`) w obu. Zmiana widoku albo zakładki — od nowa.
   dview: DuetView
   dmin: DuetMin
+  // Przeciwnicy: druga belka — Z golem (`goal`, bez parametru) · Z golem lub asystą (`om=involved`) · Pokonani
+  // (`om=beaten`); przy wykresie ta sama belka jako „Na wykresie”. Zmiana widoku albo zakładki — od nowa.
+  omeasure: OpponentMeasure
 }
 
 type ChartShow = 'age' | 'share'
@@ -340,8 +353,8 @@ function isMapOnlyKey(key: string): key is MapOnlyKey {
 
 // Widoki: „all” = Wszyscy (Karne i ET: „W meczu”, Bramkarze: „Ogólne”). Karne i ET oraz Bramkarze — widoki
 // zmieniają kolumny („Seria karnych”, „Dogrywki”, „Karne w meczu”).
-type ListView = 'all' | 'balance' | 'alsoCoach' | 'bornPoland' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'ageExtremes' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'comebacks' | 'noyellow' | 'nogoal' | 'subgoals' | 'fastest' | 'duets' | 'owngoals' | MultiView | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
-const LIST_VIEWS: readonly ListView[] = ['balance', 'alsoCoach', 'bornPoland', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'ageExtremes', 'starting', 'subs', 'captaincy', 'zero', 'comebacks', 'noyellow', 'nogoal', 'subgoals', 'fastest', 'duets', 'owngoals', 'goals2', 'assists2', 'points2', 'shootout', 'extratime', 'gkpen', 'gkshootout']
+type ListView = 'all' | 'balance' | 'opponents' | 'alsoCoach' | 'bornPoland' | 'span' | 'ageScorers' | 'ageKeepers' | 'ageFull' | 'ageCaptains' | 'ageRed' | 'ageExtremes' | 'starting' | 'subs' | 'captaincy' | 'zero' | 'comebacks' | 'noyellow' | 'nogoal' | 'subgoals' | 'fastest' | 'duets' | 'owngoals' | MultiView | 'shootout' | 'extratime' | 'gkpen' | 'gkshootout'
+const LIST_VIEWS: readonly ListView[] = ['balance', 'opponents', 'alsoCoach', 'bornPoland', 'span', 'ageScorers', 'ageKeepers', 'ageFull', 'ageCaptains', 'ageRed', 'ageExtremes', 'starting', 'subs', 'captaincy', 'zero', 'comebacks', 'noyellow', 'nogoal', 'subgoals', 'fastest', 'duets', 'owngoals', 'goals2', 'assists2', 'points2', 'shootout', 'extratime', 'gkpen', 'gkshootout']
 // Każdy widok poza „Wszyscy” ma własną listę, kolumny albo kolejność — wejście i wyjście z niego ustawia kolejność od nowa.
 const SPECIAL_VIEWS: readonly ListView[] = LIST_VIEWS
 
@@ -354,6 +367,9 @@ function viewAllowed(view: ListView, tab: Tab, mode: Mode): boolean {
     // Też trener (2026-12-14): zawodnicy, którzy byli też trenerami po tej samej stronie — Polska i Rywale.
     case 'alsoCoach':
       return tab === 'general'
+    // Przeciwnicy (2026-12-28): z kim zagrał i komu strzelił — tylko Polska (rywalem zawodnika rywali jest zawsze Polska).
+    case 'opponents':
+      return tab === 'general' && mode === 'poland'
     // Urodzeni w Polsce (2026-12-21): rywale urodzeni w Polsce — tylko Rywale.
     case 'bornPoland':
       return tab === 'general' && mode === 'rivals'
@@ -545,6 +561,7 @@ const STAT_KEYS: readonly StatKey[] = [
   'etMatches', 'etWins', 'etDraws', 'etLosses', 'etMinutes', 'etGoals',
   'wins', 'draws', 'losses', 'decided', 'points', 'ppm', 'winPct', 'pitchFor', 'pitchAgainst', 'pitchDiff', 'period', 'span', 'teamMatches', 'teamShare', 'age', 'ageMatch', 'birthPlace',
   'youngest', 'youngestPct', 'oldest', 'oldestPct', 'coachMatches', 'coachPpm', 'dualMatches', 'dualPpm',
+  'oppCount', 'oppValue', 'oppHit', 'oppPct',
   ...COMEBACK_KEYS,
   ...MULTI_STAT_KEYS,
   'mSpan', 'mEntry',
@@ -621,6 +638,7 @@ function parseUiState(search: string): UiState {
     fgoals: FASTEST_TARGETS.find((target) => String(target) === params.get('ng')) ?? DEFAULT_FASTEST_TARGET,
     dview: params.get('dv') === 'pair' ? 'pair' : 'scorer',
     dmin: params.get('dmin') === '3' ? 'gt3' : params.get('dmin') === '1' ? 'gt1' : 'all',
+    omeasure: OPPONENT_MEASURES.find((measure) => measure !== 'goal' && measure === params.get('om')) ?? 'goal',
   }
 }
 
@@ -653,6 +671,7 @@ function buildSearch(state: UiState): string {
   if (state.fgoals !== DEFAULT_FASTEST_TARGET) params.set('ng', String(state.fgoals))
   if (state.dview !== 'scorer') params.set('dv', state.dview)
   if (state.dmin !== 'all') params.set('dmin', state.dmin === 'gt3' ? '3' : '1')
+  if (state.listView === 'opponents' && state.omeasure !== 'goal') params.set('om', state.omeasure)
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -886,7 +905,7 @@ function formatStatValue(key: StatKey, value: number): string {
   if (key === 'yellowPerMatch' || key === 'goalsPerMatch' || key === 'gkConcededPerMatch') return value.toFixed(2).replace('.', ',')
   if (key === 'ppm' || key === 'coachPpm' || key === 'dualPpm') return value.toFixed(2).replace('.', ',')
   if (key === 'pitchDiff') return `${value > 0 ? '+' : ''}${formatNumber(value)}`
-  if (key === 'penRate' || key === 'soRate' || key === 'gkPenSaveRate' || key === 'gkSoSaveRate' || key === 'startsPct' || key === 'subInPct' || key === 'captainPct' || key === 'winPct' || key === 'goalMatchesPct' || key === 'subGoalsPct' || key === 'youngestPct' || key === 'oldestPct' || key === 'teamShare') {
+  if (key === 'penRate' || key === 'soRate' || key === 'gkPenSaveRate' || key === 'gkSoSaveRate' || key === 'startsPct' || key === 'subInPct' || key === 'captainPct' || key === 'winPct' || key === 'goalMatchesPct' || key === 'subGoalsPct' || key === 'youngestPct' || key === 'oldestPct' || key === 'teamShare' || key === 'oppPct') {
     return `${Math.round(value * 100)}%`
   }
   // Średnie minut — liczba całkowita.
@@ -1367,6 +1386,129 @@ const BALANCE_GROUPS: StatGroup[] = [
     ],
   },
 ]
+// Przeciwnicy (Ogólne, Polska, 2026-12-28; pomysł i decyzje użytkownika — nazwa „Przeciwnicy”, miary w drugiej belce):
+// Mecze · Grał z (przeciwnicy, z którymi zagrał) · grupa z belki „Przeciwnicy” — liczba (Gole / G+A / Zwycięstwa) ·
+// Przeciwnicy (z tą miarą) · % (część przeciwników, z którymi grał). Przy każdym przycisku belki te same kolumny w tych
+// samych miejscach i tej samej szerokości — zmienia się podpis grupy i napisy (nic nie skacze, sortowanie zostaje).
+// Telefon: stała Grał z, zmienna — na start %.
+const COL_OPP_COUNT: StatColumn = {
+  key: 'oppCount',
+  label: 'Grał z',
+  title: 'Przeciwnicy (reprezentacje), z którymi zagrał — dawne państwa u następcy, jak na karcie Rywale (ZSRR w Rosji, RFN w Niemczech)',
+  icon: null,
+  width: 5.5,
+  pokaz: 'Grał z (przeciwnicy)',
+}
+type OpponentColumnWords = { group: string; value: Pick<StatColumn, 'label' | 'title' | 'icon' | 'short' | 'pokaz'>; hit: Pick<StatColumn, 'title' | 'short' | 'summary' | 'pokaz'>; pct: Pick<StatColumn, 'title' | 'short' | 'pokaz'> }
+const OPPONENT_COLUMN_WORDS: Record<OpponentMeasure, OpponentColumnWords> = {
+  goal: {
+    group: 'Z golem',
+    value: { label: 'Gole', title: 'Gole (także z karnych; bez samobójczych)', icon: <GoalIcon className={ICON} />, short: 'Gole', pokaz: 'Gole' },
+    hit: { title: 'Przeciwnicy, którym strzelił co najmniej jednego gola', short: 'Z golem', summary: 'Przeciwnicy z golem', pokaz: 'Przeciwnicy z golem' },
+    pct: { title: 'Jaka część przeciwników, z którymi grał: przeciwnicy z golem ÷ wszyscy przeciwnicy', short: '% z golem', pokaz: '% przeciwników z golem' },
+  },
+  involved: {
+    group: 'Z golem lub asystą',
+    value: { label: 'G+A', title: 'Gole i asysty razem (gole także z karnych; bez samobójczych)', icon: null, short: 'G+A', pokaz: 'Gole i asysty' },
+    hit: { title: 'Przeciwnicy, przeciw którym miał co najmniej jednego gola albo asystę', short: 'G lub A', summary: 'Przeciwnicy z golem lub asystą', pokaz: 'Przeciwnicy z golem lub asystą' },
+    pct: { title: 'Jaka część przeciwników, z którymi grał: przeciwnicy z golem lub asystą ÷ wszyscy przeciwnicy', short: '% G lub A', pokaz: '% przeciwników z golem lub asystą' },
+  },
+  beaten: {
+    group: 'Pokonani',
+    value: { label: 'Zwycięstwa', title: 'Zwycięstwa drużyny w meczach, w których zagrał (seria karnych = remis)', icon: null, short: 'Zw.', pokaz: 'Zwycięstwa' },
+    hit: { title: 'Przeciwnicy, z którymi wygrał co najmniej raz', short: 'Pokonani', summary: 'Pokonani przeciwnicy', pokaz: 'Pokonani przeciwnicy' },
+    pct: { title: 'Jaka część przeciwników, z którymi grał: pokonani ÷ wszyscy przeciwnicy', short: '% pokon.', pokaz: '% pokonanych przeciwników' },
+  },
+}
+function opponentGroups(measure: OpponentMeasure): StatGroup[] {
+  const words = OPPONENT_COLUMN_WORDS[measure]
+  return [
+    { label: 'Występy', columns: [COL_APPEARANCES] },
+    { label: 'Przeciwnicy', columns: [COL_OPP_COUNT] },
+    {
+      label: words.group,
+      columns: [
+        { key: 'oppValue', ...words.value, width: 5.5 },
+        { key: 'oppHit', label: 'Przeciwnicy', ...words.hit, icon: null, width: 7 },
+        { key: 'oppPct', label: '%', ...words.pct, icon: null, width: 4.5, summary: words.pct.short },
+      ],
+    },
+  ]
+}
+const OPPONENT_GROUPS: Record<OpponentMeasure, StatGroup[]> = { goal: opponentGroups('goal'), involved: opponentGroups('involved'), beaten: opponentGroups('beaten') }
+// Belka „Przeciwnicy” (pod „Pokaż”; przy wykresie — „Na wykresie”): co liczyć u przeciwników.
+const OPPONENT_BAR: ReadonlyArray<{ key: OpponentMeasure; label: string; title: string }> = [
+  { key: 'goal', label: 'Z golem', title: 'Przeciwnicy, którym strzelił co najmniej jednego gola (także z karnego; bez samobójczych) — ilu i jaka to część przeciwników, z którymi grał' },
+  { key: 'involved', label: 'Z golem lub asystą', title: 'Przeciwnicy, przeciw którym miał co najmniej jednego gola albo asystę — ilu i jaka to część przeciwników, z którymi grał' },
+  { key: 'beaten', label: 'Pokonani', title: 'Przeciwnicy, z którymi wygrał co najmniej raz (seria karnych = remis) — ilu i jaka to część przeciwników, z którymi grał' },
+]
+// Słowa miary: legenda wykresu (część / reszta), linijka pod listą w rozwinięciu, dymek.
+const OPPONENT_WORDS: Record<OpponentMeasure, { part: string; rest: string; miss: string; value: string; more: string; order: string; total: string }> = {
+  goal: { part: 'z golem', rest: 'bez gola', miss: 'Bez gola', value: 'Najwięcej goli', more: 'więcej przeciwników z golem', order: 'najwięcej goli', total: 'Gole' },
+  involved: { part: 'z golem lub asystą', rest: 'bez gola i asysty', miss: 'Bez gola i asysty', value: 'Najwięcej goli i asyst', more: 'więcej przeciwników z golem lub asystą', order: 'najwięcej goli i asyst', total: 'Gole i asysty' },
+  beaten: { part: 'pokonani', rest: 'bez zwycięstwa', miss: 'Bez zwycięstwa', value: 'Najwięcej zwycięstw', more: 'więcej pokonanych', order: 'najwięcej zwycięstw', total: 'Zwycięstwa' },
+}
+// Najwyższa wartość u przeciwników i kto ją ma (ex aequo — do trzech nazw, dalej „i jeszcze N”).
+function topOpponents(lines: readonly OpponentLine[], value: (line: OpponentLine) => number): { names: string; value: number; tie: boolean } | null {
+  let best = 0
+  for (const line of lines) best = Math.max(best, value(line))
+  if (best <= 0) return null
+  const names = lines.filter((line) => value(line) === best).map((line) => line.name)
+  const shown = names.length > 3
+    ? `${names.slice(0, 3).join(', ')} i jeszcze ${names.length - 3}`
+    : names.length > 1 ? `${names.slice(0, -1).join(', ')} i ${names[names.length - 1]}` : names[0]
+  return { names: shown, value: best, tie: names.length > 1 }
+}
+// Dymki kolumn Przeciwników: z kim najczęściej, komu najwięcej, z ilu, wszystkie trzy procenty naraz.
+function opponentTooltip(tally: OpponentTally, key: StatKey, measure: OpponentMeasure): string | undefined {
+  if (key === 'oppCount') {
+    const top = topOpponents(tally.lines, (line) => line.matches)
+    return top ? `Najczęściej: ${top.names} — ${top.tie ? 'po ' : ''}${formatNumber(top.value)} ${pluralPl(top.value, 'mecz', 'mecze', 'meczów')}` : undefined
+  }
+  if (key === 'oppValue') {
+    const top = topOpponents(tally.lines, (line) => opponentValue(line, measure))
+    return top ? `${OPPONENT_WORDS[measure].value}: ${top.names} — ${top.tie ? 'po ' : ''}${formatNumber(top.value)}` : undefined
+  }
+  if (key === 'oppHit') return `${formatNumber(tally[measure])} z ${opponentsText(tally.opponents)} — lista w rozwinięciu wiersza`
+  if (key === 'oppPct' && tally.opponents > 0) {
+    return OPPONENT_BAR.map((option) => `${option.label}: ${formatNumber(tally[option.key])} z ${formatNumber(tally.opponents)} (${Math.round((tally[option.key] / tally.opponents) * 100)}%)`).join('\n')
+  }
+  return undefined
+}
+
+// Przeciwnicy — linijka rozwinięcia: przeciwnik (flaga, nazwa; dawne państwa w dymku), mecze, bilans, gole i asysty,
+// lata. Przeciwnik z miarą belki — pogrubiony. Telefon: nazwa, mecze, gole i asysty.
+function OpponentLineRow({ line, hit }: { line: OpponentLine; hit: boolean }) {
+  const years = line.firstYear === line.lastYear ? String(line.firstYear) : `${line.firstYear}–${line.lastYear}`
+  return (
+    <div className="kv-row grid grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_7rem_6.5rem] items-center gap-3 py-2 pl-6 pr-4 text-[14px] max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:gap-2 max-md:px-2">
+      <span className="flex min-w-0 items-center gap-2">
+        <CountryFlag fifaCode={line.fifa} countryName={line.name} glossy className="h-[14px] w-[21px] shrink-0" />
+        <span
+          className={`truncate ${hit ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+          data-tooltip={line.former.length > 0 ? `W tym mecze z: ${line.former.join(', ')}` : undefined}
+        >
+          {line.name}
+        </span>
+      </span>
+      <span className="text-right tabular-nums text-[var(--kv-text-muted)]">{formatNumber(line.matches)} {pluralPl(line.matches, 'mecz', 'mecze', 'meczów')}</span>
+      <span className="text-center font-semibold tabular-nums max-md:hidden" data-tooltip="Zwycięstwa · remisy · porażki (seria karnych = remis)">
+        <span className={KV_TONE_CLASS.win}>{line.wins}</span>
+        <span className="text-[var(--kv-text-subtle)]"> · </span>
+        <span className={KV_TONE_CLASS.draw}>{line.draws}</span>
+        <span className="text-[var(--kv-text-subtle)]"> · </span>
+        <span className={KV_TONE_CLASS.loss}>{line.losses}</span>
+      </span>
+      <span className="flex items-center justify-end gap-1.5 text-[13px] font-semibold tabular-nums">
+        <Counted count={line.goals} icon={<GoalIcon className="h-4 w-4" />} title={`Gole: ${line.goals}`} />
+        <Counted count={line.assists} icon={<AssistIcon className="h-4 w-4" />} title={`Asysty: ${line.assists}`} />
+      </span>
+      <span className="text-right text-[12px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip="Lata meczów z tym przeciwnikiem">{years}</span>
+    </div>
+  )
+}
+const opponentsText = (count: number) => `${formatNumber(count)} ${pluralPl(count, 'przeciwnik', 'przeciwników', 'przeciwników')}`
+
 // Też trener (Ogólne, 2026-12-14; decyzja użytkownika): jako piłkarz — Mecze, Gole, Pkt/mecz; jako trener i łącznie —
 // Mecze, Pkt/mecz (bez goli). Telefon: stała Mecze jako piłkarz („Piłkarz”), zmienna — na start Łącznie.
 function alsoCoachGroups(mode: Mode): StatGroup[] {
@@ -1510,13 +1652,14 @@ const RANK_GROUPS: Record<RankTab, StatGroup[]> = {
 }
 
 // Kolumny, kolumna stała (telefon), kolumna zmienna na start i kolejność domyślna — według zakładki i widoku.
-function rankGroupsFor(tab: RankTab, view: ListView, mode: Mode): StatGroup[] {
+function rankGroupsFor(tab: RankTab, view: ListView, mode: Mode, measure: OpponentMeasure): StatGroup[] {
   if (tab === 'apps') {
     return view === 'starting' ? APPS_START_GROUPS : view === 'subs' ? APPS_SUB_GROUPS : view === 'captaincy' ? APPS_CAPTAIN_GROUPS : view === 'zero' ? APPS_ZERO_GROUPS : view === 'comebacks' ? APPS_COMEBACK_GROUPS : view === 'span' ? SPAN_POLAND_GROUPS : APPS_GROUPS
   }
   if (tab === 'goals') return view === 'duets' ? DUET_GROUPS : view === 'owngoals' ? GOAL_OWN_GROUPS : view === 'nogoal' ? GOAL_NOGOAL_GROUPS : view === 'subgoals' ? GOAL_SUB_GROUPS : view === 'all' && mode === 'poland' ? GOAL_POLAND_GROUPS : GOAL_GROUPS
   if (tab === 'cards' && view === 'noyellow') return CARD_NOYELLOW_GROUPS
   if (tab === 'general' && view === 'balance') return BALANCE_GROUPS
+  if (tab === 'general' && view === 'opponents') return OPPONENT_GROUPS[measure]
   if (tab === 'general' && view === 'alsoCoach') return ALSO_COACH_GROUPS[mode]
   if (tab === 'general' && view === 'bornPoland') return BORN_POLAND_GROUPS
   if (tab === 'age') return view === 'span' ? SPAN_GROUPS : view === 'ageExtremes' ? EXTREME_GROUPS : AGE_GROUPS
@@ -1526,7 +1669,7 @@ function rankGroupsFor(tab: RankTab, view: ListView, mode: Mode): StatGroup[] {
 }
 // Tabele (nie funkcje) — React Compiler zapamiętuje listę tylko przy wartościach z prostych odczytów.
 // Najpierw według widoku (widoki zmieniające kolumny / kolejność), potem według zakładki.
-const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { subgoals: 'subIn', fastest: 'fgMatches', duets: 'dGoals', balance: 'appearances', alsoCoach: 'appearances', span: 'appearances', ageExtremes: 'youngest', comebacks: 'cbGap', shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
+const VIEW_FIXED: Partial<Record<ListView, StatKey>> = { subgoals: 'subIn', fastest: 'fgMatches', duets: 'dGoals', balance: 'appearances', opponents: 'oppCount', alsoCoach: 'appearances', span: 'appearances', ageExtremes: 'youngest', comebacks: 'cbGap', shootout: 'soTaken', extratime: 'etMatches', gkpen: 'gkPenFaced', gkshootout: 'gkSoFaced' }
 const TAB_FIXED: Record<RankTab, StatKey> = { general: 'appearances', apps: 'appearances', goals: 'appearances', penalties: 'penTaken', cards: 'appearances', keepers: 'appearances', age: 'age' }
 const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   starting: 'starts',
@@ -1539,6 +1682,7 @@ const VIEW_COMPANION: Partial<Record<ListView, StatKey>> = {
   shootout: 'soScored',
   extratime: 'etMinutes',
   balance: 'wins',
+  opponents: 'oppPct',
   alsoCoach: 'dualMatches',
   span: 'span',
   ageExtremes: 'oldest',
@@ -1561,6 +1705,7 @@ const VIEW_DEFAULT_SORT: Partial<Record<ListView, StatKey>> = {
   shootout: 'soScored',
   extratime: 'etMatches',
   balance: 'wins',
+  opponents: 'oppCount',
   alsoCoach: 'dualMatches',
   span: 'span',
   ageExtremes: 'youngest',
@@ -1587,6 +1732,7 @@ const MOBILE_WIDE_KEYS: readonly StatKey[] = [
   'gkPenSaved', 'gkPenConceded', 'gkPenMissed', 'gkPenSaveRate', 'gkSoSaved', 'gkSoConceded', 'gkSoMissed', 'gkSoSaveRate',
   'etMatches', 'etMinutes', 'ppm', 'span', 'teamMatches', 'teamShare', 'cbGap', 'youngest', 'youngestPct', 'oldest', 'oldestPct',
   'coachMatches', 'coachPpm', 'dualMatches', 'dualPpm',
+  'oppCount', 'oppValue', 'oppHit', 'oppPct',
   ...MULTI_STAT_KEYS,
 ]
 const MOBILE_WIDE_COL_REM = 4.75
@@ -1744,6 +1890,10 @@ const POKAZ_LABELS: Record<StatKey, string> = {
   coachPpm: 'Jako trener (pkt/mecz)',
   dualMatches: 'Łącznie (mecze)',
   dualPpm: 'Łącznie (pkt/mecz)',
+  oppCount: 'Grał z (przeciwnicy)',
+  oppValue: 'Liczba (według belki)',
+  oppHit: 'Przeciwnicy (według belki)',
+  oppPct: '% przeciwników (według belki)',
   span: 'Rozpiętość (od pierwszego do ostatniego meczu)',
   teamMatches: 'Mecze kadry (od debiutu do ostatniego meczu)',
   teamShare: '% zagranych (część meczów kadry w okresie gry)',
@@ -2299,6 +2449,8 @@ type PlayerEntry = {
   dual: { coachRows: readonly CoachRow[]; tally: DualTally } | null
   // Najszybciej: mecz z N-tym golem, występy i minuty do niego (poza tym widokiem i bez N goli — null).
   fastest: FastestGoal | null
+  // Przeciwnicy: przeciwnicy z liczbami (poza tym widokiem — null).
+  opponents: OpponentTally | null
 }
 
 // Widoki „2+”, Wg meczów: jeden mecz zawodnika (liczba według widoku, wiek w dniu meczu w dniach).
@@ -2349,6 +2501,7 @@ const NO_MATCHES: readonly PublicMatch[] = []
 // Nazwy widoków (pasek „Pokaż” i pasek karty).
 const LIST_VIEW_LABELS: Record<ListView, string> = {
   all: 'Wszyscy',
+  opponents: 'Przeciwnicy',
   starting: '1. skład',
   subs: 'Ławka',
   captaincy: 'Kapitan',
@@ -2471,6 +2624,17 @@ const DEBUT_CHART_BAR: ReadonlyArray<{ key: ChartBarKey; label: string; title: s
   { key: 'count', label: 'Debiutanci', title: 'Liczba debiutantów w roku / dekadzie' },
   { key: 'age', label: 'Średni wiek', title: 'Średni wiek debiutanta w roku / dekadzie (lata)' },
 ]
+// Wykres Ogólne → Przeciwnicy: 20 zawodników z największą liczbą przeciwników — kod pobierany dopiero po wybraniu formy.
+const PlayerOpponentsChart = dynamic(() => import('@/components/people/PlayerOpponentsChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[22rem] items-center justify-center rounded-xl border border-[var(--kv-bar-border)] bg-[var(--kv-row-bg)] text-[15px] text-[var(--kv-text-muted)]">
+      Wczytywanie wykresu…
+    </div>
+  ),
+})
+const OPPONENTS_CHART_TITLE = 'przeciwnicy 20 zawodników z największą ich liczbą — część z miary belki „Przeciwnicy” (ta sama lista co tabela)'
+const OPPONENTS_CHART_SIZE = 20
 // Wykres Gole → Z ławki: gole z 1. składu i z ławki według dekad — kod pobierany dopiero po wybraniu formy.
 const SubGoalsChart = dynamic(() => import('@/components/people/SubGoalsChart'), {
   ssr: false,
@@ -2697,6 +2861,9 @@ export default function PublicPlayersV2({
     if (alsoCoachView) onCoachesNeeded?.()
   }, [alsoCoachView, onCoachesNeeded])
   const coachById = useMemo(() => new Map((coaches ?? []).map((coach) => [coach.id, coach])), [coaches])
+  // Przeciwnicy (Ogólne, Polska): liczby przeciwników tylko w tym widoku; miara — z belki „Przeciwnicy”.
+  const opponentsView = ui.mode === 'poland' && ui.tab === 'general' && ui.listView === 'opponents'
+  const opponentMeasure: OpponentMeasure = ui.omeasure
   // Urodzeni w Polsce (Ogólne, Rywale): miasto urodzenia ze zbioru miast urodzenia, pobieranego dopiero tutaj.
   const bornPolandView = ui.mode === 'rivals' && ui.tab === 'general' && ui.listView === 'bornPoland'
   useEffect(() => {
@@ -2706,8 +2873,8 @@ export default function PublicPlayersV2({
   // bez progu w widoku „0”. Wiek — tylko „Najmłodszy / najstarszy” (kolumny procentów; małe próbki — przełącznikiem).
   // Też trener i Urodzeni w Polsce — bez progów (kilka osób na liście).
   const thresholdTab = ui.tab !== 'penalties' && ui.tab !== 'debuts' && (ui.tab !== 'age' || extremesView) && ui.listView !== 'zero' && !multiView && !alsoCoachView && !bornPolandView && !fastestView && !duetsView
-  // „>0” — tylko Ogólne Polski bez widoku Bilans (tam lista i tak ma tylko zawodników z występem).
-  const gt0Tab = ui.tab === 'general' && ui.mode === 'poland' && ui.listView !== 'balance'
+  // „>0” — tylko Ogólne Polski bez widoków Bilans i Przeciwnicy (tam lista i tak ma tylko zawodników z występem).
+  const gt0Tab = ui.tab === 'general' && ui.mode === 'poland' && ui.listView !== 'balance' && ui.listView !== 'opponents'
   const minApps: MinApps = !thresholdTab || (ui.minApps === 'gt5' && ui.mode !== 'poland') || (ui.minApps === 'gt0' && !gt0Tab) ? 'all' : ui.minApps
   // Czy działa któryś przełącznik paska „Pokaż” (łączący się z widokiem).
   const viewToggleOn = goalKeepers !== 'all' || minApps !== 'all'
@@ -2784,6 +2951,14 @@ export default function PublicPlayersV2({
         stats.dualPpm = tally.total.pointsPerMatch
         dual = { coachRows, tally }
       }
+      // Przeciwnicy: kraj-następca jak karta Rywale; miara z belki (gole / gole i asysty / zwycięstwa).
+      const opponents = opponentsView ? opponentTally(filteredRows) : null
+      if (opponents) {
+        stats.oppCount = opponents.opponents
+        stats.oppHit = opponents[opponentMeasure]
+        stats.oppValue = opponents.lines.reduce((sum, line) => sum + opponentValue(line, opponentMeasure), 0)
+        stats.oppPct = opponents.opponents > 0 ? opponents[opponentMeasure] / opponents.opponents : null
+      }
       return {
         player,
         modeRows,
@@ -2793,9 +2968,10 @@ export default function PublicPlayersV2({
         comebacks,
         dual,
         fastest,
+        opponents,
       }
     })
-  }, [searchedPlayers, allowed, ui.mode, cardsTab, goalKeepers, keepersTab, multiView, multiSub, comebacksView, spanShareView, scopeDates, extremesView, matchExtremes, alsoCoachView, coachById, fastestView, fastestTarget])
+  }, [searchedPlayers, allowed, ui.mode, cardsTab, goalKeepers, keepersTab, multiView, multiSub, comebacksView, spanShareView, scopeDates, extremesView, matchExtremes, alsoCoachView, coachById, fastestView, fastestTarget, opponentsView, opponentMeasure])
 
   // Debiut = pierwszy występ w ogóle (bez filtrów); numer nadawany chronologicznie wszystkim reprezentantom (ex aequo).
   const allDebuts = useMemo<DebutEntry[]>(() => {
@@ -3008,7 +3184,7 @@ export default function PublicPlayersV2({
   const ageChartView = ui.mode === 'poland' && activeTab === 'age' && listView === 'all'
   const presentation: KvPresentation = ui.tab === 'debuts' && ui.mode === 'poland' && ui.as === 'chart' && debutChartView
     ? 'chart'
-    : (appsChartView || subGoalsView || ageChartView) && ui.as === 'chart'
+    : (appsChartView || subGoalsView || ageChartView || opponentsView) && ui.as === 'chart'
       ? 'chart'
       : birthMapTab && ui.as === 'map' ? 'map' : 'table'
   useEffect(() => {
@@ -3149,7 +3325,7 @@ export default function PublicPlayersV2({
       ? FASTEST_GROUPS[fastestTarget]
       : pairView
         ? PAIR_GROUPS
-        : rankGroupsFor(rankTab, listView, ui.mode)
+        : rankGroupsFor(rankTab, listView, ui.mode, opponentMeasure)
   const fixedKey: StatKey = multiView ? (multiMatchList ? MULTI_COUNT_KEY[multiView] : 'mMatches') : pairView ? 'pGoals' : VIEW_FIXED[listView] ?? TAB_FIXED[rankTab]
   const companionKey: StatKey = multiView ? (multiMatchList ? 'age' : 'm3') : pairView ? 'pShare' : VIEW_COMPANION[listView] ?? TAB_COMPANION[rankTab]
   const defaultSortKey: StatKey = multiView
@@ -3235,7 +3411,7 @@ export default function PublicPlayersV2({
                         : listView === 'comebacks'
                           ? stats.cbGap !== null
                           : stats.appearances > 0
-                : activeTab === 'general' && listView === 'balance'
+                : activeTab === 'general' && (listView === 'balance' || listView === 'opponents')
                   ? stats.appearances > 0
                   // Też trener: byli trenerami po tej samej stronie i zagrali w zakresie filtrów.
                   : activeTab === 'general' && listView === 'alsoCoach'
@@ -3283,8 +3459,11 @@ export default function PublicPlayersV2({
       const byMinutes = ma === null || mb === null ? (ma === mb ? 0 : ma === null ? 1 : -1) : ma - mb
       return (sortKey === 'fgMinutes' ? byMatches || byMinutes : byMinutes || byMatches) || (a.stats.fgMatch ?? 0) - (b.stats.fgMatch ?? 0)
     }
+    // Przeciwnicy przy równej wartości: więcej przeciwników z miarą, potem więcej przeciwników.
+    const opponentsTie = (a: PlayerEntry, b: PlayerEntry) => (listView === 'opponents' ? b.stats.oppHit - a.stats.oppHit || b.stats.oppCount - a.stats.oppCount : 0)
     return list.sort((a, b) =>
       compare(a, b)
+      || opponentsTie(a, b)
       || multiTie(a, b)
       || subTie(a, b)
       || extremeTie(a, b)
@@ -3665,6 +3844,45 @@ export default function PublicPlayersV2({
       : []),
     [presentation, activeTab, listView, ranking, ambiguousShortNames],
   )
+  // Przeciwnicy — ramka: przeciwnicy wszystkich zawodników z listy (każdy raz) i średnio na zawodnika.
+  const opponentsSummary = useMemo(() => {
+    if (!opponentsView) return null
+    const ids = new Set<string>()
+    let sum = 0
+    for (const entry of ranking) {
+      for (const line of entry.opponents?.lines ?? []) ids.add(line.id)
+      sum += entry.stats.oppCount
+    }
+    return { opponents: ids.size, perPlayer: ranking.length > 0 ? sum / ranking.length : null }
+  }, [opponentsView, ranking])
+  // Wykres Przeciwników: 20 zawodników z listy z największą liczbą przeciwników (przy równej — więcej z miarą belki),
+  // cały słupek — przeciwnicy, pełna część — z miarą.
+  const opponentChartRows = useMemo<OpponentChartRow[]>(() => {
+    if (presentation !== 'chart' || !opponentsView) return []
+    const label = OPPONENT_BAR.find((option) => option.key === opponentMeasure)?.label ?? ''
+    return [...ranking]
+      .sort((a, b) =>
+        b.stats.oppCount - a.stats.oppCount
+        || b.stats.oppHit - a.stats.oppHit
+        || b.stats.appearances - a.stats.appearances
+        || getPersonDisplayName(a.player).localeCompare(getPersonDisplayName(b.player), 'pl'))
+      .slice(0, OPPONENTS_CHART_SIZE)
+      .map((entry) => {
+        const { oppCount, oppHit, oppValue, appearances } = entry.stats
+        return {
+          id: entry.player.id,
+          name: getPersonDisplayName(entry.player),
+          short: ambiguousShortNames.has(shortDisplayName(entry.player)) ? getPersonDisplayName(entry.player) : shortDisplayName(entry.player),
+          total: oppCount,
+          part: oppHit,
+          lines: [
+            `Grał z ${opponentsText(oppCount)} w ${formatNumber(appearances)} ${pluralPl(appearances, 'meczu', 'meczach', 'meczach')}`,
+            `${label}: ${formatNumber(oppHit)} (${oppCount > 0 ? Math.round((oppHit / oppCount) * 100) : 0}%)`,
+            `${OPPONENT_WORDS[opponentMeasure].total}: ${formatNumber(oppValue)}`,
+          ],
+        }
+      })
+  }, [presentation, opponentsView, ranking, opponentMeasure, ambiguousShortNames])
   // Wykres Występów → Wszyscy: ta sama lista co tabela — liczba meczów każdego zawodnika.
   const bracketPlayers = useMemo<BracketPlayer[]>(
     () => (presentation === 'chart' && activeTab === 'apps' && listView === 'all'
@@ -3981,6 +4199,13 @@ export default function PublicPlayersV2({
           ...(activeTab === 'general'
             ? [
                 { key: 'balance' as const, label: 'Bilans', title: 'Wynik drużyny w meczach, w których zawodnik zagrał (Z / R / P, Pkt/mecz, % zwycięstw) i bramki, gdy był na boisku (+ / − / +/−)' },
+                ...(ui.mode === 'poland'
+                  ? [{
+                      key: 'opponents' as const,
+                      label: LIST_VIEW_LABELS.opponents,
+                      title: 'Z iloma przeciwnikami (reprezentacjami) zawodnik zagrał i jaka ich część to przeciwnicy, którym strzelił gola, przeciw którym miał gola lub asystę, z którymi wygrał — w belce „Przeciwnicy”',
+                    }]
+                  : []),
                 {
                   key: 'alsoCoach' as const,
                   label: 'Też trener',
@@ -4493,6 +4718,10 @@ export default function PublicPlayersV2({
         </span>
       )
     }
+    // Przeciwnicy: z kim najczęściej, komu najwięcej, z ilu — i trzy procenty naraz (belka pokazuje jeden).
+    if (entry.opponents && (key === 'oppCount' || key === 'oppValue' || key === 'oppHit' || key === 'oppPct')) {
+      return <span data-tooltip={opponentTooltip(entry.opponents, key, opponentMeasure)}>{formatStat(entry.stats, key, compact)}</span>
+    }
     // „% z golem” — w dymku liczby, z których wyszedł procent.
     if (key === 'goalMatchesPct' && entry.stats.appearances > 0) {
       return (
@@ -4770,6 +4999,45 @@ export default function PublicPlayersV2({
     )
   }
 
+  // Przeciwnicy: przeciwnicy zawodnika od najczęstszego (sortowanie po liczbie z belki — od największej, po
+  // Przeciwnikach i % — najpierw ci z miarą); na dole ilu bez niej.
+  function renderOpponentsExpansion(entry: PlayerEntry, period: PlayerPeriod | null) {
+    const tally = entry.opponents
+    if (!tally) return null
+    const words = OPPONENT_WORDS[opponentMeasure]
+    const value: ((line: OpponentLine) => number) | null = sortKey === 'oppValue'
+      ? (line) => opponentValue(line, opponentMeasure)
+      : sortKey === 'oppHit' || sortKey === 'oppPct' ? (line) => (opponentHit(line, opponentMeasure) ? 1 : 0) : null
+    const order = sortKey === 'oppValue' ? `od ${words.order}` : value ? `najpierw ${words.part}` : 'od najczęstszego'
+    const miss = tally.opponents - tally[opponentMeasure]
+    return (
+      <KvExpansion
+        key={`${sortKey}:${sortDir}:${opponentMeasure}`}
+        items={kvOrderExpansion(tally.lines, value)}
+        itemKey={(line) => line.id}
+        renderItem={(line) => <OpponentLineRow line={line} hit={opponentHit(line, opponentMeasure)} />}
+        summary={
+          <>
+            {renderMobileSummary((key) => cellText(entry, key), period)}
+            <div className="kv-row px-3 pb-1 pt-2.5 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)] md:px-4">
+              Przeciwnicy · {order}
+            </div>
+          </>
+        }
+        footer={
+          <>
+            {miss > 0 ? (
+              <div className="kv-row px-3 py-2 text-[14px] text-[var(--kv-text-muted)] md:pl-6 md:pr-4">
+                {words.miss}: {opponentsText(miss)}
+              </div>
+            ) : null}
+            <KvExpansionLink href={`${basePath}/${entry.player.id}`}>Strona zawodnika</KvExpansionLink>
+          </>
+        }
+      />
+    )
+  }
+
   function renderRanking() {
     const visible = ranking.slice(0, visibleCount)
     const withPeriod = ui.mode === 'rivals' && activeTab !== 'age'
@@ -4782,7 +5050,7 @@ export default function PublicPlayersV2({
           entry.player,
           ui.mode === 'rivals' ? entry.teams : undefined,
           (key, compact) => cellText(entry, key, compact),
-          () => extremesView ? renderExtremeExpansion(entry, period) : alsoCoachView ? renderAlsoCoachExpansion(entry, period) : fastestView && entry.fastest ? (
+          () => extremesView ? renderExtremeExpansion(entry, period) : alsoCoachView ? renderAlsoCoachExpansion(entry, period) : opponentsView && entry.opponents ? renderOpponentsExpansion(entry, period) : fastestView && entry.fastest ? (
             // Najszybciej: mecze z golem do meczu z N-tym golem (od niego) — które to gole w kadrze.
             <KvExpansion
               items={fastestGoalRows(entry.filteredRows, entry.fastest)}
@@ -5302,6 +5570,7 @@ export default function PublicPlayersV2({
                 multiSub ? 'Z ławki' : null,
                 fastestView ? `${fastestTarget} goli` : null,
                 duetsView ? DUET_BAR.find((option) => option.key === ui.dview)?.label ?? null : null,
+                opponentsView ? OPPONENT_BAR.find((option) => option.key === opponentMeasure)?.label ?? null : null,
                 duetMin !== 'all' ? DUET_MIN_LABELS[duetMin] : null,
                 minApps === 'gt0' ? '>0' : minApps === 'gt1' ? '>1' : minApps === 'gt5' ? '>5' : null,
                 goalKeepers !== 'all' ? KEEPERS_LABELS[goalKeepers] : null,
@@ -5342,6 +5611,7 @@ export default function PublicPlayersV2({
               cshow: null,
               dview: 'scorer',
               dmin: 'all',
+              omeasure: 'goal',
             }, true)
           }}
           options={[
@@ -5501,6 +5771,22 @@ export default function PublicPlayersV2({
                   { value: youngest.value, label: 'Najmłodszy', title: `Najmłodszy ${recordWord}: ${youngest.title}`, filters: 'applied' },
                   { value: oldest.value, label: 'Najstarszy', title: `Najstarszy ${recordWord}: ${oldest.title}`, filters: 'applied' },
                 ]
+            : activeTab === 'general' && listView === 'opponents' && opponentsSummary
+              ? [
+                  { value: formatNumber(listSummary.players), label: 'Zawodnicy', title: 'Zawodnicy z co najmniej jednym występem (z uwzględnieniem filtrów)', filters: 'applied' },
+                  {
+                    value: formatNumber(opponentsSummary.opponents),
+                    label: 'Przeciwnicy',
+                    title: 'Przeciwnicy (reprezentacje), z którymi zagrał co najmniej jeden zawodnik z listy — dawne państwa u następcy, jak na karcie Rywale',
+                    filters: 'applied',
+                  },
+                  {
+                    value: opponentsSummary.perPlayer !== null ? opponentsSummary.perPlayer.toFixed(1).replace('.', ',') : '–',
+                    label: 'Przeciwnicy na zawodnika',
+                    title: 'Z iloma przeciwnikami zagrał średnio zawodnik z listy',
+                    filters: 'applied',
+                  },
+                ]
             : activeTab === 'general' && listView === 'alsoCoach'
               ? [
                   {
@@ -5624,7 +5910,7 @@ export default function PublicPlayersV2({
         setExpandedPlayerId(null)
         // Widok niedostępny na nowej zakładce albo widok szczególny („0”, „Bez gola”, „Seria karnych”…) — wraca do
         // „Wszyscy” (w Karnych „W meczu”, w Bramkarzach „Ogólne”).
-        update({ tab, sort: null, dir: 'desc', show: null, keepers: 'all', as: 'table', mshow: null, cshow: null, mgroup: 'match', mcount: 'all', msub: false, fgoals: DEFAULT_FASTEST_TARGET, dview: 'scorer', dmin: 'all', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
+        update({ tab, sort: null, dir: 'desc', show: null, keepers: 'all', as: 'table', mshow: null, cshow: null, mgroup: 'match', mcount: 'all', msub: false, fgoals: DEFAULT_FASTEST_TARGET, dview: 'scorer', dmin: 'all', omeasure: 'goal', ...(viewAllowed(ui.listView, tab, ui.mode) && !SPECIAL_VIEWS.includes(ui.listView) ? {} : { listView: 'all' as const }) }, true)
       }}
     >
       {/* Pasek widoku na każdej zakładce: sposób ułożenia listy — zawsze w tym samym miejscu, także przy braku wyników
@@ -5633,13 +5919,14 @@ export default function PublicPlayersV2({
         <KvViewBar<ListView>
           ariaLabel="Pokaż — lista zawodników"
           // Ikonki form tylko w widokach, w których jest wybór (wykres, mapa); w pozostałych — bez przełącznika.
-          presentation={appsChartView || birthMapTab || subGoalsView || ageChartView ? (
+          presentation={appsChartView || birthMapTab || subGoalsView || ageChartView || opponentsView ? (
             <KvPresentationSwitch
               active={presentation}
               options={[
                 ...(appsChartView ? [{ key: 'chart' as const, title: listView === 'span' ? SPAN_CHART_TITLE : APPS_CHART_TITLE }] : []),
                 ...(subGoalsView ? [{ key: 'chart' as const, title: SUB_GOALS_CHART_TITLE }] : []),
                 ...(ageChartView ? [{ key: 'chart' as const, title: AGE_GOALS_CHART_TITLE }] : []),
+                ...(opponentsView ? [{ key: 'chart' as const, title: OPPONENTS_CHART_TITLE }] : []),
                 ...(birthMapTab ? [{ key: 'map' as const, title: BIRTH_MAP_TITLE }] : []),
               ]}
               onChange={(next) => update({ as: next === 'map' ? 'map' : next === 'chart' ? 'chart' : 'table', cshow: null, mshow: null, line: false })}
@@ -5666,6 +5953,7 @@ export default function PublicPlayersV2({
               fgoals: DEFAULT_FASTEST_TARGET,
               dview: 'scorer' as const,
               dmin: 'all' as const,
+              omeasure: 'goal' as const,
               as: 'table' as const,
               cshow: null,
               mshow: null,
@@ -5767,7 +6055,20 @@ export default function PublicPlayersV2({
           }))}
         />
       ) : null}
-      {activeTab !== 'debuts' && presentation === 'chart' ? (
+      {opponentsView ? (
+        // Przeciwnicy: co liczyć — pasek pod „Pokaż”, podpisany nazwą widoku (jak Duety); przy wykresie ta sama belka
+        // jako „Na wykresie” (wybór zmienia wykres). Zmiana — kolumny w tych samych miejscach, kolejność zostaje.
+        <KvViewBar<OpponentMeasure>
+          label={presentation === 'chart' ? 'Na wykresie' : LIST_VIEW_LABELS.opponents}
+          ariaLabel={presentation === 'chart' ? 'Na wykresie — co pokazać' : 'Przeciwnicy — co liczyć'}
+          active={opponentMeasure}
+          onChange={(omeasure) => {
+            if (omeasure !== opponentMeasure) update({ omeasure })
+          }}
+          options={OPPONENT_BAR}
+        />
+      ) : null}
+      {activeTab !== 'debuts' && presentation === 'chart' && !opponentsView ? (
         <KvViewBar<ChartBarKey>
           label="Na wykresie"
           ariaLabel="Na wykresie — co pokazać"
@@ -5908,6 +6209,16 @@ export default function PublicPlayersV2({
         renderAgeGoalsChart()
       ) : presentation === 'chart' && subGoalsView ? (
         <SubGoalsChart decades={goalSplit?.decades ?? []} show={ui.cshow === 'share' ? 'share' : 'goals'} />
+      ) : presentation === 'chart' && opponentsView ? (
+        <PlayerOpponentsChart
+          rows={opponentChartRows}
+          title={`Przeciwnicy ${OPPONENT_WORDS[opponentMeasure].part} i ${OPPONENT_WORDS[opponentMeasure].rest} — zawodnicy z największą liczbą przeciwników`}
+          partLabel={OPPONENT_WORDS[opponentMeasure].part}
+          restLabel={OPPONENT_WORDS[opponentMeasure].rest}
+          note={`${opponentChartRows.length < OPPONENTS_CHART_SIZE ? 'Wszyscy zawodnicy z listy' : `${OPPONENTS_CHART_SIZE} zawodników z listy z największą liczbą przeciwników`} — od największej liczby przeciwników (przy równej — ${OPPONENT_WORDS[opponentMeasure].more}); filtry i przełączniki jak w tabeli.`}
+          onSelect={selectCareerPlayer}
+          ariaLabel={`Przeciwnicy ${OPPONENT_WORDS[opponentMeasure].part} i ${OPPONENT_WORDS[opponentMeasure].rest}`}
+        />
       ) : presentation === 'chart' && listView === 'span' ? (
         <CareersChart players={careerPlayers} onSelect={selectCareerPlayer} />
       ) : presentation === 'chart' ? (
