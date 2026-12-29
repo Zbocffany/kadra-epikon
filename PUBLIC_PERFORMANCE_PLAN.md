@@ -2719,3 +2719,27 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   kraju — `mapAdminMatches` (`lib/db/matches.ts`) pobierał poziom meczu jednym `.in('id', …)` ze wszystkimi
   meczami, adres był za długi („tbl_Matches (match_level_id): Bad Request”, odkąd meczów przybyło po imporcie
   1971–1980). Teraz paczki po `CHUNK_SIZE` (80) równolegle; strona Ukrainy 200, 2,7 s na zimno. tsc, eslint, vitest 432 czyste.
+
+## [2026-12-28] Rywale → Ogólne — nowy układ karty
+
+- Prośba użytkownika 2026-12-28: karta Rywale na nowy wygląd i mechanizmy (jak Kluby i Piłkarze); kartki z rywalami
+  i bilanse bramek — w kolejnych zakładkach. Układ zakładek przyjęty (Ogólne → Bramki z widokiem Karne → Kartki →
+  Zawodnicy; strona kraju później, z innym układem niż karty), potem tabela 9 punktów dla Ogólnych — odpowiedzi
+  „1. kolumna / 2. ok / 3. ok” (% zwycięstw jako osobna kolumna, filtry w Pierwszym meczu jak Pożegnania, ramka
+  Pierwszego meczu). Kod: `components/countries/PublicCountriesV2.tsx` (przepisana), `components/countries/RivalsBarsChart.tsx`
+  (nowy), `lib/public/countries/countries.ts` (`venueRecords`, `buildFirstMatchRows`, + testy), krótka nazwa rozgrywek
+  `matchCompetitionShort` przeniesiona z `PublicMatchesV2.tsx` do `lib/public/matches/editions.ts` (mapa Meczów i Rywali).
+  Dokumentacja §14.
+- Widoki: Wszyscy (Bilans Polski z % zw., Bramki Polski, Pkt/mecz; dymek Mecze — u siebie / na wyjeździe / na
+  neutralnym), Wg konfederacji (grupy zwinięte, „6 konfederacji + bez konfederacji”), Pierwszy mecz (Nr z całej
+  historii, data i wynik, rozgrywki, miasto, Mecze); przełączniki >1 / >5. Wykresy: bilans 20 rywali z największą
+  liczbą meczów; nowi rywale według dekad pierwszego meczu. Mapa świata: Mecze · Pkt/mecz, w szczegółach bilans według
+  miejsca meczu. „Oznacz dekady kolorem” — także na tej karcie (tylko Pierwszy mecz).
+- Dane (573 mecze, 91 rywali): Finlandia 18 (9-7-2; u siebie 6-4-1, na wyjeździe 2-2-1, na neutralnym 1-1-0),
+  Rumunia i Anglia 17; >1 — 78 rywali, >5 — 46; pierwsze mecze: Węgry 1921, potem od 1980 (Maroko, Irak, Belgia…),
+  ostatni nowy — Senegal 2018; pierwszy mecz wygrany z 53% rywali; 2010–2019 — 11 nowych rywali (Nr 81–91).
+- Przy 1280 px nazwa „Serbia” ucinała się przy dopisku „w tym Jugosławia, Serbia i Czarnogóra” — przy dopisku nazwa
+  się nie kurczy (`md:shrink-0`), ucina się tylko dopisek.
+- tsc, eslint, vitest 434 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli: tabele bez
+  przewijania w bok (986 / 907 px), dymki, rozwinięcia (Finlandia, Rosja z częściami ZSRR / Rosja), klik na wykresie →
+  wiersz w tabeli (Rosja; dekada 2001–2010 → Wyspy Owcze, Nr 73), mapa, kolory dekad tylko w Pierwszym meczu.

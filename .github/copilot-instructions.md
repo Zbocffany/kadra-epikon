@@ -187,7 +187,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (kontrast przy najstarszej dekadzie) i własne przyciemnienie przy najechaniu. Wiersz dostaje atrybut `data-decade`
   (`kvDecadeAttr`). Włącznik: pole wyboru w sekcji Okres panelu filtrów (`MatchFiltersPanel periodPinned` →
   `FilterPanelSection pinned` — zawsze widoczne i czynne, także gdy okres jest wyszarzony, np. Kadencje Trenerów)
-  na kartach Piłkarze, Trenerzy, Sędziowie i Mecze; domyślnie wyłączone, stan w localStorage (`kv-decades`) dla całej
+  na kartach Piłkarze, Trenerzy, Sędziowie, Mecze, Kluby i Rywale (Rywale — tylko widok Pierwszy mecz, dekada pierwszego
+  meczu; Wszyscy i Wg konfederacji wyszarzają pole); domyślnie wyłączone, stan w localStorage (`kv-decades`) dla całej
   strony, nie w adresie; nie filtr (nie liczy się do „Skasuj filtry”, nie zmienia podsumowania Okresu). Opis w dymku
   pola i legendy mówi, co znaczy kolor w tym widoku (`meaning`, osoby — `kvPersonDecades`). Gdy działa — legenda nad
   tabelą (`KvDecadeLegend`: pasek 1921 … 2021, na telefonie podpisy 1921 / 1971 / 2021, cała dekada w dymku paska).
@@ -573,8 +574,32 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (`components/countries`, `lib/public/countries`) i strona kraju `/countries/[id]` bez zmian; w wyszukiwarce grupa
   „Kraje” (strona kraju). Ramka: Rywale | Konfederacje | Mecze, w nagłówku tabeli „N rywali”.
 - Karta `/countries` (`components/countries/PublicCountriesV2.tsx`, logika `lib/public/countries/`), liczona z samego
-  katalogu meczów (rozegrane, statystyczne, bez walkowerów). Zakładka Mecze: Bilans Polski, Bramki Polski, Punkty na mecz
-  (`KV_POINTS_COLUMNS` — ta sama kolumna co u Trenerów). Ramka statystyk: Rywale | Konfederacje | Mecze.
+  katalogu meczów (rozegrane, statystyczne, bez walkowerów — `isCountryStatsMatch`). Nowy układ 2026-12-28 (szkielet
+  kart Kluby / Sędziowie, tabela 9 punktów zaakceptowana): zakładki **Ogólne** → Bramki (z widokiem Karne: dogrywki,
+  serie) → Kartki (od 1970) → Zawodnicy — kolejne do zrobienia, każda po swojej tabeli 9 punktów.
+- **Ogólne** — Pokaż: Wszyscy · Wg konfederacji · Pierwszy mecz · ☐ >1 · ☐ >5 (więcej niż 1 / 5 meczów z rywalem,
+  jedno wyklucza drugie; adres `min=1|5`). Kolumny: Lp · rywal (flaga, „w tym ZSRR” z latami dawnych państw w dymku —
+  przy braku miejsca ucina się dopisek, nie nazwa; okres w nawiasie, dokładne daty w dymku) · Bilans Polski: Mecze · Z ·
+  R · P · % zw. (osobna kolumna — decyzja użytkownika 2026-12-28) · Bramki Polski: + · − · +/− · Pkt/mecz. Dymek liczby
+  Mecze — bilans u siebie / na wyjeździe / na neutralnym (`venueRecords`). Na start ▼ Mecze, przy równych — Pkt/mecz;
+  przy innej kolumnie — więcej meczów, potem nazwa. Telefon: Lp · rywal · Mecze + kolumna zmienna z „Według” (na start
+  Pkt/mecz). Rozwinięcie: na górze (wszystkie szerokości) bilans według miejsca i części wiersza (ZSRR, Rosja) z latami
+  i bilansem, mecze od najnowszego (przy sortowaniu po statystyce z odpowiednikiem w meczu — na górze mecze z największą
+  wartością), na dole „Strona rywala →”.
+  Wg konfederacji — grupy (konfederacja z dnia meczu, kolejność jak sortowanie), na start zwinięte; w nagłówku „6
+  konfederacji + bez konfederacji” (grupa „Bez konfederacji” nie jest konfederacją — liczba jak w ramce).
+  **Pierwszy mecz** — Nr (kolejność pierwszych meczów w całej historii, `buildFirstMatchRows` + `numberInOrder`, §22)
+  · rywal · Pierwszy mecz (data, wynik z flagami z dnia meczu) · Rozgrywki · Miasto · Mecze (cała historia). Filtry
+  wybierają, czyje pierwsze mecze widać, liczby i rozwinięcie są z całej historii (jak Pożegnania); rywal z poprzednikiem
+  — pierwszy mecz z kimkolwiek z wiersza, w dymku nazwy „Pierwszy mecz — jako Jugosławia”. Na start ▲ Nr. Ramka: Rywale
+  · 1. mecz wygrany (%) · Ostatni nowy (rok, w dymku rywal i mecz). Telefon: Nr · rywal · data · wynik.
+  Wykres (`RivalsBarsChart`, poziome słupki Z / R / P): Wszyscy — 20 rywali z największą liczbą meczów; Pierwszy mecz —
+  nowi rywale według dekad pierwszego meczu (tylko dekady z rywalami), odcinki: pierwszy mecz wygrany / remis /
+  przegrany. Klik — tabela z rozwiniętym wierszem (dekada — pierwszy jej rywal w bieżącej kolejności). Mapa świata
+  (Wszyscy): „Na mapie” Mecze · Pkt/mecz, Europa / Świat, w szczegółach rywala kafelki Mecze · Bilans · Pkt/mecz · U siebie
+  · Na wyjeździe · Na neutralnym i lista meczów. Wg konfederacji — bez wykresu i mapy; Pierwszy mecz — bez mapy
+  (testerzy odrzucili statyczną mapę pierwszych meczów; animacja w TODO).
+  Ramka (Wszyscy, Wg konfederacji): Rywale | Konfederacje | Mecze.
 - Poprzednicy doliczani do następcy wg `tbl_Successions` (ZSRR → Rosja, RFN → Niemcy, Czechosłowacja → Czechy,
   Jugosławia → Serbia i Czarnogóra → Serbia). Jedna definicja w SQL: `football_successor_of(kraj, dzień)` — używają jej
   katalog meczów, `get_poland_country_statistics` (dawna strona Statystyki — usunięta 2026-12-14, funkcja SQL została)
@@ -584,7 +609,6 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   (także „poza konfederacjami”) w `tbl_Country_Federation_Periods` (sekcja „Wcześniejsze konfederacje” na stronie kraju
   w adminie; obie daty włącznie, puste „od” = od początku, okresy nie mogą nachodzić). Konfederacja meczu =
   `federation_of_country_on(kraj rywala, dzień meczu)`. FIFA nie jest konfederacją (nie ma jej w wyborze okresów).
-- Pokaż (widoki): Wszystkie / Wg konfederacji (kraj, który zmienił konfederację, jest w obu grupach — każda ze swoimi meczami).
 - Strony pojedynczych krajów (`/countries/[id]`) zostają do przebudowy; liczą jeszcze tylko mecze VERIFIED.
 
 ## 15) Kluby — dawne nazwy (migracja 071)

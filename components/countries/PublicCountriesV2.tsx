@@ -1,89 +1,156 @@
 'use client'
 
-// Karta Kraje (Kadra V2) na wspólnym szkielecie KvCardLayout — rywale Polski.
-// Zakładka Mecze: bilans i bramki Polski z każdym rywalem + punkty na mecz. Poprzednicy doliczani do następcy
-// (ZSRR w wierszu Rosji); po rozwinięciu wiersza widać części osobno i mecze.
-// Widok: Wszystkie / Wg konfederacji (konfederacja rywala z dnia meczu — ta sama co w filtrze „Konfederacja rywala”).
+// Karta Rywale (Kadra V2, do 2026-12-23 „Kraje”) na wspólnym szkielecie KvCardLayout — według wzoru kart Kluby
+// i Sędziowie (nowy układ 2026-12-28, tabela 9 punktów zaakceptowana przez użytkownika). Wiersz = reprezentacja rywala;
+// poprzednicy doliczani do następcy (ZSRR w wierszu Rosji, RFN w wierszu Niemiec). Liczone z katalogu meczów: rozegrane,
+// statystyczne, bez walkowerów (`isCountryStatsMatch`). Filtr „Rywal” wyszarzony — lista to rywale.
+// Zakładka Ogólne (pasek „Pokaż”):
+// - Wszyscy — Bilans Polski (Mecze · Z · R · P · % zw.), Bramki Polski (+ · − · +/−) i Pkt/mecz; na start od największej
+//   liczby meczów (przy równej — Pkt/mecz). Wykres: 20 rywali z największą liczbą meczów (odcinki Z/R/P); mapa świata
+//   (Mecze albo Pkt/mecz, Europa / Świat);
+// - Wg konfederacji — grupy według konfederacji rywala z dnia meczu (rywal, który zmienił konfederację, jest w obu
+//   grupach — każda ze swoimi meczami), na start zwinięte;
+// - Pierwszy mecz — pierwszy mecz z każdym rywalem i numer rywala (kolejność pierwszych meczów w całej historii, §22);
+//   filtry wybierają, czyje pierwsze mecze widać, liczby wiersza z całej historii (jak Pożegnania w Piłkarzach). Wykres:
+//   nowi rywale według dekad pierwszego meczu (wygrany / remis / przegrany pierwszy mecz).
+// Przełączniki „>1” / „>5” — więcej niż jeden / pięć meczów z rywalem. Telefon: „Według” + kolumna stała Mecze + jedna
+// zmienna (na start Pkt/mecz). Rozwinięcie: bilans u siebie / na wyjeździe / na neutralnym, części wiersza (ZSRR, Rosja)
+// i mecze z rywalem; na dole odnośnik do strony rywala (`/countries/[id]` — do przebudowy osobno).
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import { GlobeIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { KvChevronCircle, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
-import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
+import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
+import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
+import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion } from '@/components/kadra-v2/KadraV2Expand'
+import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation, type KvPresentationOption } from '@/components/kadra-v2/KadraV2Presentation'
+import type { WorldMapMetric, WorldMapRegion } from '@/components/kadra-v2/KvWorldMap'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
+import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
 import {
   formatPointsPerMatch,
-  KV_BALANCE_COLUMNS,
-  KV_GOAL_COLUMNS,
-  KV_POINTS_COLUMNS,
+  KV_HEAD_HEIGHT,
+  KV_RESPONSIVE_GRID,
+  KV_TONE_CLASS,
   KvDiffValue,
-  KvExpandedRows,
-  KvPosition,
-  KvScoreWithFlags,
-  KvSortHeaderGroup,
-  KvStatCells,
-  KvTable,
-  type KvColumn,
+  kvGridStyle,
+  KvHeadCount,
+  KvHeadGroup,
+  KvMobileSort,
+  type KvHeadColumn,
+  type KvMobileSortOption,
+  type KvOrderLabels,
   type KvSortDir,
 } from '@/components/kadra-v2/KadraV2Table'
+import { FormLoading, KvWorldMap } from '@/components/clubs/clubParts'
+import type { RivalsBarLegend, RivalsBarRow } from '@/components/countries/RivalsBarsChart'
 import { formatDate } from '@/lib/matches/display'
-import { matchCompetitionLabel, matchCompetitionTooltip } from '@/lib/public/matches/editions'
+import { matchCompetitionLabel, matchCompetitionShort, matchCompetitionTooltip } from '@/lib/public/matches/editions'
 import {
   allowedMatches,
   buildMatchFilterOptions,
   cascadeVenueSelection,
   countActiveMatchFilters,
   EMPTY_MATCH_FILTERS,
+  FEDERATION_OPTIONS,
   readMatchFilters,
   writeMatchFilters,
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
-import { outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { goalsOfSide, otherSide, outcomeForSide, scoreTooltip, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
+import { decadeOfYear, decadeRange } from '@/lib/public/decades'
 import { POLISH_COLLATOR } from '@/lib/public/people'
 import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
 import {
   buildCountryRows,
+  buildFirstMatchRows,
+  compareMatches,
   countryStats,
   groupCountriesByFederation,
   isCountryStatsMatch,
-  type CountryPart,
+  VENUE_ORDER,
+  venueRecords,
   type CountryRow,
   type CountryStats,
+  type FirstMatchRow,
+  type VenueRecord,
 } from '@/lib/public/countries/countries'
 
 // ---------------------------------------------------------------------------
 // Typy i stan w URL
 // ---------------------------------------------------------------------------
 
-type Tab = 'matches'
-type View = 'all' | 'federations'
-type SortKey = 'matches' | 'wins' | 'draws' | 'losses' | 'scored' | 'conceded' | 'diff' | 'ppm'
+type Tab = 'general'
+type View = 'all' | 'federations' | 'first'
+// Próg meczów z rywalem (pola wyboru „>1” / „>5” — jedno wyklucza drugie; łączą się z każdym widokiem).
+type MinMatches = 'all' | 'gt1' | 'gt5'
+type StatKey = 'matches' | 'wins' | 'draws' | 'losses' | 'winPct' | 'scored' | 'conceded' | 'diff' | 'ppm'
+type SortKey = StatKey | 'number'
+// Mapa świata (Wszyscy): liczba na mapie.
+type MapShow = 'matches' | 'ppm'
+type SortSpec = { readonly keys: readonly SortKey[]; readonly key: SortKey; readonly dir: KvSortDir }
 
-const SORT_KEYS: readonly SortKey[] = ['matches', 'wins', 'draws', 'losses', 'scored', 'conceded', 'diff', 'ppm']
-const DEFAULT_SORT: SortKey = 'matches'
+const VIEWS: readonly View[] = ['all', 'federations', 'first']
+const STAT_KEYS: readonly StatKey[] = ['matches', 'wins', 'draws', 'losses', 'winPct', 'scored', 'conceded', 'diff', 'ppm']
+const SORT_KEYS: readonly SortKey[] = ['number', ...STAT_KEYS]
+const MAP_SHOW_KEYS: readonly MapShow[] = ['matches', 'ppm']
+// Sortowanie w widoku i stan domyślny (nie trafia do URL): Wszyscy, Wg konfederacji — od największej liczby meczów;
+// Pierwszy mecz — od pierwszego rywala (▲ Nr), ▼ — od najnowszego.
+const STATS_SORT: SortSpec = { keys: STAT_KEYS, key: 'matches', dir: 'desc' }
+const FIRST_SORT: SortSpec = { keys: ['number', 'matches'], key: 'number', dir: 'asc' }
+
+function sortSpecOf(view: View): SortSpec {
+  return view === 'first' ? FIRST_SORT : STATS_SORT
+}
+
+// Sortowanie z adresu obowiązuje tylko w widoku, w którym jest dostępne (wartości proste — bez obiektu w komponencie).
+function sortAllowed(view: View, key: SortKey | null): key is SortKey {
+  return key !== null && sortSpecOf(view).keys.includes(key)
+}
+
+// Pierwsze kliknięcie: Nr — od pierwszego rywala, reszta — od największej wartości.
+function firstDirOf(key: SortKey): KvSortDir {
+  return key === 'number' ? 'asc' : 'desc'
+}
+
 const COUNTRIES_PATH = '/countries'
 
-// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf) — wspólne dla kart V2.
+// Filtry meczów (comp, stage, from, to, venue, vcountry, vcity, vstadium, conf) — wspólne dla kart V2; „Rywal” wyszarzony.
 type UiState = MatchFilterState & {
   tab: Tab
   view: View
   q: string
   sort: SortKey | null
   dir: KvSortDir
+  min: MinMatches
+  // Telefon: statystyka w kolumnie zmiennej, gdy „Według” wskazuje kolumnę stałą (Mecze) — ostatnio wybrana.
+  show: StatKey | null
+  // Forma (Wszyscy — wykres albo mapa, Pierwszy mecz — wykres), miara „Na mapie” i ujęcie mapy (Europa na start).
+  as: KvPresentation
+  mshow: MapShow | null
+  mregion: 'europe' | 'world'
 }
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
   const rawSort = params.get('sort')
+  const rawMin = params.get('min')
+  const rawAs = params.get('as')
   return {
     ...readMatchFilters(params),
-    tab: 'matches',
-    view: params.get('view') === 'federations' ? 'federations' : 'all',
+    tab: 'general',
+    view: VIEWS.find((key) => key === params.get('view')) ?? 'all',
     q: params.get('q') ?? '',
     sort: rawSort && (SORT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as SortKey) : null,
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
+    min: rawMin === '5' ? 'gt5' : rawMin === '1' ? 'gt1' : 'all',
+    show: STAT_KEYS.find((key) => key === params.get('show')) ?? null,
+    as: rawAs === 'chart' ? 'chart' : rawAs === 'map' ? 'map' : 'table',
+    mshow: MAP_SHOW_KEYS.find((key) => key === params.get('mshow')) ?? null,
+    mregion: params.get('mregion') === 'world' ? 'world' : 'europe',
   }
 }
 
@@ -96,25 +163,176 @@ function buildSearch(state: UiState): string {
     params.set('sort', state.sort)
     params.set('dir', state.dir)
   }
+  if (state.min !== 'all') params.set('min', state.min === 'gt5' ? '5' : '1')
+  if (state.show) params.set('show', state.show)
+  if (state.as !== 'table') {
+    params.set('as', state.as)
+    if (state.as === 'map') {
+      if (state.mshow) params.set('mshow', state.mshow)
+      if (state.mregion !== 'europe') params.set('mregion', state.mregion)
+    }
+  }
   const search = params.toString()
   return search ? `?${search}` : ''
 }
 
 // ---------------------------------------------------------------------------
-// Wartości do sortowania
+// Kolumny (stałe szerokości: kreski w nagłówku i w wierszach stoją w tych samych miejscach)
 // ---------------------------------------------------------------------------
 
-function statValue(stats: CountryStats, key: SortKey): number | null {
+// summary — nazwa w linijce nad meczami w rozwinięciu na telefonie (gdy inna niż napis kolumny).
+type RivalColumn = KvHeadColumn & { key: StatKey; width: string; summary?: string }
+type ColumnGroup = { label: string; columns: RivalColumn[] }
+
+const COL: Record<StatKey, RivalColumn> = {
+  matches: { key: 'matches', label: 'Mecze', title: 'Mecze Polski z rywalem (z dawnymi państwami, np. ZSRR w wierszu Rosji); w dymku liczby — bilans u siebie, na wyjeździe i na neutralnym', width: '4rem', filters: 'applied' },
+  wins: { key: 'wins', label: 'Z', title: 'Zwycięstwa Polski', width: '2.75rem', tone: 'win', filters: 'applied' },
+  draws: { key: 'draws', label: 'R', title: 'Remisy (także mecze rozstrzygnięte w karnych)', width: '2.75rem', tone: 'draw', filters: 'applied' },
+  losses: { key: 'losses', label: 'P', title: 'Porażki Polski', width: '2.75rem', tone: 'loss', filters: 'applied' },
+  winPct: { key: 'winPct', label: '% zw.', title: 'Odsetek zwycięstw Polski: zwycięstwa / mecze (karne = remis)', width: '4.25rem', filters: 'applied', summary: '% zwycięstw' },
+  scored: { key: 'scored', label: '+', title: 'Bramki zdobyte przez Polskę', width: '2.75rem', filters: 'applied', summary: 'Bramki +' },
+  conceded: { key: 'conceded', label: '−', title: 'Bramki stracone przez Polskę', width: '2.75rem', filters: 'applied', summary: 'Bramki −' },
+  diff: { key: 'diff', label: '+/−', title: 'Różnica bramek Polski', width: '3rem', filters: 'applied' },
+  ppm: { key: 'ppm', label: 'Pkt/mecz', title: 'Średnia punktów Polski na mecz z rywalem (3 za zwycięstwo, 1 za remis; karne = remis)', width: '5rem', filters: 'applied' },
+}
+const COLUMN_GROUPS: ColumnGroup[] = [
+  { label: 'Bilans Polski', columns: [COL.matches, COL.wins, COL.draws, COL.losses, COL.winPct] },
+  { label: 'Bramki Polski', columns: [COL.scored, COL.conceded, COL.diff] },
+  { label: '', columns: [COL.ppm] },
+]
+const ALL_COLUMNS = COLUMN_GROUPS.flatMap((group) => group.columns)
+const rem = (width: string) => Number.parseFloat(width)
+const groupWidth = (columns: readonly RivalColumn[]) => `${columns.reduce((sum, column) => sum + rem(column.width), 0)}rem`
+
+const RIVAL_WORDS = ['rywal', 'rywale', 'rywali'] as const
+const FEDERATION_WORDS = ['konfederacja', 'konfederacje', 'konfederacji'] as const
+const NUMBER_TITLE = 'Numer rywala — kolejność pierwszych meczów z rywalami w całej historii (bez filtrów)'
+const NUMBER_COLUMN: KvHeadColumn = { key: 'number', label: 'Nr', title: NUMBER_TITLE, filters: 'ignored' }
+// Pierwszy mecz: Mecze — wszystkie mecze z rywalem (cała historia, jak numer).
+const FIRST_MATCHES_COLUMN: RivalColumn = { ...COL.matches, title: 'Wszystkie mecze Polski z rywalem — z całej historii, bez filtrów (filtry wybierają tylko, czyje pierwsze mecze widać); w dymku liczby — bilans u siebie, na wyjeździe i na neutralnym', filters: 'ignored' }
+
+// Telefon: „Według” — pełne nazwy (zaczynają się od napisu z nagłówka) i opis kolejności słowami.
+const SORT_LABELS: Record<SortKey, string> = {
+  number: 'Nr (kolejność rywali)',
+  matches: 'Mecze',
+  wins: 'Z (zwycięstwa Polski)',
+  draws: 'R (remisy)',
+  losses: 'P (porażki Polski)',
+  winPct: '% zw. (odsetek zwycięstw)',
+  scored: '+ (bramki zdobyte)',
+  conceded: '− (bramki stracone)',
+  diff: '+/− (różnica bramek)',
+  ppm: 'Pkt/mecz (punkty Polski na mecz)',
+}
+const ORDER_LABELS: Partial<Record<SortKey, KvOrderLabels>> = {
+  number: { desc: 'od najnowszego', asc: 'od pierwszego' },
+}
+
+// Telefon: kolumna stała (Mecze) + zmienna (na start Pkt/mecz).
+const MOBILE_COL = '3.25rem'
+const MOBILE_WIDE_COL = '4.25rem'
+const PHONE_VARIABLE: StatKey = 'ppm'
+
+const VIEW_OPTIONS: ReadonlyArray<{ key: View; label: string; title?: string }> = [
+  { key: 'all', label: 'Wszyscy' },
+  {
+    key: 'federations',
+    label: 'Wg konfederacji',
+    title: 'Rywale według konfederacji z dnia meczu — po rozwinięciu rywale z tej konfederacji. Rywal, który zmienił konfederację, jest w obu grupach, każda ze swoimi meczami',
+  },
+  {
+    key: 'first',
+    label: 'Pierwszy mecz',
+    title: 'Pierwszy mecz Polski z każdym rywalem. Nr — kolejność pierwszych meczów w całej historii; filtry wybierają, czyje pierwsze mecze widać, a Mecze i rozwinięcie są z całej historii',
+  },
+]
+
+const MAP_SHOW_OPTIONS: ReadonlyArray<{ key: MapShow; label: string; title: string }> = [
+  { key: 'matches', label: 'Mecze', title: 'Mecze Polski z rywalem' },
+  { key: 'ppm', label: 'Pkt/mecz', title: 'Punkty Polski na mecz z rywalem (3 za zwycięstwo, 1 za remis; karne = remis). Przy rywalu z jednym–dwoma meczami kolor skrajny — podstawa w dymku' },
+]
+
+const CHART_TITLES: Record<'all' | 'first', string> = {
+  all: '20 rywali z największą liczbą meczów — bilans Polski z każdym (ta sama lista co tabela)',
+  first: 'nowi rywale według dekad pierwszego meczu — wygrany, zremisowany albo przegrany pierwszy mecz',
+}
+const MAP_TITLE = 'rywale na mapie świata (Europa albo cały świat); liczbę na mapie wybierasz w pasku „Na mapie”'
+
+const OUTCOME_LEGEND: readonly RivalsBarLegend[] = [
+  { key: 'W', label: 'Zwycięstwa', color: 'var(--kv-chart-win)' },
+  { key: 'D', label: 'Remisy', color: 'var(--kv-chart-draw)' },
+  { key: 'L', label: 'Porażki', color: 'var(--kv-chart-loss)' },
+]
+const FIRST_LEGEND: readonly RivalsBarLegend[] = [
+  { key: 'W', label: 'Pierwszy mecz wygrany', color: 'var(--kv-chart-win)' },
+  { key: 'D', label: 'Remis', color: 'var(--kv-chart-draw)' },
+  { key: 'L', label: 'Przegrany', color: 'var(--kv-chart-loss)' },
+]
+const CHART_SIZE = 20
+
+// Wykres — kod pobierany dopiero po wybraniu formy.
+const RivalsBarsChart = dynamic(() => import('@/components/countries/RivalsBarsChart'), {
+  ssr: false,
+  loading: () => <FormLoading text="Wczytywanie wykresu…" />,
+})
+
+// ---------------------------------------------------------------------------
+// Pomocnicze
+// ---------------------------------------------------------------------------
+
+const VENUE_LABELS: Record<VenueType, string> = { HOME: 'U siebie', AWAY: 'Na wyjeździe', NEUTRAL: 'Na neutralnym' }
+const MATCH_POINTS = { W: 3, D: 1, L: 0 } as const
+
+function balanceText(record: { wins: number; draws: number; losses: number }): string {
+  return `${record.wins}-${record.draws}-${record.losses}`
+}
+
+function matchesText(count: number): string {
+  return `${formatNumber(count)} ${pluralPl(count, 'mecz', 'mecze', 'meczów')}`
+}
+
+function percent(share: number): string {
+  return `${Math.round(share * 100)}%`
+}
+
+function winShare(stats: CountryStats): number | null {
+  return stats.matches > 0 ? stats.wins / stats.matches : null
+}
+
+// Bilans według miejsca meczu (Z-R-P) — tylko miejsca z meczami.
+function venueEntries(matches: readonly PublicMatch[]): Array<[VenueType, VenueRecord]> {
+  const records = venueRecords(matches)
+  return VENUE_ORDER.filter((venue) => records[venue].matches > 0).map((venue) => [venue, records[venue]])
+}
+
+function venueTooltip(matches: readonly PublicMatch[]): string | undefined {
+  const entries = venueEntries(matches)
+  if (entries.length === 0) return undefined
+  return `Bilans Polski (Z-R-P):\n${entries.map(([venue, record]) => `${VENUE_LABELS[venue]} ${balanceText(record)}`).join('\n')}`
+}
+
+function statValue(stats: CountryStats, key: StatKey): number | null {
   switch (key) {
     case 'wins': return stats.wins
     case 'draws': return stats.draws
     case 'losses': return stats.losses
+    case 'winPct': return winShare(stats)
     case 'scored': return stats.scored
     case 'conceded': return stats.conceded
     case 'diff': return stats.scored - stats.conceded
     case 'ppm': return stats.pointsPerMatch
     default: return stats.matches
   }
+}
+
+function statCell(stats: CountryStats, key: StatKey): ReactNode {
+  if (key === 'diff') return <KvDiffValue value={stats.scored - stats.conceded} />
+  if (key === 'ppm') return formatPointsPerMatch(stats.pointsPerMatch)
+  if (key === 'winPct') {
+    const share = winShare(stats)
+    return share === null ? '–' : percent(share)
+  }
+  return formatNumber(statValue(stats, key) ?? 0)
 }
 
 // Brak wartości zawsze na końcu, niezależnie od kierunku.
@@ -125,46 +343,101 @@ function compareNullable(a: number | null, b: number | null, dir: KvSortDir): nu
   return dir === 'asc' ? a - b : b - a
 }
 
-function sortRows(rows: CountryRow[], key: SortKey, dir: KvSortDir): CountryRow[] {
-  return rows.sort((a, b) =>
+// Przy równych Meczach — wyższe Pkt/mecz; przy równej innej statystyce — więcej meczów; potem nazwa.
+function compareStats(key: StatKey, dir: KvSortDir) {
+  return (a: { stats: CountryStats; name: string }, b: { stats: CountryStats; name: string }) =>
     compareNullable(statValue(a.stats, key), statValue(b.stats, key), dir)
-    || b.stats.matches - a.stats.matches
+    || (key === 'matches' ? compareNullable(a.stats.pointsPerMatch, b.stats.pointsPerMatch, 'desc') : b.stats.matches - a.stats.matches)
     || POLISH_COLLATOR.compare(a.name, b.name)
-  )
 }
 
-// Wyszukiwanie po nazwie następcy i poprzedników (np. „ZSRR” znajduje wiersz Rosji).
+// Wyszukiwanie po nazwie rywala i dawnych państw (np. „ZSRR” znajduje wiersz Rosji).
 function rowMatchesQuery(row: CountryRow, query: string): boolean {
   return !query || normalizeText(row.name).includes(query) || row.predecessors.some((name) => normalizeText(name).includes(query))
 }
 
-// Wiersz = reprezentacja rywala (karta Rywale, do 2026-12-23 „Kraje”).
-function countryWord(count: number): string {
-  return pluralPl(count, 'rywal', 'rywale', 'rywali')
+function passesMin(matches: number, min: MinMatches): boolean {
+  return min === 'gt5' ? matches > 5 : min === 'gt1' ? matches > 1 : true
 }
 
-// Mecze z rywalem (po rozwinięciu wiersza): od najnowszego; ramka wyniku z perspektywy Polski.
-function CountryMatchesList({ matches }: { matches: readonly PublicMatch[] }) {
+function datesText(first: PublicMatch, last: PublicMatch): string {
+  return first.idx === last.idx ? formatDate(first.date) : `${formatDate(first.date)} – ${formatDate(last.date)}`
+}
+
+// Rozwinięcie posortowane po statystyce z odpowiednikiem w meczu: na górze mecze z największą wartością.
+function matchValueOf(key: SortKey): ((match: PublicMatch) => number) | null {
+  const outcome = (match: PublicMatch) => outcomeForSide(match, match.polandSide)
+  const scored = (match: PublicMatch) => (match.finalScore ? goalsOfSide(match, match.polandSide) : 0)
+  const conceded = (match: PublicMatch) => (match.finalScore ? goalsOfSide(match, otherSide(match.polandSide)) : 0)
+  switch (key) {
+    case 'wins':
+    case 'winPct': return (match) => (outcome(match) === 'W' ? 1 : 0)
+    case 'draws': return (match) => (outcome(match) === 'D' ? 1 : 0)
+    case 'losses': return (match) => (outcome(match) === 'L' ? 1 : 0)
+    case 'scored': return scored
+    case 'conceded': return conceded
+    case 'diff': return (match) => scored(match) - conceded(match)
+    case 'ppm': return (match) => {
+      const result = outcome(match)
+      return result ? MATCH_POINTS[result] : 0
+    }
+    default: return null
+  }
+}
+
+// Wynik z flagami (z dnia meczu); ramka: zwycięstwo / porażka Polski. Telefon: sam wynik.
+function MatchScore({ match }: { match: PublicMatch }) {
+  const outcome = outcomeForSide(match, match.polandSide)
+  const borderColor = outcome === 'W' ? 'var(--kv-win)' : outcome === 'L' ? 'var(--kv-loss)' : 'var(--kv-chip-border)'
+  const flagClass = 'h-[18px] w-[27px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)] max-md:hidden'
   return (
-    <>
-      {[...matches].reverse().map((match) => {
-        return (
-          <SmartPrefetchLink
-            key={match.id}
-            href={`/matches/${match.id}`}
-            className="kv-row grid grid-cols-[6.5rem_minmax(0,1fr)_10rem_minmax(0,9rem)_minmax(0,10rem)] items-center gap-3 py-2 pl-6 pr-4 text-[14px] max-lg:grid-cols-[6rem_minmax(0,1fr)_10rem]"
-          >
-            <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(match.date)}</span>
-            <span className="truncate font-semibold">{match.homeTeamName} – {match.awayTeamName}</span>
-            <span className="flex justify-center"><KvScoreWithFlags match={match} outcome={outcomeForSide(match, match.polandSide)} /></span>
-            <span className="truncate text-[12px] font-semibold text-[var(--kv-text-muted)] max-lg:hidden" data-tooltip={matchCompetitionTooltip(match)}>
-              {matchCompetitionLabel(match)}
-            </span>
-            <span className="truncate text-right text-[12px] text-[var(--kv-text-muted)] max-lg:hidden">{match.venueCityName ?? ''}</span>
-          </SmartPrefetchLink>
-        )
-      })}
-    </>
+    <span className="inline-flex items-center gap-1.5 md:gap-3">
+      <CountryFlag fifaCode={match.homeFifa} countryName={match.homeTeamName} glossy className={flagClass} />
+      <span
+        className="inline-flex min-w-[2.75rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-1.5 py-0.5 text-[14px] font-bold tabular-nums md:min-w-[3rem] md:px-2"
+        style={{ borderColor }}
+        data-tooltip={scoreTooltip(match)}
+      >
+        {match.finalScore ?? '–'}
+      </span>
+      <CountryFlag fifaCode={match.awayFifa} countryName={match.awayTeamName} glossy className={flagClass} />
+    </span>
+  )
+}
+
+type Period = { text: string; title: string }
+
+// Nazwa rywala: flaga (obecna), nazwa (odnośnik do strony rywala; nigdy w dwóch linijkach), „w tym …” — dawne państwa
+// (komputer; dymek z latami; przy braku miejsca ucina się dopisek, nazwa zostaje cała — nazwy rywali z dawnymi
+// państwami są krótkie), okres w nawiasie (komputer) i strzałka rozwinięcia.
+function RivalName({ row, open, period, tooltip }: { row: CountryRow; open: boolean; period: Period | null; tooltip?: string }) {
+  const former = row.parts.filter((part) => part.countryId !== row.key)
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <CountryFlag fifaCode={row.fifa} countryName={row.name} glossy className="h-[12px] w-[18px] shrink-0 md:h-[14px] md:w-[21px]" />
+      <SmartPrefetchLink
+        href={`/countries/${row.key}`}
+        onClick={(event) => event.stopPropagation()}
+        data-tooltip={tooltip}
+        className={`kv-name truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)] ${row.predecessors.length > 0 ? 'md:shrink-0' : ''}`}
+      >
+        {row.name}
+      </SmartPrefetchLink>
+      {row.predecessors.length > 0 ? (
+        <span
+          className="min-w-0 truncate whitespace-nowrap text-[13px] font-semibold text-[var(--kv-text-muted)] max-md:hidden"
+          data-tooltip={`Doliczone dawne państwa: ${former.map((part) => `${part.name} (${formatYearRange(part.stats.fromYear, part.stats.toYear)})`).join(', ')}`}
+        >
+          w tym {row.predecessors.join(', ')}
+        </span>
+      ) : null}
+      {period ? (
+        <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip={period.title}>
+          ({period.text})
+        </span>
+      ) : null}
+      <KvExpandChevron open={open} />
+    </span>
   )
 }
 
@@ -207,6 +480,22 @@ export default function PublicCountriesV2({
 
   const catalog = data?.matches ?? NO_MATCHES
   const countryMatches = useMemo(() => catalog.filter(isCountryStatsMatch), [catalog])
+  const view = ui.view
+  const isFirst = view === 'first'
+  const min = ui.min
+  // Wykres: Wszyscy i Pierwszy mecz; mapa: Wszyscy (adres z inną formą w innym widoku pokazuje tabelę).
+  const presentation: KvPresentation = ui.as === 'map' && view === 'all'
+    ? 'map'
+    : ui.as === 'chart' && view !== 'federations' ? 'chart' : 'table'
+  const mapOn = presentation === 'map'
+  const chartOn = presentation === 'chart'
+
+  // „Oznacz dekady kolorem”: tylko Pierwszy mecz (wiersz = pierwszy mecz, dekada meczu); w pozostałych widokach wiersze
+  // to rywale i konfederacje — bez „kiedy” (zasada 2026-12-18).
+  const decadesReason = kvDecadesReason(presentation)
+    ?? (view === 'all' ? kvDecadesRowsReason('rywale') : view === 'federations' ? kvDecadesRowsReason('konfederacje i rywale') : undefined)
+  const decadesMeaning = 'dekada pierwszego meczu z rywalem'
+  const decadesOn = useKvDecades() && !decadesReason
 
   // Rywal nie dotyczy tej karty (lista to rywale) — filtr wyszarzony i pominięty.
   const { comp, stage, from, to, venue, vcountry, vcity, vstadium, conf } = ui
@@ -223,42 +512,208 @@ export default function PublicCountriesV2({
 
   const query = normalizeText(ui.q.trim())
 
-  // --- Sortowanie ---
+  // --- Sortowanie widoku ---
 
-  const sortKey: SortKey = ui.sort ?? DEFAULT_SORT
-  const sortDir: KvSortDir = ui.sort ? ui.dir : 'desc'
+  const defaultSortKey: SortKey = isFirst ? FIRST_SORT.key : STATS_SORT.key
+  const defaultSortDir: KvSortDir = isFirst ? FIRST_SORT.dir : STATS_SORT.dir
+  const requestedSort: SortKey | null = sortAllowed(view, ui.sort) ? ui.sort : null
+  const sortKey: SortKey = requestedSort ?? defaultSortKey
+  const sortDir: KvSortDir = requestedSort ? ui.dir : defaultSortDir
+  const statSortKey: StatKey = sortKey === 'number' ? 'matches' : sortKey
 
-  // Dwa stany: nowa kolumna = od największej wartości, kolejne kliknięcia = odwrócenie. Stan domyślny nie trafia do URL.
+  // Telefon: kolumna stała Mecze + zmienna — statystyka z „Według”; przy sortowaniu po Meczach zostaje ostatnio wybrana.
+  const variableKey: StatKey = sortKey !== 'matches' && sortKey !== 'number'
+    ? sortKey
+    : ui.show && ui.show !== 'matches' ? ui.show : PHONE_VARIABLE
+
+  // Dwa stany: nowa kolumna = jej pierwszy kierunek, kolejne kliknięcia = odwrócenie. Stan domyślny nie trafia do URL.
   function changeSort(key: SortKey) {
-    const nextDir: KvSortDir = sortKey !== key ? 'desc' : sortDir === 'desc' ? 'asc' : 'desc'
-    if (key === DEFAULT_SORT && nextDir === 'desc') update({ sort: null, dir: 'desc' })
-    else update({ sort: key, dir: nextDir })
+    const nextDir: KvSortDir = sortKey !== key ? firstDirOf(key) : sortDir === 'desc' ? 'asc' : 'desc'
+    const show = !isFirst && key === 'matches' && variableKey !== PHONE_VARIABLE ? variableKey : null
+    if (key === defaultSortKey && nextDir === defaultSortDir) update({ sort: null, dir: defaultSortDir, show })
+    else update({ sort: key, dir: nextDir, show })
   }
 
-  // --- Wiersze z meczów objętych filtrami ---
+  // --- Wiersze z meczów objętych filtrami (Wszyscy, mapa, wykres; Wg konfederacji) ---
 
   const filteredMatches = useMemo(() => countryMatches.filter((match) => allowed[match.idx] === 1), [countryMatches, allowed])
 
   const countryRows = useMemo(() => {
-    if (ui.view !== 'all') return []
-    return sortRows(buildCountryRows(filteredMatches).filter((row) => rowMatchesQuery(row, query)), sortKey, sortDir)
-  }, [ui.view, filteredMatches, query, sortKey, sortDir])
+    if (view !== 'all') return []
+    return buildCountryRows(filteredMatches)
+      .filter((row) => rowMatchesQuery(row, query) && passesMin(row.stats.matches, min))
+      .sort(compareStats(statSortKey, sortDir))
+  }, [view, filteredMatches, query, min, statSortKey, sortDir])
 
   const federationGroups = useMemo(() => {
-    if (ui.view !== 'federations') return []
+    if (view !== 'federations') return []
+    const narrowed = Boolean(query) || min !== 'all'
     return groupCountriesByFederation(filteredMatches)
       .map((group) => {
-        const rows = sortRows(group.rows.filter((row) => rowMatchesQuery(row, query)), sortKey, sortDir)
-        return { ...group, rows, stats: query ? countryStats(rows.flatMap((row) => row.matches)) : group.stats }
+        const rows = group.rows.filter((row) => rowMatchesQuery(row, query) && passesMin(row.stats.matches, min)).sort(compareStats(statSortKey, sortDir))
+        const matches = rows.flatMap((row) => row.matches).sort(compareMatches)
+        return {
+          ...group,
+          name: group.label,
+          rows,
+          stats: narrowed ? countryStats(matches) : group.stats,
+          first: matches[0],
+          last: matches[matches.length - 1],
+        }
       })
       .filter((group) => group.rows.length > 0)
-      .sort((a, b) => compareNullable(statValue(a.stats, sortKey), statValue(b.stats, sortKey), sortDir))
-  }, [ui.view, filteredMatches, query, sortKey, sortDir])
+      .sort(compareStats(statSortKey, sortDir))
+  }, [view, filteredMatches, query, min, statSortKey, sortDir])
 
-  // --- Ramka statystyk ---
+  // --- Pierwszy mecz: numery z całej historii; filtry wybierają, czyje pierwsze mecze widać ---
+
+  const allFirstRows = useMemo(() => buildFirstMatchRows(countryMatches), [countryMatches])
+  const firstRows = useMemo<FirstMatchRow[]>(() => {
+    if (!isFirst) return []
+    const factor = sortDir === 'asc' ? 1 : -1
+    return allFirstRows
+      .filter((row) => allowed[row.first.idx] === 1 && rowMatchesQuery(row, query) && passesMin(row.stats.matches, min))
+      .sort((a, b) =>
+        (sortKey === 'matches' ? compareNullable(a.stats.matches, b.stats.matches, sortDir) : 0)
+        || factor * (a.number - b.number))
+  }, [isFirst, allFirstRows, allowed, query, min, sortKey, sortDir])
+
+  // --- Wykres ---
+
+  const allChartRows = useMemo<RivalsBarRow[]>(() => {
+    if (!chartOn || view !== 'all') return []
+    return [...countryRows]
+      .sort(compareStats('matches', 'desc'))
+      .slice(0, CHART_SIZE)
+      .map((row) => {
+        const { stats } = row
+        const share = winShare(stats)
+        return {
+          id: row.key,
+          name: row.name,
+          short: row.name.length > 13 && row.fifa ? row.fifa : row.name,
+          segments: [stats.wins, stats.draws, stats.losses],
+          value: balanceText(stats),
+          lines: [
+            `${matchesText(stats.matches)} (${formatYearRange(stats.fromYear, stats.toYear)})${row.predecessors.length ? ` · w tym ${row.predecessors.join(', ')}` : ''}`,
+            `Zwycięstwa ${stats.wins}, remisy ${stats.draws}, porażki ${stats.losses}${share === null ? '' : ` (${percent(share)} zwycięstw)`}`,
+            `Bramki ${stats.scored}:${stats.conceded} · ${formatPointsPerMatch(stats.pointsPerMatch)} pkt/mecz`,
+          ],
+        }
+      })
+  }, [chartOn, view, countryRows])
+
+  // Nowi rywale według dekad pierwszego meczu (dekady jak w widokach Wg dekad: 1921–1930 …); tylko dekady z rywalami.
+  const firstChartRows = useMemo<RivalsBarRow[]>(() => {
+    if (!chartOn || !isFirst) return []
+    const byDecade = new Map<number, FirstMatchRow[]>()
+    for (const row of [...firstRows].sort((a, b) => a.number - b.number)) {
+      const decade = decadeOfYear(row.first.year)
+      const list = byDecade.get(decade) ?? []
+      list.push(row)
+      byDecade.set(decade, list)
+    }
+    return [...byDecade.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([decade, rows]) => {
+        const count = (result: 'W' | 'D' | 'L') => rows.filter((row) => outcomeForSide(row.first, row.first.polandSide) === result).length
+        const [wins, draws, losses] = [count('W'), count('D'), count('L')]
+        const names = rows.map((row) => row.name)
+        return {
+          id: String(decade),
+          name: decadeRange(decade),
+          short: `${decade}–${String(decade + 9).slice(2)}`,
+          segments: [wins, draws, losses],
+          value: formatNumber(rows.length),
+          lines: [
+            `${formatNumber(rows.length)} ${pluralPl(rows.length, 'nowy rywal', 'nowych rywali', 'nowych rywali')}: pierwszy mecz wygrany ${wins}, remis ${draws}, przegrany ${losses}`,
+            names.length > 6 ? `${names.slice(0, 6).join(', ')} i ${names.length - 6} ${pluralPl(names.length - 6, 'inny', 'innych', 'innych')}` : names.join(', '),
+          ],
+        }
+      })
+  }, [chartOn, isFirst, firstRows])
+
+  // Kliknięcie na wykresie → tabela z rozwiniętym wierszem, przewiniętym na środek. Wstecz — wykres.
+  function openInTable(expandKey: string, index: number, selector: string) {
+    update({ as: 'table' }, true)
+    if (index >= KV_PAGE_SIZE) setVisibleCount(Math.ceil((index + 1) / KV_PAGE_SIZE) * KV_PAGE_SIZE)
+    setExpandedKey(expandKey)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelector(selector)?.scrollIntoView({ block: 'center' })
+    }))
+  }
+
+  function selectChartRival(id: string) {
+    openInTable(`c:${id}`, countryRows.findIndex((row) => row.key === id), `[data-rival-row="${id}"]`)
+  }
+
+  // Dekada → pierwszy w bieżącej kolejności tabeli rywal z tej dekady.
+  function selectChartDecade(id: string) {
+    const decade = Number(id)
+    const index = firstRows.findIndex((row) => decadeOfYear(row.first.year) === decade)
+    if (index < 0) return
+    const key = firstRows[index].key
+    openInTable(`f:${key}`, index, `[data-first-row="${key}"]`)
+  }
+
+  // --- Mapa świata (Wszyscy): rywale z listy ---
+
+  // Miara: wybór jawny (`mshow`), inaczej sortowanie tabeli po Pkt/mecz, inaczej Mecze.
+  const mapShow: MapShow = ui.mshow ?? (ui.sort === 'ppm' ? 'ppm' : 'matches')
+  const mapMetric: WorldMapMetric = mapShow === 'ppm'
+    ? { label: 'Pkt/mecz', format: (value) => formatPointsPerMatch(value), integer: false, zeroCounts: true }
+    : { label: 'Mecze', format: formatNumber, integer: true }
+  const mapRegions = useMemo<WorldMapRegion[]>(() => {
+    if (!mapOn) return []
+    return countryRows.map((row) => {
+      const { stats } = row
+      const balance = balanceText(stats)
+      const records = venueRecords(row.matches)
+      const share = winShare(stats)
+      const venueTile = (venue: VenueType): readonly [string, string, string | null] => [
+        VENUE_LABELS[venue],
+        records[venue].matches > 0 ? balanceText(records[venue]) : '–',
+        `Bilans Polski ${VENUE_LABELS[venue].toLowerCase()} (Z-R-P): ${matchesText(records[venue].matches)}`,
+      ]
+      const first = row.matches[0]
+      return {
+        key: row.key,
+        name: row.name,
+        fifa: row.fifa,
+        value: mapShow === 'ppm' ? stats.pointsPerMatch : stats.matches,
+        basis: mapShow === 'ppm' ? `bilans ${balance} w ${formatNumber(stats.matches)} ${pluralPl(stats.matches, 'meczu', 'meczach', 'meczach')}` : null,
+        summary: `${matchesText(stats.matches)} · ${formatYearRange(stats.fromYear, stats.toYear)}`,
+        names: [],
+        note: row.predecessors.length > 0 ? `W tym mecze z: ${row.predecessors.join(', ')}` : undefined,
+        tiles: [
+          ['Mecze', formatNumber(stats.matches), first ? `Pierwszy: ${formatDate(first.date)}, ${first.homeTeamName} – ${first.awayTeamName} ${first.finalScore ?? ''}`.trim() : null],
+          ['Bilans', balance, `Zwycięstwa ${stats.wins}, remisy ${stats.draws}, porażki ${stats.losses}; bramki ${stats.scored}:${stats.conceded}`],
+          ['Pkt/mecz', formatPointsPerMatch(stats.pointsPerMatch), share === null ? null : `${percent(share)} zwycięstw`],
+          venueTile('HOME'),
+          venueTile('AWAY'),
+          venueTile('NEUTRAL'),
+        ],
+        rows: [...row.matches].reverse().map((match) => ({
+          key: match.id,
+          name: `${match.homeTeamName} – ${match.awayTeamName}`,
+          href: `/matches/${match.id}`,
+          sub: [formatDate(match.date), match.venueCityName].filter(Boolean).join(' · '),
+          values: [match.finalScore ?? '–', matchCompetitionShort(match)] as const,
+        })),
+      }
+    })
+  }, [mapOn, countryRows, mapShow])
+
+  // „Na mapie”: Pkt/mecz i Mecze ustawiają też sortowanie tabeli (po powrocie do tabeli lista ułożona według nich).
+  function selectMapShow(key: MapShow) {
+    if (key === 'ppm') update({ mshow: key, sort: 'ppm', dir: 'desc', show: null })
+    else update({ mshow: key, sort: null, dir: STATS_SORT.dir, show: null })
+  }
+
+  // --- Ramka ---
 
   const summary = useMemo(() => {
-    const rows = ui.view === 'all' ? countryRows : federationGroups.flatMap((group) => group.rows)
+    const rows = view === 'all' ? countryRows : federationGroups.flatMap((group) => group.rows)
     const countries = new Set<string>()
     const federations = new Set<string>()
     const matchIds = new Set<string>()
@@ -270,19 +725,27 @@ export default function PublicCountriesV2({
       }
     }
     return { countries: countries.size, federations: federations.size, matches: matchIds.size }
-  }, [ui.view, countryRows, federationGroups])
+  }, [view, countryRows, federationGroups])
+
+  const firstSummary = useMemo(() => {
+    if (!isFirst) return null
+    let won = 0
+    let latest: FirstMatchRow | null = null
+    for (const row of firstRows) {
+      if (outcomeForSide(row.first, row.first.polandSide) === 'W') won += 1
+      if (!latest || row.number > latest.number) latest = row
+    }
+    return { count: firstRows.length, won, latest }
+  }, [isFirst, firstRows])
 
   const activeFilterCount = countActiveMatchFilters(filters) + (ui.q.trim() ? 1 : 0)
+  const emptyText = 'Brak rywali pasujących do filtrów.'
 
   // -------------------------------------------------------------------------
   // Render: wspólne fragmenty
   // -------------------------------------------------------------------------
 
-  function headerGroup(label: string, columns: KvColumn[]) {
-    return <KvSortHeaderGroup label={label} columns={columns} activeKey={sortKey} dir={sortDir} onSort={(key) => changeSort(key as SortKey)} />
-  }
-
-  function toggleRow(key: string) {
+  function toggle(key: string) {
     setExpandedKey((current) => (current === key ? null : key))
   }
 
@@ -295,186 +758,458 @@ export default function PublicCountriesV2({
     })
   }
 
-  // Lp | Kraj | Bilans Polski | Bramki Polski | Punkty | (rozwijanie belek konfederacji)
-  const grid = '2.25rem minmax(16rem,1fr) auto auto auto 1.75rem'
-
-  function statCells(stats: CountryStats) {
-    return (
-      <>
-        <KvStatCells columns={KV_BALANCE_COLUMNS} activeKey={sortKey} values={[stats.matches, stats.wins, stats.draws, stats.losses]} />
-        <KvStatCells columns={KV_GOAL_COLUMNS} activeKey={sortKey} values={[stats.scored, stats.conceded, <KvDiffValue key="diff" value={stats.scored - stats.conceded} />]} />
-        <KvStatCells columns={KV_POINTS_COLUMNS} activeKey={sortKey} values={[formatPointsPerMatch(stats.pointsPerMatch)]} />
-      </>
-    )
+  function keyboardToggle(action: () => void) {
+    return (event: KeyboardEvent) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        action()
+      }
+    }
   }
 
-  function countryName(row: CountryRow) {
+  function expandableRowProps(key: string) {
+    return { role: 'button', tabIndex: 0, 'aria-expanded': expandedKey === key, onClick: () => toggle(key), onKeyDown: keyboardToggle(() => toggle(key)) } as const
+  }
+
+  // Okres przy nazwie: lata meczów z rywalem (wg filtrów); dymek — dokładne daty.
+  function periodOf(row: CountryRow, scope: string): Period {
+    const first = row.matches[0]
+    const last = row.matches[row.matches.length - 1]
+    return {
+      text: formatYearRange(row.stats.fromYear, row.stats.toYear),
+      title: `${row.matches.length === 1 ? 'Mecz' : 'Pierwszy i ostatni mecz'} z rywalem (${scope}):\n${datesText(first, last)}`,
+    }
+  }
+
+  // Linijka nad meczami (wszystkie szerokości): bilans według miejsca meczu i części wiersza (ZSRR, Rosja) z bilansami.
+  function factsLine(row: CountryRow) {
+    const venues = venueEntries(row.matches)
+    const parts = row.parts.length > 1 ? [...row.parts].reverse() : []
+    if (venues.length === 0 && parts.length === 0) return null
     return (
-      <span className="flex min-w-0 items-center gap-2">
-        <CountryFlag fifaCode={row.fifa} countryName={row.name} glossy className="h-[16px] w-[24px] shrink-0" />
-        <SmartPrefetchLink href={`/countries/${row.key}`} onClick={(event) => event.stopPropagation()} className="truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)]">
-          {row.name}
-        </SmartPrefetchLink>
-        {row.predecessors.length > 0 ? (
-          <span
-            className="min-w-0 truncate text-[13px] font-semibold text-[var(--kv-text-muted)]"
-            data-tooltip={`Doliczeni poprzednicy: ${row.predecessors.join(', ')}
-Następca: ${row.name}`}
-          >
-            w tym {row.predecessors.join(', ')}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] md:px-4">
+        {venues.map(([venueKey, record]) => (
+          <span key={venueKey} className="inline-flex items-center gap-1 text-[var(--kv-text-muted)]" data-tooltip={`Bilans Polski ${VENUE_LABELS[venueKey].toLowerCase()} (Z-R-P): ${matchesText(record.matches)}`}>
+            {VENUE_LABELS[venueKey]}
+            <span className="font-bold tabular-nums text-[var(--kv-text)]">{balanceText(record)}</span>
+          </span>
+        ))}
+        {parts.length > 0 ? (
+          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+            {venues.length > 0 ? <KvDivider className="h-4 self-center" /> : null}
+            {/* Od najnowszej części (jak mecze — od najnowszego). */}
+            {parts.map((part) => (
+              <span key={part.key} className="inline-flex items-center gap-1.5 text-[var(--kv-text-muted)]" data-tooltip={`${part.name}: ${matchesText(part.stats.matches)}, bilans Polski (Z-R-P) ${balanceText(part.stats)}, bramki ${part.stats.scored}:${part.stats.conceded}`}>
+                <CountryFlag fifaCode={part.fifa} countryName={part.name} glossy className="h-[11px] w-[16px] shrink-0" />
+                {part.name}
+                <span className="tabular-nums text-[var(--kv-text-subtle)]">({formatYearRange(part.stats.fromYear, part.stats.toYear)})</span>
+                <span className="font-bold tabular-nums text-[var(--kv-text)]">{balanceText(part.stats)}</span>
+              </span>
+            ))}
           </span>
         ) : null}
-      </span>
-    )
-  }
-
-  // Część wiersza (poprzednik albo okres następcy) — w tych samych kolumnach co wiersz.
-  function partRow(part: CountryPart) {
-    return (
-      <div
-        key={`part:${part.key}`}
-        className="grid min-h-[40px] items-center gap-x-3 border-t border-[var(--kv-row-border)] py-1 pl-3 pr-4"
-        style={{ gridTemplateColumns: grid, backgroundColor: 'var(--kv-row-bg)', backgroundImage: 'linear-gradient(var(--kv-marked-shade), var(--kv-marked-shade))' }}
-      >
-        <span />
-        <span className="flex min-w-0 items-center gap-2 pl-5">
-          <CountryFlag fifaCode={part.fifa} countryName={part.name} glossy className="h-[14px] w-[21px] shrink-0" />
-          <span className="truncate text-[15px] font-bold">{part.name}</span>
-          <span className="shrink-0 text-[13px] font-semibold tabular-nums text-[var(--kv-text-muted)]">{formatYearRange(part.stats.fromYear, part.stats.toYear)}</span>
-        </span>
-        {statCells(part.stats)}
-        <span aria-hidden />
       </div>
     )
   }
 
-  function expandedContent(row: CountryRow): ReactNode {
-    if (row.parts.length <= 1) return <KvExpandedRows><CountryMatchesList matches={row.matches} /></KvExpandedRows>
-    // Od najnowszej części (jak mecze w środku — od najnowszego).
-    return [...row.parts].reverse().map((part) => (
-      <Fragment key={part.key}>
-        {partRow(part)}
-        <KvExpandedRows><CountryMatchesList matches={part.matches} /></KvExpandedRows>
-      </Fragment>
-    ))
+  function phoneSummary(items: ReadonlyArray<[string, ReactNode]>) {
+    return items.length > 0 ? (
+      <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] md:hidden">
+        {items.map(([label, value]) => (
+          <span key={label} className="inline-flex items-center gap-1 text-[var(--kv-text-muted)]">
+            {label}
+            <span className="font-bold tabular-nums text-[var(--kv-text)]">{value}</span>
+          </span>
+        ))}
+      </div>
+    ) : null
   }
 
-  function countryRow(row: CountryRow, index: number, keyPrefix: string) {
-    const key = `${keyPrefix}:${row.key}`
-    const isExpanded = expandedKey === key
+  // Miasto meczu w rozwinięciu (komputer; telefon — bez niego, wynik ma pierwszeństwo).
+  function cityCell(match: PublicMatch): ReactNode {
+    return match.venueCityName ? <span className="truncate font-semibold text-[var(--kv-text-muted)] max-md:hidden">{match.venueCityName}</span> : null
+  }
+
+  // Rozwinięcie: mecze z rywalem — od najnowszego (Pierwszy mecz — od pierwszego); przy sortowaniu po statystyce
+  // z odpowiednikiem w meczu — na górze mecze z największą wartością.
+  function renderExpansion(row: CountryRow, hidden: ReadonlyArray<[string, ReactNode]>, chronological = false) {
+    const items = chronological ? row.matches : kvOrderExpansion([...row.matches].reverse(), matchValueOf(sortKey))
     return (
-      <Fragment key={key}>
-        <div
-          role="button"
-          tabIndex={0}
-          aria-expanded={isExpanded}
-          onClick={() => toggleRow(key)}
-          onKeyDown={(event: KeyboardEvent) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              toggleRow(key)
-            }
-          }}
-          className="kv-row grid min-h-[44px] cursor-pointer items-center gap-x-3 py-1.5 pl-3 pr-4"
-          style={{ gridTemplateColumns: grid }}
-        >
-          <KvPosition index={index} />
-          {countryName(row)}
-          {statCells(row.stats)}
-          <span aria-hidden />
+      <KvExpansion
+        key={chronological ? 'first' : sortKey}
+        items={items}
+        itemKey={(match) => match.id}
+        renderItem={(match) => <KvMatchLine match={match} score={<MatchScore match={match} />} cell={cityCell(match)} />}
+        top={factsLine(row)}
+        summary={phoneSummary(hidden)}
+        footer={<KvExpansionLink href={`/countries/${row.key}`}>Strona rywala</KvExpansionLink>}
+      />
+    )
+  }
+
+  // Tabela: belka nagłówkowa (stała wysokość, przyklejona) + wiersze + „Pokaż więcej”.
+  function renderTable(gridStyle: CSSProperties, minRem: number, header: ReactNode, rows: ReactNode, remaining: number) {
+    return (
+      <>
+        {decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
+        <div className="kv-table-scroll kv-table-compact">
+          <div className="md:min-w-[var(--kv-table-min)]" style={{ '--kv-table-min': `${minRem}rem` } as CSSProperties}>
+            <div className="kv-table-clip rounded-xl">
+              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`} style={gridStyle}>
+                {header}
+              </div>
+              <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{rows}</div>
+            </div>
+            <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
+          </div>
         </div>
-        {isExpanded ? expandedContent(row) : null}
-      </Fragment>
+      </>
     )
   }
 
-  function groupBar(key: string, label: ReactNode, stats: CountryStats, content: ReactNode) {
-    const isOpen = openGroups.has(key)
-    return (
-      <details key={key} open={isOpen} className="group">
-        <summary
-          onClick={(event) => {
-            event.preventDefault()
-            toggleGroup(key)
-          }}
-          className="kv-bar grid min-h-[48px] cursor-pointer list-none items-center gap-x-3 rounded-none py-1.5 pl-3 pr-4 marker:content-none"
-          style={{ gridTemplateColumns: grid }}
-        >
-          <span />
-          {label}
-          {statCells(stats)}
-          <KvChevronCircle />
-        </summary>
-        {isOpen ? content : null}
-      </details>
-    )
-  }
+  const ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4`
+  const headSort = (key: string) => changeSort(key as SortKey)
 
-  function table(header: ReactNode, rows: ReactNode, remaining: number) {
+  function mobileSort(keys: readonly SortKey[]) {
+    const options: KvMobileSortOption<SortKey>[] = keys.map((key) => ({ key, label: SORT_LABELS[key], order: ORDER_LABELS[key] }))
     return (
-      <KvTable gridTemplate={grid} minWidth="52rem" header={header} remaining={remaining} onShowMore={() => setVisibleCount((count) => count + KV_PAGE_SIZE)}>
-        {rows}
-      </KvTable>
+      <KvMobileSort
+        options={options}
+        active={sortKey}
+        dir={sortDir}
+        onSelect={(key) => {
+          if (key !== sortKey) changeSort(key)
+        }}
+        onToggleDir={() => changeSort(sortKey)}
+      />
     )
   }
 
   // -------------------------------------------------------------------------
-  // Render: zakładka Mecze
+  // Render: Wszyscy i Wg konfederacji
   // -------------------------------------------------------------------------
 
-  function renderMatchesTab() {
+  function renderStats() {
+    const grouped = view === 'federations'
+    if (grouped ? federationGroups.length === 0 : countryRows.length === 0) return <KvPanelMessage>{emptyText}</KvPanelMessage>
+    const nameMin = 16
+    // Lp | Rywal (okres) | grupy liczb. Telefon: Lp | Rywal | Mecze | kolumna zmienna.
+    const desktop = `2.25rem minmax(${nameMin}rem,1fr) ${COLUMN_GROUPS.map((group) => groupWidth(group.columns)).join(' ')}`
+    const mobileKeys: StatKey[] = ['matches', variableKey]
+    const gridStyle = kvGridStyle(desktop, `2rem minmax(0,1fr) calc(${MOBILE_COL} + ${MOBILE_WIDE_COL} + 1px)`)
+    const minRem = Math.ceil(2.25 + nameMin + ALL_COLUMNS.reduce((sum, column) => sum + rem(column.width), 0) + 0.75 * (COLUMN_GROUPS.length + 1) + 2)
     const header = (
       <>
         <span />
-        <span className="self-center text-[13px] font-semibold text-[var(--kv-text-muted)]">
-          {ui.view === 'all'
-            ? `${formatNumber(countryRows.length)} ${countryWord(countryRows.length)}`
-            : `${formatNumber(federationGroups.length)} ${pluralPl(federationGroups.length, 'konfederacja', 'konfederacje', 'konfederacji')}`}
-        </span>
-        {headerGroup('Bilans Polski', KV_BALANCE_COLUMNS)}
-        {headerGroup('Bramki Polski', KV_GOAL_COLUMNS)}
-        {headerGroup('Punkty', KV_POINTS_COLUMNS)}
-        <span />
+        {grouped ? (
+          // Grupa „Bez konfederacji” nie jest konfederacją — liczba jak w ramce, grupa dopisana.
+          <KvHeadCount count={federationGroups.filter((group) => group.key !== 'none').length} words={FEDERATION_WORDS}>
+            {federationGroups.some((group) => group.key === 'none') ? ' + bez konfederacji' : null}
+          </KvHeadCount>
+        ) : <KvHeadCount count={countryRows.length} words={RIVAL_WORDS} />}
+        {COLUMN_GROUPS.map((group, index) => (
+          <KvHeadGroup key={index} label={group.label} columns={group.columns} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        ))}
+        <KvHeadGroup
+          columns={mobileKeys.map((key, index) => ({ ...COL[key], width: index === 0 ? MOBILE_COL : MOBILE_WIDE_COL }))}
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={headSort}
+          className="md:hidden"
+          sortHint
+        />
       </>
     )
-    if (ui.view === 'federations') {
-      if (federationGroups.length === 0) return <KvPanelMessage>Brak rywali pasujących do filtrów.</KvPanelMessage>
-      const rows = federationGroups.map((group) =>
-        groupBar(
-          `fg:${group.key}`,
-          <span className="flex min-w-0 items-baseline gap-2">
-            <span className="shrink-0 font-barlow text-[19px] font-bold">{group.label}</span>
-            {group.region ? <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--kv-text-muted)]">{group.region}</span> : null}
-            <span className="shrink-0 text-[13px] text-[var(--kv-text-muted)]">· {formatNumber(group.rows.length)} {countryWord(group.rows.length)}</span>
-          </span>,
-          group.stats,
-          group.rows.map((row, index) => countryRow(row, index, `fg:${group.key}`))
-        )
+    const toneOf = (column: RivalColumn, active: boolean) =>
+      column.tone ? KV_TONE_CLASS[column.tone] : active ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'
+    // Komórki liczb: grupy (komputer) i para kolumn telefonu; Mecze — w dymku bilans według miejsca meczu.
+    const valueCells = (stats: CountryStats, matches: readonly PublicMatch[]) => {
+      const cell = (column: RivalColumn, width: string, size: string) => (
+        <span
+          className={`shrink-0 text-center ${size} tabular-nums ${column.key === sortKey ? 'font-bold' : 'font-semibold'} ${toneOf(column, column.key === sortKey)}`}
+          style={{ width }}
+          data-tooltip={column.key === 'matches' ? venueTooltip(matches) : undefined}
+        >
+          {statCell(stats, column.key)}
+        </span>
       )
-      return table(header, rows, 0)
+      return (
+        <>
+          {COLUMN_GROUPS.map((group, groupIndex) => (
+            <div key={groupIndex} className="flex max-md:hidden">
+              {group.columns.map((column, index) => (
+                <Fragment key={column.key}>
+                  {index > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                  {cell(column, column.width, 'text-[17px]')}
+                </Fragment>
+              ))}
+            </div>
+          ))}
+          <div className="flex md:hidden">
+            {mobileKeys.map((key, index) => (
+              <Fragment key={key}>
+                {index > 0 ? <KvDivider className="h-5 self-center" /> : null}
+                {cell(COL[key], index === 0 ? MOBILE_COL : MOBILE_WIDE_COL, 'text-[16px]')}
+              </Fragment>
+            ))}
+          </div>
+        </>
+      )
     }
-    if (countryRows.length === 0) return <KvPanelMessage>Brak rywali pasujących do filtrów.</KvPanelMessage>
+    // Telefon: nad meczami okres (na komputerze w nawiasie przy nazwie) i liczby z kolumn, które się nie mieszczą.
+    const hiddenSummary = (row: CountryRow): Array<[string, ReactNode]> => [
+      ['Okres', formatYearRange(row.stats.fromYear, row.stats.toYear)],
+      ...ALL_COLUMNS
+        .filter((column) => !mobileKeys.includes(column.key))
+        .map((column): [string, ReactNode] => [column.summary ?? column.label, statCell(row.stats, column.key)]),
+    ]
+    const scope = activeFilterCount ? 'wg filtrów' : 'wszystkie mecze'
+    const rivalRow = (row: CountryRow, index: number, keyPrefix: string, nested = false) => {
+      const key = `${keyPrefix}:${row.key}`
+      const open = expandedKey === key
+      return (
+        <Fragment key={key}>
+          <div {...expandableRowProps(key)} data-rival-row={nested ? undefined : row.key} className={`${ROW_CLASS} ${nested ? 'md:pl-8' : ''}`} style={gridStyle}>
+            <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{nested ? '' : index + 1}</span>
+            <RivalName row={row} open={open} period={periodOf(row, scope)} />
+            {valueCells(row.stats, row.matches)}
+          </div>
+          {open ? renderExpansion(row, hiddenSummary(row)) : null}
+        </Fragment>
+      )
+    }
+
+    if (grouped) {
+      const rows = federationGroups.map((group, index) => {
+        const isOpen = openGroups.has(group.key)
+        const option = FEDERATION_OPTIONS.find((candidate) => candidate.key === group.key)
+        const matches = group.rows.flatMap((row) => row.matches)
+        return (
+          <Fragment key={group.key}>
+            <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={isOpen}
+              onClick={() => toggleGroup(group.key)}
+              onKeyDown={keyboardToggle(() => toggleGroup(group.key))}
+              className={`${ROW_CLASS} ${kvGroupRowClass(isOpen)}`}
+              style={gridStyle}
+            >
+              <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 text-[16px] font-bold" data-tooltip={option ? `${option.title}\n${option.region}` : group.region || undefined}>
+                  {group.label}
+                </span>
+                {group.region ? <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--kv-text-muted)] max-md:hidden">{group.region}</span> : null}
+                {group.first && group.last ? (
+                  <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip={`Pierwszy i ostatni mecz z rywalami z tej grupy (${scope}):\n${datesText(group.first, group.last)}`}>
+                    ({formatYearRange(group.first.year, group.last.year)})
+                  </span>
+                ) : null}
+                <span className="shrink-0 whitespace-nowrap text-[13px] text-[var(--kv-text-muted)]" data-tooltip-info="Rywale z tej grupy na liście">
+                  · {group.rows.length}<span className="max-md:hidden"> {pluralPl(group.rows.length, ...RIVAL_WORDS)}</span>
+                </span>
+                <KvExpandChevron open={isOpen} />
+              </span>
+              {valueCells(group.stats, matches)}
+            </div>
+            {isOpen ? group.rows.map((row, rowIndex) => rivalRow(row, rowIndex, `fg:${group.key}`, true)) : null}
+          </Fragment>
+        )
+      })
+      return (
+        <>
+          {mobileSort(STATS_SORT.keys)}
+          {renderTable(gridStyle, minRem, header, rows, 0)}
+        </>
+      )
+    }
+
     const visible = countryRows.slice(0, visibleCount)
-    return table(header, visible.map((row, index) => countryRow(row, index, 'c')), countryRows.length - visible.length)
+    return (
+      <>
+        {mobileSort(STATS_SORT.keys)}
+        {renderTable(gridStyle, minRem, header, visible.map((row, index) => rivalRow(row, index, 'c')), countryRows.length - visible.length)}
+      </>
+    )
+  }
+
+  // -------------------------------------------------------------------------
+  // Render: Pierwszy mecz
+  // -------------------------------------------------------------------------
+
+  function renderFirst() {
+    if (firstRows.length === 0) return <KvPanelMessage>{emptyText}</KvPanelMessage>
+    // Nr | Rywal | Pierwszy mecz (data, wynik) | Rozgrywki | Miasto | Mecze. Telefon: Nr | Rywal | data | wynik.
+    const desktop = '2.75rem minmax(11rem,1fr) 13.5rem 9rem 7.5rem 4rem'
+    const gridStyle = kvGridStyle(desktop, '2rem minmax(0,1fr) auto auto')
+    const minRem = Math.ceil(2.75 + 11 + 13.5 + 9 + 7.5 + 4 + 0.75 * 5 + 2)
+    const staticHead = 'self-end truncate pb-0.5 text-[12px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]'
+    const header = (
+      <>
+        <KvHeadGroup columns={[NUMBER_COLUMN]} activeKey={sortKey} dir={sortDir} onSort={headSort} />
+        <KvHeadCount count={firstRows.length} words={RIVAL_WORDS} />
+        <span className={`${staticHead} max-md:hidden`} data-tooltip-info="Pierwszy mecz Polski z rywalem (także z dawnym państwem, np. z Jugosławią w wierszu Serbii) — data i wynik">Pierwszy mecz</span>
+        <span className={`${staticHead} max-md:hidden`} data-tooltip-info="Rozgrywki pierwszego meczu">Rozgrywki</span>
+        <span className={`${staticHead} max-md:hidden`} data-tooltip-info="Miasto pierwszego meczu">Miasto</span>
+        <KvHeadGroup columns={[FIRST_MATCHES_COLUMN]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <span className={`${staticHead} text-center md:hidden`} style={{ gridColumn: 'span 2' }} data-tooltip-info="Data i wynik pierwszego meczu z rywalem">1. mecz</span>
+      </>
+    )
+    const visible = firstRows.slice(0, visibleCount)
+    const rows = visible.map((row) => {
+      const key = `f:${row.key}`
+      const open = expandedKey === key
+      const { first } = row
+      const asOther = first.opponentCountryName && first.opponentCountryName !== row.name ? first.opponentCountryName : null
+      const hidden: Array<[string, ReactNode]> = [
+        ['Rozgrywki', matchCompetitionLabel(first)],
+        ['Miasto', first.venueCityName ?? '–'],
+        ['Mecze', formatNumber(row.stats.matches)],
+        ['Bilans', balanceText(row.stats)],
+        ['Pkt/mecz', formatPointsPerMatch(row.stats.pointsPerMatch)],
+      ]
+      return (
+        <Fragment key={key}>
+          <div {...expandableRowProps(key)} data-first-row={row.key} className={ROW_CLASS} style={gridStyle} {...kvDecadeAttr(decadesOn, decadeOfYear(first.year))}>
+            <span className="text-center text-[15px] font-bold tabular-nums text-[var(--kv-text)]" data-tooltip-info={NUMBER_TITLE}>{row.number}</span>
+            <RivalName row={row} open={open} period={null} tooltip={asOther ? `Pierwszy mecz — jako ${asOther}` : undefined} />
+            <span className="flex items-center justify-between gap-2 max-md:hidden">
+              <span className="kv-chip inline-flex w-fit items-center rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums">{formatDate(first.date)}</span>
+              <MatchScore match={first} />
+            </span>
+            <span className="truncate text-center text-[14px] font-semibold text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={matchCompetitionTooltip(first)}>
+              {matchCompetitionLabel(first)}
+            </span>
+            <span className="truncate text-[14px] font-semibold text-[var(--kv-text-muted)] max-md:hidden">{first.venueCityName ?? ''}</span>
+            <span
+              className={`text-center text-[17px] tabular-nums max-md:hidden ${sortKey === 'matches' ? 'font-bold text-[var(--kv-text)]' : 'font-semibold text-[var(--kv-text-muted)]'}`}
+              data-tooltip={venueTooltip(row.matches)}
+            >
+              {formatNumber(row.stats.matches)}
+            </span>
+            <span className="kv-chip inline-flex w-fit items-center rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums md:hidden">{formatDate(first.date)}</span>
+            <span className="flex justify-end md:hidden"><MatchScore match={first} /></span>
+          </div>
+          {open ? renderExpansion(row, hidden, true) : null}
+        </Fragment>
+      )
+    })
+    return (
+      <>
+        {mobileSort(FIRST_SORT.keys)}
+        {renderTable(gridStyle, minRem, header, rows, firstRows.length - visible.length)}
+      </>
+    )
+  }
+
+  // -------------------------------------------------------------------------
+  // Render: wykres i mapa
+  // -------------------------------------------------------------------------
+
+  function renderChart() {
+    if (isFirst) {
+      if (firstChartRows.length === 0) return <KvPanelMessage>{emptyText}</KvPanelMessage>
+      return (
+        <RivalsBarsChart
+          rows={firstChartRows}
+          legend={FIRST_LEGEND}
+          title="Nowi rywale według dekad pierwszego meczu"
+          note="Rywale z listy (te same filtry i przełączniki co tabela) według dekady pierwszego meczu z Polską; odcinki — jak zakończył się pierwszy mecz (karne = remis)."
+          hint="pierwszy rywal tej dekady w tabeli"
+          onSelect={selectChartDecade}
+          ariaLabel="Nowi rywale według dekad pierwszego meczu"
+          valueWidth={[48, 40]}
+        />
+      )
+    }
+    if (allChartRows.length === 0) return <KvPanelMessage>{emptyText}</KvPanelMessage>
+    return (
+      <RivalsBarsChart
+        rows={allChartRows}
+        legend={OUTCOME_LEGEND}
+        title="Bilans Polski z rywalami — zwycięstwa, remisy, porażki"
+        note={`${allChartRows.length < CHART_SIZE ? 'Wszyscy rywale z listy' : `${CHART_SIZE} rywali z listy z największą liczbą meczów`} — od największej liczby meczów (przy równej — wyższe Pkt/mecz); filtry i przełączniki jak w tabeli.`}
+        hint="rywal w tabeli"
+        onSelect={selectChartRival}
+        ariaLabel="Bilans Polski z rywalami"
+      />
+    )
+  }
+
+  function renderMap() {
+    if (countryRows.length === 0) return <KvPanelMessage>{emptyText}</KvPanelMessage>
+    return (
+      <KvWorldMap
+        regions={mapRegions}
+        metric={mapMetric}
+        frame={ui.mregion}
+        onFrameChange={(mregion) => update({ mregion })}
+        title="Rywale Polski"
+        listTitle="Rywale"
+        regionWords={RIVAL_WORDS}
+        rowHeader={['Mecz', 'Wynik', 'Rozgrywki']}
+        lastWidth="7rem"
+        listName="lista meczów"
+        offMapTitle="Rywale, których nie ma na mapie"
+        offMapNote="Państwo bez następcy i bez kształtu na dzisiejszej mapie — liczone osobno"
+        emptyNote={(fifa) => (fifa === 'POL' ? 'Polska — na mapie jej rywale' : `Polska nie grała z tym rywalem${activeFilterCount ? ' w zakresie filtrów' : ''}`)}
+        ariaLabel="Mapa rywali Polski"
+      />
+    )
   }
 
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
 
-  const tabs: KvTab<Tab>[] = [{ key: 'matches', label: 'Mecze', icon: (cls) => <PitchIcon className={cls} /> }]
+  const tabs: KvTab<Tab>[] = [{ key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> }]
 
-  const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = [
-    { value: formatNumber(summary.countries), label: 'Rywale', title: 'Rywale Polski na liście (poprzednicy doliczeni do następców, np. ZSRR do Rosji)', filters: 'applied' },
-    { value: formatNumber(summary.federations), label: 'Konfederacje', title: 'Konfederacje rywali (przynależność w dniu meczu)', filters: 'applied' },
-    { value: formatNumber(summary.matches), label: 'Mecze', title: 'Rozegrane mecze na liście (bez walkowerów)', filters: 'applied' },
+  const latest = firstSummary?.latest ?? null
+  const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = isFirst
+    ? [
+        { value: formatNumber(firstSummary?.count ?? 0), label: 'Rywale', title: 'Rywale na liście — ci, których pierwszy mecz z Polską pasuje do filtrów', filters: 'applied' },
+        {
+          value: firstSummary && firstSummary.count > 0 ? percent(firstSummary.won / firstSummary.count) : '–',
+          label: '1. mecz wygrany',
+          title: `Rywale z listy, z którymi Polska wygrała pierwszy mecz (karne = remis): ${formatNumber(firstSummary?.won ?? 0)} z ${formatNumber(firstSummary?.count ?? 0)}`,
+          filters: 'applied',
+        },
+        {
+          value: latest ? String(latest.first.year) : '–',
+          label: 'Ostatni nowy',
+          title: latest
+            ? `Ostatni nowy rywal na liście: ${latest.name} — ${formatDate(latest.first.date)}, ${matchCompetitionLabel(latest.first)}, ${latest.first.homeTeamName} – ${latest.first.awayTeamName} ${latest.first.finalScore ?? ''}`.trim()
+            : 'Ostatni nowy rywal na liście',
+          filters: 'applied',
+        },
+      ]
+    : [
+        { value: formatNumber(summary.countries), label: 'Rywale', title: 'Rywale Polski na liście (dawne państwa doliczone do następców, np. ZSRR do Rosji)', filters: 'applied' },
+        { value: formatNumber(summary.federations), label: 'Konfederacje', title: 'Konfederacje rywali (przynależność w dniu meczu)', filters: 'applied' },
+        { value: formatNumber(summary.matches), label: 'Mecze', title: 'Rozegrane mecze z rywalami z listy (bez walkowerów)', filters: 'applied' },
+      ]
+
+  const minTitle = (count: string) => `Tylko rywale z więcej niż ${count} (z uwzględnieniem filtrów; w „Pierwszym meczu” — mecze z całej historii). Łączy się z każdym wyborem w „Pokaż”.`
+  const viewToggles = [
+    { key: 'gt1', label: '>1', title: minTitle('jednym meczem'), active: min === 'gt1', onToggle: () => update({ min: min === 'gt1' ? 'all' : 'gt1' }) },
+    { key: 'gt5', label: '>5', title: minTitle('pięcioma meczami'), active: min === 'gt5', onToggle: () => update({ min: min === 'gt5' ? 'all' : 'gt5' }) },
   ]
+  const toggleOn = min !== 'all'
+  const viewLabel = [
+    view !== 'all' || !toggleOn ? VIEW_OPTIONS.find((option) => option.key === view)?.label ?? null : null,
+    toggleOn ? (min === 'gt5' ? '>5' : '>1') : null,
+  ].filter(Boolean).join(' · ')
+
+  const presentationOptions: KvPresentationOption[] = view === 'all'
+    ? [{ key: 'chart', title: CHART_TITLES.all }, { key: 'map', title: MAP_TITLE }]
+    : isFirst ? [{ key: 'chart', title: CHART_TITLES.first }] : []
 
   return (
     <KvCardLayout
       title="Rywale"
       shortTitle="Rywale"
-      view={{ label: ui.view === 'federations' ? 'Wg konfederacji' : 'Wszystkie', isDefault: ui.view !== 'federations' }}
+      view={{ label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: view === 'all' && !toggleOn && presentation === 'table' }}
       activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       statsIcon={<GlobeIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
       stats={stats}
@@ -482,7 +1217,14 @@ Następca: ${row.name}`}
         <>
           <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: rywal…" ariaLabel="Szukaj rywala" />
           <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
-          <MatchFiltersPanel state={filters} options={filterOptions} onChange={(patch) => update(patch)} onVenueSelect={selectVenue} disabled={{ opp: 'Lista na tej karcie to rywale Polski — wybór rywala nie ma tu zastosowania' }} />
+          <MatchFiltersPanel
+            state={filters}
+            options={filterOptions}
+            onChange={(patch) => update(patch)}
+            onVenueSelect={selectVenue}
+            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={decadesReason} />}
+            disabled={{ opp: 'Lista na tej karcie to rywale Polski — wybór rywala nie ma tu zastosowania' }}
+          />
         </>
       }
       tabs={tabs}
@@ -491,22 +1233,39 @@ Następca: ${row.name}`}
       activeFilterCount={activeFilterCount}
       onTabChange={() => undefined}
     >
-      <KvViewBar
+      {/* Pasek „Pokaż”: widoki (przyciski) i progi „>1” / „>5” (pola wyboru — łączą się z każdym widokiem). */}
+      <KvViewBar<View>
         ariaLabel="Pokaż — lista rywali"
-        active={ui.view}
-        onChange={(view) => {
+        active={view}
+        onChange={(next) => {
           setExpandedKey(null)
-          update({ view })
+          // Nowy widok zaczyna się od tabeli (zasada serwisu 2026-12-16); wykres i mapa — po kliknięciu ikonki.
+          update({ view: next, sort: null, dir: sortSpecOf(next).dir, show: null, as: 'table', mshow: null })
         }}
-        options={[
-          { key: 'all', label: 'Wszystkie' },
-          { key: 'federations', label: 'Wg konfederacji' },
-        ]}
+        options={VIEW_OPTIONS}
+        toggles={viewToggles}
+        presentation={presentationOptions.length > 0 ? (
+          <KvPresentationSwitch
+            active={presentation}
+            options={presentationOptions}
+            // Mapa od miary na start (jak sortowanie tabeli) — wybór z „Na mapie” nie jest zapamiętywany.
+            onChange={(next) => update({ as: next, mshow: null })}
+          />
+        ) : undefined}
       />
+      {mapOn ? (
+        <KvViewBar<MapShow> label="Na mapie" ariaLabel="Pokaż na mapie" active={mapShow} onChange={selectMapShow} options={MAP_SHOW_OPTIONS} />
+      ) : null}
       {!data ? (
         <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie rywali…'}</KvPanelMessage>
+      ) : mapOn ? (
+        renderMap()
+      ) : chartOn ? (
+        renderChart()
+      ) : isFirst ? (
+        renderFirst()
       ) : (
-        renderMatchesTab()
+        renderStats()
       )}
     </KvCardLayout>
   )

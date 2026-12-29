@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
-import { buildCountryRows, groupCountriesByFederation, isCountryStatsMatch } from '@/lib/public/countries/countries'
+import { buildCountryRows, buildFirstMatchRows, groupCountriesByFederation, isCountryStatsMatch, venueRecords } from '@/lib/public/countries/countries'
 import { allowedMatches, countActiveMatchFilters, EMPTY_MATCH_FILTERS, readMatchFilters, toggleFederation, writeMatchFilters } from '@/lib/public/filters/matchFilters'
 
 // Kraje: 0 = Polska, 1 = ZSRR, 2 = Rosja, 3 = Niemcy, 4 = RFN, 5 = Australia.
@@ -88,6 +88,38 @@ describe('karta Kraje', () => {
     expect(groups.find((group) => group.key === 'AFC')?.rows[0].stats.matches).toBe(1)
     expect(groups.find((group) => group.key === 'none')).toMatchObject({ label: 'Bez konfederacji' })
     expect(groups.find((group) => group.key === 'UEFA')?.stats.matches).toBe(5)
+  })
+})
+
+describe('karta Rywale → Ogólne (2026-12-28)', () => {
+  it('bilans według miejsca meczu — u siebie, na wyjeździe, na neutralnym; mecz bez miejsca pominięty', () => {
+    const germany = buildCountryRows(countryMatches).find((row) => row.key === 'c-de')
+    // Indeks 19 krotki: 1 = u siebie, 2 = na wyjeździe, 3 = na neutralnym; w zestawie wszystkie mecze „u siebie”.
+    expect(venueRecords(germany?.matches ?? [])).toEqual({
+      HOME: { matches: 3, wins: 1, draws: 0, losses: 2 },
+      AWAY: { matches: 0, wins: 0, draws: 0, losses: 0 },
+      NEUTRAL: { matches: 0, wins: 0, draws: 0, losses: 0 },
+    })
+    const mixed = decodeMatchCatalog({
+      ...catalog,
+      matches: [
+        match('a', '2000-01-01', 3, 3, 2, [1, 0], { 19: 2 }),
+        match('b', '2001-01-01', 3, 3, 2, [1, 1], { 19: 3 }),
+        match('c', '2002-01-01', 3, 3, 2, [0, 2], { 19: null }),
+      ],
+    })
+    expect(venueRecords(mixed)).toEqual({
+      HOME: { matches: 0, wins: 0, draws: 0, losses: 0 },
+      AWAY: { matches: 1, wins: 1, draws: 0, losses: 0 },
+      NEUTRAL: { matches: 1, wins: 0, draws: 1, losses: 0 },
+    })
+  })
+
+  it('Pierwszy mecz: numer rywala w kolejności pierwszych meczów, poprzednik liczy się do następcy', () => {
+    const rows = buildFirstMatchRows(countryMatches)
+    expect(rows.map((row) => `${row.number}. ${row.name} ${row.first.id}`)).toEqual(['1. Niemcy de1', '2. Australia au0', '3. Rosja su1'])
+    // Liczby wiersza — cała historia z rywalem (Rosja: ZSRR 1980 + Rosja 2012).
+    expect(rows.find((row) => row.key === 'c-ru')?.stats.matches).toBe(2)
   })
 })
 

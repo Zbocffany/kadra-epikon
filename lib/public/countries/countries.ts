@@ -5,8 +5,9 @@
 // Części wiersza = kolejne okresy, w których Polska grała z danym krajem z dnia meczu (Niemcy → RFN → Niemcy).
 // Konfederacja = przynależność rywala w dniu meczu (okresy z admina, inaczej obecna konfederacja kraju).
 
-import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
 import { FEDERATION_OPTIONS } from '@/lib/public/filters/matchFilters'
+import { numberInOrder } from '@/lib/public/numbering'
 import { POLISH_COLLATOR } from '@/lib/public/people'
 
 // Mecze do zestawień rywali: rozegrane, liczone do statystyk, z reprezentacją kraju, bez walkowerów
@@ -76,8 +77,8 @@ export type CountryRow = {
   stats: CountryStats
 }
 
-function compareMatches(a: PublicMatch, b: PublicMatch): number {
-  return a.date.localeCompare(b.date) || a.idx - b.idx
+export function compareMatches(a: PublicMatch, b: PublicMatch): number {
+  return a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '') || a.idx - b.idx
 }
 
 // Okresy: nowa część za każdym razem, gdy w kolejnych meczach zmienia się kraj z dnia meczu.
@@ -127,6 +128,43 @@ export function buildCountryRows(matches: readonly PublicMatch[]): CountryRow[] 
     }
     return { key, name: entry.name, fifa: entry.fifa, predecessors, parts, matches: sorted, stats: countryStats(sorted) }
   })
+}
+
+// Bilans według miejsca meczu — Polska u siebie / na wyjeździe / na neutralnym (karta Rywale → Ogólne, 2026-12-28:
+// dymek kolumny Mecze, linijka nad meczami w rozwinięciu, szczegóły kraju na mapie; pomysł z TODO 2026-12-10 —
+// „z Niemcami: u siebie 6-3-2, na wyjeździe 2-4-7”). Mecz bez wpisanego miejsca — pominięty.
+export type VenueRecord = { matches: number; wins: number; draws: number; losses: number }
+export type VenueRecords = Record<VenueType, VenueRecord>
+export const VENUE_ORDER: readonly VenueType[] = ['HOME', 'AWAY', 'NEUTRAL']
+
+export function venueRecords(matches: readonly PublicMatch[]): VenueRecords {
+  const empty = (): VenueRecord => ({ matches: 0, wins: 0, draws: 0, losses: 0 })
+  const records: VenueRecords = { HOME: empty(), AWAY: empty(), NEUTRAL: empty() }
+  for (const match of matches) {
+    if (!match.polandVenue) continue
+    const record = records[match.polandVenue]
+    record.matches += 1
+    const outcome = outcomeForSide(match, match.polandSide)
+    if (outcome === 'W') record.wins += 1
+    else if (outcome === 'D') record.draws += 1
+    else if (outcome === 'L') record.losses += 1
+  }
+  return records
+}
+
+// Widok „Pierwszy mecz” (2026-12-28, decyzje użytkownika): pierwszy mecz z każdym rywalem z całej historii (bez
+// filtrów) i numer rywala — kolejność pierwszych meczów (`numberInOrder`, zasada §22: ten sam mecz = ten sam numer;
+// w meczu jest jeden rywal, więc ex aequo się nie zdarza). Liczby wiersza — z całej historii; filtry karty wybierają
+// tylko, czyje pierwsze mecze widać (jak Pożegnania w Piłkarzach). Rywal z poprzednikiem: pierwszy mecz z kimkolwiek
+// z wiersza (Serbia — mecz z Jugosławią).
+export type FirstMatchRow = CountryRow & { number: number; first: PublicMatch }
+
+export function buildFirstMatchRows(matches: readonly PublicMatch[]): FirstMatchRow[] {
+  const rows = buildCountryRows(matches)
+  const numbers = numberInOrder(rows.map((row) => [row.key, row.matches[0]] as const), compareMatches)
+  return rows
+    .map((row) => ({ ...row, number: numbers.get(row.key) ?? 0, first: row.matches[0] }))
+    .sort((a, b) => a.number - b.number || POLISH_COLLATOR.compare(a.name, b.name))
 }
 
 export type FederationGroup = {

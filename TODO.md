@@ -7,7 +7,7 @@ Stan na 2026-12-23. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: z
 Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-16 (kronika — wpisy 2026-12-09 …
 2026-12-16). Nowe karty: Okrągłe liczby, Serie (na razie pusta strona). **Mecze → Gole** zrobione 2026-12-16 (migracja
 094 nałożona; tego samego dnia dodane Rekordy, Wg rozgrywek, Dom / wyjazd, Samobójcze, Połowy w Wg minut oraz wykresy
-Gole w meczu i Rodzaje goli; po przeglądzie — przycisk Szczególne i pary słupków; czeka na przegląd użytkownika
+Gole w meczu i Rodzaje goli; po przeglądzie — przycisk Szczególne i pary słupków; przejrzane przez użytkownika 2026-12-28
 i wysłanie). Tego samego dnia zasada całego serwisu: **nowy widok zaczyna się od tabeli** (wykres i mapa tylko po
 kliknięciu ikonki — dokumentacja §18; nowe karty i zakładki od razu według niej) i widok **Mecze → Dom / wyjazd**
 (uwaga testerów). **Mecze → Kartki** zrobione 2026-12-16 (migracje 095 i 096 nałożone; po przeglądzie widok
@@ -15,7 +15,7 @@ Zmiennicy i Liczba kartek z linią Pkt/mecz; wysłane 2026-12-17). 2026-12-17 po
 od nowa (Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut i Wynik przy kartce — kronika; wysłane
 2026-12-17). Tego samego dnia **Piłkarze → Gole → Duety** (Kto komu · Razem, progi >1 / >3 gole — kronika; wysłane
 2026-12-17). Tego samego dnia **Oznacz dekady kolorem** na kartach osób (pole w sekcji Okres — kronika), 2026-12-18
-rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; czeka na przegląd użytkownika). **Mecze → Skład** zrobione 2026-12-22 (migracja 100
+rozszerzone zasadą „kiedy” na kartę Mecze i Debiuty (kronika; przejrzane przez użytkownika 2026-12-28). **Mecze → Skład** zrobione 2026-12-22 (migracja 100
 nałożona; po przeglądzie użytkownika wysłane 2026-12-22; kronika). **Mecze → Wiek** — Wszystkie, Rekordy, Wg lat,
 Wg dekad zrobione 2026-12-22, Wg wieku z wykresami punktów i dwiema mapami — 2026-12-23, Polska a rywale z rekordami rywala
 (migracja 102) — 2026-12-23 (kronika; przejrzane przez użytkownika 2026-12-23 — na razie bez uwag); porządek w stadionach z nazwami historycznymi
@@ -33,13 +33,13 @@ karta **Serie** (decyzja użytkownika 2026-12-15; zakres — punkt „Karta Seri
 Rywalami** — część statystyk według krajów może przejść do Klubów (kraj klubu), ale „na razie nic na sztywno — wyjdzie
 w praniu”. **Kluby → Ogólne** przebudowane 2026-12-23 (kronika, dokumentacja §16; wysłane 2026-12-23, 3abd940): migracja 104 nałożona przez
 użytkownika 2026-12-23 i sprawdzona (Edge); po uwagach dodane w szczegółach kraju na mapie zakładki Kluby / Zawodnicy,
-rozwijane kluby (zawodnicy z występami i golami) i dymek „kluby, które w dniu meczu były w innym kraju”; czeka na przegląd. Rywale w menu zostają w grupie „Miejsca” (decyzja
+rozwijane kluby (zawodnicy z występami i golami) i dymek „kluby, które w dniu meczu były w innym kraju”; przejrzane przez użytkownika 2026-12-28. Rywale w menu zostają w grupie „Miejsca” (decyzja
 użytkownika 2026-12-23: „na razie nie przenoś”). **Układ karty Kluby** (lista
 użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową — tabela 9 punktów):
   - **Ogólne** — dopiski zrobione 2026-12-27 (wysłane 2026-12-27, 377e8ab; migracja 105 nałożona przez użytkownika): % meczów,
     Wg konfederacji (dzisiejsza konfederacja, historia w dymku), mapa: Gole i ujęcie Polska (województwa), Rywale →
     Polskie, wykres „Kluby polskie a zagraniczne”, Jedenastka klubu; sortowalne kolumny Kluby (widoki grupujące)
-    i % z zagranicy (Polska → lata / dekady) zamiast dopisków w wierszu, grupa „Bez klubu”; czeka na przegląd.
+    i % z zagranicy (Polska → lata / dekady) zamiast dopisków w wierszu, grupa „Bez klubu”; przejrzane przez użytkownika 2026-12-28.
   - ~~**Skład**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana; kronika, dokumentacja §16; wysłane 2026-12-27, 72abe37):
     Wszystkie (kluby na boisku i w 1. składzie, kraje, z polskich / z zagranicznych — Rywale: spoza kraju, z jednego
     klubu; rozwinięcie — skład po klubach), Rekordy, Wg lat / Wg dekad (średnie na mecz), wykresy Mecze wg liczby klubów,
@@ -47,30 +47,30 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     dodane 2026-12-28 (prośba użytkownika): wykresy **Kluby i kraje** i **Trzon składu** (Wg lat / Wg dekad, obie wersje,
     z Wygładź), rekord „1. skład bez klubu polskiego” (bez zdublowanego „Pierwszy”);
     flagi reprezentacji przy zawodnikach rywali w rozwinięciu klubu (Ogólne). Najdłuższa seria meczów z zawodnikiem klubu — na karcie
-    Serie (decyzja użytkownika 2026-12-27). Czeka na przegląd. Polska – Litwa 1997-02-14 (towarzyski, Ajia Napa) — wszyscy 15
+    Serie (decyzja użytkownika 2026-12-27). Przejrzane przez użytkownika 2026-12-28. Polska – Litwa 1997-02-14 (towarzyski, Ajia Napa) — wszyscy 15
     zawodnicy Litwy z FBK Kaunas: dane poprawne, taki był skład (potwierdzenie użytkownika 2026-12-27).
   - ~~**Debiuty**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana: pierwszy występ, kolumny Mecze i 10+ meczów,
     bez Rekordów; kronika, dokumentacja §16; wysłane 2026-12-28, 3e6f093): Wszystkie (Liczba, % debiutantów, średni wiek, gole
     w debiucie, dorobek w kadrze; rozwinięcie — debiutanci), Wg krajów / Wg lat / Wg dekad, **Pierwszy reprezentant**
     (pierwszy mecz reprezentanta jako gracza klubu), mapa (Europa · Świat · Polska), wykresy „Debiutanci z klubów
-    polskich i zagranicznych” i „Nowe kluby w kadrze”. Tylko Polska. Czeka na przegląd.
+    polskich i zagranicznych” i „Nowe kluby w kadrze”. Tylko Polska. Przejrzane przez użytkownika 2026-12-28.
   - ~~**Zawodnicy**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana; kronika, dokumentacja §16; wysłane 2026-12-28, 796fc2d):
     wiersz = reprezentant, kluby z dni meczów kadry — Kluby · Kraje · Zmiany · Mecze · % z zagranicy · Gole; Wg liczby
     klubów / Wg dekad (dekada debiutu); rozwinięcie — pasek ścieżki i etapy (powrót do klubu — osobny etap); wykresy
     „Zawodnicy według liczby klubów” i 100% „tylko polskie / polskie i zagraniczne / tylko zagraniczne”; szukaj — klub
-    albo nazwisko. Tylko Polska. Czeka na przegląd.
+    albo nazwisko. Tylko Polska. Przejrzane przez użytkownika 2026-12-28.
   - ~~**Wiek**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana z trzema dodatkami; kronika, dokumentacja §16;
     wysłane 2026-12-28, 3fc363d): Polska i Rywale (własny kraj / spoza kraju); Wszystkie — Zawodnicy · Występy · Średni · Najmłodszy ·
     Najstarszy; Wg krajów; Wg lat / Wg dekad — średni wiek z klubów polskich i zagranicznych, różnica; rozwinięcie —
     zawodnicy od najmłodszego („19,3 → 24,1”); wykresy dwóch linii z Wygładź, kropek dekad i zakresów (20 klubów /
-    krajów). Czeka na przegląd.
+    krajów). Przejrzane przez użytkownika 2026-12-28.
   - ~~**Kartki**~~ — zrobione 2026-12-28 (tabela 9 punktów zaakceptowana: Rywale, Wg krajów i słupki 20 klubów — tak,
     widok „Bez kartki” — nie, „>1” — mecze (zmiana użytkownika 2026-12-28, najpierw zawodnicy); kronika, dokumentacja §16; wysłane 2026-12-28 razem z Debiutami, Zawodnikami
     i Wiekiem): mecze od 31 maja 1970 r.; Wszystkie —
     Zawodnicy · Występy · Żółte · Na występ · Żółta/min · Czerwone: Razem · Bezpośr. · 2. żółta; Wg krajów (Kluby zamiast
     Zawodników) / Wg lat / Wg dekad — kartki na występ z klubów polskich i zagranicznych (Rywale: własny kraj / spoza
     kraju); rozwinięcie — ukarani z ikonami kartek i „Bez kartki: N zawodników”; wykresy dwóch linii z Wygładź i poziomych
-    słupków 20 klubów / krajów. Czeka na przegląd.
+    słupków 20 klubów / krajów. Przejrzane przez użytkownika 2026-12-28.
   - Przełączniki Polskie / Zagraniczne i „>1” na każdej zakładce, gdzie wiersz to klub. Kolejność prac: Ogólne → Skład
     z Rekordami → Debiuty → Zawodnicy → Wiek → Kartki. Każdą kartę przebudować raz, w całości. Przed każdą
 kartą i zakładką — tabela 9 punktów z użytkownikiem; zasady (szkielet zakładek, trzy liczby, tabela na telefonie,
@@ -79,23 +79,36 @@ rozwijane wiersze, panel filtrów) — dokumentacja, sekcje 7 i 18.
 Poza kolejnością: ~~**Piłkarze → Ogólne → Przeciwnicy**~~ — zrobione 2026-12-28 (prośba użytkownika; propozycja z osobną
 belką „Przeciwnicy” zaakceptowana; kronika, dokumentacja — Piłkarze; wysłane 2026-12-28): z iloma przeciwnikami
 (kraj-następca jak na karcie Rywale) zawodnik grał i ilu z nich strzelił gola · strzelił gola lub asystował · pokonał,
-% przeciwników; rozwinięcie — przeciwnicy z dorobkiem i bilansem; wykres 20 zawodników. Tylko Polska. Czeka na przegląd.
+% przeciwników; rozwinięcie — przeciwnicy z dorobkiem i bilansem; wykres 20 zawodników. Tylko Polska. Przejrzane przez użytkownika 2026-12-28.
 
 Kolumny na telefonie pozostałych kart (propozycja z 2026-11-29 — do potwierdzenia w tabeli ustaleń):
 
 | Karta / zakładka | Kolumny na telefonie |
 |---|---|
-| Rywale | rywal · Mecze · bilans |
+| ~~Rywale~~ (zrobione 2026-12-28) | rywal · Mecze · kolumna zmienna (Pkt/mecz) |
 | ~~Kluby~~ (zrobione 2026-12-23) | klub · Zawodnicy · Występy |
 | Miasta i stadiony — Mecze / Urodzeni | nazwa · Mecze · bilans / Piłkarze · Występy |
 
 Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
 
+- (2026-12-28, lista użytkownika przed przebudową) **Kartki** — z którym rywalem Polska najczęściej dostawała kartki
+  i którzy rywale byli najostrzejsi przeciw Polsce; **bramki** — komu strzelaliśmy najwięcej goli, najwięcej na mecz
+  itp.; statystyki mogą się dublować z innymi kartami; cała karta na nowy wygląd i mechanizmy (wzór: Piłkarze, Kluby).
+  Najpierw układ zakładek do akceptacji, potem przed każdą zakładką tabela 9 punktów.
+  **Układ przyjęty 2026-12-28** (decyzje użytkownika): ~~**Ogólne**~~ — zrobione 2026-12-28 (tabela 9 punktów
+  zaakceptowana: % zw. jako kolumna, filtry w Pierwszym meczu jak Pożegnania; widoki Wszyscy · Wg konfederacji ·
+  Pierwszy mecz, >1 / >5, wykresy i mapa; czeka na przegląd użytkownika) → **Bramki** (strzelone i stracone razem i na mecz, czyste konta, bez gola; **Karne**
+  jako widok w Bramkach, nie osobna zakładka — z dogrywkami i seriami, jest ich mało: 4 serie, 3 dogrywki) →
+  **Kartki** (od 1970, Polski i rywala, razem i na mecz) → **Zawodnicy** (Polacy przeciw rywalowi, strzelcy obu stron,
+  Jedenastka). Strona pojedynczego kraju `/countries/[id]` — **później**: podstrony meczów, ludzi, miast i krajów
+  dostaną inny układ niż karty ze statystykami.
+
 - (2026-11-30, ustalenia panelu filtrów) Sekcja „Rywal” na karcie Rywale — wyszarzona z dymkiem (kraj wybiera sama
   karta), nie schowana.
 - (2026-12-08) Z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek na trenera) — przy przebudowie
   karty Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski) według reprezentacji.
-- (2026-12-10, przy mapie Meczów) Podział: Mecze — „gdzie” (kraj rozegrania), Rywale — „z kim”. Mapa karty Rywale według
+- ~~(2026-12-10, przy mapie Meczów)~~ — zrobione 2026-12-28 w Rywale → Ogólne → Mapa (kafelki U siebie / Na wyjeździe /
+  Na neutralnym). Podział: Mecze — „gdzie” (kraj rozegrania), Rywale — „z kim”. Mapa karty Rywale według
   rywala (bilans z krajem niezależnie od miejsca meczu), a w szczegółach kraju podział u siebie / na wyjeździe / na
   neutralnym (np. „z Niemcami: u siebie 6-3-2, na wyjeździe 2-4-7”). 2026-12-14 (uwaga testerów): mapa „z kim” jest już
   też w Meczach → Wszystkie → Mapa („Na mapie” Rywale · Miejsca meczów) — w Rywalach może być pełniejsza (bilans na
@@ -201,7 +214,7 @@ duplikaty miast (São Paulo, Valletta, Widyń i inne) i klubu Sao Paulo FC.
   i sprawdzony w Edge. Po uwagach: dopisek „· 1 dawna nazwa” / „· stary stadion” zamiast „w tym …” (Stadiony i Kluby)
   i części jak w Krajach w karcie Stadiony — zrobione. ~~Bydgoszcz~~ — okres „Bydgoski Stadion Miejski” usunięty
   (SQL wykonany przez użytkownika 2026-12-23). Wysłane 2026-12-23 (4bf41b7, razem z kartkami
-  w Okrągłych liczbach). **Zostało**: przegląd w adminie przez użytkownika (strona stadionu — Krótka nazwa i Dawne
+  w Okrągłych liczbach). ~~Przegląd w adminie~~ — zrobiony przez użytkownika 2026-12-28 (strona stadionu — Krótka nazwa i Dawne
   nazwy; Kontrole → Stadiony) — panel wymaga logowania, Edge go nie sprawdzi. Decyzje 2026-12-23 przy D: Heysel = ten sam stadion ze zmianą nazwy; karta Stadiony — krótka nazwa także
   na komputerze. Lubin wyjaśniony: „Stadion GOS-u” to stary obiekt (1985–2008), zbudowany od podstaw na nowo — dwa
   wpisy zostają.
@@ -330,7 +343,7 @@ potem przy przebudowie kolejnych kart.
 
 ## Stałe czynności
 
-- **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-21, następny ok. 2026-12-28.
+- **Zrzut bazy co tydzień** (hasło „zrób zrzut”). Ostatni: 2026-12-21, następny ok. 2027-01-04 (decyzja użytkownika 2026-12-28: w tym tygodniu bez zrzutu).
   Kopie poza repozytorium: `C:\Vasco\Life\Kadra\backups`.
 - **Rozmiar zbiorów** przy dopisywaniu meczów: ostrzeżenia `[public-data]` w logu serwera (1,5 MB / 3,5 MB).
 - **Panel admina → Kontrole → Aktywność piłkarzy** (od 2026-12-21, migracja 099) — od czasu do czasu przejrzeć obie

@@ -137,7 +137,8 @@ import {
   type KvTone,
 } from '@/components/kadra-v2/KadraV2Table'
 import { infoTooltip, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
-import { formatDate, formatInitialsAndSurname, getCompetitionDisplay } from '@/lib/matches/display'
+import { formatDate, formatInitialsAndSurname } from '@/lib/matches/display'
+import { matchCompetitionShort } from '@/lib/public/matches/editions'
 import { abandonedNote } from '@/lib/matches/length'
 import { anyCardMatch } from '@/lib/public/cards'
 import { careerDecades, decadeOfYear } from '@/lib/public/decades'
@@ -2429,19 +2430,6 @@ const MATCH_MAP_TEXTS: Record<MatchMapShow, { title: string; listTitle: string; 
   },
 }
 
-// Rozgrywki meczu w liście kraju na mapie — krótko (kolumna ~7 rem): MŚ / ME (turniej), eliminacje, baraże, Liga Narodów,
-// towarzyski; inne — skrót (IO) albo nazwa.
-function competitionShortOf(match: PublicMatch): string {
-  const key = match.competitionKey
-  if (key === 'WORLD_CUP' || key === 'EURO') {
-    const name = key === 'WORLD_CUP' ? 'MŚ' : 'ME'
-    return match.stageKey === 'QUALIFIERS' ? `eliminacje ${name}` : match.stageKey === 'PLAYOFFS' ? `baraże ${name}` : name
-  }
-  if (key === 'NATIONS_LEAGUE') return match.stageKey === 'PLAYOFFS' ? 'baraże LN' : 'Liga Narodów'
-  if (key === 'FRIENDLY') return 'towarzyski'
-  return match.competitionName ? getCompetitionDisplay(match.competitionName).label : 'inne'
-}
-
 // Miasta kraju w dymku kafelka „Miasta” (szczegóły kraju na mapie Meczów): od największej liczby meczów, najwyżej 10.
 const CITY_LIST_MAX = 10
 function cityList(cities: Map<string, number>): string | null {
@@ -4727,7 +4715,7 @@ export default function PublicMatchesV2({
       name: `${match.homeTeamName} – ${match.awayTeamName}`,
       href: `${basePath}/${match.id}?from=${encodeURIComponent(listHref)}`,
       sub: [formatDate(match.date), match.venueCityName, match.resultType === 'WALKOVER' ? 'walkower' : null].filter(Boolean).join(' · '),
-      values: [match.finalScore ?? '–', competitionShortOf(match)],
+      values: [match.finalScore ?? '–', matchCompetitionShort(match)],
     })
     return matchMapShow === 'rivals'
       ? rivalMapRegions(entries, rowOf)

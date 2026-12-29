@@ -91,6 +91,19 @@ export function matchCompetitionLabel(match: MatchCompetitionInput): string {
   return shouldShowMatchLevel(match.competitionName, match.levelName) ? `${short} / ${match.levelName}` : short
 }
 
+// Rozgrywki meczu krótko — kolumna ok. 7 rem w liście kraju na mapie (Mecze, Rywale): MŚ / ME (turniej), eliminacje,
+// baraże, Liga Narodów, towarzyski; inne — skrót (IO) albo nazwa.
+export function matchCompetitionShort(match: { competitionKey: CompetitionKey; stageKey: StageKey; competitionName: string | null }): string {
+  const key = match.competitionKey
+  if (key === 'WORLD_CUP' || key === 'EURO') {
+    const name = key === 'WORLD_CUP' ? 'MŚ' : 'ME'
+    return match.stageKey === 'QUALIFIERS' ? `eliminacje ${name}` : match.stageKey === 'PLAYOFFS' ? `baraże ${name}` : name
+  }
+  if (key === 'NATIONS_LEAGUE') return match.stageKey === 'PLAYOFFS' ? 'baraże LN' : 'Liga Narodów'
+  if (key === 'FRIENDLY') return 'towarzyski'
+  return match.competitionName ? getCompetitionDisplay(match.competitionName).label : 'inne'
+}
+
 // Dymek: pełna nazwa edycji z etapem („Mistrzostwa Europy 2024 - Eliminacje”).
 export function matchCompetitionTooltip(match: MatchCompetitionInput): string {
   return getCompetitionLevelTooltip(editionFullName(match) ?? match.competitionName, match.levelName)
