@@ -60,7 +60,7 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     „Zawodnicy według liczby klubów” i 100% „tylko polskie / polskie i zagraniczne / tylko zagraniczne”; szukaj — klub
     albo nazwisko. Tylko Polska. Przejrzane przez użytkownika 2026-12-28. Po uwagach testerów (wykres dekad niejasny)
     2026-12-29: „Polska czy zagranica” — Tylko z polskich klubów · Wyjechali za granicę · Wrócili z zagranicy · Tylko
-    z zagranicznych klubów, przykłady nazwisk w dymku; wysłane 2026-12-29.
+    z zagranicznych klubów, przykłady nazwisk w dymku; wysłane 2026-12-29; przejrzane przez użytkownika 2026-12-29.
   - ~~**Wiek**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana z trzema dodatkami; kronika, dokumentacja §16;
     wysłane 2026-12-28, 3fc363d): Polska i Rywale (własny kraj / spoza kraju); Wszystkie — Zawodnicy · Występy · Średni · Najmłodszy ·
     Najstarszy; Wg krajów; Wg lat / Wg dekad — średni wiek z klubów polskich i zagranicznych, różnica; rozwinięcie —
@@ -104,14 +104,18 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   strony Polski; widoki Wszyscy · Wg konfederacji · Najwyższe wyniki · Karne, wykres „Atak i obrona”, mapa; po pierwszym
   przeglądzie: w grupach sam skrót konfederacji, kolumna Rywale — także w Ogólnych, zamiast % kolumna Na mecz → Razem;
   belka „Na wykresie” przy każdym wykresie; wysłane 2026-12-29; **czeka na ponowny przegląd użytkownika**) →
-  **Kartki** (od 1970, Polski i rywala, razem i na mecz) → **Zawodnicy** (Polacy przeciw rywalowi, strzelcy obu stron,
+  ~~**Kartki**~~ — zrobione 2026-12-29 (tabela 9 punktów zaakceptowana, wariant B: widoki Wszyscy · Wg konfederacji
+  · Najwięcej kartek — po uwadze użytkownika wiersze to mecze; czerwone w kolumnach i w rozwinięciu, „bez kartki”
+  w dymku; wykres „Kartki na mecz”, mapa;
+  **czeka na przegląd użytkownika**) → **Zawodnicy** (Polacy przeciw rywalowi, strzelcy obu stron,
   Jedenastka). Strona pojedynczego kraju `/countries/[id]` — **później**: podstrony meczów, ludzi, miast i krajów
   dostaną inny układ niż karty ze statystykami.
 
 - (2026-11-30, ustalenia panelu filtrów) Sekcja „Rywal” na karcie Rywale — wyszarzona z dymkiem (kraj wybiera sama
   karta), nie schowana.
-- (2026-12-08) Z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek na trenera) — przy przebudowie
-  karty Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski) według reprezentacji.
+- ~~(2026-12-08) Z Trenerów rywali usunięta zakładka Karne i ET (po kilka serii i dogrywek na trenera) — przy przebudowie
+  karty Rywale dodać tam serie rzutów karnych, dogrywki i karne w meczu (rywala i Polski) według reprezentacji.~~ —
+  zrobione 2026-12-29 w Rywale → Bramki → Karne (karne w meczu Polski i rywala, dogrywki, serie wygrane / przegrane).
 - ~~(2026-12-10, przy mapie Meczów)~~ — zrobione 2026-12-28 w Rywale → Ogólne → Mapa (kafelki U siebie / Na wyjeździe /
   Na neutralnym). Podział: Mecze — „gdzie” (kraj rozegrania), Rywale — „z kim”. Mapa karty Rywale według
   rywala (bilans z krajem niezależnie od miejsca meczu), a w szczegółach kraju podział u siebie / na wyjeździe / na

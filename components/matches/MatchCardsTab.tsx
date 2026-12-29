@@ -1291,7 +1291,8 @@ function BookedCell({ flow }: { flow: MatchFlow }) {
 }
 
 // Rozwinięcie meczu: kartki obu drużyn po kolei (minuta, kartka, flaga, zawodnik — Polak pogrubiony), sędzia, strona meczu.
-function MatchCardsDetails({ match, flow, href, nested }: { match: PublicMatch; flow: MatchFlow; href: string; nested: boolean }) {
+// Też Rywale → Kartki → Najwięcej kartek (RivalCardsTab).
+export function MatchCardsDetails({ match, flow, href, nested }: { match: PublicMatch; flow: MatchFlow; href: string; nested: boolean }) {
   const referee = flow.referee
   return (
     <div

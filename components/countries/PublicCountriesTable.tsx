@@ -20,7 +20,7 @@ export default function PublicCountriesTable({ version, initialSearch }: { versi
   const { data, error } = usePublicDatasets(DATASETS, version)
   const decoded = useMemo<CountriesData | null>(() => (data ? { matches: decodeMatchCatalog(data['match-catalog']) } : null), [data])
 
-  const [summariesRequested, setSummariesRequested] = useState(() => new URLSearchParams(initialSearch ?? '').get('tab') === 'goals')
+  const [summariesRequested, setSummariesRequested] = useState(() => ['goals', 'cards'].includes(new URLSearchParams(initialSearch ?? '').get('tab') ?? ''))
   const summaryData = usePublicDatasets(SUMMARY_DATASETS, version, summariesRequested)
   const requestSummaries = useCallback(() => setSummariesRequested(true), [])
   // Numery meczów jak w katalogu (ta sama wersja danych).

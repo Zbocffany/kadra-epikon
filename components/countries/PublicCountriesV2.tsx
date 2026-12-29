@@ -16,8 +16,9 @@
 // Przełączniki „>1” / „>5” — więcej niż jeden / pięć meczów z rywalem. Telefon: „Według” + kolumna stała Mecze + jedna
 // zmienna (na start Pkt/mecz). Rozwinięcie: bilans u siebie / na wyjeździe / na neutralnym, części wiersza (ZSRR, Rosja)
 // i mecze z rywalem; na dole odnośnik do strony rywala (`/countries/[id]` — do przebudowy osobno).
-// Zakładka Bramki (2026-12-29) — moduł RivalGoalsTab (własny stan w adresie `tab=goals`; przebieg meczów pobierany
-// po otwarciu zakładki); części wspólne obu zakładek — countryParts.tsx.
+// Zakładki Bramki i Kartki (2026-12-29) — moduły RivalGoalsTab i RivalCardsTab (własny stan w adresie `tab=goals` /
+// `tab=cards`; przebieg meczów pobierany po otwarciu jednej z nich, raz dla obu); części wspólne zakładek —
+// countryParts.tsx.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
@@ -25,7 +26,7 @@ import dynamic from 'next/dynamic'
 
 import CountryFlag from '@/components/CountryFlag'
 import { GlobeIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { GoalIcon } from '@/components/icons'
+import { GoalIcon, YellowCardIcon } from '@/components/icons'
 import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvChartNameBar, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion } from '@/components/kadra-v2/KadraV2Expand'
@@ -49,7 +50,9 @@ import {
 import { FormLoading, KvWorldMap } from '@/components/clubs/clubParts'
 import type { RivalsBarLegend, RivalsBarRow } from '@/components/countries/RivalsBarsChart'
 import { DEFAULT_GOALS_UI, GOALS_VIEWS, parseGoalsUi, useRivalGoalsTab, writeGoalsUi, type GoalsDataStatus, type GoalsUi, type GoalsView } from '@/components/countries/RivalGoalsTab'
+import { CARDS_VIEWS, DEFAULT_CARDS_UI, parseCardsUi, useRivalCardsTab, writeCardsUi, type CardsUi, type CardsView } from '@/components/countries/RivalCardsTab'
 import { matchFlows } from '@/lib/public/matches/results'
+import { buildMatchNumbers } from '@/lib/public/matches/numbers'
 import type { MatchSummary } from '@/lib/public/matches/summary'
 import {
   compareNullable,
@@ -105,7 +108,7 @@ import {
 // Typy i stan w URL
 // ---------------------------------------------------------------------------
 
-type Tab = 'general' | 'goals'
+type Tab = 'general' | 'goals' | 'cards'
 type View = 'all' | 'federations' | 'first'
 // rivals — liczba rywali w grupie (tylko Wg konfederacji).
 type StatKey = 'rivals' | 'matches' | 'wins' | 'draws' | 'losses' | 'winPct' | 'scored' | 'conceded' | 'diff' | 'ppm'
@@ -145,8 +148,9 @@ type UiState = MatchFilterState & {
   tab: Tab
   view: View
   q: string
-  // Zakładka Bramki (RivalGoalsTab) — własny stan; w adresie tylko przy otwartej zakładce.
+  // Zakładki Bramki (RivalGoalsTab) i Kartki (RivalCardsTab) — własny stan; w adresie tylko przy otwartej zakładce.
   goals: GoalsUi
+  cards: CardsUi
   sort: SortKey | null
   dir: KvSortDir
   min: MinMatches
@@ -160,8 +164,9 @@ type UiState = MatchFilterState & {
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
-  const tab: Tab = params.get('tab') === 'goals' ? 'goals' : 'general'
-  // Pola Ogólnych tylko z adresu Ogólnych (adres Bramek ma własne view / sort / as).
+  const rawTab = params.get('tab')
+  const tab: Tab = rawTab === 'goals' || rawTab === 'cards' ? rawTab : 'general'
+  // Pola Ogólnych tylko z adresu Ogólnych (adresy Bramek i Kartek mają własne view / sort / as).
   const general = tab === 'general' ? params : new URLSearchParams()
   const rawSort = general.get('sort')
   const rawAs = general.get('as')
@@ -171,6 +176,7 @@ function parseUiState(search: string): UiState {
     view: VIEWS.find((key) => key === general.get('view')) ?? 'all',
     q: params.get('q') ?? '',
     goals: tab === 'goals' ? parseGoalsUi(params) : DEFAULT_GOALS_UI,
+    cards: tab === 'cards' ? parseCardsUi(params) : DEFAULT_CARDS_UI,
     sort: rawSort && (SORT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as SortKey) : null,
     dir: general.get('dir') === 'asc' ? 'asc' : 'desc',
     min: readMinMatches(general.get('min')),
@@ -186,11 +192,12 @@ const GENERAL_DEFAULTS = { view: 'all', sort: null, dir: 'desc', min: 'all', sho
 
 function buildSearch(state: UiState): string {
   const params = new URLSearchParams()
-  if (state.tab === 'goals') {
-    params.set('tab', 'goals')
+  if (state.tab !== 'general') {
+    params.set('tab', state.tab)
     if (state.q.trim()) params.set('q', state.q.trim())
     writeMatchFilters(params, state)
-    writeGoalsUi(params, state.goals)
+    if (state.tab === 'goals') writeGoalsUi(params, state.goals)
+    else writeCardsUi(params, state.cards)
     return `?${params.toString()}`
   }
   if (state.view !== 'all') params.set('view', state.view)
@@ -425,7 +432,7 @@ export default function PublicCountriesV2({
   data: CountriesData | null
   error: string | null
   initialSearch: string
-  // Przebieg meczów (zakładka Bramki: rodzaje goli, rzuty karne) — pobierany po otwarciu zakładki.
+  // Przebieg meczów (zakładka Bramki: rodzaje goli, rzuty karne; Kartki: kartki) — pobierany po otwarciu zakładki.
   summaries: ReadonlyMap<number, MatchSummary> | null
   summariesStatus: GoalsDataStatus
   summariesError: string | null
@@ -435,6 +442,11 @@ export default function PublicCountriesV2({
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
   const [visibleCount, setVisibleCount] = useState(KV_PAGE_SIZE)
+
+  // Bramki i Kartki potrzebują przebiegu meczów — także po wejściu na zakładkę przyciskiem Wstecz / Dalej.
+  useEffect(() => {
+    if (ui.tab !== 'general') onSummariesNeeded()
+  }, [ui.tab, onSummariesNeeded])
 
   useEffect(() => {
     const onPopState = () => setUi(parseUiState(window.location.search))
@@ -454,6 +466,8 @@ export default function PublicCountriesV2({
   const catalog = data?.matches ?? NO_MATCHES
   const countryMatches = useMemo(() => catalog.filter(isCountryStatsMatch), [catalog])
   const goalsTab = ui.tab === 'goals'
+  const cardsTab = ui.tab === 'cards'
+  const generalTab = ui.tab === 'general'
   const view = ui.view
   const isFirst = view === 'first'
   const min = ui.min
@@ -513,14 +527,14 @@ export default function PublicCountriesV2({
   const filteredMatches = useMemo(() => countryMatches.filter((match) => allowed[match.idx] === 1), [countryMatches, allowed])
 
   const countryRows = useMemo(() => {
-    if (goalsTab || view !== 'all') return []
+    if (!generalTab || view !== 'all') return []
     return buildCountryRows(filteredMatches)
       .filter((row) => rowMatchesQuery(row, query) && passesMin(row.stats.matches, min))
       .sort(compareStats(statSortKey, sortDir))
-  }, [goalsTab, view, filteredMatches, query, min, statSortKey, sortDir])
+  }, [generalTab, view, filteredMatches, query, min, statSortKey, sortDir])
 
   const federationGroups = useMemo(() => {
-    if (goalsTab || view !== 'federations') return []
+    if (!generalTab || view !== 'federations') return []
     const narrowed = Boolean(query) || min !== 'all'
     return groupCountriesByFederation(filteredMatches)
       .map((group) => {
@@ -538,11 +552,13 @@ export default function PublicCountriesV2({
       })
       .filter((group) => group.rows.length > 0)
       .sort(compareStats(statSortKey, sortDir))
-  }, [goalsTab, view, filteredMatches, query, min, statSortKey, sortDir])
+  }, [generalTab, view, filteredMatches, query, min, statSortKey, sortDir])
 
-  // --- Zakładka Bramki (RivalGoalsTab): mecze w zakresie filtrów, przebiegi meczów, szukaj — rywal ---
+  // --- Zakładki Bramki (RivalGoalsTab) i Kartki (RivalCardsTab): mecze w zakresie filtrów, przebiegi meczów, szukaj ---
 
   const flows = useMemo(() => (summaries ? matchFlows(countryMatches, summaries) : null), [countryMatches, summaries])
+  // Numery meczów reprezentacji (cały katalog) — Kartki → Najwięcej kartek (wiersze — mecze).
+  const matchNumbers = useMemo(() => (cardsTab && ui.cards.view === 'most' ? buildMatchNumbers(catalog) : null), [cardsTab, ui.cards.view, catalog])
   const goalsView = useRivalGoalsTab({
     active: goalsTab,
     matches: filteredMatches,
@@ -556,6 +572,22 @@ export default function PublicCountriesV2({
     resetKey: `${COUNTRIES_PATH}${buildSearch(ui)}`,
     loading: data ? null : <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie rywali…'}</KvPanelMessage>,
   })
+  const cardsView = useRivalCardsTab({
+    active: cardsTab,
+    matches: filteredMatches,
+    flows,
+    flowsStatus: summariesStatus,
+    flowsError: summariesError,
+    query,
+    filtered: countActiveMatchFilters(filters) > 0,
+    state: ui.cards,
+    onChange: (patch, push) => update({ cards: { ...ui.cards, ...patch } }, push),
+    resetKey: `${COUNTRIES_PATH}${buildSearch(ui)}`,
+    loading: data ? null : <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie rywali…'}</KvPanelMessage>,
+    numbers: matchNumbers,
+  })
+  // Zakładka z własnym modułem (Bramki, Kartki) — null w Ogólnych.
+  const tabView = goalsTab ? goalsView : cardsTab ? cardsView : null
 
   // --- Pierwszy mecz: numery z całej historii; filtry wybierają, czyje pierwsze mecze widać ---
 
@@ -1132,6 +1164,7 @@ export default function PublicCountriesV2({
   const tabs: KvTab<Tab>[] = [
     { key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> },
     { key: 'goals', label: 'Bramki', icon: (cls) => <GoalIcon className={cls} /> },
+    { key: 'cards', label: 'Kartki', icon: (cls) => <YellowCardIcon className={cls} />, keepIconColors: true },
   ]
 
   const latest = firstSummary?.latest ?? null
@@ -1178,12 +1211,12 @@ export default function PublicCountriesV2({
     <KvCardLayout
       title="Rywale"
       shortTitle="Rywale"
-      view={goalsTab
-        ? { label: goalsView.label, isDefault: goalsView.isDefault }
+      view={tabView
+        ? { label: tabView.label, isDefault: tabView.isDefault }
         : { label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: view === 'all' && !toggleOn && presentation === 'table' }}
       activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       statsIcon={<GlobeIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
-      stats={goalsTab ? goalsView.stats : stats}
+      stats={tabView ? tabView.stats : stats}
       sidebar={
         <>
           <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: rywal…" ariaLabel="Szukaj rywala" />
@@ -1193,7 +1226,7 @@ export default function PublicCountriesV2({
             options={filterOptions}
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
-            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={goalsTab ? goalsView.decadesReason : decadesReason} />}
+            periodPinned={<KvDecadesToggle meaning={(cardsTab ? cardsView.decadesMeaning : undefined) ?? decadesMeaning} disabledReason={tabView ? tabView.decadesReason : decadesReason} />}
             disabled={{ opp: 'Lista na tej karcie to rywale Polski — wybór rywala nie ma tu zastosowania' }}
           />
         </>
@@ -1206,15 +1239,20 @@ export default function PublicCountriesV2({
         if (next === ui.tab) return
         setExpandedKey(null)
         setOpenGroups(new Set())
-        if (next === 'goals') onSummariesNeeded()
+        if (next !== 'general') onSummariesNeeded()
         // Widok zostaje, jeśli jest na nowej zakładce (Wszyscy, Wg konfederacji); inaczej — widok na start.
-        const current: string = goalsTab ? ui.goals.view : ui.view
-        const goalsNext: GoalsView = next === 'goals' && (GOALS_VIEWS as readonly string[]).includes(current) ? (current as GoalsView) : 'all'
-        const generalNext: View = next === 'general' && (VIEWS as readonly string[]).includes(current) ? (current as View) : 'all'
-        update({ ...GENERAL_DEFAULTS, tab: next, view: generalNext, goals: { ...DEFAULT_GOALS_UI, view: goalsNext } }, true)
+        const current: string = goalsTab ? ui.goals.view : cardsTab ? ui.cards.view : ui.view
+        const keep = <T extends string>(tab: Tab, views: readonly T[]): T => (next === tab && (views as readonly string[]).includes(current) ? (current as T) : views[0])
+        update({
+          ...GENERAL_DEFAULTS,
+          tab: next,
+          view: keep<View>('general', VIEWS),
+          goals: { ...DEFAULT_GOALS_UI, view: keep<GoalsView>('goals', GOALS_VIEWS) },
+          cards: { ...DEFAULT_CARDS_UI, view: keep<CardsView>('cards', CARDS_VIEWS) },
+        }, true)
       }}
     >
-      {goalsTab ? goalsView.content : (<>
+      {tabView ? tabView.content : (<>
       {/* Pasek „Pokaż”: widoki (przyciski) i progi „>1” / „>5” (pola wyboru — łączą się z każdym widokiem). */}
       <KvViewBar<View>
         ariaLabel="Pokaż — lista rywali"

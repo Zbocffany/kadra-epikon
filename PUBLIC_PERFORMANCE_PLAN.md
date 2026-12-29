@@ -2823,3 +2823,35 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   2021–2030 — 13 · 7 · 3 · 27.
 - Sprawdzenie (Edge): dymek 1440 (ciemny i jasny), 1280 bez przewijania w bok, telefon 390 — pole pod wykresem 207 px
   dla każdej dekady i bez wyboru (nic nie skacze); bez błędów w konsoli; tsc, eslint, vitest bez błędów.
+
+## [2026-12-29] Rywale → Kartki
+
+- Tabela 9 punktów zaakceptowana. Grupowanie widoków (uwaga użytkownika: „dwie belki do dyspozycji — pogrupować,
+  jeśli się nie mieszczą”): pomiar — 4 widoki mieszczą się na komputerze i tablecie, na telefonie zawsze 2 + „+N”;
+  wybrany wariant B: bez osobnego widoku Czerwone — Wszyscy · Wg konfederacji · Najwięcej kartek (nazwa użytkownika),
+  czerwone kartki jako kolumny, nazwiska i minuty w rozwinięciu, bilans przy czerwonej w dymku ramki.
+- Moduł `components/countries/RivalCardsTab.tsx` (wzór: RivalGoalsTab), logika `lib/public/countries/cards.ts`
+  (`cardMatches`, `rivalCardStats`, `mostCards`, `bookedPlayers`, `redCards`, `redCardOutcomes`; 4 testy). Adres
+  `tab=cards`; zbiór „podsumowanie meczu” wspólny z Bramkami (pobierany raz, także po wejściu przyciskiem Wstecz).
+- Liczby (bez filtrów, 572 mecze od 31 maja 1970 r.): Polska 730 kartek (1,28 na mecz), rywale 874 (1,53); czerwone
+  27:31; bez kartki Polski 193 mecze (34%). Najwięcej kartek Polski: Szwecja 34 w 16 meczach (2,13 na mecz), Anglia 33.
+  Najwięcej w meczu: Albania 2023 — 13 (6:7), Armenia 2001 — 12 (4:8). Bilans Polski przy czerwonej Polaka 8-8-10,
+  przy czerwonej rywala 16-9-4. Wg konfederacji: UEFA 1,32 : 1,63 na mecz.
+- Przy okazji: `KvWorldMap` — siatka nad mapą `grid-cols-[minmax(0,1fr)]`, żeby długi tytuł mapy ucinał się zamiast
+  poszerzać stronę na telefonie (tytuł kartek był za długi: strona 432 px przy 390); tytuł mapy kartek skrócony
+  do „Rywale · Kartki Polski na mecz”. Pozostałe mapy (Rywale, Bramki, Kluby, Mecze) — bez zmian, 390 px.
+- Sprawdzenie (Edge): tabele 1440 — 986/986, 1280 — 907/907 (wszystkie trzy widoki); telefon 390 — strona 390 px,
+  pasek „Pokaż” 2 widoki + „+3”; rozwinięcia (rywal, grupa i rywal w grupie, Najwięcej kartek), dymki komórek, meczu
+  i ramki; wykres i mapa z jedną belką „Na wykresie” / „Na mapie”; jasny motyw; przejścia Ogólne → Kartki, Bramki →
+  Kartki (widok zostaje), Wstecz / Dalej; bez błędów w konsoli; tsc, eslint, vitest (451) bez błędów.
+- Tego samego dnia, uwaga użytkownika: w Najwięcej kartek wiersze to mecze, nie rywale (rekord rywala w wierszu
+  ukrywał datę meczu, a kolumny Razem / Polski / Rywala mogły dotyczyć różnych meczów). Dane: wśród 20 meczów
+  z największą liczbą kartek 18 różnych rywali — góra listy prawie ta sama, teraz z datą i rozgrywkami. Wiersz,
+  siatka i rozwinięcie jak Mecze → Kartki → Wszystkie (`MatchCardsDetails` wyeksportowane z MatchCardsTab); numery
+  meczów z całego katalogu (`buildMatchNumbers`, tylko w tym widoku); telefon — jedna kolumna z „Według” (jak Mecze
+  → Kartki: z wynikiem dwie kolumny się nie mieszczą przy 360 px); kolory dekad działają w tym widoku. Dymek kartek
+  meczu — każda kartka w osobnej linijce (Albania 2023, 13 kartek w dwóch linijkach, wychodziła poza ekran).
+  Bramki → Najwyższe wyniki bez zmian (rekord z każdym rywalem — klasyczna statystyka; decyzja użytkownika).
+- Sprawdzenie (Edge): 1440 — 986/986, 1280 — 907/907; 390 i 360 — strona bez przewijania w bok; sortowania (Polska,
+  Czerwone rywala, ▲ Razem, Data), szukaj „niemcy”, „>5”, dekady (50 wierszy z kolorem, legenda; w Wszyscy — bez),
+  rozwinięcie na komputerze i telefonie, dymek 176 px; bez błędów w konsoli; tsc, eslint, vitest (451) bez błędów.

@@ -575,8 +575,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   „Kraje” (strona kraju). Ramka: Rywale | Konfederacje | Mecze, w nagłówku tabeli „N rywali”.
 - Karta `/countries` (`components/countries/PublicCountriesV2.tsx`, logika `lib/public/countries/`), liczona z samego
   katalogu meczów (rozegrane, statystyczne, bez walkowerów — `isCountryStatsMatch`). Nowy układ 2026-12-28 (szkielet
-  kart Kluby / Sędziowie, tabela 9 punktów zaakceptowana): zakładki **Ogólne** · **Bramki** (2026-12-29) → Kartki (od
-  1970) → Zawodnicy — kolejne do zrobienia, każda po swojej tabeli 9 punktów. Części wspólne zakładek —
+  kart Kluby / Sędziowie, tabela 9 punktów zaakceptowana): zakładki **Ogólne** · **Bramki** · **Kartki** (obie 2026-12-29) →
+  Zawodnicy — kolejna do zrobienia, po swojej tabeli 9 punktów. Części wspólne zakładek —
   `components/countries/countryParts.tsx` (nazwa rywala, wynik z flagami, ramka tabeli, grupa konfederacji, progi).
 - **Ogólne** — Pokaż: Wszyscy · Wg konfederacji · Pierwszy mecz · ☐ >1 · ☐ >5 (więcej niż 1 / 5 meczów z rywalem,
   jedno wyklucza drugie; adres `min=1|5`). Kolumny: Lp · rywal (flaga, „w tym ZSRR” z latami dawnych państw w dymku —
@@ -631,6 +631,36 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   „Na mapie” Zdobyte na mecz · Stracone na mecz (wybór ustawia też sortowanie tabeli), kafelki Mecze · Gole · Na mecz ·
   Czyste konta · Bez gola · Najw. zwycięstwo. Pozostałe widoki bez wykresu i mapy. Kolory dekad — nie (wiersze to
   rywale i konfederacje). Zmiana zakładki: widok zostaje, jeśli jest na nowej (Wszyscy, Wg konfederacji), reszta od zera.
+- **Kartki** (2026-12-29, tabela 9 punktów zaakceptowana — wariant B: bez osobnego widoku czerwonych, uwaga użytkownika
+  „dwie belki do dyspozycji — pogrupować, jeśli się nie mieszczą”; moduł `components/countries/RivalCardsTab.tsx`,
+  logika `lib/public/countries/cards.ts`; adres `tab=cards`). Mecze jak w Ogólne, ale tylko od 31 maja 1970 r.
+  (`cardsCount`) i z przebiegiem w `match-summary` (wspólny z Bramkami, pobierany raz — cała zakładka czeka na zbiór,
+  także po wejściu przyciskiem Wstecz); liczenie jak Mecze → Kartki (`matchCards`): kartki = żółte z drugą żółtą +
+  bezpośrednie czerwone, czerwone = druga żółta + bezpośrednia czerwona. Progi „>1” / „>5” — mecze od 1970 r.
+  Pokaż: Wszyscy · Wg konfederacji · Najwięcej kartek. Wszyscy / Wg konfederacji — Mecze · Kartki (Polska · Rywal) ·
+  Na mecz (Polska · Rywal · Razem) · Czerwone (Polska · Rywal); w dymku kartek żółte, czerwone i „Bez kartki Polski:
+  2 z 16 meczów (13%)” (bez osobnej kolumny); Wg konfederacji — kolumna Rywale na początku; na start ▼ kartki Polski.
+  **Najwięcej kartek** — wiersze to mecze (uwaga użytkownika 2026-12-29: pierwsza wersja z rywalami w wierszach —
+  rekord rywala w trzech kolumnach — ukrywała, o który mecz chodzi, a kolumny mogły dotyczyć różnych meczów; pytanie
+  „z kim najostrzej” odpowiada Wszyscy → Na mecz → Razem). Mecze rywali z listy (szukaj, „>1” / „>5”), od 1970 r.,
+  także bez kartek (▲ — najspokojniejsze): Data · mecz (numer, rozgrywki, miasto) · wynik · Kartki (Razem · Polska ·
+  Rywal) · Czerwone (Polska · Rywal); na start ▼ Razem, przy tej samej liczbie — więcej razem, potem nowszy mecz;
+  w dymku liczby ukarani po kolei (każda kartka w osobnej linijce — dymek danych nie łamie wierszy). Wiersz,
+  rozwinięcie (`MatchCardsDetails`: kartki po kolei, sędzia, „Strona meczu →”) i siatka jak Mecze → Kartki →
+  Wszystkie (ta sama lista tam po sortowaniu Razem — powtórka dozwolona); telefon — jedna kolumna z „Według” (na start
+  Razem; z wynikiem dwie się nie mieszczą); kolory dekad działają (dekada meczu). Rozwinięcie rywala (Wszyscy, Wg
+  konfederacji): na górze kartki obu drużyn
+  („Polska 34 kartki — 34 żółte, 1 czerwona · najczęściej: T. Hajto 4, …” — zawodnicy z więcej niż jedną kartką),
+  mecze od najnowszego (sortowanie po kolumnie — na górze mecze z największą wartością), przy wyniku żółta „5:1”
+  i czerwona „1:0” (czerwona tylko na komputerze), w dymku
+  ukarani po kolei; pod meczem z czerwoną — kto, minuta, „druga żółta” / „czerwona”. Ramka: Kartki Polski · Kartki
+  rywali · Czerwone „27:31” (dymek — bilans Polski przy czerwonej Polaka i rywala, np. 8-8-10 / 16-9-4) | Najwięcej
+  w meczu · Najwięcej Polski · Najwięcej rywala. Telefon (Wszyscy, Wg konfederacji): kolumna stała Kartki „34:12”
+  i zmienna z „Według” (na start Polska na mecz). Wykres (Wszyscy): „Kartki na mecz” — `RivalsBarsChart` `diverging`, 20 rywali
+  z największą liczbą meczów, Polska w lewo (`--kv-chart-mark`), rywal w prawo (`--kv-chart-draw`) — kolory jak Mecze
+  → Kartki; przerywane średnie listy. Mapa (Wszyscy): „Na mapie” Polska na mecz · Rywal na mecz, kafelki Mecze ·
+  Kartki · Na mecz · Czerwone · Bez kartki Polski · Najwięcej w meczu, w liście meczów kolumna Kartki. Pozostałe
+  widoki bez wykresu i mapy.
 - Poprzednicy doliczani do następcy wg `tbl_Successions` (ZSRR → Rosja, RFN → Niemcy, Czechosłowacja → Czechy,
   Jugosławia → Serbia i Czarnogóra → Serbia). Jedna definicja w SQL: `football_successor_of(kraj, dzień)` — używają jej
   katalog meczów, `get_poland_country_statistics` (dawna strona Statystyki — usunięta 2026-12-14, funkcja SQL została)
