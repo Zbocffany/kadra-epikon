@@ -16,9 +16,14 @@
 // Zakres meczów podaje karta: numeracja w zakresie filtrów Rozgrywki / Rywal / Miejsce („10. mecz z Niemcami”),
 // a Okres tylko zawęża, które liczby widać (numer zawsze od pierwszego meczu w danych).
 
+import { clubNameOn } from '@/lib/clubs/clubName'
+import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
 import { cardsCount } from '@/lib/public/cards'
+import { clubCountryOn, clubLocationOn, type ClubCountry, type ClubLocation, type PlayerClubs, type PublicClub } from '@/lib/public/clubs/clubs'
+import { compareSquadPlayers, type SquadPlayer } from '@/lib/public/clubs/squad'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import type { MatchSummary, SummaryCard } from '@/lib/public/matches/summary'
+import { comparePeopleByName, POLISH_COLLATOR } from '@/lib/public/people'
 import type { PlayersDataset, PublicPlayer } from '@/lib/public/players/players'
 
 // Kroki „Co ile” — to, co się sprawdza (10., 50., 100.), nie równe odstępy (2026-12-15: bez co 5 i co 25).
@@ -219,4 +224,97 @@ export type CardColor = 'yellow' | 'red'
 export function polandCardsOf(match: PublicMatch, summary: MatchSummary | undefined, color: CardColor): SummaryCard[] {
   if (!summary || match.polandSide === 0 || !cardsCount(match.date)) return []
   return summary.cards.filter((card) => card.side === match.polandSide && (color === 'yellow' ? card.kind !== 'red' : card.kind !== 'yellow'))
+}
+
+// ---------------------------------------------------------------------------
+// Kluby reprezentantów (zakładka Kluby; prośba użytkownika 2026-12-28 — tylko Polacy)
+// ---------------------------------------------------------------------------
+
+// Klub reprezentantów w meczu: nazwa i kraj z dnia meczu (Pogoń Lwów w 1921 r. — Polska, CWKS — dzisiejsza Legia),
+// polski / zagraniczny (null — klub bez kraju w danych) i jego zawodnicy na boisku (1. skład od bramkarza, potem
+// wchodzący według minuty — jak w Kluby → Skład).
+export type MilestoneClub = { club: PublicClub; name: string; country: ClubCountry; location: ClubLocation | null; players: SquadPlayer[] }
+
+// Kluby reprezentantów w każdym meczu: numer meczu → kluby alfabetycznie (nazwa z dnia meczu). Liczy się zawodnik
+// Polski na boisku (sama ławka nie). „Brak klubu” i brak klubu w danych — pominięte: to nie klub ani kraj i nie liczy
+// się ani do polskich, ani do zagranicznych (decyzja użytkownika 2026-12-28), więc nie przesuwa żadnego numeru.
+export function milestoneClubsByMatch(players: readonly PublicPlayer[], playerClubs: PlayerClubs): Map<number, MilestoneClub[]> {
+  const byMatch = new Map<number, Map<number, MilestoneClub>>()
+  for (const player of players) {
+    for (const row of player.rows) {
+      if (!row.isPolandPlayer || !row.played) continue
+      const club = playerClubs.clubOf(player.id, row.match.idx)
+      if (!club || club.id === UNKNOWN_CLUB_ID) continue
+      let clubs = byMatch.get(row.match.idx)
+      if (!clubs) {
+        clubs = new Map()
+        byMatch.set(row.match.idx, clubs)
+      }
+      let entry = clubs.get(club.idx)
+      if (!entry) {
+        const date = row.match.date
+        entry = { club, name: clubNameOn(club.name, club.periods, date), country: clubCountryOn(club, date), location: clubLocationOn(club, date), players: [] }
+        clubs.set(club.idx, entry)
+      }
+      entry.players.push({ player, row })
+    }
+  }
+  const result = new Map<number, MilestoneClub[]>()
+  for (const [matchIdx, clubs] of byMatch) {
+    const list = [...clubs.values()]
+    for (const entry of list) entry.players.sort(compareSquadPlayers)
+    list.sort((a, b) => POLISH_COLLATOR.compare(a.name, b.name))
+    result.set(matchIdx, list)
+  }
+  return result
+}
+
+// Kraj klubów w meczu (kraj klubu w dniu meczu: RFN osobno od Niemiec, jak Miejsca → Kraje) i kluby z tego kraju.
+export type MilestoneClubCountry = { key: string; country: ClubCountry; clubs: MilestoneClub[] }
+
+export function clubCountryKey(country: ClubCountry): string | null {
+  return country.fifa ?? (country.name ? `name:${country.name}` : null)
+}
+
+// Kraje klubów jednego meczu alfabetycznie; klub bez kraju w danych — pominięty.
+export function milestoneClubCountries(clubs: readonly MilestoneClub[]): MilestoneClubCountry[] {
+  const byKey = new Map<string, MilestoneClubCountry>()
+  for (const club of clubs) {
+    const key = clubCountryKey(club.country)
+    if (!key) continue
+    const entry = byKey.get(key)
+    if (entry) entry.clubs.push(club)
+    else byKey.set(key, { key, country: club.country, clubs: [club] })
+  }
+  return [...byKey.values()].sort((a, b) => POLISH_COLLATOR.compare(a.country.name ?? '', b.country.name ?? ''))
+}
+
+// Gol zawodnika klubu zagranicznego: strzelec i jego klub z dnia meczu.
+export type ForeignGoal = { scorer: SquadPlayer; club: MilestoneClub }
+
+// Gole zawodników klubów zagranicznych w meczu po kolei (jedna pozycja na gol; bez samobójczych). Kolejność goli
+// z 089 (`ordered` — strzelcy wszystkich goli Polski), gdy zgadza się z golami tych zawodników; inaczej strzelcy
+// alfabetycznie, każdy tyle razy, ile strzelił.
+export function foreignGoalsInMatch(clubs: readonly MilestoneClub[], ordered: readonly TeamGoalScorer[] | null): ForeignGoal[] {
+  const scorers: ForeignGoal[] = []
+  for (const club of clubs) {
+    if (club.location !== 'foreign') continue
+    for (const scorer of club.players) if (scorer.row.goals > 0) scorers.push({ scorer, club })
+  }
+  if (scorers.length === 0) return []
+  if (ordered) {
+    const byId = new Map(scorers.map((goal) => [goal.scorer.player.id, goal]))
+    const counts = new Map<string, number>()
+    const inOrder: ForeignGoal[] = []
+    for (const scorer of ordered) {
+      if (!scorer || scorer === 'own') continue
+      const goal = byId.get(scorer.id)
+      if (!goal) continue
+      inOrder.push(goal)
+      counts.set(scorer.id, (counts.get(scorer.id) ?? 0) + 1)
+    }
+    if (scorers.every((goal) => counts.get(goal.scorer.player.id) === goal.scorer.row.goals)) return inOrder
+  }
+  scorers.sort((a, b) => comparePeopleByName(a.scorer.player, b.scorer.player))
+  return scorers.flatMap((goal) => Array.from({ length: goal.scorer.row.goals }, () => goal))
 }

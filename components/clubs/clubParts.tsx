@@ -3,15 +3,19 @@
 // Wspólne części zakładek karty Kluby (Ogólne w PublicClubsV2, Debiuty w ClubDebutsTab, Zawodnicy w ClubPlayersTab):
 // nazwa klubu w wierszu, dymki miejsca i dawnych krajów, liczby słownie, mapy ładowane dopiero po wybraniu formy.
 
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
+import { GoalIcon } from '@/components/icons'
 import { KvExpandChevron } from '@/components/kadra-v2/KadraV2Expand'
 import { formatDate } from '@/lib/matches/display'
 import { formatNumber, formatYearRange, pluralPl } from '@/lib/public/format'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
+import { formatGoalMinute } from '@/lib/public/matches/summary'
+import { shortDisplayName } from '@/lib/public/people'
 import type { ClubOtherCountry, PublicClub } from '@/lib/public/clubs/clubs'
+import type { SquadPlayer } from '@/lib/public/clubs/squad'
 
 export const CLUB_WORDS = ['klub', 'kluby', 'klubów'] as const
 export const COUNTRY_WORDS = ['kraj', 'kraje', 'krajów'] as const
@@ -95,6 +99,41 @@ export function ClubNameCell({
         </span>
       ) : null}
       {open === null ? null : <KvExpandChevron open={open} />}
+    </span>
+  )
+}
+
+// Zawodnicy klubu w meczu (Kluby → Skład, Okrągłe liczby → Kluby): skrócone nazwiska po przecinku, ▲ przy
+// wchodzących z ławki (minuta w dymku), ikona gola (liczba przy kilku).
+function SquadPlayerName({ item, basePath }: { item: SquadPlayer; basePath: string }) {
+  const { player, row } = item
+  return (
+    <span className="whitespace-nowrap">
+      {row.isStarting ? null : (
+        <span className="mr-0.5 text-[var(--kv-green-bright)]" aria-label="wszedł z ławki" data-tooltip={`Wszedł z ławki${row.subOn ? ` (${formatGoalMinute(row.subOn)})` : ''}`}>▲</span>
+      )}
+      <SmartPrefetchLink href={`${basePath}/${player.id}`} className="font-semibold text-[var(--kv-text)] hover:text-[var(--kv-green-bright)]">
+        {shortDisplayName(player)}
+      </SmartPrefetchLink>
+      {row.goals > 0 ? (
+        <span className="ml-1 inline-flex items-center gap-0.5 align-[-2px] text-[13px] font-semibold tabular-nums text-[var(--kv-text-muted)]" data-tooltip={`Gole: ${row.goals}`}>
+          <GoalIcon className="h-3.5 w-3.5 shrink-0" aria-label="gol" />
+          {row.goals > 1 ? row.goals : null}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+export function SquadPlayerList({ players, basePath }: { players: readonly SquadPlayer[]; basePath: string }) {
+  return (
+    <span className="min-w-0 leading-relaxed">
+      {players.map((item, index) => (
+        <Fragment key={item.player.id}>
+          {index > 0 ? <span className="text-[var(--kv-text-subtle)]">, </span> : null}
+          <SquadPlayerName item={item} basePath={basePath} />
+        </Fragment>
+      ))}
     </span>
   )
 }

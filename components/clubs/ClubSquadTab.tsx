@@ -32,7 +32,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
-import { GoalIcon } from '@/components/icons'
+import { SquadPlayerList } from '@/components/clubs/clubParts'
 import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import { KvDivider, type KvStatsItem } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
@@ -83,7 +83,6 @@ import {
   type SquadClub,
   type SquadMatch,
   type SquadPeriod,
-  type SquadPlayer,
   type SquadRecordKey,
   type SquadRecordResult,
   type SquadSums,
@@ -92,7 +91,6 @@ import {
 import { decadeOfYear } from '@/lib/public/decades'
 import { formatNumber, normalizeText, pluralPl } from '@/lib/public/format'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
-import { formatGoalMinute } from '@/lib/public/matches/summary'
 import type { TournamentMarks } from '@/lib/public/matches/tournaments'
 import { shortDisplayName } from '@/lib/public/people'
 import { pooledSums, SMOOTH_LABEL, SMOOTH_RADIUS, SMOOTH_TITLE_SUFFIX, smoothToggleTitle, smoothYears } from '@/lib/public/smoothing'
@@ -505,39 +503,6 @@ const ClubLeaguesChart = dynamic(() => import('@/components/clubs/ClubLeaguesCha
 
 const DASH = <span className="text-[var(--kv-text-subtle)]">–</span>
 
-function PlayerName({ item, basePath }: { item: SquadPlayer; basePath: string }) {
-  const { player, row } = item
-  return (
-    <span className="whitespace-nowrap">
-      {row.isStarting ? null : (
-        <span className="mr-0.5 text-[var(--kv-green-bright)]" aria-label="wszedł z ławki" data-tooltip={`Wszedł z ławki${row.subOn ? ` (${formatGoalMinute(row.subOn)})` : ''}`}>▲</span>
-      )}
-      <SmartPrefetchLink href={`${basePath}/${player.id}`} className="font-semibold text-[var(--kv-text)] hover:text-[var(--kv-green-bright)]">
-        {shortDisplayName(player)}
-      </SmartPrefetchLink>
-      {row.goals > 0 ? (
-        <span className="ml-1 inline-flex items-center gap-0.5 align-[-2px] text-[13px] font-semibold tabular-nums text-[var(--kv-text-muted)]" data-tooltip={`Gole: ${row.goals}`}>
-          <GoalIcon className="h-3.5 w-3.5 shrink-0" aria-label="gol" />
-          {row.goals > 1 ? row.goals : null}
-        </span>
-      ) : null}
-    </span>
-  )
-}
-
-function PlayerList({ players, basePath }: { players: readonly SquadPlayer[]; basePath: string }) {
-  return (
-    <span className="min-w-0 leading-relaxed">
-      {players.map((item, index) => (
-        <Fragment key={item.player.id}>
-          {index > 0 ? <span className="text-[var(--kv-text-subtle)]">, </span> : null}
-          <PlayerName item={item} basePath={basePath} />
-        </Fragment>
-      ))}
-    </span>
-  )
-}
-
 function clubCountTitle(club: SquadClub): string {
   const subs = club.players.length - club.starters
   return `${playersText(club.players.length)}: ${club.starters} w 1. składzie${subs > 0 ? `, ${subs} z ławki` : ''}${club.goals > 0 ? `; gole: ${club.goals}` : ''}`
@@ -586,7 +551,7 @@ function SquadDetails({ entry, mode, href, nested, basePath, summary }: { entry:
                 <span className="shrink-0 font-bold tabular-nums text-[var(--kv-text-muted)]" data-tooltip={clubCountTitle(club)}>{club.players.length}</span>
               </span>
               <span className="min-w-0 pl-[26px] md:pl-0">
-                <PlayerList players={club.players} basePath={basePath} />
+                <SquadPlayerList players={club.players} basePath={basePath} />
               </span>
             </div>
           )
@@ -598,7 +563,7 @@ function SquadDetails({ entry, mode, href, nested, basePath, summary }: { entry:
               <span className="tabular-nums">{entry.noClubPlayers.length}</span>
             </span>
             <span className="min-w-0 pl-[26px] md:pl-0">
-              <PlayerList players={entry.noClubPlayers} basePath={basePath} />
+              <SquadPlayerList players={entry.noClubPlayers} basePath={basePath} />
             </span>
           </div>
         ) : null}

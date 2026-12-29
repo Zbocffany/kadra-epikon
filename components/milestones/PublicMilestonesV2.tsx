@@ -8,7 +8,9 @@
 // Zakładki = co liczymy (2026-12-15): Mecze (kolejne mecze, zwycięstwa, gole Polski; od 2026-12-23 także żółte
 // i czerwone kartki Polski z ukaranym), Ludzie (kolejni nowi:
 // reprezentanci, strzelcy, trenerzy Polski, sędziowie), Rywale (kolejne reprezentacje, gole rywali, nowi strzelcy
-// i trenerzy rywali), Miejsca (kolejne stadiony, miasta, kraje).
+// i trenerzy rywali), Miejsca (kolejne stadiony, miasta, kraje), Kluby (2026-12-28, tylko Polacy: kolejne kluby
+// i kraje klubów reprezentantów, reprezentanci z klubów zagranicznych i ich gole; klub z dnia meczu, „Brak klubu”
+// pominięty — lib/public/milestones).
 // Pasek „Pokaż” = miara; drugi pasek „Co ile” = krok (co 10, 50, 100) i przełącznik „Pokaż ostatni”. Na liście zawsze
 // pierwsza pozycja (1.). Wiersz = jedna liczba i mecz, w którym padła. Kilku nowych w tym samym momencie (1. skład,
 // ta sama minuta wejścia, wspólne prowadzenie) — wspólny numer ex aequo (zasada serwisu, lib/public/numbering.ts);
@@ -21,7 +23,8 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
-import { FlagIcon, NumberIcon, PeopleIcon, PitchIcon, StadiumIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { FlagIcon, NumberIcon, PeopleIcon, PitchIcon, ShieldIcon, StadiumIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { SquadPlayerList } from '@/components/clubs/clubParts'
 import { RedCardIcon, SecondYellowCardIcon, YellowCardIcon } from '@/components/icons'
 import type { KvStatsItem, KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
@@ -44,6 +47,7 @@ import {
 } from '@/components/kadra-v2/KadraV2Table'
 import { formatDate } from '@/lib/matches/display'
 import { anyCardMatch, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
+import type { ClubLocation, PlayerClubs } from '@/lib/public/clubs/clubs'
 import {
   allowedMatches,
   buildMatchFilterOptions,
@@ -64,13 +68,19 @@ import {
   FORECAST_YEARS,
   forecastMilestone,
   forecastWindowStart,
+  foreignGoalsInMatch,
   isMilestoneMatch,
   isMilestoneStep,
+  milestoneClubCountries,
+  milestoneClubsByMatch,
   MILESTONE_STEPS,
   polandCardsOf,
   teamGoalScorer,
   teamGoalScorers,
   type CardColor,
+  type ForeignGoal,
+  type MilestoneClub,
+  type MilestoneClubCountry,
   type MilestoneStep,
   type NewCandidate,
   type TeamGoalScorer,
@@ -86,16 +96,19 @@ import { formatNumber, normalizeText, pluralPl } from '@/lib/public/format'
 // Zakładki, miary, kroki
 // ---------------------------------------------------------------------------
 
-type Tab = 'games' | 'people' | 'rivals' | 'places'
+type Tab = 'games' | 'people' | 'rivals' | 'places' | 'clubs'
 type Measure =
   | 'matches' | 'wins' | 'goals' | 'yellows' | 'reds'
   | 'players' | 'scorers' | 'coaches' | 'referees'
   | 'rivals' | 'conceded' | 'rivalScorers' | 'rivalCoaches'
   | 'stadiums' | 'cities' | 'countries'
+  | 'clubs' | 'clubCountries' | 'foreignPlayers' | 'foreignGoals'
 type SortKey = 'n' | 'age'
 type Words = readonly [one: string, few: string, many: string]
+// Kluby → Kluby: pola wyboru Polskie / Zagraniczne (kraj klubu w dniu meczu; wykluczają się nawzajem, jak na karcie Kluby).
+type LocationFilter = 'all' | ClubLocation
 
-const TABS: readonly Tab[] = ['games', 'people', 'rivals', 'places']
+const TABS: readonly Tab[] = ['games', 'people', 'rivals', 'places', 'clubs']
 
 type MeasureSpec = {
   key: Measure
@@ -143,6 +156,30 @@ const MEASURES: Record<Tab, readonly MeasureSpec[]> = {
     { key: 'cities', label: 'Miasta', title: 'Kolejne nowe miasta — pierwszy mecz Polski w danym mieście', unit: 'miasto', of: 'z meczem Polski', words: ['miasto', 'miasta', 'miast'], step: 50, gender: 'n' },
     { key: 'countries', label: 'Kraje', title: 'Kolejne nowe kraje — pierwszy mecz Polski w danym kraju (kraj z dnia meczu)', unit: 'kraj', of: 'z meczem Polski', words: ['kraj', 'kraje', 'krajów'], step: 10 },
   ],
+  // Kluby reprezentantów (prośba użytkownika 2026-12-28, tylko Polacy): zawodnik na boisku, klub, jego kraj i nazwa
+  // z dnia meczu; „Brak klubu” — nie klub ani kraj, nie liczy się do polskich ani zagranicznych.
+  clubs: [
+    { key: 'clubs', label: 'Kluby', title: 'Kolejne kluby reprezentantów — pierwszy mecz, w którym zagrał zawodnik klubu (na boisku; nazwa i kraj klubu z dnia meczu); kluby z jednego meczu — jeden numer', unit: 'klub', of: 'z reprezentantem Polski', words: ['klub', 'kluby', 'klubów'], step: 50 },
+    { key: 'clubCountries', label: 'Kraje klubów', title: 'Kolejne kraje klubów reprezentantów — pierwszy mecz, w którym zagrał zawodnik klubu z danego kraju (kraj klubu w dniu meczu: Pogoń Lwów w 1921 r. — Polska, RFN osobno od Niemiec); kraje z jednego meczu — jeden numer', unit: 'kraj', of: 'z klubem reprezentanta Polski', words: ['kraj', 'kraje', 'krajów'], step: 10 },
+    { key: 'foreignPlayers', label: 'Z zagranicy', title: 'Kolejni reprezentanci z klubów zagranicznych — pierwszy mecz na boisku jako zawodnik klubu spoza Polski (kraj klubu w dniu meczu); numer jak w Reprezentantach: cały 1. skład ten sam, z ławki według minuty zmiany', unit: 'reprezentant', of: 'z klubu zagranicznego', words: ['reprezentant', 'reprezentanci', 'reprezentantów'], step: 50 },
+    { key: 'foreignGoals', label: 'Gole z zagranicy', title: 'Kolejne gole reprezentacji strzelone przez zawodników klubów zagranicznych (kraj klubu w dniu meczu; bez samobójczych rywali i serii rzutów karnych) i ich strzelcy', unit: 'gol', of: 'zawodnika klubu zagranicznego', words: ['gol', 'gole', 'goli'], step: 100 },
+  ],
+}
+
+// Kluby z zaznaczonym Polskie / Zagraniczne: numeracja tylko wśród klubów polskich / zagranicznych („40. klub polski”).
+const LOCATION_SPEC: Record<ClubLocation, Pick<MeasureSpec, 'label' | 'title' | 'unit' | 'words'>> = {
+  polish: {
+    label: 'Kluby polskie',
+    title: 'Kolejne kluby polskie reprezentantów — pierwszy mecz, w którym zagrał zawodnik klubu z Polski (miasto klubu w Polsce w dniu meczu: Pogoń Lwów w 1921 r. to klub polski)',
+    unit: 'klub polski',
+    words: ['klub polski', 'kluby polskie', 'klubów polskich'],
+  },
+  foreign: {
+    label: 'Kluby zagraniczne',
+    title: 'Kolejne kluby zagraniczne reprezentantów — pierwszy mecz, w którym zagrał zawodnik klubu spoza Polski (kraj klubu w dniu meczu)',
+    unit: 'klub zagraniczny',
+    words: ['klub zagraniczny', 'kluby zagraniczne', 'klubów zagranicznych'],
+  },
 }
 
 // Co znaczy „ten sam moment” (wspólny numer) w danej mierze — dymek numeru i rozwinięcie grupy.
@@ -153,12 +190,15 @@ const TIE_MOMENT: Partial<Record<Measure, string>> = {
   coaches: 'debiut w tym samym meczu — wspólne prowadzenie',
   rivalCoaches: 'debiut w tym samym meczu — wspólne prowadzenie',
   referees: 'ten sam mecz',
+  clubs: 'ten sam mecz',
+  clubCountries: 'ten sam mecz',
+  foreignPlayers: 'cały 1. skład albo wejście z ławki w tej samej minucie',
 }
 
-const TAB_LABELS: Record<Tab, string> = { games: 'Mecze', people: 'Ludzie', rivals: 'Rywale', places: 'Miejsca' }
+const TAB_LABELS: Record<Tab, string> = { games: 'Mecze', people: 'Ludzie', rivals: 'Rywale', places: 'Miejsca', clubs: 'Kluby' }
 
 // Miary, w których wiersz = osoba (kolumna Wiek, sortowanie po wieku, rozwinięcie grupy z wiekiem).
-const PERSON_MEASURES: ReadonlySet<Measure> = new Set<Measure>(['players', 'scorers', 'coaches', 'referees', 'rivalScorers', 'rivalCoaches'])
+const PERSON_MEASURES: ReadonlySet<Measure> = new Set<Measure>(['players', 'scorers', 'coaches', 'referees', 'rivalScorers', 'rivalCoaches', 'foreignPlayers'])
 
 function measuresOf(tab: Tab): readonly MeasureSpec[] {
   return MEASURES[tab]
@@ -170,7 +210,7 @@ function measureSpec(tab: Tab, measure: Measure): MeasureSpec {
 
 // Miara na start zakładki i krok na start miary — stałe tablice: miara i krok w komponencie to odczyt pola, nie wynik
 // funkcji (React Compiler nie zachowuje useMemo zależnego od wyniku wywołania — „may be modified later”).
-const FIRST_MEASURE: Record<Tab, Measure> = { games: 'matches', people: 'players', rivals: 'rivals', places: 'stadiums' }
+const FIRST_MEASURE: Record<Tab, Measure> = { games: 'matches', people: 'players', rivals: 'rivals', places: 'stadiums', clubs: 'clubs' }
 const DEFAULT_STEPS = Object.fromEntries(
   TABS.map((tab) => [tab, Object.fromEntries(MEASURES[tab].map((spec) => [spec.key, spec.step]))])
 ) as Record<Tab, Partial<Record<Measure, MilestoneStep>>>
@@ -203,6 +243,8 @@ const PERSON_PAGE: Partial<Record<Measure, string>> = {
   coaches: 'Strona trenera',
   rivalCoaches: 'Strona trenera',
   referees: 'Strona sędziego',
+  foreignPlayers: 'Strona zawodnika',
+  foreignGoals: 'Strona zawodnika',
 }
 
 const ORDER_LABELS: Record<SortKey, KvOrderLabels> = { n: KV_ORDER_COUNT, age: KV_ORDER_AGE }
@@ -221,6 +263,8 @@ type UiState = MatchFilterState & {
   step: MilestoneStep | null
   // „Pokaż ostatni” — ostatnia pozycja (stan na dziś) na liście.
   last: boolean
+  // Kluby → Kluby: Polskie / Zagraniczne (`loc=pl|foreign`); przy innych miarach zawsze 'all'.
+  loc: LocationFilter
   q: string
   sort: SortKey | null
   dir: KvSortDir
@@ -235,12 +279,15 @@ function parseUiState(search: string): UiState {
   const rawStep = Number(params.get('co'))
   const rawSort = params.get('sort')
   const sort = rawSort === 'n' || (rawSort === 'age' && PERSON_MEASURES.has(show ?? FIRST_MEASURE[tab])) ? rawSort : null
+  const rawLoc = params.get('loc')
+  const loc: LocationFilter = (show ?? FIRST_MEASURE[tab]) !== 'clubs' ? 'all' : rawLoc === 'pl' ? 'polish' : rawLoc === 'foreign' ? 'foreign' : 'all'
   return {
     ...readMatchFilters(params),
     tab,
     show: show === measuresOf(tab)[0].key ? null : show,
     step: isMilestoneStep(rawStep) ? rawStep : null,
     last: params.get('last') === '1',
+    loc,
     q: params.get('q') ?? '',
     sort,
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
@@ -253,6 +300,7 @@ function buildSearch(state: UiState): string {
   if (state.show) params.set('show', state.show)
   if (state.step !== null) params.set('co', String(state.step))
   if (state.last) params.set('last', '1')
+  if (state.loc !== 'all') params.set('loc', state.loc === 'polish' ? 'pl' : 'foreign')
   if (state.q.trim()) params.set('q', state.q.trim())
   writeMatchFilters(params, state)
   if (state.sort) {
@@ -271,17 +319,23 @@ type Flag = { name: string; fifa: string | null }
 
 type PersonLike = { id: string; first_name: string | null; last_name: string | null; nickname: string | null; birth_date: string | null }
 
+// Klub zawodnika z dnia meczu (Kluby → Z zagranicy, Gole z zagranicy): szary dopisek przy nazwisku, flaga kraju klubu
+// w dniu meczu, dymek z miastem i krajem.
+type ClubRef = { id: string; name: string; flag: Flag | null; title: string; source: MilestoneClub }
+
 // Osoba w meczu, w którym pojawiła się pierwszy raz (flaga: drużyna trenera rywali, kraj sędziego w dniu meczu;
-// `row` — występ piłkarza, do momentu wejścia na boisko).
-type PersonRef = { person: PersonLike; flags: Flag[]; row?: PlayerRow }
+// `row` — występ piłkarza, do momentu wejścia na boisko; `club` — klub z dnia meczu).
+type PersonRef = { person: PersonLike; flags: Flag[]; row?: PlayerRow; club?: ClubRef }
 
 // Kto / co przy liczbie: osoba (odnośnik do strony), miejsce albo rywal, gol samobójczy rywala, brak w danych.
 // Kartka przy ukaranym (Mecze → Żółte / Czerwone kartki): rodzaj i opis z minutą do dymku ikony.
 type PersonCard = { kind: SummaryCard['kind']; title: string }
 
+// Klub i kraj klubów (zakładka Kluby): `clubs` — kluby z ich zawodnikami w meczu (rozwinięcie), `search` — dawne
+// i obecna nazwa klubu (wyszukiwanie: „CWKS” znajduje Legię).
 type Subject =
-  | { kind: 'person'; id: string; name: string; short: string; flags: Flag[]; age: PersonAge | null; card?: PersonCard }
-  | { kind: 'place'; name: string; note: string | null; flag: Flag | null; href: string | null; title: string | null }
+  | { kind: 'person'; id: string; name: string; short: string; flags: Flag[]; age: PersonAge | null; card?: PersonCard; club?: ClubRef }
+  | { kind: 'place'; name: string; note: string | null; flag: Flag | null; href: string | null; title: string | null; clubs?: readonly MilestoneClub[]; search?: string }
   | { kind: 'own'; title: string }
   | { kind: 'unknown'; title: string }
 
@@ -305,8 +359,60 @@ type Entry = {
   search: string
 }
 
-function personSubject(person: PersonLike, flags: Flag[], age: PersonAge | null, card?: PersonCard): Subject {
-  return { kind: 'person', id: person.id, name: displayName(person), short: shortDisplayName(person), flags, age, card }
+function personSubject(person: PersonLike, flags: Flag[], age: PersonAge | null, card?: PersonCard, club?: ClubRef): Subject {
+  return { kind: 'person', id: person.id, name: displayName(person), short: shortDisplayName(person), flags, age, card, club }
+}
+
+// Dymek klubu: nazwa z dnia meczu (i dzisiejsza, gdy inna), miasto i kraj — z dnia meczu, a gdy dziś inny, także on
+// („Lwów — w 1921 r. Polska, dziś Ukraina”).
+function clubTitle(club: MilestoneClub, date: string): string {
+  const then = club.country.name
+  const now = club.club.countryName
+  const differs = Boolean(then && now && then !== now)
+  const country = differs ? `w ${date.slice(0, 4)} r. ${then}, dziś ${now}` : then ?? now ?? 'kraj nieznany'
+  const name = club.name !== club.club.name ? `${club.name} — dziś ${club.club.name}` : club.name
+  return [name, club.club.cityName ? `${club.club.cityName}${differs ? ' — ' : ', '}${country}` : country].join('\n')
+}
+
+function clubFlag(club: MilestoneClub): Flag | null {
+  return club.country.fifa || club.country.name ? { name: club.country.name ?? '', fifa: club.country.fifa } : null
+}
+
+function clubRef(club: MilestoneClub, date: string): ClubRef {
+  return { id: club.club.id, name: club.name, flag: clubFlag(club), title: clubTitle(club, date), source: club }
+}
+
+const playerNames = (club: MilestoneClub) => club.players.map((item) => shortDisplayName(item.player)).join(', ')
+
+// Klub w wierszu: flaga kraju klubu w dniu meczu, nazwa z dnia meczu (odnośnik do strony klubu), szary dopisek —
+// zawodnicy klubu w tym meczu.
+function clubSubject(club: MilestoneClub, date: string): Subject {
+  return {
+    kind: 'place',
+    name: club.name,
+    note: playerNames(club),
+    flag: clubFlag(club),
+    href: `/clubs/${club.club.id}`,
+    title: clubTitle(club, date),
+    clubs: [club],
+    search: club.club.searchNames.join(' '),
+  }
+}
+
+// Kraj klubów w wierszu: kraj z dnia meczu, szary dopisek — kluby z tego kraju; w dymku kluby z zawodnikami.
+function clubCountrySubject(entry: MilestoneClubCountry): Subject {
+  const name = entry.country.name ?? '?'
+  const today = [...new Set(entry.clubs.map((club) => club.club.countryName).filter((country): country is string => Boolean(country) && country !== name))]
+  return {
+    kind: 'place',
+    name,
+    note: entry.clubs.map((club) => club.name).join(', '),
+    flag: { name, fifa: entry.country.fifa },
+    href: null,
+    title: [`${name} — kraj klubu w dniu meczu${today.length > 0 ? ` (dziś: ${today.join(', ')})` : ''}`, ...entry.clubs.map((club) => `${club.name}: ${playerNames(club)}`)].join('\n'),
+    clubs: entry.clubs,
+    search: entry.clubs.flatMap((club) => club.club.searchNames).join(' '),
+  }
 }
 
 const CARD_KIND_LABELS: Record<SummaryCard['kind'], string> = { yellow: 'Żółta kartka', second: 'Druga żółta kartka', red: 'Czerwona kartka' }
@@ -335,8 +441,8 @@ function opponentFlags(match: PublicMatch): Flag[] {
 }
 
 function subjectText(subject: Subject): string {
-  if (subject.kind === 'person') return subject.name
-  if (subject.kind === 'place') return `${subject.name} ${subject.note ?? ''}`
+  if (subject.kind === 'person') return `${subject.name} ${subject.club?.name ?? ''}`
+  if (subject.kind === 'place') return `${subject.name} ${subject.note ?? ''} ${subject.search ?? ''}`
   return subject.kind === 'own' ? 'samobójczy' : ''
 }
 
@@ -386,7 +492,7 @@ function singleRound(refs: readonly PersonRef[] | undefined): ReadonlyArray<Read
 // ---------------------------------------------------------------------------
 
 export type MilestonesData = { matches: readonly PublicMatch[]; referees: readonly PublicReferee[] }
-export type MilestonesNeed = 'players' | 'rivalPlayers' | 'coaches' | 'summary'
+export type MilestonesNeed = 'players' | 'rivalPlayers' | 'coaches' | 'summary' | 'clubs'
 
 const NO_MATCHES: readonly PublicMatch[] = []
 const NO_REFEREES: readonly PublicReferee[] = []
@@ -406,6 +512,8 @@ export default function PublicMilestonesV2({
   coachesError,
   summaries,
   summariesError,
+  playerClubs,
+  clubsError,
   onNeed,
   initialSearch,
 }: {
@@ -425,6 +533,9 @@ export default function PublicMilestonesV2({
   // Podsumowania meczów (kartki po kolei, migracja 095) — Mecze → Żółte / Czerwone kartki.
   summaries: ReadonlyMap<number, MatchSummary> | null
   summariesError: string | null
+  // Kluby reprezentantów z dnia meczu (zbiór player-clubs-poland) — zakładka Kluby (razem z piłkarzami Polski).
+  playerClubs: PlayerClubs | null
+  clubsError: string | null
   onNeed: (what: MilestonesNeed) => void
   initialSearch: string
 }) {
@@ -451,7 +562,10 @@ export default function PublicMilestonesV2({
   const measure: Measure = ui.show ?? FIRST_MEASURE[tab]
   const step: MilestoneStep = ui.step ?? DEFAULT_STEPS[tab][measure] ?? 100
   const showLast = ui.last
-  const spec = measureSpec(tab, measure)
+  // Polskie / Zagraniczne — tylko przy mierze Kluby (parseUiState i zmiana miary zerują `loc`).
+  const location: LocationFilter = ui.loc
+  const baseSpec = measureSpec(tab, measure)
+  const spec: MeasureSpec = location === 'all' ? baseSpec : { ...baseSpec, ...LOCATION_SPEC[location] }
   const isPersonal = PERSON_MEASURES.has(measure)
   // Mecze / Zwycięstwa: wiersz = sam mecz, obok trener i sędzia (pytanie testerów: kto prowadził, kto sędziował 100. mecz).
   const matchLayout = measure === 'matches' || measure === 'wins'
@@ -460,12 +574,15 @@ export default function PublicMilestonesV2({
   const needsRivalPlayers = measure === 'conceded' || measure === 'rivalScorers'
   const needsCoaches = measure === 'coaches' || measure === 'rivalCoaches'
   const needsSummary = measure === 'yellows' || measure === 'reds'
+  // Kluby: piłkarze Polski (występy, gole po kolei z 089) i ich kluby z dnia meczu.
+  const needsClubs = tab === 'clubs'
   useEffect(() => {
-    if (needsPlayers) onNeed('players')
+    if (needsPlayers || needsClubs) onNeed('players')
     if (needsRivalPlayers) onNeed('rivalPlayers')
     if (needsCoaches) onNeed('coaches')
     if (needsSummary) onNeed('summary')
-  }, [needsPlayers, needsRivalPlayers, needsCoaches, needsSummary, onNeed])
+    if (needsClubs) onNeed('clubs')
+  }, [needsPlayers, needsRivalPlayers, needsCoaches, needsSummary, needsClubs, onNeed])
 
   const catalog = data?.matches ?? NO_MATCHES
   const referees = data?.referees ?? NO_REFEREES
@@ -542,6 +659,20 @@ export default function PublicMilestonesV2({
     return { poland: sortedByName(poland), rivals: sortedByName(rivals) }
   }, [coaches])
 
+  // Kluby reprezentantów w każdym meczu i zawodnicy klubów zagranicznych (kandydaci na „Z zagranicy”, alfabetycznie).
+  const clubData = useMemo(() => {
+    if (!players || !playerClubs) return null
+    const clubs = milestoneClubsByMatch(players, playerClubs)
+    const foreign = new Map<number, PersonRef[]>()
+    for (const [matchIdx, list] of clubs) {
+      for (const club of list) {
+        if (club.location !== 'foreign') continue
+        for (const { player, row } of club.players) pushTo(foreign, matchIdx, { person: player, flags: [], row, club: clubRef(club, row.match.date) })
+      }
+    }
+    return { clubs, foreign: sortedByName(foreign) }
+  }, [players, playerClubs])
+
   const refereesByMatch = useMemo(() => {
     const byMatch = new Map<number, PersonRef[]>()
     for (const referee of referees) {
@@ -560,28 +691,47 @@ export default function PublicMilestonesV2({
     if (!data) return null
     const entries: Entry[] = []
 
-    if (measure === 'matches' || measure === 'wins' || measure === 'goals' || measure === 'conceded' || measure === 'yellows' || measure === 'reds') {
+    if (measure === 'matches' || measure === 'wins' || measure === 'goals' || measure === 'conceded' || measure === 'yellows' || measure === 'reds' || measure === 'foreignGoals') {
       if (measure === 'goals' && !players) return null
       if (measure === 'conceded' && !rivalPlayers) return null
       if ((measure === 'yellows' || measure === 'reds') && !summaries) return null
+      if (measure === 'foreignGoals' && !clubData) return null
       const conceded = measure === 'conceded'
       const goalsIn = (match: PublicMatch) => goalsOfSide(match, conceded ? otherSide(match.polandSide) : match.polandSide)
       const scorersOf = conceded ? rivalTeamGoals : teamGoals
       // Kartki Polski po kolei w meczu (żółte z drugą żółtą, czerwone z drugą żółtą; od 1970 r.).
       const cardColor: CardColor | null = measure === 'yellows' ? 'yellow' : measure === 'reds' ? 'red' : null
       const cardsIn = (match: PublicMatch) => (cardColor ? polandCardsOf(match, summaries?.get(match.idx), cardColor) : [])
+      // Gole z zagranicy po kolei w meczu (kolejność goli z 089, gdy zgadza się z golami zawodników).
+      const foreignGoals = new Map<number, ForeignGoal[]>()
+      const foreignGoalsIn = (match: PublicMatch): ForeignGoal[] => {
+        if (!clubData) return []
+        let list = foreignGoals.get(match.idx)
+        if (!list) {
+          list = foreignGoalsInMatch(clubData.clubs.get(match.idx) ?? [], teamGoalScorers(teamGoals, match, goalsOfSide(match, match.polandSide)))
+          foreignGoals.set(match.idx, list)
+        }
+        return list
+      }
       const unitsOf = (match: PublicMatch) =>
-        measure === 'matches' ? 1 : measure === 'wins' ? (outcomeForSide(match, match.polandSide) === 'W' ? 1 : 0) : cardColor ? cardsIn(match).length : goalsIn(match)
+        measure === 'matches' ? 1
+          : measure === 'wins' ? (outcomeForSide(match, match.polandSide) === 'W' ? 1 : 0)
+            : cardColor ? cardsIn(match).length
+              : measure === 'foreignGoals' ? foreignGoalsIn(match).length
+                : goalsIn(match)
       const counted = countMilestones(sequence, (match) => match, unitsOf, step)
       const list = counted.milestones.map((milestone) => ({ ...milestone, isLast: milestone.n === counted.total }))
       if (showLast && counted.last && !list.some((milestone) => milestone.isLast)) list.push({ ...counted.last, isLast: true })
       for (const milestone of list) {
         const { match } = milestone
+        const foreignGoal = measure === 'foreignGoals' ? foreignGoalsIn(match)[milestone.inMatch - 1] : undefined
         const subjects = measure === 'goals' || conceded
           ? [scorerSubject(teamGoalScorer(scorersOf, match, milestone.inMatch, goalsIn(match)), scorersOf !== null, conceded, match)]
           : cardColor
             ? [cardSubject(cardsIn(match)[milestone.inMatch - 1])]
-            : []
+            : foreignGoal
+              ? [personSubject(foreignGoal.scorer.player, [], null, undefined, clubRef(foreignGoal.club, match.date))]
+              : []
         const referee = refereeByMatch.get(match.idx)
         entries.push({
           key: `${milestone.n}`,
@@ -604,8 +754,28 @@ export default function PublicMilestonesV2({
     const placeKeyOf = (match: PublicMatch): string | null =>
       measure === 'rivals' ? opponentKeyOf(match) : measure === 'stadiums' ? match.venueStadiumId : measure === 'cities' ? match.venueCityId : match.venueCountryId
 
-    let roundsOf: ((match: PublicMatch, isNew: (key: string) => boolean) => ReadonlyArray<ReadonlyArray<NewCandidate<PersonRef | string>>>) | null = null
-    if (measure === 'players') {
+    let roundsOf: ((match: PublicMatch, isNew: (key: string) => boolean) => ReadonlyArray<ReadonlyArray<NewCandidate<PersonRef | MilestoneClub | MilestoneClubCountry | string>>>) | null = null
+    if (measure === 'clubs' || measure === 'clubCountries' || measure === 'foreignPlayers') {
+      if (!clubData) return null
+      if (measure === 'clubs') {
+        // Nowe kluby jednego meczu — jedna tura (jeden numer), alfabetycznie; z Polskie / Zagraniczne — tylko te kluby.
+        roundsOf = (match) => {
+          const clubs = (clubData.clubs.get(match.idx) ?? []).filter((club) => location === 'all' || club.location === location)
+          return clubs.length > 0 ? [clubs.map((club) => ({ key: club.club.id, item: club }))] : []
+        }
+      } else if (measure === 'clubCountries') {
+        roundsOf = (match) => {
+          const countries = milestoneClubCountries(clubData.clubs.get(match.idx) ?? [])
+          return countries.length > 0 ? [countries.map((country) => ({ key: country.key, item: country }))] : []
+        }
+      } else {
+        // Jak Reprezentanci: moment wejścia na boisko wśród nowych (lib/public/players/debuts.ts).
+        roundsOf = (match, isNew) => {
+          const fresh = (clubData.foreign.get(match.idx) ?? []).filter((ref) => isNew(ref.person.id) && ref.row)
+          return groupByEntry(fresh, (ref) => ref.row as PlayerRow).map((group) => group.map((ref) => ({ key: ref.person.id, item: ref })))
+        }
+      }
+    } else if (measure === 'players') {
       if (!playersByMatch) return null
       // Moment wejścia jak w Debiutach (lib/public/players/debuts.ts) — wśród nowych w zakresie filtrów.
       roundsOf = (match, isNew) => {
@@ -654,8 +824,12 @@ export default function PublicMilestonesV2({
       let subjects: Subject[]
       let age: PersonAge | null = null
       if (isPersonal) {
-        subjects = (group.items as PersonRef[]).map((ref) => personSubject(ref.person, ref.flags, ageOn(ref.person.birth_date, match.date)))
+        subjects = (group.items as PersonRef[]).map((ref) => personSubject(ref.person, ref.flags, ageOn(ref.person.birth_date, match.date), undefined, ref.club))
         if (subjects.length === 1 && subjects[0].kind === 'person') age = subjects[0].age
+      } else if (measure === 'clubs') {
+        subjects = (group.items as MilestoneClub[]).map((club) => clubSubject(club, match.date))
+      } else if (measure === 'clubCountries') {
+        subjects = (group.items as MilestoneClubCountry[]).map(clubCountrySubject)
       } else {
         const key = group.items[0] as string
         subjects = [placeSubject(match, key)]
@@ -694,7 +868,7 @@ export default function PublicMilestonesV2({
       if (measure === 'cities') return { kind: 'place', name: match.venueCityName ?? '?', note: null, flag, href: `/cities/${key}`, title: null }
       return { kind: 'place', name: match.venueCountryName ?? '?', note: null, flag, href: null, title: null }
     }
-  }, [data, measure, step, showLast, sequence, windowStart, shown, players, teamGoals, rivalPlayers, rivalTeamGoals, summaries, refereeByMatch, playersByMatch, rivalScorersByMatch, coachesByMatch, refereesByMatch, isPersonal])
+  }, [data, measure, step, showLast, location, sequence, windowStart, shown, players, teamGoals, rivalPlayers, rivalTeamGoals, summaries, refereeByMatch, playersByMatch, rivalScorersByMatch, coachesByMatch, refereesByMatch, clubData, isPersonal])
 
   // --- Wyszukiwanie i sortowanie ---
 
@@ -733,6 +907,7 @@ export default function PublicMilestonesV2({
     if (measure === 'goals') lines.push(`${entry.inMatch}. gol Polski w tym meczu`)
     if (measure === 'conceded') lines.push(`${entry.inMatch}. gol stracony w tym meczu`)
     if (measure === 'yellows' || measure === 'reds') lines.push(`${entry.inMatch}. ${spec.unit} Polski w tym meczu`)
+    if (measure === 'foreignGoals') lines.push(`${entry.inMatch}. gol zawodnika klubu zagranicznego w tym meczu`)
     if (entry.range) {
       lines.push(tieText(entry))
       const inside = entry.places.filter((place) => place !== entry.n)
@@ -782,9 +957,14 @@ export default function PublicMilestonesV2({
     const group = entry.subjects.length > 1
     const end = group ? moreButton(entry, open, toggle) : <KvExpandChevron open={open} />
     if (subject.kind === 'person') {
+      // Z dopiskiem klubu: nazwisko się nie skraca, dopóki mieści się w kolumnie — skraca się dopisek.
       return (
         <span className="flex min-w-0 items-center gap-2">
-          <SmartPrefetchLink href={`/people/${subject.id}`} onClick={(event) => event.stopPropagation()} className="kv-name truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)]">
+          <SmartPrefetchLink
+            href={`/people/${subject.id}`}
+            onClick={(event) => event.stopPropagation()}
+            className={`kv-name truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)] ${subject.club ? 'md:max-w-[calc(100%-3.5rem)] md:shrink-0' : ''}`}
+          >
             <span className="md:hidden">{subject.short}</span>
             <span className="max-md:hidden">{subject.name}</span>
           </SmartPrefetchLink>
@@ -796,17 +976,25 @@ export default function PublicMilestonesV2({
               <CardIcon kind={subject.card.kind} className="-mx-0.5 h-4 w-4" />
             </span>
           ) : null}
+          {subject.club ? (
+            <span className="flex min-w-0 items-center gap-1.5 max-md:hidden" data-tooltip={subject.club.title}>
+              {subject.club.flag ? <CountryFlag fifaCode={subject.club.flag.fifa} countryName={subject.club.flag.name} tooltip={subject.club.title} glossy className="h-[12px] w-[18px] shrink-0" /> : null}
+              <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--kv-text-muted)]">{subject.club.name}</span>
+            </span>
+          ) : null}
           {end}
         </span>
       )
     }
     if (subject.kind === 'place') {
+      // Klub / kraj klubów z dopiskiem (zawodnicy, kluby): nazwa się nie skraca, dopóki mieści się w kolumnie.
+      const keepName = subject.clubs && subject.note ? 'md:max-w-[calc(100%-5rem)] md:shrink-0' : ''
       const name = subject.href ? (
-        <SmartPrefetchLink href={subject.href} onClick={(event) => event.stopPropagation()} className="truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)]">
+        <SmartPrefetchLink href={subject.href} onClick={(event) => event.stopPropagation()} className={`truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)] ${keepName}`}>
           {subject.name}
         </SmartPrefetchLink>
       ) : (
-        <span className="truncate text-[16px] font-bold">{subject.name}</span>
+        <span className={`truncate text-[16px] font-bold ${keepName}`}>{subject.name}</span>
       )
       return (
         <span className="flex min-w-0 items-center gap-2" data-tooltip={subject.title ?? undefined}>
@@ -872,9 +1060,63 @@ export default function PublicMilestonesV2({
               {subject.flags.map((flag) => (
                 <CountryFlag key={flag.name} fifaCode={flag.fifa} countryName={flag.name} glossy className="h-[12px] w-[18px] shrink-0 md:h-[14px] md:w-[21px]" />
               ))}
+              {subject.club ? (
+                <span className="flex min-w-0 items-center gap-1.5" data-tooltip={subject.club.title}>
+                  {subject.club.flag ? <CountryFlag fifaCode={subject.club.flag.fifa} countryName={subject.club.flag.name} tooltip={subject.club.title} glossy className="h-[12px] w-[18px] shrink-0" /> : null}
+                  <SmartPrefetchLink href={`/clubs/${subject.club.id}`} className="min-w-0 truncate text-[13px] font-semibold text-[var(--kv-text-muted)] hover:text-[var(--kv-green-bright)]">
+                    {subject.club.name}
+                  </SmartPrefetchLink>
+                </span>
+              ) : null}
               <span className="ml-auto shrink-0 text-[13px] tabular-nums text-[var(--kv-text-muted)]">{subject.age ? formatAge(subject.age) : ''}</span>
             </div>
           ) : null
+        )}
+      </div>
+    )
+  }
+
+  // Klub w rozwinięciu (jak Kluby → Skład): flaga kraju klubu w dniu meczu, nazwa z dnia meczu (odnośnik do strony
+  // klubu), liczba zawodników i zawodnicy w meczu (1. skład, potem wchodzący ▲) z golami.
+  function clubLine(club: MilestoneClub, match: PublicMatch, nested: boolean) {
+    const subs = club.players.filter((item) => !item.row.isStarting).length
+    const goals = club.players.reduce((sum, item) => sum + item.row.goals, 0)
+    const countTitle = `${club.players.length} ${pluralPl(club.players.length, 'zawodnik', 'zawodnicy', 'zawodników')} na boisku: ${club.players.length - subs} w 1. składzie${subs > 0 ? `, ${subs} z ławki` : ''}${goals > 0 ? `; gole: ${goals}` : ''}`
+    const flag = clubFlag(club)
+    return (
+      <div key={club.club.id} className={`grid gap-x-3 py-1 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] md:py-0.5 ${nested ? 'pl-[26px]' : ''}`}>
+        <span className="flex min-w-0 items-center gap-2">
+          {flag ? <CountryFlag fifaCode={flag.fifa} countryName={flag.name} tooltip={clubTitle(club, match.date)} glossy className="h-[12px] w-[18px] shrink-0" /> : <span className="w-[18px] shrink-0" />}
+          <SmartPrefetchLink href={`/clubs/${club.club.id}`} className="min-w-0 truncate font-bold text-[var(--kv-text)] hover:text-[var(--kv-green-bright)]" data-tooltip={clubTitle(club, match.date)}>
+            {club.name}
+          </SmartPrefetchLink>
+          <span className="shrink-0 font-bold tabular-nums text-[var(--kv-text-muted)]" data-tooltip={countTitle}>{club.players.length}</span>
+        </span>
+        <span className="min-w-0 pl-[26px] md:pl-0">
+          <SquadPlayerList players={club.players} basePath="/people" />
+        </span>
+      </div>
+    )
+  }
+
+  // Kluby / Kraje klubów: kluby z zawodnikami w meczu (kraje — z klubami tego kraju); grupa ex aequo — wszystkie
+  // alfabetycznie, z numerem i miejscami grupy.
+  function clubsDetails(entry: Entry, places: ReadonlyArray<Extract<Subject, { kind: 'place' }>>) {
+    return (
+      <div className="border-b border-[var(--kv-row-border)] px-3 py-2 text-[14px] md:px-4">
+        {entry.range ? <div className="pb-1 text-[13px] text-[var(--kv-text-muted)]">{tieText(entry)}; alfabetycznie.</div> : null}
+        {places.map((place) =>
+          measure === 'clubCountries' ? (
+            <div key={place.name} className="py-0.5">
+              <div className="flex min-w-0 items-center gap-2 py-0.5 font-bold" data-tooltip={place.title ?? undefined}>
+                {place.flag ? <CountryFlag fifaCode={place.flag.fifa} countryName={place.flag.name} glossy className="h-[12px] w-[18px] shrink-0" /> : null}
+                <span className="truncate">{place.name}</span>
+              </div>
+              {(place.clubs ?? []).map((club) => clubLine(club, entry.match, true))}
+            </div>
+          ) : (
+            <Fragment key={place.clubs?.[0]?.club.id ?? place.name}>{(place.clubs ?? []).map((club) => clubLine(club, entry.match, false))}</Fragment>
+          )
         )}
       </div>
     )
@@ -889,6 +1131,7 @@ export default function PublicMilestonesV2({
     if (entry.age) items.push(['Wiek', formatAge(entry.age)])
     const first = entry.subjects[0]
     if (first?.kind === 'person' && first.card) items.push(['Kartka', first.card.title])
+
     const phoneSummary = items.length > 0 ? (
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--kv-row-border)] px-2 py-2 text-[13px] md:hidden">
         {items.map(([label, value]) => (
@@ -902,7 +1145,12 @@ export default function PublicMilestonesV2({
     const single = entry.subjects.length === 1 ? entry.subjects[0] : null
     let footer: ReactNode
     if (single?.kind === 'person') footer = <KvExpansionLink href={`/people/${single.id}`}>{PERSON_PAGE[measure] ?? 'Strona osoby'}</KvExpansionLink>
-    else if (single?.kind === 'place' && single.href) footer = <KvExpansionLink href={single.href}>{measure === 'rivals' ? 'Strona kraju' : 'Strona miasta'}</KvExpansionLink>
+    else if (single?.kind === 'place' && single.href) footer = <KvExpansionLink href={single.href}>{measure === 'rivals' ? 'Strona kraju' : measure === 'clubs' ? 'Strona klubu' : 'Strona miasta'}</KvExpansionLink>
+    const clubPlaces = entry.subjects.filter((subject): subject is Extract<Subject, { kind: 'place' }> => subject.kind === 'place' && Boolean(subject.clubs))
+    // Z zagranicy / Gole z zagranicy (jedna osoba): klub z dnia meczu i jego zawodnicy w tym meczu.
+    const personClub = single?.kind === 'person' && single.club ? (
+      <div className="border-b border-[var(--kv-row-border)] px-3 py-2 text-[14px] md:px-4">{clubLine(single.club.source, entry.match, false)}</div>
+    ) : null
     return (
       <KvExpansion
         items={[entry.match]}
@@ -911,7 +1159,8 @@ export default function PublicMilestonesV2({
         summary={
           <>
             {phoneSummary}
-            {groupList(entry)}
+            {personClub}
+            {clubPlaces.length > 0 ? clubsDetails(entry, clubPlaces) : groupList(entry)}
           </>
         }
         footer={footer}
@@ -949,9 +1198,9 @@ export default function PublicMilestonesV2({
 
   function renderList() {
     if (!computed) {
-      const loadError = needsPlayers ? playersError : needsRivalPlayers ? rivalPlayersError : needsCoaches ? coachesError : needsSummary ? summariesError : error
+      const loadError = needsClubs ? playersError ?? clubsError : needsPlayers ? playersError : needsRivalPlayers ? rivalPlayersError : needsCoaches ? coachesError : needsSummary ? summariesError : error
       if (loadError) return <KvPanelMessage>{`Nie udało się wczytać danych (${loadError}). Odśwież stronę.`}</KvPanelMessage>
-      return <KvPanelMessage>{needsPlayers ? 'Wczytywanie piłkarzy…' : needsRivalPlayers ? 'Wczytywanie piłkarzy rywali…' : needsCoaches ? 'Wczytywanie trenerów…' : needsSummary ? 'Wczytywanie kartek…' : 'Wczytywanie…'}</KvPanelMessage>
+      return <KvPanelMessage>{needsClubs ? 'Wczytywanie klubów…' : needsPlayers ? 'Wczytywanie piłkarzy…' : needsRivalPlayers ? 'Wczytywanie piłkarzy rywali…' : needsCoaches ? 'Wczytywanie trenerów…' : needsSummary ? 'Wczytywanie kartek…' : 'Wczytywanie…'}</KvPanelMessage>
     }
     // Kartki: filtry kończą się przed 1970 r. — wyjaśnienie zamiast „Brak pozycji” (zasada wszystkich kart).
     if (needsSummary && !query && !anyCardMatch(milestoneMatches, shown)) return <KvPanelMessage>{NO_CARD_MATCHES_MESSAGE}</KvPanelMessage>
@@ -972,7 +1221,7 @@ export default function PublicMilestonesV2({
     const matchColumn: KvHeadColumn = {
       key: 'match',
       label: 'Mecz',
-      title: measure === 'goals' || measure === 'conceded' || needsSummary ? 'Mecz, w którym padła liczba (data, drużyny, wynik)' : 'Mecz, w którym pozycja pojawiła się pierwszy raz (data, drużyny, wynik)',
+      title: measure === 'goals' || measure === 'conceded' || measure === 'foreignGoals' || needsSummary ? 'Mecz, w którym padła liczba (data, drużyny, wynik)' : 'Mecz, w którym pozycja pojawiła się pierwszy raz (data, drużyny, wynik)',
       sortable: false,
       filters: 'applied',
     }
@@ -1120,9 +1369,34 @@ export default function PublicMilestonesV2({
     { key: 'people', label: TAB_LABELS.people, icon: (cls) => <PeopleIcon className={cls} /> },
     { key: 'rivals', label: TAB_LABELS.rivals, icon: (cls) => <FlagIcon className={cls} /> },
     { key: 'places', label: TAB_LABELS.places, icon: (cls) => <StadiumIcon className={cls} /> },
+    { key: 'clubs', label: TAB_LABELS.clubs, icon: (cls) => <ShieldIcon className={cls} /> },
   ]
 
-  const isDefaultView = measure === measuresOf(tab)[0].key && ui.step === null && !showLast
+  const isDefaultView = measure === measuresOf(tab)[0].key && ui.step === null && !showLast && location === 'all'
+
+  // Kluby → Kluby: Polskie / Zagraniczne (wykluczają się nawzajem — zaznaczenie jednego odznacza drugi).
+  function selectLocation(next: ClubLocation) {
+    setExpandedKey(null)
+    update({ loc: location === next ? 'all' : next })
+  }
+  const locationToggles = measure === 'clubs'
+    ? [
+        {
+          key: 'polish',
+          label: 'Polskie',
+          title: 'Tylko kluby z Polski — miasto klubu w Polsce w dniu meczu (Pogoń Lwów w 1921 r. to klub polski); numer wśród klubów polskich („40. klub polski”)',
+          active: location === 'polish',
+          onToggle: () => selectLocation('polish'),
+        },
+        {
+          key: 'foreign',
+          label: 'Zagraniczne',
+          title: 'Tylko kluby zagraniczne — miasto klubu poza Polską w dniu meczu; numer wśród klubów zagranicznych („100. klub zagraniczny”)',
+          active: location === 'foreign',
+          onToggle: () => selectLocation('foreign'),
+        },
+      ]
+    : undefined
 
   return (
     <KvCardLayout
@@ -1145,7 +1419,7 @@ export default function PublicMilestonesV2({
       activeFilterCount={activeFilterCount}
       onTabChange={(nextTab) => {
         setExpandedKey(null)
-        update({ tab: nextTab, show: null, step: null, sort: null, dir: 'desc' }, true)
+        update({ tab: nextTab, show: null, step: null, loc: 'all', sort: null, dir: 'desc' }, true)
       }}
     >
       <KvViewBar
@@ -1153,9 +1427,10 @@ export default function PublicMilestonesV2({
         active={measure}
         onChange={(nextMeasure) => {
           setExpandedKey(null)
-          update({ show: nextMeasure === measuresOf(tab)[0].key ? null : nextMeasure, step: null })
+          update({ show: nextMeasure === measuresOf(tab)[0].key ? null : nextMeasure, step: null, loc: 'all' })
         }}
         options={measuresOf(tab).map(({ key, label, title }) => ({ key, label, title }))}
+        toggles={locationToggles}
       />
       <KvViewBar
         label="Co ile"

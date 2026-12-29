@@ -2051,7 +2051,8 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   Mecze chronologicznie; liczy się mecz rozegrany, statystyczny, bez walkowerów (`isMilestoneMatch`, jak „Mecze”
   w Rywalach i Miastach). Wiersz = jedna liczba i mecz, w którym padła.
 - Zakładki = co liczymy; „Pokaż” = miara. Cztery zakładki od 2026-12-15 (decyzja użytkownika: „Rywale i miejsca”
-  mieszały „z kim” i „gdzie”; brakowało „kto strzelił Polsce 100. gola”). Każda odpowiada na jedno pytanie:
+  mieszały „z kim” i „gdzie”; brakowało „kto strzelił Polsce 100. gola”), piąta — Kluby — od 2026-12-28. Każda
+  odpowiada na jedno pytanie:
   * Mecze (`games`; do 2026-12-15 „Mecze i gole” — krótsza nazwa mieści na telefonie 390 px trzy zakładki i „+1”) —
     Mecze · Zwycięstwa · Gole · Żółte kartki · Czerwone kartki. Mecze / Zwycięstwa: Nr · Mecz · Trener · Sędzia (pytanie
     testerów); Gole: strzelec N-tego gola (089; „samobójczy”, bez danych „–”); kartki Polski (2026-12-23): ukarany
@@ -2066,7 +2067,22 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
     Rywale”) · Gole (miara `conceded`: strzelec N-tego gola rywali przeciw Polsce z flagą drużyny; samobójczy Polaka —
     „samobójczy”; 091; nazwa „Gole”, nie „Gole stracone” — myliła, decyzja użytkownika 2026-12-15) · Strzelcy rywali (pierwszy gol zawodnika przeciw Polsce; w meczu w kolejności goli z 091) · Trenerzy rywali;
   * Miejsca (`places`, ikona stadionu) — Stadiony · Miasta · Kraje (pierwszy mecz Polski w danym miejscu; kraj
-    z dnia meczu; kraje, w których graliśmy, zostają tu — decyzja użytkownika).
+    z dnia meczu; kraje, w których graliśmy, zostają tu — decyzja użytkownika);
+  * Kluby (`clubs`, ikona tarczy; prośba użytkownika 2026-12-28 — tylko Polacy) — Kluby (pierwszy mecz, w którym
+    zagrał zawodnik klubu; pola wyboru Polskie / Zagraniczne `loc=pl|foreign`, wykluczają się nawzajem, numer wśród
+    klubów polskich / zagranicznych — „40. klub polski”) · Kraje klubów (kraj klubu w dniu meczu — decyzja
+    użytkownika: RFN osobno od Niemiec, Pogoń Lwów w 1921 r. — Polska) · Z zagranicy (pierwszy występ jako zawodnik
+    klubu zagranicznego; numer jak Reprezentanci — 1. skład razem, z ławki według minuty; kolumna Wiek) · Gole
+    z zagranicy (gole zawodników klubów zagranicznych w kolejności goli z 089, `foreignGoalsInMatch`). Liczy się
+    zawodnik na boisku, klub, jego nazwa i kraj z dnia meczu (`milestoneClubsByMatch`); kluby / kraje z jednego meczu —
+    jeden numer. „Brak klubu” i brak klubu w danych — pominięte (nie klub ani kraj, nie liczy się do polskich ani
+    zagranicznych), bez osobnej miary i bez dopisków na stronie. W wierszu szary dopisek: przy klubie zawodnicy, przy
+    kraju kluby, przy osobie klub z flagą kraju klubu (dymek: miasto, kraj z dnia meczu i dzisiejszy — „Lwów —
+    w 1921 r. Polska, dziś Ukraina”); nazwa nie skraca się, dopóki mieści się w kolumnie — skraca się dopisek.
+    Rozwinięcie: klub z zawodnikami w meczu jak w Kluby → Skład (`SquadPlayerList` w `components/clubs/clubParts.tsx`:
+    ▲ przy wchodzących, ikona gola), kraj — z klubami tego kraju; szukanie zna dawne nazwy klubów („CWKS”).
+    Bez filtra „Klub”: liczby jednego klubu — tylko na stronie klubu, przy jej nowym układzie (decyzja użytkownika
+    2026-12-29, TODO).
   Kolumna Wiek i sortowanie po wieku — w miarach z osobami (`PERSON_MEASURES`), nie według zakładki.
 - **Kilku nowych naraz** (debiutanci w jednej chwili meczu, wspólne prowadzenie, sędziowie): numer ex aequo (sekcja 22) —
   grupa ma numer pierwszego miejsca, w kolumnie Nr dopisek „ex aequo”; okrągła liczba wypadająca w grupie wskazuje
@@ -2076,10 +2092,10 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   wiersz (do 2026-12-15 dwa wiersze: 1. i 10., numery w grupie kolejne).
 - Drugi pasek „Co ile”: Co 10 · Co 50 · Co 100 (`co`) — to, co się sprawdza, nie równe odstępy (bez co 5 i co 25,
   2026-12-15); krok na start miary: co 100 — Mecze, Gole (obie zakładki), Reprezentanci; co 50 — Zwycięstwa, Strzelcy,
-  Sędziowie, Strzelcy rywali, Trenerzy rywali, Stadiony, Miasta; co 10 — Trenerzy Polski, Reprezentacje, Kraje,
-  Czerwone kartki (Żółte kartki — co 100). Zawsze pozycja 1. Pole wyboru „Pokaż ostatni” / „Pokaż ostatnie” / „Pokaż
-  ostatnią” (`last=1`; rodzaj słowa — `gender` miary): ostatnia pozycja w danych (stan na dziś), w kolumnie Nr
-  dopisek „ostatni” / „ostatnie” / „ostatnia”.
+  Sędziowie, Strzelcy rywali, Trenerzy rywali, Stadiony, Miasta, Kluby, Z zagranicy; co 10 — Trenerzy Polski,
+  Reprezentacje, Kraje, Kraje klubów, Czerwone kartki (Żółte kartki i Gole z zagranicy — co 100). Zawsze pozycja 1.
+  Pole wyboru „Pokaż ostatni” / „Pokaż ostatnie” / „Pokaż ostatnią” (`last=1`; rodzaj słowa — `gender` miary):
+  ostatnia pozycja w danych (stan na dziś), w kolumnie Nr dopisek „ostatni” / „ostatnie” / „ostatnia”.
 - Filtry (decyzja z 2026-12-14): Rozgrywki, Rywal, Miejsce mówią „czego” — numeracja w ich zakresie („5. mecz
   z Niemcami”, „1. sędzia meczu z Niemcami”); Okres mówi „kiedy” — tylko zawęża listę, numer zawsze od pierwszego meczu
   w danych (`allowedMatches` bez `from` / `to` do numeracji, z nimi do listy).
@@ -2095,8 +2111,8 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   sortowania (`sortable: false`, w jednej linii z Nr). Telefon: Nr · nazwisko (Mecze: drużyny FIFA i wynik) · Rok;
   trener, sędzia, wiek w rozwinięciu (mecz + odnośnik do strony osoby lub miejsca).
 - Dane: katalog + sędziowie od razu (`PAGE_DATASETS`); `players-poland` przy Golach, Reprezentantach i Strzelcach,
-  `players-rivals` przy Golach rywali i Strzelcach rywali, `coaches` przy trenerach, `match-summary` przy kartkach
-  (`needsFromSearch` — od razu,
+  `players-rivals` przy Golach rywali i Strzelcach rywali, `coaches` przy trenerach, `match-summary` przy kartkach,
+  `players-poland` + `player-clubs-poland` na zakładce Kluby (`needsFromSearch` — od razu,
   gdy adres tego wymaga). Gole rywali i Strzelcy rywali: `teamGoals` części rivals z 091 (bez niej strzelec
   straconego gola „–” z dymkiem o migracji, strzelcy rywali jednego meczu — jeden numer). Strzelcy: `teamGoals` z 089
   (sekcja 9; nałożona przed 2026-12-15); Reprezentanci: `subOn` z 090 (minuty wejścia z ławki; bez nich wszyscy nowi

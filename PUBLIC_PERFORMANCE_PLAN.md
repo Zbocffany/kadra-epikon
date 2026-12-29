@@ -2743,3 +2743,27 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - tsc, eslint, vitest 434 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli: tabele bez
   przewijania w bok (986 / 907 px), dymki, rozwinięcia (Finlandia, Rosja z częściami ZSRR / Rosja), klik na wykresie →
   wiersz w tabeli (Rosja; dekada 2001–2010 → Wyspy Owcze, Nr 73), mapa, kolory dekad tylko w Pierwszym meczu.
+
+## [2026-12-29] Okrągłe liczby → Kluby — nowa zakładka
+
+- Prośba użytkownika 2026-12-28: dane o klubach na karcie Okrągłe liczby, tylko dla Polaków, i co zrobić z Polakami
+  bez klubu. Propozycja z tabelą 9 punktów; odpowiedzi: kraje klubów według kraju z dnia meczu, cztery miary
+  wystarczą; liczby jednego klubu — bez filtra „Klub” na tej karcie, tylko na stronie klubu, później (decyzja
+  2026-12-29, w TODO przy podstronach). Kod:
+  `components/milestones/PublicMilestonesV2.tsx` (piąta zakładka), `PublicMilestonesTable.tsx` (`player-clubs-poland`
+  dopiero na tej zakładce), `lib/public/milestones/milestones.ts` (`milestoneClubsByMatch`, `milestoneClubCountries`,
+  `foreignGoalsInMatch`, + testy). Lista zawodników klubu w meczu (▲, gole) przeniesiona z `ClubSquadTab.tsx`
+  do `components/clubs/clubParts.tsx` (`SquadPlayerList`), kolejność zawodników — `compareSquadPlayers`
+  (`lib/public/clubs/squad.ts`). Dokumentacja §21.
+- Miary: Kluby (z polami Polskie / Zagraniczne) · Kraje klubów · Z zagranicy (z kolumną Wiek) · Gole z zagranicy.
+  „Brak klubu” (dziś jeden występ — Dudek, 4.06.2013) i brak klubu w danych pominięte, bez dopisków.
+- Dane (573 mecze): 283 kluby (46 polskich, 237 zagranicznych) — 1. ex aequo Cracovia, Pogoń Lwów, Polonia
+  Warszawa, Warta Poznań (1921), 250. Raków (2021), ostatni 283. Elversberg; 36 krajów klubów — 2. Belgia (Lokeren
+  1980), 30. Walia (Swansea 2014), ostatni 36. Azerbejdżan; 243 reprezentantów z zagranicy — 1. ex aequo Lato
+  i Lubański (Lokeren 1980), 200. Bochniewicz (Heerenveen 2020); 481 goli z zagranicy — 1. Lubański, 200. Smolarek
+  (Bolton, 5. gol z San Marino 2009), 400. Kędziora. Kolejność goli z 089 jest we wszystkich 266 meczach z golami
+  z zagranicy (wcześniejsze przybliżenie w czacie dawało 200. gol Jelenia).
+- tsc, eslint, vitest 438 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli: tabele bez
+  przewijania w bok (986 / 907 px), strona 390 / 390, rozwinięcia (grupa 1921 z czterema klubami, kraj, Lato
+  i Lubański, gol z klubem i jego zawodnikami), dymek Pogoni Lwów, szukanie „CWKS”; Kluby → Skład po przeniesieniu
+  listy zawodników bez zmian.

@@ -322,6 +322,15 @@ potem przy przebudowie kolejnych kart.
   - **Grupy 3+** — propozycja: filtr „Skład” na karcie Mecze (wybrani zawodnicy grali w meczu → zwykłe liczby karty);
     dane piłkarzy wczytywane na Meczach dopiero po użyciu filtra. Do decyzji: filtr, podbelka z listą trójek / czwórek
     od progu wspólnych meczów, czy oba.
+- ~~**Okrągłe liczby → Kluby**~~ — zrobione 2026-12-29 (Kluby z Polskie / Zagraniczne · Kraje klubów · Z zagranicy ·
+  Gole z zagranicy; czeka na przegląd użytkownika).
+- **Podstrony — własny układ** (później; decyzja użytkownika 2026-12-28): strony meczu, osoby, miasta, kraju i klubu
+  dostaną inny układ niż karty ze statystykami.
+  - **Strona klubu (`/clubs/[id]`) — liczby jednego klubu** (decyzja użytkownika 2026-12-29; **przypomnieć przy
+    budowie strony klubu**): np. Legia — 1., 100., 500. występ, 1., 50. gol, N-ty debiutant jako gracz klubu, 100. mecz
+    z zawodnikiem klubu. Tylko na stronie klubu — bez filtra „Klub” na karcie Okrągłe liczby (klub to cecha zawodnika,
+    nie meczu: przy każdej mierze osobna definicja, przy 11 z 17 miar bez sensu) i bez liczb w rozwinięciu wiersza
+    na karcie Kluby. Przed budową tabela 9 punktów.
 - **Okrągłe liczby — numer przy rzeczy w innych kartach** (2026-12-15): „500. mecz reprezentacji” w rozwinięciu
   meczu / na stronie meczu, „932. reprezentant Polski” przy piłkarzu, „10. trener Polski”, „50. sędzia” — z odnośnikiem
   do karty Okrągłe liczby; ten sam mechanizm (`lib/public/milestones`) i numeracja ex aequo (sekcja 22 — numery

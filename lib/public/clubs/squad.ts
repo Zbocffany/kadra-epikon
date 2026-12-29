@@ -95,7 +95,8 @@ export type SquadMatch = {
 
 const POSITION_ORDER: Record<PlayerPosition, number> = { GK: 0, DEF: 1, MID: 2, ATT: 3 }
 
-function comparePlayers(a: SquadPlayer, b: SquadPlayer): number {
+// Kolejność zawodników klubu w składzie meczu: 1. skład od bramkarza, potem wchodzący według minuty (też Okrągłe liczby → Kluby).
+export function compareSquadPlayers(a: SquadPlayer, b: SquadPlayer): number {
   const startA = a.row.isStarting ? 0 : 1
   const startB = b.row.isStarting ? 0 : 1
   if (startA !== startB) return startA - startB
@@ -187,9 +188,9 @@ export function buildSquadMatches(
     }
     const squad = [...clubs.values()]
     if (squad.length === 0) continue
-    for (const squadClub of squad) squadClub.players.sort(comparePlayers)
+    for (const squadClub of squad) squadClub.players.sort(compareSquadPlayers)
     squad.sort(compareSquadClubs)
-    noClubPlayers.sort(comparePlayers)
+    noClubPlayers.sort(compareSquadPlayers)
     result.push({
       match,
       onPitch: list.length,

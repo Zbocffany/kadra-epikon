@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest'
+import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
+import type { PlayerClubs, PublicClub } from '@/lib/public/clubs/clubs'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import type { MatchSummary, SummaryCard } from '@/lib/public/matches/summary'
-import type { PlayersDataset, PublicPlayer } from '@/lib/public/players/players'
+import type { PlayerRow, PlayersDataset, PublicPlayer } from '@/lib/public/players/players'
 import {
   countMilestones,
   countNewGroups,
   decodeTeamGoals,
   forecastMilestone,
   forecastWindowStart,
+  foreignGoalsInMatch,
   isMilestoneMatch,
   listedNumbers,
+  milestoneClubCountries,
+  milestoneClubsByMatch,
   polandCardsOf,
   teamGoalScorer,
   teamGoalScorers,
@@ -187,5 +192,67 @@ describe('polandCardsOf', () => {
     expect(polandCardsOf(match(0, 1, { date: '1970-05-30' }), cards, 'yellow')).toEqual([])
     expect(polandCardsOf(match(0, 1, { date: '1970-05-31' }), cards, 'red')).toHaveLength(2)
     expect(polandCardsOf(match(0), undefined, 'yellow')).toEqual([])
+  })
+})
+
+describe('kluby reprezentantów', () => {
+  const club = (idx: number, name: string, fifa: string | null, countryName: string | null, extra: Partial<PublicClub> = {}) =>
+    ({ idx, id: `c${idx}`, name, fifa, countryName, federation: null, cityName: null, voivodeship: null, periods: [], countryPeriods: [], searchNames: [name], ...extra }) as PublicClub
+  const row = (m: PublicMatch, extra: Partial<PlayerRow> = {}) =>
+    ({ match: m, side: 1, isPolandPlayer: true, isStarting: true, played: true, bench: false, position: null, goals: 0, subOn: null, ...extra }) as PlayerRow
+  const player = (id: string, lastName: string, rows: PlayerRow[]) =>
+    ({ id, first_name: null, last_name: lastName, nickname: null, birth_date: null, rows }) as unknown as PublicPlayer
+  const clubsOf = (map: Record<string, PublicClub>): PlayerClubs => ({ clubs: [], clubOf: (personId, matchIdx) => map[`${personId}|${matchIdx}`] ?? null, federationOn: () => null })
+
+  // Legia (w 1950 r. CWKS), Pogoń Lwów (miasto w Polsce do 1939 r., dziś Ukraina), Lokeren, „Brak klubu”.
+  const legia = club(0, 'Legia Warszawa', 'POL', 'Polska', { periods: [{ name: 'CWKS', valid_from: '1949-01-01', valid_to: '1957-01-01' }] })
+  const pogon = club(1, 'Pogoń Lwów', 'UKR', 'Ukraina', { countryPeriods: [{ fifa: 'POL', name: 'Polska', from: null, to: '1939-09-17' }] })
+  const lokeren = club(2, 'Lokeren', 'BEL', 'Belgia')
+  const noClub = club(3, 'Brak klubu', null, null, { id: UNKNOWN_CLUB_ID })
+  const m1950 = match(0, 1, { date: '1950-06-01' })
+  const m1921 = match(1, 0, { date: '1921-12-18' })
+
+  it('występy na boisku ze znanym klubem; nazwa i kraj z dnia meczu, kluby alfabetycznie', () => {
+    const players = [
+      player('a', 'Adamski', [row(m1950), row(m1921)]),
+      player('b', 'Bąk', [row(m1950, { isStarting: false, subOn: { minute: 60, extra: 0 } })]),
+      // Ławka, występ dla rywala, „Brak klubu” i klub nieznany — pominięte.
+      player('c', 'Cebula', [row(m1950, { played: false, bench: true, isStarting: false })]),
+      player('d', 'Dudek', [row(m1950, { isPolandPlayer: false })]),
+      player('e', 'Ernest', [row(m1950)]),
+      player('f', 'Fornal', [row(m1950)]),
+    ]
+    const byMatch = milestoneClubsByMatch(players, clubsOf({ 'a|0': legia, 'b|0': lokeren, 'c|0': legia, 'd|0': legia, 'e|0': noClub, 'a|1': pogon }))
+    expect(byMatch.get(0)?.map((entry) => [entry.name, entry.location, entry.players.map((item) => item.player.id)])).toEqual([
+      ['CWKS', 'polish', ['a']],
+      ['Lokeren', 'foreign', ['b']],
+    ])
+    expect(byMatch.get(1)?.map((entry) => [entry.name, entry.country.name, entry.location])).toEqual([['Pogoń Lwów', 'Polska', 'polish']])
+  })
+
+  it('kraje klubów meczu: kraj z dnia meczu, alfabetycznie, z klubami', () => {
+    const players = [player('a', 'Adamski', [row(m1950)]), player('b', 'Bąk', [row(m1950)]), player('c', 'Cebula', [row(m1950)])]
+    const byMatch = milestoneClubsByMatch(players, clubsOf({ 'a|0': lokeren, 'b|0': legia, 'c|0': club(4, 'Bez kraju', null, null) }))
+    expect(milestoneClubCountries(byMatch.get(0) ?? []).map((entry) => [entry.key, entry.country.name, entry.clubs.map((item) => item.name)])).toEqual([
+      ['BEL', 'Belgia', ['Lokeren']],
+      ['POL', 'Polska', ['CWKS']],
+    ])
+  })
+
+  describe('foreignGoalsInMatch', () => {
+    const lato = player('lato', 'Lato', [row(m1950, { goals: 1 })])
+    const lubanski = player('lub', 'Lubański', [row(m1950, { goals: 2 })])
+    const boniek = player('bon', 'Boniek', [row(m1950, { goals: 1 })])
+    const clubs = milestoneClubsByMatch([lato, lubanski, boniek], clubsOf({ 'lato|0': lokeren, 'lub|0': lokeren, 'bon|0': legia }))
+    const ids = (list: ReturnType<typeof foreignGoalsInMatch>) => list.map((goal) => goal.scorer.player.id)
+
+    it('kolejność goli z 089, bez goli klubów polskich i samobójczych', () => {
+      expect(ids(foreignGoalsInMatch(clubs.get(0) ?? [], [lubanski, 'own', boniek, lato, lubanski]))).toEqual(['lub', 'lato', 'lub'])
+    })
+
+    it('kolejność niezgodna z golami zawodników albo brak danych — alfabetycznie, każdy tyle razy, ile strzelił', () => {
+      expect(ids(foreignGoalsInMatch(clubs.get(0) ?? [], [lubanski, null, boniek, lato, null]))).toEqual(['lato', 'lub', 'lub'])
+      expect(ids(foreignGoalsInMatch(clubs.get(0) ?? [], null))).toEqual(['lato', 'lub', 'lub'])
+    })
   })
 })
