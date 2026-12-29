@@ -304,6 +304,20 @@ export function KvShowMore({ remaining, onClick, pageSize = KV_PAGE_SIZE }: { re
   )
 }
 
+// Druga belka przy wykresie, który pokazuje jedną rzecz (zasada drugiej belki, decyzja użytkownika 2026-12-14): jeden
+// zapalony przycisk z nazwą tego, co jest na wykresie — mówi, co widać, i każdy wykres ma ten sam układ.
+export function KvChartNameBar({ label, title }: { label: string; title: string }) {
+  return (
+    <KvViewBar<'single'>
+      label="Na wykresie"
+      ariaLabel="Na wykresie — co pokazuje"
+      active="single"
+      onChange={() => {}}
+      options={[{ key: 'single', label, title }]}
+    />
+  )
+}
+
 // Komunikat w panelu treści (wczytywanie, błąd, brak wyników) — w tym samym miejscu co lista.
 export function KvPanelMessage({ children }: { children: ReactNode }) {
   return <div className="px-6 py-12 text-center text-[16px] text-[var(--kv-text-muted)]">{children}</div>

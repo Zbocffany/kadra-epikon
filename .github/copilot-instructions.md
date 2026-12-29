@@ -575,8 +575,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   „Kraje” (strona kraju). Ramka: Rywale | Konfederacje | Mecze, w nagłówku tabeli „N rywali”.
 - Karta `/countries` (`components/countries/PublicCountriesV2.tsx`, logika `lib/public/countries/`), liczona z samego
   katalogu meczów (rozegrane, statystyczne, bez walkowerów — `isCountryStatsMatch`). Nowy układ 2026-12-28 (szkielet
-  kart Kluby / Sędziowie, tabela 9 punktów zaakceptowana): zakładki **Ogólne** → Bramki (z widokiem Karne: dogrywki,
-  serie) → Kartki (od 1970) → Zawodnicy — kolejne do zrobienia, każda po swojej tabeli 9 punktów.
+  kart Kluby / Sędziowie, tabela 9 punktów zaakceptowana): zakładki **Ogólne** · **Bramki** (2026-12-29) → Kartki (od
+  1970) → Zawodnicy — kolejne do zrobienia, każda po swojej tabeli 9 punktów. Części wspólne zakładek —
+  `components/countries/countryParts.tsx` (nazwa rywala, wynik z flagami, ramka tabeli, grupa konfederacji, progi).
 - **Ogólne** — Pokaż: Wszyscy · Wg konfederacji · Pierwszy mecz · ☐ >1 · ☐ >5 (więcej niż 1 / 5 meczów z rywalem,
   jedno wyklucza drugie; adres `min=1|5`). Kolumny: Lp · rywal (flaga, „w tym ZSRR” z latami dawnych państw w dymku —
   przy braku miejsca ucina się dopisek, nie nazwa; okres w nawiasie, dokładne daty w dymku) · Bilans Polski: Mecze · Z ·
@@ -587,7 +588,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   i bilansem, mecze od najnowszego (przy sortowaniu po statystyce z odpowiednikiem w meczu — na górze mecze z największą
   wartością), na dole „Strona rywala →”.
   Wg konfederacji — grupy (konfederacja z dnia meczu, kolejność jak sortowanie), na start zwinięte; w nagłówku „6
-  konfederacji + bez konfederacji” (grupa „Bez konfederacji” nie jest konfederacją — liczba jak w ramce).
+  konfederacji + bez konfederacji” (grupa „Bez konfederacji” nie jest konfederacją — liczba jak w ramce). W wierszu grupy
+  sam skrót i lata (pełna nazwa i region w dymku — bez dopisku „Europa”, jak w Klubach), liczba rywali — sortowalna
+  kolumna **Rywale** na początku (w wierszu rywala puste pole; uwaga użytkownika 2026-12-29); nazwa od 12 rem.
   **Pierwszy mecz** — Nr (kolejność pierwszych meczów w całej historii, `buildFirstMatchRows` + `numberInOrder`, §22)
   · rywal · Pierwszy mecz (data, wynik z flagami z dnia meczu) · Rozgrywki · Miasto · Mecze (cała historia). Filtry
   wybierają, czyje pierwsze mecze widać, liczby i rozwinięcie są z całej historii (jak Pożegnania); rywal z poprzednikiem
@@ -600,6 +603,34 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   · Na wyjeździe · Na neutralnym i lista meczów. Wg konfederacji — bez wykresu i mapy; Pierwszy mecz — bez mapy
   (testerzy odrzucili statyczną mapę pierwszych meczów; animacja w TODO).
   Ramka (Wszyscy, Wg konfederacji): Rywale | Konfederacje | Mecze.
+- **Bramki** (2026-12-29, tabela 9 punktów zaakceptowana; moduł `components/countries/RivalGoalsTab.tsx`, logika
+  `lib/public/countries/goals.ts`; adres `tab=goals`, stan zakładki zapisuje się tylko przy niej). Mecze jak w Ogólne;
+  gole bez serii karnych, samobójczy — dla drużyny, której go zaliczono; progi „>1” / „>5” jak w Ogólne. Zbiór
+  `match-summary` (rodzaje goli, karne) pobierany dopiero po otwarciu zakładki — tabele Wszyscy / Najwyższe wyniki stoją
+  od razu (katalog), Karne czekają na przebieg. Pokaż: Wszyscy · Wg konfederacji · Najwyższe wyniki · Karne.
+  Wszyscy / Wg konfederacji — Mecze · Gole (+ · −) · Na mecz (+ · − · Razem — gole obu drużyn) · Czyste konta · Bez
+  gola (bez kolumn % i +/− — decyzje użytkownika 2026-12-29; odsetek w dymku „6 z 13 meczów (46%)”); Wg konfederacji —
+  na początku kolumna Rywale, grupy jak w Ogólne; na start ▼ gole zdobyte.
+  Najwyższe wyniki — Mecze · Najwyższe: Zwycięstwo · Porażka · Najwięcej goli (z wynikiem obok); wynik od strony Polski
+  (gole Polski pierwsze — decyzja użytkownika), reguły jak Mecze → Gole → Rekordy (`recordValue`: różnica, przy tej samej
+  — więcej goli zwycięzcy); „+1” — ten sam wynik / ta sama suma w innym meczu, wszystkie mecze w dymku (od najnowszego);
+  brak — szara „–”; na start ▼ zwycięstwo. Karne — tylko rywale z rzutem karnym w meczu, dogrywką albo serią: Karne
+  Polski (Gole · Wszystkie · %) · Karne rywala (to samo) · Dogrywki (też złoty gol) · Serie (W–P od strony Polski);
+  w dymku niewykorzystane — obronione / chybione; na start ▼ wszystkie karne Polski.
+  Rozwinięcie: Wszyscy / konfederacje — na górze rodzaje goli obu drużyn („Polska 31 — 29 z gry, 2 z karnego · Finlandia
+  15 — 12 z gry, 2 z karnego, 1 samobójczy”), mecze od najnowszego (sortowanie z odpowiednikiem w meczu — na górze
+  największe); Najwyższe wyniki — od najwyższego zwycięstwa do najwyższej porażki (`compareByResult`); Karne — mecze
+  z karnym / dogrywką / serią, pod meczem karne po kolei (ikony karnego, wykonawca, minuta, bramkarz przy obronionym,
+  jeśli wpisany), „Dogrywka”, „Seria karnych 5:4 — wygrana Polski”. Na dole „Strona rywala →”.
+  Ramka: Strzelone · Stracone · Czyste konta (dymki: na mecz, %) | Najw. zwycięstwo · Najw. porażka · Najwięcej goli
+  (dymek — mecze) | Karne Polski „57/68” · Karne rywali · Serie karnych „3–1” (dymek — dogrywki). Telefon: rywal,
+  kolumna stała (Gole „31:15” / Zwyc. / Karne Polski „6/6”) i zmienna z „Według” (na start + na mecz / Porażka / Karne
+  rywala „1/2”). Wykres (Wszyscy): „Atak i obrona” — `RivalsBarsChart` w trybie `diverging`, 20 rywali z największą
+  liczbą meczów, stracone na mecz w lewo (czerwone), zdobyte w prawo (zielone) od wspólnej osi, przerywane średnie całej
+  listy (w legendzie z wartościami); na telefonie bez napisów z prawej (liczby w polu pod wykresem). Mapa (Wszyscy):
+  „Na mapie” Zdobyte na mecz · Stracone na mecz (wybór ustawia też sortowanie tabeli), kafelki Mecze · Gole · Na mecz ·
+  Czyste konta · Bez gola · Najw. zwycięstwo. Pozostałe widoki bez wykresu i mapy. Kolory dekad — nie (wiersze to
+  rywale i konfederacje). Zmiana zakładki: widok zostaje, jeśli jest na nowej (Wszyscy, Wg konfederacji), reszta od zera.
 - Poprzednicy doliczani do następcy wg `tbl_Successions` (ZSRR → Rosja, RFN → Niemcy, Czechosłowacja → Czechy,
   Jugosławia → Serbia i Czarnogóra → Serbia). Jedna definicja w SQL: `football_successor_of(kraj, dzień)` — używają jej
   katalog meczów, `get_poland_country_statistics` (dawna strona Statystyki — usunięta 2026-12-14, funkcja SQL została)
@@ -783,9 +814,17 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   - Ramka: Zawodnicy · Średnio klubów („1,96”) · Z klubem zagranicznym („243 · 44%”). Telefon: Zawodnik (inicjał
     imienia) + kolumna stała Kluby (Wg liczby klubów — Zawodnicy) + zmienna z „Według” (na start Mecze).
   - Wykresy (ikonka; na start tabela): Wg liczby klubów — słupki zawodników 1…10 klubów (`CardsBarsChart` `total`);
-    Wg dekad — słupki 100% od dołu: tylko kluby polskie (`--kv-chart-home`) · polskie i zagraniczne
-    (`--kv-chart-league-eng`; walidator, tło `--kv-row-bg`: ciemny ΔE 11,6, jasny 13,3 przy daltonizmie — złoto przy
-    zieleni miało 4,5) · tylko zagraniczne (`--kv-chart-away`). Kliknięcie — tabela z otwartą grupą. Bez Wygładź i mapy.
+    Wg dekad — „Debiutanci z każdej dekady — z jakich klubów grali w kadrze” (2026-12-29 po uwagach testerów:
+    „Polskie i zagraniczne” było niejasne — kolor z całej kariery przy osi dekady debiutu): słupki 100% od dołu według
+    drogi zawodnika (`pathKind`, kolejność krajów klubów z meczów kadry w zakresie filtrów): **Tylko z polskich klubów**
+    (`--kv-chart-home`) · **Wyjechali za granicę** (najpierw klub polski, potem zagraniczny, bez powrotu;
+    `--kv-chart-league-eng`) · **Wrócili z zagranicy** (po meczach z klubu zagranicznego znowu z polskiego — także debiut
+    już z zagranicy i ponowny wyjazd; prośba użytkownika; `--kv-chart-league-ita`) · **Tylko z zagranicznych klubów**
+    (`--kv-chart-away`); walidator, tło `--kv-row-bg`, pary sąsiednie: ciemny ΔE 11,6, jasny 13,3 przy daltonizmie
+    (bursztyn nie obok zieleni — 4,5). Pod osią „Dekada debiutu w kadrze”, dymek „Debiutanci 2001–2010” z przykładami
+    przy każdej części (trzech z największą liczbą meczów, „np. R. Lewandowski, K. Glik, M. Rybus”); telefon — pole
+    pod wykresem o stałej wysokości także z przykładami. Belka „Na wykresie”: „Polska czy zagranica”. Kliknięcie —
+    tabela z otwartą grupą. Bez Wygładź i mapy.
     Słupki 100% rysuje wspólny `components/clubs/ClubShareChart.tsx` (części i kolory z propsów; `ClubLeaguesChart`
     Składu to jego nakładka).
   - „Oznacz dekady kolorem”: zawodnik — dekada, w której rozegrał najwięcej meczów w kadrze (bez filtrów), Wg dekad —
@@ -953,7 +992,10 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   jedno i drugie; Kartki → Czerwone: tabele Ogólne · Punkty i gole · Wynik przy kartce, wykresy Gole na 90 minut ·
   Wynik przy kartce) — wtedy „Na wykresie” ma własne przyciski, te same przy każdej tabeli. Nazwa wykresu nie powtarza nazwy innego widoku
   z „Pokaż” (Kartki → Wszystkie: „Mecze wg liczby kartek”, nie „Kartki w meczu”). Nowa zakładka — sprawdzić każdy
-  wykres: jedna belka „Na wykresie”.
+  wykres: jedna belka „Na wykresie”. Wykres z jedną rzeczą — `KvChartNameBar` (`KadraV2Layout.tsx`, od 2026-12-29;
+  wcześniej przepisywany w każdej karcie i 2026-12-28/29 pominięty w 7 wykresach: Rywale → Ogólne Bilans / Wynik
+  pierwszego meczu, Bramki → Atak i obrona, Kluby → Debiuty Debiutanci / Nowe kluby w kadrze, Zawodnicy → Zawodnicy /
+  Polska czy zagranica — przypomnienie użytkownika).
 - Pasek „Pokaż” (`KvViewBar`): zawsze jeden rząd (ta sama wysokość na każdej zakładce — nic nie skacze); gdy przyciski
   się nie mieszczą — tyle, ile się zmieści, i „+N” (ile ukrytych, zielony tekst; po dotknięciu wszystkie w kolejnych rzędach i „−”), jak zakładki;
   wybrany widok i włączone przełączniki zawsze widoczne; wybór widoku zwija pasek.

@@ -32,7 +32,7 @@ import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import { KvDivider, type KvStatsItem } from '@/components/kadra-v2/KadraV2Parts'
-import { KV_PAGE_SIZE, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
+import { KV_PAGE_SIZE, KvChartNameBar, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass } from '@/components/kadra-v2/KadraV2Expand'
 import { KvDecadeLegend, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, kvPersonDecades } from '@/components/kadra-v2/KadraV2Decades'
 import {
@@ -59,10 +59,13 @@ import {
   groupPathsByClubCount,
   groupPathsByDecade,
   moreClubsFirst,
+  PATH_KINDS,
   pathForeignShare,
+  pathKind,
   pathMatchesQuery,
   sumPathStats,
   type PathGroup,
+  type PathKind,
   type PathSpell,
   type PathStats,
   type PlayerPath,
@@ -204,6 +207,7 @@ const ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer item
 // ---------------------------------------------------------------------------
 
 const PLAYER_WORDS = ['zawodnik', 'zawodnicy', 'zawodników'] as const
+const DEBUTANT_WORDS = ['debiutant', 'debiutanci', 'debiutantów'] as const
 const MATCH_WORDS = ['mecz', 'mecze', 'meczów'] as const
 const GOAL_WORDS = ['gol', 'gole', 'goli'] as const
 const OF_MATCHES = ['meczu', 'meczów'] as const
@@ -289,6 +293,16 @@ function cellText(cells: Cells, key: StatKey, ctx: Ctx): string {
 const topByMatches = (paths: readonly PlayerPath[], limit: number) =>
   [...paths].sort((a, b) => b.matches - a.matches || moreClubsFirst(a, b)).slice(0, limit).map((path) => `${shortDisplayName(path.player)} ${path.matches}`)
 
+// Przykłady do części wykresu dekad: trzech zawodników z tą drogą z największą liczbą meczów (bez liczb).
+function pathExamples(paths: readonly PlayerPath[], kind: PathKind): string | null {
+  const names = paths
+    .filter((path) => pathKind(path) === kind)
+    .sort((a, b) => b.matches - a.matches || moreClubsFirst(a, b))
+    .slice(0, 3)
+    .map((path) => shortDisplayName(path.player))
+  return names.length > 0 ? names.join(', ') : null
+}
+
 function cellTooltip(cells: Cells, key: StatKey, ctx: Ctx): string | undefined {
   if (cells.kind === 'player') {
     const { path } = cells
@@ -350,18 +364,24 @@ const VIEW_LABELS: Record<PlayersView, string> = { all: 'Wszystkie', clubs: 'Wg 
 const LOCATION_LABELS: Record<ClubLocation, string> = { polish: 'Polskie', foreign: 'Zagraniczne' }
 
 const CLUBS_CHART_TITLE = 'zawodnicy według liczby klubów w kadrze'
-const DECADES_CHART_TITLE = 'zawodnicy według krajów klubów w kolejnych dekadach debiutu: tylko kluby polskie, polskie i zagraniczne, tylko zagraniczne'
+const DECADES_CHART_TITLE = 'debiutanci z każdej dekady: grali w kadrze tylko z polskich klubów, wyjechali za granicę, wrócili z zagranicy albo grali tylko z zagranicznych klubów'
 const SINGLE_COLOR = 'var(--kv-chart-mark)'
 const POLISH_COLOR = 'var(--kv-chart-home)'
 const FOREIGN_COLOR = 'var(--kv-chart-away)'
-// Trzecia część wykresu dekad — walidator palety (tło --kv-row-bg, pary sąsiednie): ciemny ΔE 11,6, jasny 13,3 przy
-// zaburzeniach widzenia barw (zieleń–złoto miała 4,5, dlatego nie złoto).
-const MIXED_COLOR = 'var(--kv-chart-league-eng)'
-const LOCATION_PARTS: readonly ClubSharePart[] = [
-  { key: 'onlyPolish', label: 'Tylko kluby polskie', title: 'Zawodnicy, którzy w kadrze grali wyłącznie jako gracze klubów polskich (kraj klubu w dniu meczu)', color: POLISH_COLOR },
-  { key: 'mixed', label: 'Polskie i zagraniczne', title: 'Zawodnicy, którzy w kadrze grali jako gracze klubów polskich i zagranicznych', color: MIXED_COLOR },
-  { key: 'onlyForeign', label: 'Tylko zagraniczne', title: 'Zawodnicy, którzy w kadrze grali wyłącznie jako gracze klubów zagranicznych', color: FOREIGN_COLOR },
-]
+// Środkowe części wykresu dekad (Wyjechali, Wrócili) — walidator palety (tło --kv-row-bg, pary sąsiednie od dołu:
+// zieleń · magenta · bursztyn · błękit): przy zaburzeniach widzenia barw najsłabsza para ciemny ΔE 11,6, jasny 13,3;
+// bursztyn nie obok zieleni (ΔE 4,5).
+const WENT_ABROAD_COLOR = 'var(--kv-chart-league-eng)'
+const CAME_BACK_COLOR = 'var(--kv-chart-league-ita)'
+// Droga debiutanta (2026-12-29 po uwagach testerów: „Polskie i zagraniczne” było niejasne; „Wrócili” — prośba
+// użytkownika). Kolejność od dołu słupka = `PATH_KINDS`.
+const PATH_PARTS: Record<PathKind, Omit<ClubSharePart, 'key'>> = {
+  onlyPolish: { label: 'Tylko z polskich klubów', title: 'Wszystkie mecze w kadrze jako gracze klubów polskich (kraj klubu w dniu meczu)', color: POLISH_COLOR },
+  wentAbroad: { label: 'Wyjechali za granicę', title: 'Debiut jako gracze klubu polskiego, później mecze w kadrze jako gracze klubu zagranicznego — bez powrotu do klubu polskiego', color: WENT_ABROAD_COLOR },
+  cameBack: { label: 'Wrócili z zagranicy', title: 'Po meczach w kadrze jako gracze klubu zagranicznego znowu grali w kadrze jako gracze klubu polskiego (także ci, którzy zadebiutowali już z zagranicy)', color: CAME_BACK_COLOR },
+  onlyForeign: { label: 'Tylko z zagranicznych klubów', title: 'Wszystkie mecze w kadrze jako gracze klubów zagranicznych', color: FOREIGN_COLOR },
+}
+const PATH_PART_LIST: readonly ClubSharePart[] = PATH_KINDS.map((key) => ({ key, ...PATH_PARTS[key] }))
 
 const CHART_LOADING = () => <FormLoading text="Wczytywanie wykresu…" />
 const CardsBarsChart = dynamic(() => import('@/components/matches/CardsCharts').then((module) => module.CardsBarsChart), { ssr: false, loading: CHART_LOADING })
@@ -608,12 +628,13 @@ export function useClubPlayersTab({
     return slots
   }, [chartOn, view, groups, listPaths.length])
 
-  // Wg dekad: tylko polskie / polskie i zagraniczne / tylko zagraniczne (od dołu).
+  // Wg dekad: droga debiutantów — tylko polskie / wyjechali / wrócili / tylko zagraniczne (od dołu), w dymku przykłady.
   const decadesChart = useMemo<ClubShareGroup[]>(() => (chartOn && view === 'decades'
     ? groups.map((group) => ({
         start: group.start,
-        values: [group.stats.onlyPolish, group.stats.mixed, group.stats.onlyForeign],
-        caption: `${countText(group.stats.players, PLAYER_WORDS)} · średnio ${decimalText(group.stats.clubs / group.stats.players)} klubu`,
+        values: PATH_KINDS.map((kind) => group.stats[kind]),
+        caption: `${countText(group.stats.players, DEBUTANT_WORDS)} · średnio ${decimalText(group.stats.clubs / group.stats.players)} klubu`,
+        examples: PATH_KINDS.map((kind) => pathExamples(group.paths, kind)),
       }))
     : []), [chartOn, view, groups])
 
@@ -901,12 +922,14 @@ export function useClubPlayersTab({
       <ClubShareChart
         grouping="decade"
         groups={decadesChart}
-        parts={LOCATION_PARTS}
-        title="Zawodnicy według krajów klubów (dekada debiutu, %)"
-        ariaLabel="Reprezentanci według krajów klubów w kadrze — tylko polskie, polskie i zagraniczne, tylko zagraniczne — w dekadach debiutu"
-        selectWhat="zawodników z tej dekady"
-        openWhat="zawodników z tej dekady"
+        parts={PATH_PART_LIST}
+        title="Debiutanci z każdej dekady — z jakich klubów grali w kadrze"
+        ariaLabel="Debiutanci w kadrze według klubów, z których grali — tylko polskie, wyjechali za granicę, wrócili z zagranicy, tylko zagraniczne — w dekadach debiutu"
+        selectWhat="debiutantów z tej dekady"
+        openWhat="debiutantów z tej dekady"
         emptyText="Brak debiutantów w tej dekadzie"
+        axisTitle="Dekada debiutu w kadrze"
+        headingOf={(label) => `Debiutanci ${label}`}
         onSelect={(start) => openFromChart(`decade:${start}`)}
       />
     )
@@ -979,6 +1002,13 @@ export function useClubPlayersTab({
     />
   )
 
+  // Druga belka „Na wykresie” — wykres pokazuje jedną rzecz: jeden zapalony przycisk z jej nazwą (§18).
+  const chartBar = !chartOn ? null : view === 'clubs' ? (
+    <KvChartNameBar label="Zawodnicy" title="Ilu zawodników grało w kadrze jako gracze jednego klubu, dwóch, trzech… — długość słupka to liczba zawodników" />
+  ) : (
+    <KvChartNameBar label="Polska czy zagranica" title="Debiutanci z każdej dekady według klubów, z których grali w kadrze: tylko polskie, wyjazd za granicę, powrót z zagranicy, tylko zagraniczne (odsetek debiutantów)" />
+  )
+
   const viewLabel = [
     view !== 'all' || !toggleOn ? VIEW_LABELS[view] : null,
     location ? LOCATION_LABELS[location] : null,
@@ -994,6 +1024,7 @@ export function useClubPlayersTab({
     content: active ? (
       <>
         {viewBar}
+        {chartBar}
         {renderBody()}
       </>
     ) : null,

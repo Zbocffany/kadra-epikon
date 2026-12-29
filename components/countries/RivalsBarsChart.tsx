@@ -3,7 +3,10 @@
 // Wykres karty Rywale → Ogólne (forma „Wykres”, 2026-12-28, tabela 9 punktów zaakceptowana przez użytkownika) — ładowany
 // dopiero po wybraniu formy. Poziome słupki z odcinkami w kolejności legendy, np. zwycięstwa / remisy / porażki Polski:
 // - Wszyscy — 20 rywali z największą liczbą meczów (bilans z każdym rywalem);
-// - Pierwszy mecz — nowi rywale według dekad pierwszego meczu (wygrany / remis / przegrany pierwszy mecz).
+// - Pierwszy mecz — nowi rywale według dekad pierwszego meczu (wygrany / remis / przegrany pierwszy mecz);
+// - Bramki → Wszyscy („Atak i obrona”, 2026-12-29, `diverging`) — dwa słupki od wspólnej osi pośrodku: pierwszy odcinek
+//   w lewo (stracone na mecz), drugi w prawo (zdobyte na mecz), ta sama skala po obu stronach, przerywane linie średnich
+//   listy (w legendzie z wartościami).
 // Odcinki od osi, 2 px przerwy między nimi (szary remis rozdziela zielony i czerwony), koniec słupka zaokrąglony (4 px),
 // przy osi prosty; z prawej napis od karty („9-7-2”). Układ i obsługa jak PlayerOpponentsChart: najechanie (telefon:
 // dotknięcie, liczby w polu pod wykresem) — liczby; kliknięcie (telefon: drugie dotknięcie) — wiersz w tabeli.
@@ -26,20 +29,28 @@ export type RivalsBarRow = {
   lines: readonly string[]
 }
 
+// Tryb dwustronny: średnie listy [lewa, prawa] (przerywane linie; null — bez linii) i ich opis w legendzie.
+export type RivalsBarDiverging = { averages: readonly [number, number] | null; averageLabel: string }
+
 const AXIS_BAND = 22
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100]
+// Tryb dwustronny — średnie na mecz (ułamki).
+const FRACTION_STEPS = [0.25, 0.5, 1, 2, 5]
 const BAR_H = 12
 const RADIUS = 4
 const GAP = 2
 
-// Odcinek od x0 do x1: prosty, ostatni z zaokrąglonym końcem.
-function barPath(x0: number, x1: number, y: number, h: number, rounded: boolean): string {
+// Odcinek od x0 do x1: prosty, ostatni z zaokrąglonym końcem (w trybie dwustronnym lewy słupek — z lewej).
+function barPath(x0: number, x1: number, y: number, h: number, rounded: boolean, roundLeft = false): string {
   const w = x1 - x0
   if (w <= 0) return ''
   if (!rounded) return `M${x0},${y}H${x1}V${y + h}H${x0}Z`
   const r = Math.min(RADIUS, w, h / 2)
+  if (roundLeft) return `M${x1},${y}H${x0 + r}A${r},${r} 0 0 0 ${x0},${y + r}V${y + h - r}A${r},${r} 0 0 0 ${x0 + r},${y + h}H${x1}Z`
   return `M${x0},${y}H${x1 - r}A${r},${r} 0 0 1 ${x1},${y + r}V${y + h - r}A${r},${r} 0 0 1 ${x1 - r},${y + h}H${x0}Z`
 }
+
+const tickText = (value: number) => (Number.isInteger(value) ? String(value) : String(value).replace('.', ','))
 
 export default function RivalsBarsChart({
   rows,
@@ -50,6 +61,7 @@ export default function RivalsBarsChart({
   onSelect,
   ariaLabel,
   valueWidth = [112, 84],
+  diverging,
 }: {
   rows: readonly RivalsBarRow[]
   legend: readonly RivalsBarLegend[]
@@ -62,6 +74,7 @@ export default function RivalsBarsChart({
   ariaLabel: string
   // Miejsce na napis z prawej: komputer, telefon (px).
   valueWidth?: readonly [number, number]
+  diverging?: RivalsBarDiverging
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
@@ -88,13 +101,26 @@ export default function RivalsBarsChart({
   const totalOf = (row: RivalsBarRow) => row.segments.reduce((sum, value) => sum + value, 0)
 
   // Oś od zera do najdłuższego słupka, zaokrąglonego w górę do kroku podziałki (krok liczony od zaokrąglonej osi).
-  const highest = Math.max(1, ...rows.map(totalOf))
+  // Dwustronny: oś pośrodku, po każdej stronie połowa szerokości, skala do najdłuższego słupka z obu stron.
+  const half = diverging ? plotW / 2 : plotW
+  const axisX = diverging ? nameW + half : nameW
+  const highest = diverging
+    ? Math.max(0.5, ...rows.flatMap((row) => [row.segments[0] ?? 0, row.segments[1] ?? 0]), ...(diverging.averages ?? []))
+    : Math.max(1, ...rows.map(totalOf))
   const roundUp = (step: number) => Math.ceil(highest / step - 1e-9) * step
-  const step = STEPS.find((candidate) => (candidate / roundUp(candidate)) * plotW >= 44) ?? 100
+  const steps = diverging ? FRACTION_STEPS : STEPS
+  const step = steps.find((candidate) => (candidate / roundUp(candidate)) * half >= 44) ?? steps[steps.length - 1]
   const max = roundUp(step)
   const x = (value: number) => nameW + (value / max) * plotW
+  // Dwustronny: wartość w lewo (strona 0) albo w prawo (strona 1) od osi.
+  const sideX = (value: number, side: number) => axisX + (side === 0 ? -1 : 1) * (value / max) * half
   const ticks: number[] = []
   for (let i = 0; i * step <= max + 1e-9; i += 1) ticks.push(i * step)
+  const tickXs: Array<{ key: string; x: number; label: string }> = diverging
+    ? ticks.flatMap((tick) => (tick === 0
+      ? [{ key: '0', x: axisX, label: '0' }]
+      : [{ key: `l${tick}`, x: sideX(tick, 0), label: tickText(tick) }, { key: `r${tick}`, x: sideX(tick, 1), label: tickText(tick) }]))
+    : ticks.map((tick) => ({ key: String(tick), x: x(tick), label: String(tick) }))
 
   const rowAt = (clientY: number, target: SVGSVGElement) => {
     const offset = clientY - target.getBoundingClientRect().top - top
@@ -152,7 +178,7 @@ export default function RivalsBarsChart({
   const tipH = 30 + (activeRow ? activeRow.lines.length * 19 : 0) + 22
   const rowTop = active !== null ? top + active * rowH : 0
   const tipTop = rowTop + rowH + 4 + tipH > height && rowTop - tipH - 4 >= 0 ? rowTop - tipH - 4 : rowTop + rowH + 4
-  const anchorX = activeRow ? x(totalOf(activeRow)) : nameW
+  const anchorX = activeRow ? (diverging ? sideX(activeRow.segments[1] ?? 0, 1) : x(totalOf(activeRow))) : nameW
   const tipLeft = anchorX + 12 + tipW <= width ? anchorX + 12 : Math.max(0, anchorX - 12 - tipW)
   const hintText = touch || narrow ? `Dotknij jeszcze raz — ${hint}` : `Kliknij — ${hint}`
 
@@ -166,6 +192,12 @@ export default function RivalsBarsChart({
             {item.label}
           </span>
         ))}
+        {diverging?.averages ? (
+          <span className="inline-flex items-center gap-1.5">
+            <svg width={14} height={10} aria-hidden><line x1={7} x2={7} y1={0} y2={10} stroke="var(--kv-text-muted)" strokeWidth={1.5} strokeDasharray="3 2" /></svg>
+            {diverging.averageLabel}
+          </span>
+        ) : null}
       </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         <svg
@@ -184,18 +216,26 @@ export default function RivalsBarsChart({
           onBlur={() => setActive(null)}
         >
           {/* Siatka i podpisy osi (u góry, przy długiej liście także na dole). */}
-          {ticks.map((tick) => {
-            const tx = Math.round(x(tick)) + 0.5
+          {tickXs.map((tick) => {
+            const tx = Math.round(tick.x) + 0.5
             return (
-              <g key={tick}>
+              <g key={tick.key}>
                 <line x1={tx} x2={tx} y1={top} y2={bottom} stroke="var(--kv-chart-grid)" />
-                <text x={tx} y={top - 8} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{tick}</text>
+                <text x={tx} y={top - 8} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{tick.label}</text>
                 {rows.length > 12 ? (
-                  <text x={tx} y={bottom + 15} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{tick}</text>
+                  <text x={tx} y={bottom + 15} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px] tabular-nums">{tick.label}</text>
                 ) : null}
               </g>
             )
           })}
+          {/* Dwustronny: oś pośrodku i przerywane średnie listy (pod słupkami). */}
+          {diverging ? <line x1={Math.round(axisX) + 0.5} x2={Math.round(axisX) + 0.5} y1={top} y2={bottom} stroke="var(--kv-text-subtle)" /> : null}
+          {diverging?.averages
+            ? diverging.averages.map((value, side) => {
+                const ax = Math.round(sideX(value, side)) + 0.5
+                return <line key={side} x1={ax} x2={ax} y1={top} y2={bottom} stroke="var(--kv-text-muted)" strokeWidth={1.5} strokeDasharray="4 3" />
+              })
+            : null}
 
           {rows.map((row, index) => {
             const rowY = top + index * rowH
@@ -215,16 +255,27 @@ export default function RivalsBarsChart({
                 >
                   {narrow ? row.short : row.name}
                 </text>
-                {row.segments.map((value, segment) => {
+                {diverging ? row.segments.slice(0, 2).map((value, segment) => {
+                  if (value <= 0) return null
+                  // Przerwa 2 px przy osi (po 1 px z każdej strony).
+                  const from = axisX + (segment === 0 ? -GAP / 2 : GAP / 2)
+                  const to = sideX(value, segment)
+                  return segment === 0
+                    ? <path key={segment} d={barPath(Math.min(to, from), from, barY, BAR_H, true, true)} fill={legend[segment]?.color ?? 'var(--kv-chart-mark)'} />
+                    : <path key={segment} d={barPath(from, Math.max(to, from), barY, BAR_H, true)} fill={legend[segment]?.color ?? 'var(--kv-chart-mark)'} />
+                }) : row.segments.map((value, segment) => {
                   if (value <= 0) return null
                   // Przerwa 2 px przed każdym odcinkiem poza pierwszym narysowanym.
                   const x0 = x(start) + (start > 0 ? GAP : 0)
                   start += value
                   return <path key={segment} d={barPath(x0, x(start), barY, BAR_H, segment === lastShown)} fill={legend[segment]?.color ?? 'var(--kv-chart-mark)'} />
                 })}
-                <text x={nameW + plotW + 8} y={center + 4} className={`text-[12px] tabular-nums ${isActive ? 'fill-[var(--kv-text)] font-bold' : 'fill-[var(--kv-text-muted)] font-semibold'}`}>
-                  {row.value}
-                </text>
+                {/* Dwustronny na telefonie bez napisu z prawej — miejsce dla słupków, liczby w polu pod wykresem. */}
+                {narrow && diverging ? null : (
+                  <text x={nameW + plotW + 8} y={center + 4} className={`text-[12px] tabular-nums ${isActive ? 'fill-[var(--kv-text)] font-bold' : 'fill-[var(--kv-text-muted)] font-semibold'}`}>
+                    {row.value}
+                  </text>
+                )}
               </g>
             )
           })}

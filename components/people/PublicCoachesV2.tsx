@@ -35,7 +35,7 @@ import ClockIcon from '@/components/icons/ClockIcon'
 import { CalendarIcon, PeopleIcon, PersonIcon, PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { AssistIcon, GoalIcon, MissedPenaltyIcon, PenaltyGoalIcon, RedCardIcon, SavedPenaltyIcon, YellowCardIcon } from '@/components/icons'
 import { KvDivider, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
-import { KV_PAGE_SIZE, KvCardLayout, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
+import { KV_PAGE_SIZE, KvCardLayout, KvChartNameBar, KvModeSwitch, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvElevenLoading, KvElevenShortcut, KvExpandChevron, KvExpansion, KvExpansionActions, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion, kvScrollToEleven } from '@/components/kadra-v2/KadraV2Expand'
 import type { KvElevenGroup, KvElevenGroups } from '@/components/kadra-v2/KvBestEleven'
 import { buildBestEleven } from '@/lib/public/players/bestEleven'
@@ -4762,15 +4762,7 @@ export default function PublicCoachesV2({
           </div>
         </>
       ) : null}
-      {singleChartBar ? (
-        <KvViewBar<'single'>
-          label="Na wykresie"
-          ariaLabel="Na wykresie — co pokazuje"
-          active="single"
-          onChange={() => {}}
-          options={[{ key: 'single', ...singleChartBar }]}
-        />
-      ) : null}
+      {singleChartBar ? <KvChartNameBar {...singleChartBar} /> : null}
       {/* Wykres Zawodników (tylko komputer): „Na wykresie” — Wszyscy: rotacja składu albo wiek składu; Zmiennicy: % goli
           zmienników albo punkty z ich goli. */}
       {activeTab === 'squad' && presentation === 'chart' ? (

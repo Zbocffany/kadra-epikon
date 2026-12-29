@@ -8,6 +8,7 @@ import {
   groupPathsByClubCount,
   groupPathsByDecade,
   pathForeignShare,
+  pathKind,
   pathMatchesQuery,
   sumPathStats,
 } from '@/lib/public/clubs/playerPaths'
@@ -127,7 +128,17 @@ describe('Kluby → Zawodnicy', () => {
     expect(paths.filter((path) => pathMatchesQuery(path, 'borussia')).map((path) => path.player.last_name)).toEqual(['Alfa', 'Delta'])
   })
 
-  it('grupy: wg liczby klubów (od 1) i wg dekady debiutu (od najnowszej); podział polskie / mieszane / zagraniczne', () => {
+  it('droga zawodnika: tylko polskie, wyjechali, wrócili (także debiut z zagranicy), tylko zagraniczne', () => {
+    expect([byName('Alfa'), byName('Beta'), byName('Delta')].map((path) => pathKind(path!))).toEqual(['cameBack', 'onlyPolish', 'wentAbroad'])
+    const of = (...locations: Array<'polish' | 'foreign' | null>) => pathKind({ spells: locations.map((location) => ({ location })) })
+    expect(of('foreign', 'polish')).toBe('cameBack')
+    expect(of('polish', 'foreign', 'polish', 'foreign')).toBe('cameBack')
+    expect(of('polish', null, 'foreign')).toBe('wentAbroad')
+    expect(of('foreign', 'foreign')).toBe('onlyForeign')
+    expect(of(null)).toBeNull()
+  })
+
+  it('grupy: wg liczby klubów (od 1) i wg dekady debiutu (od najnowszej); podział według drogi zawodnika', () => {
     const byClubs = groupPathsByClubCount(paths)
     expect(byClubs.map((group) => [group.label, group.paths.map((path) => path.player.last_name)])).toEqual([
       ['1 klub', ['Beta']],
@@ -136,7 +147,7 @@ describe('Kluby → Zawodnicy', () => {
     const decades = groupPathsByDecade(paths)
     expect(decades.map((group) => [group.label, group.stats.players])).toEqual([['2001–2010', 1], ['1951–1960', 1], ['1921–1930', 1]])
     const stats = sumPathStats(paths)
-    expect([stats.players, stats.clubs, stats.withForeign, stats.onlyPolish, stats.mixed, stats.onlyForeign]).toEqual([3, 5, 2, 1, 2, 0])
+    expect([stats.players, stats.clubs, stats.withForeign, stats.onlyPolish, stats.wentAbroad, stats.cameBack, stats.onlyForeign]).toEqual([3, 5, 2, 1, 1, 1, 0])
     expect([clubCountLabel(5), clubCountLabel(12), clubCountLabel(22)]).toEqual(['5 klubów', '12 klubów', '22 kluby'])
   })
 })

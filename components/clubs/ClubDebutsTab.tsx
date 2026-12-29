@@ -35,7 +35,7 @@ import CountryFlag from '@/components/CountryFlag'
 import { GoalIcon } from '@/components/icons'
 import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation } from '@/components/kadra-v2/KadraV2Presentation'
 import { KvDivider, type KvStatsItem } from '@/components/kadra-v2/KadraV2Parts'
-import { KV_PAGE_SIZE, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
+import { KV_PAGE_SIZE, KvChartNameBar, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass } from '@/components/kadra-v2/KadraV2Expand'
 import { KvMapFrameSwitch, type MapRegion, type MapRow } from '@/components/kadra-v2/KvMapRegions'
 import type { WorldMapFrame, WorldMapMetric } from '@/components/kadra-v2/KvWorldMap'
@@ -1421,6 +1421,12 @@ export function useClubDebutsTab({
   const mapBar = mapOn ? (
     <KvViewBar<MapShow> label="Na mapie" ariaLabel="Pokaż na mapie" active={mapShow} onChange={(key) => change({ mshow: key })} options={MAP_SHOW_OPTIONS} />
   ) : null
+  // Druga belka „Na wykresie” — wykres pokazuje jedną rzecz: jeden zapalony przycisk z jej nazwą (§18).
+  const chartBar = !chartOn ? null : firstsView ? (
+    <KvChartNameBar label="Nowe kluby w kadrze" title="Kluby polskie i zagraniczne według roku, w którym zagrał pierwszy reprezentant z klubu" />
+  ) : (
+    <KvChartNameBar label="Debiutanci" title={`Debiutanci z klubów polskich i zagranicznych w ${unit === 'decade' ? 'kolejnych dekadach' : 'kolejnych latach'} (kraj klubu w dniu debiutu)`} />
+  )
 
   const viewLabel = [
     view !== 'all' || !toggleOn ? VIEW_LABELS[view] : null,
@@ -1438,6 +1444,7 @@ export function useClubDebutsTab({
       <>
         {viewBar}
         {mapBar}
+        {chartBar}
         {renderBody()}
       </>
     ) : null,

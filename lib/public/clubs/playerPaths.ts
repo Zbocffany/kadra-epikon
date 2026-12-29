@@ -7,6 +7,9 @@
 //   Legia → … → Legia). Zmiany = przejścia między etapami. Mecz bez klubu w danych („Brak klubu”) liczy się do meczów
 //   i goli, ale nie do klubów i nie przerywa etapu; przy Polskie / Zagraniczne — nie liczy się wcale.
 // - Dekada debiutu (Wg dekad) — z całej kariery w kadrze, bez filtrów.
+// - Droga zawodnika (wykres Wg dekad, 2026-12-29 po uwagach testerów — „Polskie i zagraniczne” było niejasne): kolejność
+//   krajów klubów w meczach kadry (`pathKind`) — tylko polskie · wyjechali za granicę · wrócili z zagranicy · tylko
+//   zagraniczne.
 
 import { clubNameOn } from '@/lib/clubs/clubName'
 import { UNKNOWN_CLUB_ID } from '@/lib/constants/pseudoClub'
@@ -171,14 +174,38 @@ export type PathStats = {
   goals: number
   polish: number
   foreign: number
-  // Zawodnicy z klubem zagranicznym; tylko kluby polskie / polskie i zagraniczne / tylko zagraniczne.
+  // Zawodnicy z klubem zagranicznym; zawodnicy według drogi (`PathKind`).
   withForeign: number
-  onlyPolish: number
-  mixed: number
-  onlyForeign: number
+} & Record<PathKind, number>
+
+export const EMPTY_PATH_STATS: PathStats = {
+  players: 0, clubs: 0, countries: 0, changes: 0, matches: 0, goals: 0, polish: 0, foreign: 0, withForeign: 0,
+  onlyPolish: 0, wentAbroad: 0, cameBack: 0, onlyForeign: 0,
 }
 
-export const EMPTY_PATH_STATS: PathStats = { players: 0, clubs: 0, countries: 0, changes: 0, matches: 0, goals: 0, polish: 0, foreign: 0, withForeign: 0, onlyPolish: 0, mixed: 0, onlyForeign: 0 }
+// Droga zawodnika w kadrze — kolejność krajów klubów z meczów kadry (kraj klubu w dniu meczu; mecze w zakresie filtrów):
+// - onlyPolish — wszystkie mecze jako gracz klubu polskiego;
+// - wentAbroad — najpierw klub polski, potem zagraniczny, bez powrotu do klubu polskiego;
+// - cameBack — po meczach jako gracz klubu zagranicznego znowu jako gracz klubu polskiego (także debiut już z zagranicy
+//   i ponowny wyjazd po powrocie);
+// - onlyForeign — wszystkie mecze jako gracz klubu zagranicznego.
+// Bez żadnego meczu z krajem klubu — null.
+export type PathKind = 'onlyPolish' | 'wentAbroad' | 'cameBack' | 'onlyForeign'
+export const PATH_KINDS: readonly PathKind[] = ['onlyPolish', 'wentAbroad', 'cameBack', 'onlyForeign']
+
+export function pathKind(path: { spells: readonly { location: ClubLocation | null }[] }): PathKind | null {
+  let polish = false
+  let foreign = false
+  for (const spell of path.spells) {
+    if (spell.location === 'foreign') foreign = true
+    else if (spell.location === 'polish') {
+      if (foreign) return 'cameBack'
+      polish = true
+    }
+  }
+  if (foreign) return polish ? 'wentAbroad' : 'onlyForeign'
+  return polish ? 'onlyPolish' : null
+}
 
 export function sumPathStats(paths: readonly PlayerPath[]): PathStats {
   const stats = { ...EMPTY_PATH_STATS }
@@ -192,9 +219,8 @@ export function sumPathStats(paths: readonly PlayerPath[]): PathStats {
     stats.polish += path.polish
     stats.foreign += path.foreign
     if (path.foreign > 0) stats.withForeign += 1
-    if (path.foreign > 0 && path.polish > 0) stats.mixed += 1
-    else if (path.foreign > 0) stats.onlyForeign += 1
-    else if (path.polish > 0) stats.onlyPolish += 1
+    const kind = pathKind(path)
+    if (kind) stats[kind] += 1
   }
   return stats
 }

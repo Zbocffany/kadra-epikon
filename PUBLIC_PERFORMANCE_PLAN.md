@@ -2767,3 +2767,59 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   przewijania w bok (986 / 907 px), strona 390 / 390, rozwinięcia (grupa 1921 z czterema klubami, kraj, Lato
   i Lubański, gol z klubem i jego zawodnikami), dymek Pogoni Lwów, szukanie „CWKS”; Kluby → Skład po przeniesieniu
   listy zawodników bez zmian.
+
+## [2026-12-29] Rywale → Bramki — nowa zakładka
+
+- Druga zakładka karty Rywale według układu z 2026-12-28; tabela 9 punktów zaakceptowana przez użytkownika (czyste konta
+  i mecze bez gola jako liczba + %, bez kolumny +/−; najwyższe wyniki od strony Polski; dodane Wg konfederacji, Najwyższe
+  wyniki, wykres „Atak i obrona” i mapa). Kod: `components/countries/RivalGoalsTab.tsx` (moduł zakładki jak w Klubach,
+  adres `tab=goals`), `lib/public/countries/goals.ts` (+ testy: bramki, czyste konta, rekordy z `recordValue`, kolejność
+  od zwycięstwa do porażki, karne obu drużyn, dogrywki, serie), części wspólne Ogólnych i Bramek przeniesione do
+  `components/countries/countryParts.tsx`, `RivalsBarsChart` z trybem `diverging` (słupki od wspólnej osi, średnie
+  listy). `PublicCountriesTable` pobiera `match-summary` dopiero po otwarciu Bramek. Dokumentacja §14.
+- Dane (573 mecze, 91 rywali): gole 879:668 (1,53 / 1,17 na mecz), czyste konta 198, bez gola 148; najwięcej strzelonych
+  — San Marino 45:2, Finlandia 31:15, Rumunia 30:20; najwyższe zwycięstwo 10:0 (San Marino 2009), porażka 0:6 (Hiszpania
+  2010), najwięcej goli 10; karne w meczu: Polska 57/68, rywale 45/59 (60 rywali w widoku Karne), Rumunia 6/6; dogrywki
+  3 (Portugalia, Szwajcaria, Walia), serie 3–1 (także Nowa Zelandia 1999 bez dogrywki).
+- Poprawione w trakcie: wykres dwustronny rysował słupki od złego miejsca (zmienna osi przesłonięta przez środek
+  wiersza w pionie) — oś to teraz `axisX`; podziałka co 1 zamiast co 0,5; na telefonie bez napisów z prawej (więcej
+  miejsca na słupki, liczby w polu pod wykresem); brak zwycięstwa / porażki — szara „–” zamiast kreski w kolorze kolumny.
+- tsc, eslint, vitest 446 czyste; Edge 1440 / 1366 / 1280 / 390 px, oba motywy, bez błędów w konsoli: tabele bez
+  przewijania w bok (986 / 907 px), strona 390 / 390, rozwinięcia (San Marino z rodzajami goli, UEFA, Rumunia i Portugalia
+  w Karnych z seriami), dymki rekordów i karnych, filtry (od 2011 u siebie, CONMEBOL), szukanie „zsrr”, zmiana zakładki
+  z zachowaniem widoku Wg konfederacji, „Wstecz”, wykres i mapa; Ogólne bez zmian po przeniesieniu części wspólnych.
+- Po pierwszym przeglądzie (uwagi użytkownika, ten sam dzień): w grupach konfederacji sam skrót (bez „Europa”, jak
+  w Klubach 2026-12-27; pełna nazwa w dymku), liczba rywali — kolumna Rywale (sortowalna; w wierszu rywala puste
+  pole) — także w Ogólne → Wg konfederacji (wspólna nazwa grupy w `countryParts.tsx`); w Bramkach zamiast kolumn %
+  przy czystych kontach i bez gola — Na mecz → Razem (gole obu drużyn na mecz; UEFA 2,69, AFC 3,00, Gibraltar 8,00),
+  odsetek w dymku. Nazwa w Wg konfederacji od 12 rem — obie tabele 986 / 907 px bez przewijania w bok; telefon 390 / 390.
+
+## [2026-12-29] Druga belka „Na wykresie” przy wykresach z jedną rzeczą
+
+- Przypomnienie użytkownika (zasada drugiej belki z 2026-12-14): 7 wykresów nie miało belki „Na wykresie” — Rywale →
+  Ogólne (Wszyscy: **Bilans**, Pierwszy mecz: **Wynik pierwszego meczu**, jak w Trenerach), Rywale → Bramki (**Atak
+  i obrona**), Kluby → Debiuty (Wg lat / Wg dekad: **Debiutanci**, Pierwszy reprezentant: **Nowe kluby w kadrze**),
+  Kluby → Zawodnicy (Wg liczby klubów: **Zawodnicy**, Wg dekad: **Kraje klubów (%)**). Jeden zapalony przycisk z nazwą
+  wykresu i opisem w dymku, komputer i telefon.
+- Wspólny element `KvChartNameBar` (`KadraV2Layout.tsx`) — wcześniej taka belka była napisana tylko w Trenerach
+  (teraz też z niego korzysta); nowe wykresy — ten element zamiast pisania belki od nowa.
+- Sprawdzenie (Edge, 1440 i 390): na każdym z 8 adresów (7 nowych + Trenerzy → Chronologia) pod „Pokaż” dokładnie
+  jedna belka „Na wykresie” z właściwą nazwą; bez błędów w konsoli; tsc, eslint, vitest bez błędów.
+
+## [2026-12-29] Kluby → Zawodnicy → Wg dekad: wykres „Polska czy zagranica” (uwagi testerów)
+
+- Testerzy: wykres „Zawodnicy według krajów klubów” niejasny. Przyczyna: oś = dekada debiutu, a kolor — cała kariera
+  w kadrze (Boniek w 1971–1980 jako „polskie i zagraniczne”, choć Juventus to lata 80.); nazwa „Polskie i zagraniczne”
+  brzmiała jak opis klubów. Dane: prawie wszyscy „mieszani” to wyjazd z polskiego klubu za granicę.
+- Wariant 1 zaakceptowany przez użytkownika + kategoria „Wrócili z zagranicy” (jego prośba): Tylko z polskich klubów ·
+  Wyjechali za granicę · Wrócili z zagranicy · Tylko z zagranicznych klubów (`pathKind` w
+  `lib/public/clubs/playerPaths.ts`; „Wrócili” — po meczach z klubu zagranicznego znowu z polskiego, także debiut z
+  zagranicy: 35 dróg Polska → zagranica → Polska, 10 zagranica → Polska). Tytuł „Debiutanci z każdej dekady — z jakich
+  klubów grali w kadrze”, pod osią „Dekada debiutu w kadrze”, dymek z przykładami nazwisk przy każdej części
+  (`ClubShareChart`: `examples`, `axisTitle`, `headingOf` — opcjonalne, Skład → Ligi bez zmian), belka „Na wykresie”:
+  „Polska czy zagranica”. Kolor „Wrócili” — `--kv-chart-league-ita` (walidator: wszystkie sprawdzenia przechodzą,
+  ciemny i jasny).
+- Liczby (bez filtrów): 1991–2000 — 67 · 39 · 14 · 9; 2001–2010 — 83 · 22 · 18 · 21; 2011–2020 — 29 · 17 · 8 · 20;
+  2021–2030 — 13 · 7 · 3 · 27.
+- Sprawdzenie (Edge): dymek 1440 (ciemny i jasny), 1280 bez przewijania w bok, telefon 390 — pole pod wykresem 207 px
+  dla każdej dekady i bez wyboru (nic nie skacze); bez błędów w konsoli; tsc, eslint, vitest bez błędów.

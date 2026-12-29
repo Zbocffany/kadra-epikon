@@ -2,7 +2,8 @@
 
 // Wykres 100% karty Kluby — słupek na rok / dekadę z kilku części w stałej kolejności (od dołu) i stałych kolorach
 // (kolor zostaje przy części, gdy jej udział się zmienia). Wspólny dla Skład → Ligi (ClubLeaguesChart: kraje lig) i
-// Zawodnicy → Wg dekad (tylko polskie / polskie i zagraniczne / tylko zagraniczne). Odcinki rozdziela przerwa 2 px,
+// Zawodnicy → Wg dekad (droga debiutantów: tylko polskie / wyjechali / wrócili / tylko zagraniczne; w dymku przykłady
+// nazwisk przy części, pod osią podpis „Dekada debiutu w kadrze”). Odcinki rozdziela przerwa 2 px,
 // legenda nad wykresem, liczby w dymku. Najechanie (telefon: dotknięcie) — dymek, kliknięcie (telefon: drugie
 // dotknięcie) — tabela z rozwiniętym rokiem / dekadą; klawiatura: strzałki, Enter, Escape. Wg lat — znaczniki turniejów
 // pod osią.
@@ -12,8 +13,9 @@ import { markBandOf, TournamentDetails, TournamentTick, type TournamentMarks } f
 import { formatNumber } from '@/lib/public/format'
 
 export type ClubSharePart = { key: string; label: string; title?: string; color: string }
-// values — liczby części w kolejności `parts`; caption — linijka pod nagłówkiem dymku („129 zawodników”).
-export type ClubShareGroup = { start: number; values: readonly number[]; caption: string }
+// values — liczby części w kolejności `parts`; caption — linijka pod nagłówkiem dymku („129 zawodników”); examples —
+// opcjonalnie przykłady do części (ta sama kolejność), linijka pod częścią w dymku („np. R. Lewandowski, K. Glik”).
+export type ClubShareGroup = { start: number; values: readonly number[]; caption: string; examples?: readonly (string | null)[] }
 
 type Slot = { start: number; label: string; group: ClubShareGroup | null; total: number }
 
@@ -21,6 +23,8 @@ const PAD_LEFT = 40
 const PAD_RIGHT = 10
 const TITLE_BAND = 10
 const AXIS_BAND = 24
+// Podpis pod osią (opcjonalny `axisTitle`).
+const AXIS_TITLE_BAND = 16
 const MAX_BAR = 24
 const SEGMENT_GAP = 2
 const PERCENT_TICKS = [0, 25, 50, 75, 100]
@@ -47,6 +51,8 @@ export default function ClubShareChart({
   onSelect,
   marks = null,
   emptyText = 'Brak danych',
+  axisTitle = null,
+  headingOf = null,
 }: {
   grouping: 'year' | 'decade'
   groups: readonly ClubShareGroup[]
@@ -61,6 +67,9 @@ export default function ClubShareChart({
   marks?: TournamentMarks | null
   // Dymek okresu bez danych na ciągłej osi.
   emptyText?: string
+  // Podpis pod osią X (np. „Dekada debiutu w kadrze”) i nagłówek dymku zamiast „Dekada 1971–1980” / „Rok 2008”.
+  axisTitle?: string | null
+  headingOf?: ((label: string) => string) | null
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
@@ -98,7 +107,10 @@ export default function ClubShareChart({
   const panelTop = TITLE_BAND
   const panelBottom = panelTop + panelH
   const markBand = grouping === 'year' ? markBandOf(marks) : 0
-  const height = panelBottom + AXIS_BAND + markBand
+  const height = panelBottom + AXIS_BAND + markBand + (axisTitle ? AXIS_TITLE_BAND : 0)
+  // Telefon — pole pod wykresem o stałej wysokości: nagłówek, podpis, części (z przykładami — po dwie linijki), wskazówka.
+  const withExamples = groups.some((group) => group.examples?.some(Boolean))
+  const phoneMinRem = withExamples ? Math.max(10.5, 4.75 + parts.length * 2.05) : 10.5
   const markOf = (slot: Slot) => (markBand ? marks?.get(slot.start) : undefined)
   const y = (share: number) => panelBottom - share * panelH
 
@@ -241,6 +253,11 @@ export default function ClubShareChart({
                 {grouping === 'decade' && !decadeFull ? slot.start : slot.label}
               </text>
             ))}
+            {axisTitle ? (
+              <text x={PAD_LEFT + plotW / 2} y={panelBottom + 16 + markBand + AXIS_TITLE_BAND} textAnchor="middle" className="fill-[var(--kv-text-subtle)] text-[11px]">
+                {axisTitle}
+              </text>
+            ) : null}
           </svg>
         ) : null}
 
@@ -250,15 +267,15 @@ export default function ClubShareChart({
             style={{ left: tooltipLeft, width: tooltipWidth }}
             role="status"
           >
-            <SlotDetails slot={activeSlot} parts={parts} emptyText={emptyText} grouping={grouping} mark={markOf(activeSlot)} hint={activeSlot.group ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć ${selectWhat}` : null} />
+            <SlotDetails slot={activeSlot} parts={parts} emptyText={emptyText} grouping={grouping} headingOf={headingOf} mark={markOf(activeSlot)} hint={activeSlot.group ? `${touch ? 'Dotknij ponownie' : 'Kliknij'}, aby zobaczyć ${selectWhat}` : null} />
           </div>
         ) : null}
       </div>
       {/* Pole pod wykresem (telefon): stała wysokość — nic nie skacze. */}
       {narrow ? (
-        <div className="min-h-[10.5rem] border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" role="status">
+        <div className="border-t border-[var(--kv-chart-grid)] px-1 pb-1 pt-2 text-[13px]" style={{ minHeight: `${phoneMinRem}rem` }} role="status">
           {activeSlot ? (
-            <SlotDetails slot={activeSlot} parts={parts} emptyText={emptyText} grouping={grouping} mark={markOf(activeSlot)} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć ${selectWhat}` : null} />
+            <SlotDetails slot={activeSlot} parts={parts} emptyText={emptyText} grouping={grouping} headingOf={headingOf} mark={markOf(activeSlot)} hint={activeSlot.group ? `Dotknij ponownie, aby zobaczyć ${selectWhat}` : null} />
           ) : (
             <div className="pt-1 text-[var(--kv-text-subtle)]">
               Dotknij {grouping === 'decade' ? 'dekady' : 'roku'} na wykresie — tu pojawią się liczby; drugie dotknięcie otwiera {openWhat} w tabeli.
@@ -270,17 +287,26 @@ export default function ClubShareChart({
   )
 }
 
-function SlotDetails({ slot, parts, emptyText, grouping, mark, hint }: { slot: Slot; parts: readonly ClubSharePart[]; emptyText: string; grouping: 'year' | 'decade'; mark: ReturnType<TournamentMarks['get']>; hint: string | null }) {
+function SlotDetails({ slot, parts, emptyText, grouping, headingOf, mark, hint }: {
+  slot: Slot
+  parts: readonly ClubSharePart[]
+  emptyText: string
+  grouping: 'year' | 'decade'
+  headingOf: ((label: string) => string) | null
+  mark: ReturnType<TournamentMarks['get']>
+  hint: string | null
+}) {
   const group = slot.group
+  const heading = headingOf ? headingOf(slot.label) : grouping === 'decade' ? `Dekada ${slot.label}` : `Rok ${slot.label}`
   return (
     <>
-      <div className="text-[15px] font-bold text-[var(--kv-text)]">{grouping === 'decade' ? `Dekada ${slot.label}` : `Rok ${slot.label}`}</div>
+      <div className="text-[15px] font-bold text-[var(--kv-text)]">{heading}</div>
       {group && slot.total > 0 ? (
         <>
           <div className="text-[12px] text-[var(--kv-text-muted)]">{group.caption}</div>
           <div className="mt-1 grid grid-cols-[auto_1fr_auto] items-center gap-x-2 text-[12px] tabular-nums">
             {/* Od góry słupka. */}
-            {parts.map((part, index) => ({ part, value: group.values[index] ?? 0 })).reverse().map(({ part, value }) => (
+            {parts.map((part, index) => ({ part, value: group.values[index] ?? 0, example: group.examples?.[index] ?? null })).reverse().map(({ part, value, example }) => (
               <span key={part.key} className="contents">
                 <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: part.color }} />
                 <span className="text-[var(--kv-text-muted)]">{part.label}</span>
@@ -288,6 +314,7 @@ function SlotDetails({ slot, parts, emptyText, grouping, mark, hint }: { slot: S
                   <span className="font-semibold text-[var(--kv-text)]">{percentText(value, slot.total)}</span>
                   <span className="text-[var(--kv-text-subtle)]"> · {formatNumber(value)}</span>
                 </span>
+                {example ? <span className="col-span-2 col-start-2 -mt-0.5 mb-0.5 text-[11px] leading-tight text-[var(--kv-text-subtle)]">np. {example}</span> : null}
               </span>
             ))}
           </div>

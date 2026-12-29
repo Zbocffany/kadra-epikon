@@ -58,7 +58,9 @@ użytkownika i propozycja przyjęte 2026-12-27; każda zakładka przed budową �
     wiersz = reprezentant, kluby z dni meczów kadry — Kluby · Kraje · Zmiany · Mecze · % z zagranicy · Gole; Wg liczby
     klubów / Wg dekad (dekada debiutu); rozwinięcie — pasek ścieżki i etapy (powrót do klubu — osobny etap); wykresy
     „Zawodnicy według liczby klubów” i 100% „tylko polskie / polskie i zagraniczne / tylko zagraniczne”; szukaj — klub
-    albo nazwisko. Tylko Polska. Przejrzane przez użytkownika 2026-12-28.
+    albo nazwisko. Tylko Polska. Przejrzane przez użytkownika 2026-12-28. Po uwagach testerów (wykres dekad niejasny)
+    2026-12-29: „Polska czy zagranica” — Tylko z polskich klubów · Wyjechali za granicę · Wrócili z zagranicy · Tylko
+    z zagranicznych klubów, przykłady nazwisk w dymku; wysłane 2026-12-29.
   - ~~**Wiek**~~ — zrobione 2026-12-27 (tabela 9 punktów zaakceptowana z trzema dodatkami; kronika, dokumentacja §16;
     wysłane 2026-12-28, 3fc363d): Polska i Rywale (własny kraj / spoza kraju); Wszystkie — Zawodnicy · Występy · Średni · Najmłodszy ·
     Najstarszy; Wg krajów; Wg lat / Wg dekad — średni wiek z klubów polskich i zagranicznych, różnica; rozwinięcie —
@@ -97,8 +99,11 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   Najpierw układ zakładek do akceptacji, potem przed każdą zakładką tabela 9 punktów.
   **Układ przyjęty 2026-12-28** (decyzje użytkownika): ~~**Ogólne**~~ — zrobione 2026-12-28 (tabela 9 punktów
   zaakceptowana: % zw. jako kolumna, filtry w Pierwszym meczu jak Pożegnania; widoki Wszyscy · Wg konfederacji ·
-  Pierwszy mecz, >1 / >5, wykresy i mapa; czeka na przegląd użytkownika) → **Bramki** (strzelone i stracone razem i na mecz, czyste konta, bez gola; **Karne**
-  jako widok w Bramkach, nie osobna zakładka — z dogrywkami i seriami, jest ich mało: 4 serie, 3 dogrywki) →
+  Pierwszy mecz, >1 / >5, wykresy i mapa; wysłane 2026-12-29, b4e5838; przejrzane przez użytkownika 2026-12-29) → ~~**Bramki**~~ — zrobione
+  2026-12-29 (tabela 9 punktów zaakceptowana: czyste konta i bez gola jako liczba + %, bez +/−; najwyższe wyniki od
+  strony Polski; widoki Wszyscy · Wg konfederacji · Najwyższe wyniki · Karne, wykres „Atak i obrona”, mapa; po pierwszym
+  przeglądzie: w grupach sam skrót konfederacji, kolumna Rywale — także w Ogólnych, zamiast % kolumna Na mecz → Razem;
+  belka „Na wykresie” przy każdym wykresie; wysłane 2026-12-29; **czeka na ponowny przegląd użytkownika**) →
   **Kartki** (od 1970, Polski i rywala, razem i na mecz) → **Zawodnicy** (Polacy przeciw rywalowi, strzelcy obu stron,
   Jedenastka). Strona pojedynczego kraju `/countries/[id]` — **później**: podstrony meczów, ludzi, miast i krajów
   dostaną inny układ niż karty ze statystykami.
@@ -323,7 +328,7 @@ potem przy przebudowie kolejnych kart.
     dane piłkarzy wczytywane na Meczach dopiero po użyciu filtra. Do decyzji: filtr, podbelka z listą trójek / czwórek
     od progu wspólnych meczów, czy oba.
 - ~~**Okrągłe liczby → Kluby**~~ — zrobione 2026-12-29 (Kluby z Polskie / Zagraniczne · Kraje klubów · Z zagranicy ·
-  Gole z zagranicy; czeka na przegląd użytkownika).
+  Gole z zagranicy; wysłane 2026-12-29, 1d75ee6; przejrzane przez użytkownika 2026-12-29).
 - **Podstrony — własny układ** (później; decyzja użytkownika 2026-12-28): strony meczu, osoby, miasta, kraju i klubu
   dostaną inny układ niż karty ze statystykami.
   - **Strona klubu (`/clubs/[id]`) — liczby jednego klubu** (decyzja użytkownika 2026-12-29; **przypomnieć przy

@@ -16,24 +16,25 @@
 // Przełączniki „>1” / „>5” — więcej niż jeden / pięć meczów z rywalem. Telefon: „Według” + kolumna stała Mecze + jedna
 // zmienna (na start Pkt/mecz). Rozwinięcie: bilans u siebie / na wyjeździe / na neutralnym, części wiersza (ZSRR, Rosja)
 // i mecze z rywalem; na dole odnośnik do strony rywala (`/countries/[id]` — do przebudowy osobno).
+// Zakładka Bramki (2026-12-29) — moduł RivalGoalsTab (własny stan w adresie `tab=goals`; przebieg meczów pobierany
+// po otwarciu zakładki); części wspólne obu zakładek — countryParts.tsx.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import dynamic from 'next/dynamic'
-import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
+
 import CountryFlag from '@/components/CountryFlag'
 import { GlobeIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { GoalIcon } from '@/components/icons'
 import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
-import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage, KvShowMore, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
-import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion } from '@/components/kadra-v2/KadraV2Expand'
+import { KV_PAGE_SIZE, KvCardLayout, KvChartNameBar, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
+import { KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion } from '@/components/kadra-v2/KadraV2Expand'
 import { kvPresentationLabel, KvPresentationSwitch, type KvPresentation, type KvPresentationOption } from '@/components/kadra-v2/KadraV2Presentation'
 import type { WorldMapMetric, WorldMapRegion } from '@/components/kadra-v2/KvWorldMap'
 import { activeFilterChips, KvClearFiltersButton, KvFilterSearch, MatchFiltersPanel, type VenueLevel } from '@/components/kadra-v2/KadraV2Filters'
 import { KvDecadeLegend, KvDecadesToggle, kvDecadeAttr, kvDecadesReason, kvDecadesRowsReason, useKvDecades } from '@/components/kadra-v2/KadraV2Decades'
 import {
   formatPointsPerMatch,
-  KV_HEAD_HEIGHT,
-  KV_RESPONSIVE_GRID,
   KV_TONE_CLASS,
   KvDiffValue,
   kvGridStyle,
@@ -47,6 +48,28 @@ import {
 } from '@/components/kadra-v2/KadraV2Table'
 import { FormLoading, KvWorldMap } from '@/components/clubs/clubParts'
 import type { RivalsBarLegend, RivalsBarRow } from '@/components/countries/RivalsBarsChart'
+import { DEFAULT_GOALS_UI, GOALS_VIEWS, parseGoalsUi, useRivalGoalsTab, writeGoalsUi, type GoalsDataStatus, type GoalsUi, type GoalsView } from '@/components/countries/RivalGoalsTab'
+import { matchFlows } from '@/lib/public/matches/results'
+import type { MatchSummary } from '@/lib/public/matches/summary'
+import {
+  compareNullable,
+  FEDERATION_WORDS,
+  FederationGroupName,
+  matchesText,
+  RIVALS_COLUMN_TITLE,
+  MatchScore,
+  passesMin,
+  percent,
+  periodOf,
+  readMinMatches,
+  RIVAL_ROW_CLASS,
+  RIVAL_WORDS,
+  RivalName,
+  RivalsTableFrame,
+  rowMatchesQuery,
+  writeMinMatches,
+  type MinMatches,
+} from '@/components/countries/countryParts'
 import { formatDate } from '@/lib/matches/display'
 import { matchCompetitionLabel, matchCompetitionShort, matchCompetitionTooltip } from '@/lib/public/matches/editions'
 import {
@@ -55,12 +78,11 @@ import {
   cascadeVenueSelection,
   countActiveMatchFilters,
   EMPTY_MATCH_FILTERS,
-  FEDERATION_OPTIONS,
   readMatchFilters,
   writeMatchFilters,
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
-import { goalsOfSide, otherSide, outcomeForSide, scoreTooltip, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
+import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch, type VenueType } from '@/lib/public/matches/catalog'
 import { decadeOfYear, decadeRange } from '@/lib/public/decades'
 import { POLISH_COLLATOR } from '@/lib/public/people'
 import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
@@ -83,27 +105,27 @@ import {
 // Typy i stan w URL
 // ---------------------------------------------------------------------------
 
-type Tab = 'general'
+type Tab = 'general' | 'goals'
 type View = 'all' | 'federations' | 'first'
-// Próg meczów z rywalem (pola wyboru „>1” / „>5” — jedno wyklucza drugie; łączą się z każdym widokiem).
-type MinMatches = 'all' | 'gt1' | 'gt5'
-type StatKey = 'matches' | 'wins' | 'draws' | 'losses' | 'winPct' | 'scored' | 'conceded' | 'diff' | 'ppm'
+// rivals — liczba rywali w grupie (tylko Wg konfederacji).
+type StatKey = 'rivals' | 'matches' | 'wins' | 'draws' | 'losses' | 'winPct' | 'scored' | 'conceded' | 'diff' | 'ppm'
 type SortKey = StatKey | 'number'
 // Mapa świata (Wszyscy): liczba na mapie.
 type MapShow = 'matches' | 'ppm'
 type SortSpec = { readonly keys: readonly SortKey[]; readonly key: SortKey; readonly dir: KvSortDir }
 
 const VIEWS: readonly View[] = ['all', 'federations', 'first']
-const STAT_KEYS: readonly StatKey[] = ['matches', 'wins', 'draws', 'losses', 'winPct', 'scored', 'conceded', 'diff', 'ppm']
+const STAT_KEYS: readonly StatKey[] = ['rivals', 'matches', 'wins', 'draws', 'losses', 'winPct', 'scored', 'conceded', 'diff', 'ppm']
 const SORT_KEYS: readonly SortKey[] = ['number', ...STAT_KEYS]
 const MAP_SHOW_KEYS: readonly MapShow[] = ['matches', 'ppm']
 // Sortowanie w widoku i stan domyślny (nie trafia do URL): Wszyscy, Wg konfederacji — od największej liczby meczów;
 // Pierwszy mecz — od pierwszego rywala (▲ Nr), ▼ — od najnowszego.
-const STATS_SORT: SortSpec = { keys: STAT_KEYS, key: 'matches', dir: 'desc' }
+const STATS_SORT: SortSpec = { keys: STAT_KEYS.filter((key) => key !== 'rivals'), key: 'matches', dir: 'desc' }
+const FEDERATIONS_SORT: SortSpec = { keys: STAT_KEYS, key: 'matches', dir: 'desc' }
 const FIRST_SORT: SortSpec = { keys: ['number', 'matches'], key: 'number', dir: 'asc' }
 
 function sortSpecOf(view: View): SortSpec {
-  return view === 'first' ? FIRST_SORT : STATS_SORT
+  return view === 'first' ? FIRST_SORT : view === 'federations' ? FEDERATIONS_SORT : STATS_SORT
 }
 
 // Sortowanie z adresu obowiązuje tylko w widoku, w którym jest dostępne (wartości proste — bez obiektu w komponencie).
@@ -123,6 +145,8 @@ type UiState = MatchFilterState & {
   tab: Tab
   view: View
   q: string
+  // Zakładka Bramki (RivalGoalsTab) — własny stan; w adresie tylko przy otwartej zakładce.
+  goals: GoalsUi
   sort: SortKey | null
   dir: KvSortDir
   min: MinMatches
@@ -136,26 +160,39 @@ type UiState = MatchFilterState & {
 
 function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
-  const rawSort = params.get('sort')
-  const rawMin = params.get('min')
-  const rawAs = params.get('as')
+  const tab: Tab = params.get('tab') === 'goals' ? 'goals' : 'general'
+  // Pola Ogólnych tylko z adresu Ogólnych (adres Bramek ma własne view / sort / as).
+  const general = tab === 'general' ? params : new URLSearchParams()
+  const rawSort = general.get('sort')
+  const rawAs = general.get('as')
   return {
     ...readMatchFilters(params),
-    tab: 'general',
-    view: VIEWS.find((key) => key === params.get('view')) ?? 'all',
+    tab,
+    view: VIEWS.find((key) => key === general.get('view')) ?? 'all',
     q: params.get('q') ?? '',
+    goals: tab === 'goals' ? parseGoalsUi(params) : DEFAULT_GOALS_UI,
     sort: rawSort && (SORT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as SortKey) : null,
-    dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
-    min: rawMin === '5' ? 'gt5' : rawMin === '1' ? 'gt1' : 'all',
-    show: STAT_KEYS.find((key) => key === params.get('show')) ?? null,
+    dir: general.get('dir') === 'asc' ? 'asc' : 'desc',
+    min: readMinMatches(general.get('min')),
+    show: STAT_KEYS.find((key) => key === general.get('show')) ?? null,
     as: rawAs === 'chart' ? 'chart' : rawAs === 'map' ? 'map' : 'table',
-    mshow: MAP_SHOW_KEYS.find((key) => key === params.get('mshow')) ?? null,
-    mregion: params.get('mregion') === 'world' ? 'world' : 'europe',
+    mshow: MAP_SHOW_KEYS.find((key) => key === general.get('mshow')) ?? null,
+    mregion: general.get('mregion') === 'world' ? 'world' : 'europe',
   }
 }
 
+// Stan Ogólnych na start (przy zmianie zakładki).
+const GENERAL_DEFAULTS = { view: 'all', sort: null, dir: 'desc', min: 'all', show: null, as: 'table', mshow: null, mregion: 'europe' } as const satisfies Partial<UiState>
+
 function buildSearch(state: UiState): string {
   const params = new URLSearchParams()
+  if (state.tab === 'goals') {
+    params.set('tab', 'goals')
+    if (state.q.trim()) params.set('q', state.q.trim())
+    writeMatchFilters(params, state)
+    writeGoalsUi(params, state.goals)
+    return `?${params.toString()}`
+  }
   if (state.view !== 'all') params.set('view', state.view)
   if (state.q.trim()) params.set('q', state.q.trim())
   writeMatchFilters(params, state)
@@ -163,7 +200,7 @@ function buildSearch(state: UiState): string {
     params.set('sort', state.sort)
     params.set('dir', state.dir)
   }
-  if (state.min !== 'all') params.set('min', state.min === 'gt5' ? '5' : '1')
+  writeMinMatches(params, state.min)
   if (state.show) params.set('show', state.show)
   if (state.as !== 'table') {
     params.set('as', state.as)
@@ -185,6 +222,7 @@ type RivalColumn = KvHeadColumn & { key: StatKey; width: string; summary?: strin
 type ColumnGroup = { label: string; columns: RivalColumn[] }
 
 const COL: Record<StatKey, RivalColumn> = {
+  rivals: { key: 'rivals', label: 'Rywale', title: RIVALS_COLUMN_TITLE, width: '4.25rem', filters: 'applied' },
   matches: { key: 'matches', label: 'Mecze', title: 'Mecze Polski z rywalem (z dawnymi państwami, np. ZSRR w wierszu Rosji); w dymku liczby — bilans u siebie, na wyjeździe i na neutralnym', width: '4rem', filters: 'applied' },
   wins: { key: 'wins', label: 'Z', title: 'Zwycięstwa Polski', width: '2.75rem', tone: 'win', filters: 'applied' },
   draws: { key: 'draws', label: 'R', title: 'Remisy (także mecze rozstrzygnięte w karnych)', width: '2.75rem', tone: 'draw', filters: 'applied' },
@@ -201,11 +239,11 @@ const COLUMN_GROUPS: ColumnGroup[] = [
   { label: '', columns: [COL.ppm] },
 ]
 const ALL_COLUMNS = COLUMN_GROUPS.flatMap((group) => group.columns)
+// Wg konfederacji — na początku kolumna Rywale (dawniej dopisek „· 54 rywale” przy nazwie, uwaga użytkownika 2026-12-29).
+const FEDERATION_GROUPS: ColumnGroup[] = [{ label: '', columns: [COL.rivals] }, ...COLUMN_GROUPS]
 const rem = (width: string) => Number.parseFloat(width)
 const groupWidth = (columns: readonly RivalColumn[]) => `${columns.reduce((sum, column) => sum + rem(column.width), 0)}rem`
 
-const RIVAL_WORDS = ['rywal', 'rywale', 'rywali'] as const
-const FEDERATION_WORDS = ['konfederacja', 'konfederacje', 'konfederacji'] as const
 const NUMBER_TITLE = 'Numer rywala — kolejność pierwszych meczów z rywalami w całej historii (bez filtrów)'
 const NUMBER_COLUMN: KvHeadColumn = { key: 'number', label: 'Nr', title: NUMBER_TITLE, filters: 'ignored' }
 // Pierwszy mecz: Mecze — wszystkie mecze z rywalem (cała historia, jak numer).
@@ -213,6 +251,7 @@ const FIRST_MATCHES_COLUMN: RivalColumn = { ...COL.matches, title: 'Wszystkie me
 
 // Telefon: „Według” — pełne nazwy (zaczynają się od napisu z nagłówka) i opis kolejności słowami.
 const SORT_LABELS: Record<SortKey, string> = {
+  rivals: 'Rywale (w konfederacji)',
   number: 'Nr (kolejność rywali)',
   matches: 'Mecze',
   wins: 'Z (zwycięstwa Polski)',
@@ -256,6 +295,11 @@ const CHART_TITLES: Record<'all' | 'first', string> = {
   all: '20 rywali z największą liczbą meczów — bilans Polski z każdym (ta sama lista co tabela)',
   first: 'nowi rywale według dekad pierwszego meczu — wygrany, zremisowany albo przegrany pierwszy mecz',
 }
+// Druga belka „Na wykresie” — każdy wykres pokazuje jedną rzecz: jeden zapalony przycisk z jej nazwą (§18).
+const CHART_NAMES: Record<'all' | 'first', { label: string; title: string }> = {
+  all: { label: 'Bilans', title: 'Zwycięstwa, remisy i porażki Polski z rywalem (karne = remis) — długość słupka to liczba meczów' },
+  first: { label: 'Wynik pierwszego meczu', title: 'Nowi rywale w każdej dekadzie i jak skończył się pierwszy mecz z nimi (karne = remis) — długość słupka to liczba rywali' },
+}
 const MAP_TITLE = 'rywale na mapie świata (Europa albo cały świat); liczbę na mapie wybierasz w pasku „Na mapie”'
 
 const OUTCOME_LEGEND: readonly RivalsBarLegend[] = [
@@ -285,14 +329,6 @@ const MATCH_POINTS = { W: 3, D: 1, L: 0 } as const
 
 function balanceText(record: { wins: number; draws: number; losses: number }): string {
   return `${record.wins}-${record.draws}-${record.losses}`
-}
-
-function matchesText(count: number): string {
-  return `${formatNumber(count)} ${pluralPl(count, 'mecz', 'mecze', 'meczów')}`
-}
-
-function percent(share: number): string {
-  return `${Math.round(share * 100)}%`
 }
 
 function winShare(stats: CountryStats): number | null {
@@ -335,34 +371,18 @@ function statCell(stats: CountryStats, key: StatKey): ReactNode {
   return formatNumber(statValue(stats, key) ?? 0)
 }
 
-// Brak wartości zawsze na końcu, niezależnie od kierunku.
-function compareNullable(a: number | null, b: number | null, dir: KvSortDir): number {
-  if (a === null && b === null) return 0
-  if (a === null) return 1
-  if (b === null) return -1
-  return dir === 'asc' ? a - b : b - a
-}
 
-// Przy równych Meczach — wyższe Pkt/mecz; przy równej innej statystyce — więcej meczów; potem nazwa.
+// Przy równych Meczach — wyższe Pkt/mecz; przy równej innej statystyce — więcej meczów; potem nazwa. Rywale — liczba
+// rywali grupy (rywal w grupie liczy się jako jeden).
+type Comparable = { stats: CountryStats; name: string; rivals?: number }
 function compareStats(key: StatKey, dir: KvSortDir) {
-  return (a: { stats: CountryStats; name: string }, b: { stats: CountryStats; name: string }) =>
-    compareNullable(statValue(a.stats, key), statValue(b.stats, key), dir)
+  const valueOf = (item: Comparable) => (key === 'rivals' ? item.rivals ?? 1 : statValue(item.stats, key))
+  return (a: Comparable, b: Comparable) =>
+    compareNullable(valueOf(a), valueOf(b), dir)
     || (key === 'matches' ? compareNullable(a.stats.pointsPerMatch, b.stats.pointsPerMatch, 'desc') : b.stats.matches - a.stats.matches)
     || POLISH_COLLATOR.compare(a.name, b.name)
 }
 
-// Wyszukiwanie po nazwie rywala i dawnych państw (np. „ZSRR” znajduje wiersz Rosji).
-function rowMatchesQuery(row: CountryRow, query: string): boolean {
-  return !query || normalizeText(row.name).includes(query) || row.predecessors.some((name) => normalizeText(name).includes(query))
-}
-
-function passesMin(matches: number, min: MinMatches): boolean {
-  return min === 'gt5' ? matches > 5 : min === 'gt1' ? matches > 1 : true
-}
-
-function datesText(first: PublicMatch, last: PublicMatch): string {
-  return first.idx === last.idx ? formatDate(first.date) : `${formatDate(first.date)} – ${formatDate(last.date)}`
-}
 
 // Rozwinięcie posortowane po statystyce z odpowiednikiem w meczu: na górze mecze z największą wartością.
 function matchValueOf(key: SortKey): ((match: PublicMatch) => number) | null {
@@ -385,62 +405,6 @@ function matchValueOf(key: SortKey): ((match: PublicMatch) => number) | null {
   }
 }
 
-// Wynik z flagami (z dnia meczu); ramka: zwycięstwo / porażka Polski. Telefon: sam wynik.
-function MatchScore({ match }: { match: PublicMatch }) {
-  const outcome = outcomeForSide(match, match.polandSide)
-  const borderColor = outcome === 'W' ? 'var(--kv-win)' : outcome === 'L' ? 'var(--kv-loss)' : 'var(--kv-chip-border)'
-  const flagClass = 'h-[18px] w-[27px] ring-1 ring-neutral-500/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1px_1px_rgba(0,0,0,0.6),0_1px_2px_rgba(0,0,0,0.7),0_4px_8px_rgba(0,0,0,0.45)] max-md:hidden'
-  return (
-    <span className="inline-flex items-center gap-1.5 md:gap-3">
-      <CountryFlag fifaCode={match.homeFifa} countryName={match.homeTeamName} glossy className={flagClass} />
-      <span
-        className="inline-flex min-w-[2.75rem] items-center justify-center rounded-md border-[1.5px] bg-[var(--kv-score-bg)] px-1.5 py-0.5 text-[14px] font-bold tabular-nums md:min-w-[3rem] md:px-2"
-        style={{ borderColor }}
-        data-tooltip={scoreTooltip(match)}
-      >
-        {match.finalScore ?? '–'}
-      </span>
-      <CountryFlag fifaCode={match.awayFifa} countryName={match.awayTeamName} glossy className={flagClass} />
-    </span>
-  )
-}
-
-type Period = { text: string; title: string }
-
-// Nazwa rywala: flaga (obecna), nazwa (odnośnik do strony rywala; nigdy w dwóch linijkach), „w tym …” — dawne państwa
-// (komputer; dymek z latami; przy braku miejsca ucina się dopisek, nazwa zostaje cała — nazwy rywali z dawnymi
-// państwami są krótkie), okres w nawiasie (komputer) i strzałka rozwinięcia.
-function RivalName({ row, open, period, tooltip }: { row: CountryRow; open: boolean; period: Period | null; tooltip?: string }) {
-  const former = row.parts.filter((part) => part.countryId !== row.key)
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <CountryFlag fifaCode={row.fifa} countryName={row.name} glossy className="h-[12px] w-[18px] shrink-0 md:h-[14px] md:w-[21px]" />
-      <SmartPrefetchLink
-        href={`/countries/${row.key}`}
-        onClick={(event) => event.stopPropagation()}
-        data-tooltip={tooltip}
-        className={`kv-name truncate text-[16px] font-bold hover:text-[var(--kv-green-bright)] ${row.predecessors.length > 0 ? 'md:shrink-0' : ''}`}
-      >
-        {row.name}
-      </SmartPrefetchLink>
-      {row.predecessors.length > 0 ? (
-        <span
-          className="min-w-0 truncate whitespace-nowrap text-[13px] font-semibold text-[var(--kv-text-muted)] max-md:hidden"
-          data-tooltip={`Doliczone dawne państwa: ${former.map((part) => `${part.name} (${formatYearRange(part.stats.fromYear, part.stats.toYear)})`).join(', ')}`}
-        >
-          w tym {row.predecessors.join(', ')}
-        </span>
-      ) : null}
-      {period ? (
-        <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip={period.title}>
-          ({period.text})
-        </span>
-      ) : null}
-      <KvExpandChevron open={open} />
-    </span>
-  )
-}
-
 // ---------------------------------------------------------------------------
 // Główny komponent
 // ---------------------------------------------------------------------------
@@ -453,10 +417,19 @@ export default function PublicCountriesV2({
   data,
   error,
   initialSearch,
+  summaries,
+  summariesStatus,
+  summariesError,
+  onSummariesNeeded,
 }: {
   data: CountriesData | null
   error: string | null
   initialSearch: string
+  // Przebieg meczów (zakładka Bramki: rodzaje goli, rzuty karne) — pobierany po otwarciu zakładki.
+  summaries: ReadonlyMap<number, MatchSummary> | null
+  summariesStatus: GoalsDataStatus
+  summariesError: string | null
+  onSummariesNeeded: () => void
 }) {
   const [ui, setUi] = useState<UiState>(() => parseUiState(initialSearch))
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
@@ -480,6 +453,7 @@ export default function PublicCountriesV2({
 
   const catalog = data?.matches ?? NO_MATCHES
   const countryMatches = useMemo(() => catalog.filter(isCountryStatsMatch), [catalog])
+  const goalsTab = ui.tab === 'goals'
   const view = ui.view
   const isFirst = view === 'first'
   const min = ui.min
@@ -539,14 +513,14 @@ export default function PublicCountriesV2({
   const filteredMatches = useMemo(() => countryMatches.filter((match) => allowed[match.idx] === 1), [countryMatches, allowed])
 
   const countryRows = useMemo(() => {
-    if (view !== 'all') return []
+    if (goalsTab || view !== 'all') return []
     return buildCountryRows(filteredMatches)
       .filter((row) => rowMatchesQuery(row, query) && passesMin(row.stats.matches, min))
       .sort(compareStats(statSortKey, sortDir))
-  }, [view, filteredMatches, query, min, statSortKey, sortDir])
+  }, [goalsTab, view, filteredMatches, query, min, statSortKey, sortDir])
 
   const federationGroups = useMemo(() => {
-    if (view !== 'federations') return []
+    if (goalsTab || view !== 'federations') return []
     const narrowed = Boolean(query) || min !== 'all'
     return groupCountriesByFederation(filteredMatches)
       .map((group) => {
@@ -557,13 +531,31 @@ export default function PublicCountriesV2({
           name: group.label,
           rows,
           stats: narrowed ? countryStats(matches) : group.stats,
+          rivals: rows.length,
           first: matches[0],
           last: matches[matches.length - 1],
         }
       })
       .filter((group) => group.rows.length > 0)
       .sort(compareStats(statSortKey, sortDir))
-  }, [view, filteredMatches, query, min, statSortKey, sortDir])
+  }, [goalsTab, view, filteredMatches, query, min, statSortKey, sortDir])
+
+  // --- Zakładka Bramki (RivalGoalsTab): mecze w zakresie filtrów, przebiegi meczów, szukaj — rywal ---
+
+  const flows = useMemo(() => (summaries ? matchFlows(countryMatches, summaries) : null), [countryMatches, summaries])
+  const goalsView = useRivalGoalsTab({
+    active: goalsTab,
+    matches: filteredMatches,
+    flows,
+    flowsStatus: summariesStatus,
+    flowsError: summariesError,
+    query,
+    filtered: countActiveMatchFilters(filters) > 0,
+    state: ui.goals,
+    onChange: (patch, push) => update({ goals: { ...ui.goals, ...patch } }, push),
+    resetKey: `${COUNTRIES_PATH}${buildSearch(ui)}`,
+    loading: data ? null : <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie rywali…'}</KvPanelMessage>,
+  })
 
   // --- Pierwszy mecz: numery z całej historii; filtry wybierają, czyje pierwsze mecze widać ---
 
@@ -771,15 +763,6 @@ export default function PublicCountriesV2({
     return { role: 'button', tabIndex: 0, 'aria-expanded': expandedKey === key, onClick: () => toggle(key), onKeyDown: keyboardToggle(() => toggle(key)) } as const
   }
 
-  // Okres przy nazwie: lata meczów z rywalem (wg filtrów); dymek — dokładne daty.
-  function periodOf(row: CountryRow, scope: string): Period {
-    const first = row.matches[0]
-    const last = row.matches[row.matches.length - 1]
-    return {
-      text: formatYearRange(row.stats.fromYear, row.stats.toYear),
-      title: `${row.matches.length === 1 ? 'Mecz' : 'Pierwszy i ostatni mecz'} z rywalem (${scope}):\n${datesText(first, last)}`,
-    }
-  }
 
   // Linijka nad meczami (wszystkie szerokości): bilans według miejsca meczu i części wiersza (ZSRR, Rosja) z bilansami.
   function factsLine(row: CountryRow) {
@@ -850,24 +833,19 @@ export default function PublicCountriesV2({
   // Tabela: belka nagłówkowa (stała wysokość, przyklejona) + wiersze + „Pokaż więcej”.
   function renderTable(gridStyle: CSSProperties, minRem: number, header: ReactNode, rows: ReactNode, remaining: number) {
     return (
-      <>
-        {decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
-        <div className="kv-table-scroll kv-table-compact">
-          <div className="md:min-w-[var(--kv-table-min)]" style={{ '--kv-table-min': `${minRem}rem` } as CSSProperties}>
-            <div className="kv-table-clip rounded-xl">
-              <div className={`kv-bar kv-sticky-head ${KV_RESPONSIVE_GRID} ${KV_HEAD_HEIGHT} items-end gap-x-1.5 rounded-t-xl pb-2 pl-2 pr-2 md:gap-x-3 md:pl-3 md:pr-4`} style={gridStyle}>
-                {header}
-              </div>
-              <div className="overflow-hidden rounded-b-xl border-x border-b border-[var(--kv-bar-border)]">{rows}</div>
-            </div>
-            <KvShowMore remaining={remaining} onClick={() => setVisibleCount((count) => count + KV_PAGE_SIZE)} />
-          </div>
-        </div>
-      </>
+      <RivalsTableFrame
+        gridStyle={gridStyle}
+        minRem={minRem}
+        header={header}
+        rows={rows}
+        remaining={remaining}
+        onMore={() => setVisibleCount((count) => count + KV_PAGE_SIZE)}
+        legend={decadesOn ? <KvDecadeLegend meaning={decadesMeaning} /> : null}
+      />
     )
   }
 
-  const ROW_CLASS = `kv-row ${KV_RESPONSIVE_GRID} min-h-[42px] cursor-pointer items-center gap-x-1.5 px-2 py-1.5 md:gap-x-3 md:px-4`
+  const ROW_CLASS = RIVAL_ROW_CLASS
   const headSort = (key: string) => changeSort(key as SortKey)
 
   function mobileSort(keys: readonly SortKey[]) {
@@ -892,12 +870,14 @@ export default function PublicCountriesV2({
   function renderStats() {
     const grouped = view === 'federations'
     if (grouped ? federationGroups.length === 0 : countryRows.length === 0) return <KvPanelMessage>{emptyText}</KvPanelMessage>
-    const nameMin = 16
+    // Wg konfederacji: kolumna Rywale, nazwa od 12 rem (nazwy grup są krótkie) — tabela mieści się przy 1280 px.
+    const columnGroups = grouped ? FEDERATION_GROUPS : COLUMN_GROUPS
+    const nameMin = grouped ? 12 : 16
     // Lp | Rywal (okres) | grupy liczb. Telefon: Lp | Rywal | Mecze | kolumna zmienna.
-    const desktop = `2.25rem minmax(${nameMin}rem,1fr) ${COLUMN_GROUPS.map((group) => groupWidth(group.columns)).join(' ')}`
+    const desktop = `2.25rem minmax(${nameMin}rem,1fr) ${columnGroups.map((group) => groupWidth(group.columns)).join(' ')}`
     const mobileKeys: StatKey[] = ['matches', variableKey]
     const gridStyle = kvGridStyle(desktop, `2rem minmax(0,1fr) calc(${MOBILE_COL} + ${MOBILE_WIDE_COL} + 1px)`)
-    const minRem = Math.ceil(2.25 + nameMin + ALL_COLUMNS.reduce((sum, column) => sum + rem(column.width), 0) + 0.75 * (COLUMN_GROUPS.length + 1) + 2)
+    const minRem = Math.ceil(2.25 + nameMin + columnGroups.flatMap((group) => group.columns).reduce((sum, column) => sum + rem(column.width), 0) + 0.75 * (columnGroups.length + 1) + 2)
     const header = (
       <>
         <span />
@@ -907,7 +887,7 @@ export default function PublicCountriesV2({
             {federationGroups.some((group) => group.key === 'none') ? ' + bez konfederacji' : null}
           </KvHeadCount>
         ) : <KvHeadCount count={countryRows.length} words={RIVAL_WORDS} />}
-        {COLUMN_GROUPS.map((group, index) => (
+        {columnGroups.map((group, index) => (
           <KvHeadGroup key={index} label={group.label} columns={group.columns} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         ))}
         <KvHeadGroup
@@ -922,20 +902,21 @@ export default function PublicCountriesV2({
     )
     const toneOf = (column: RivalColumn, active: boolean) =>
       column.tone ? KV_TONE_CLASS[column.tone] : active ? 'text-[var(--kv-text)]' : 'text-[var(--kv-text-muted)]'
-    // Komórki liczb: grupy (komputer) i para kolumn telefonu; Mecze — w dymku bilans według miejsca meczu.
-    const valueCells = (stats: CountryStats, matches: readonly PublicMatch[]) => {
+    // Komórki liczb: grupy (komputer) i para kolumn telefonu; Mecze — w dymku bilans według miejsca meczu. Rywale —
+    // tylko w wierszu grupy (`rivals`), w wierszu rywala puste pole.
+    const valueCells = (stats: CountryStats, matches: readonly PublicMatch[], rivals: number | null = null) => {
       const cell = (column: RivalColumn, width: string, size: string) => (
         <span
           className={`shrink-0 text-center ${size} tabular-nums ${column.key === sortKey ? 'font-bold' : 'font-semibold'} ${toneOf(column, column.key === sortKey)}`}
           style={{ width }}
           data-tooltip={column.key === 'matches' ? venueTooltip(matches) : undefined}
         >
-          {statCell(stats, column.key)}
+          {column.key === 'rivals' ? (rivals === null ? '' : formatNumber(rivals)) : statCell(stats, column.key)}
         </span>
       )
       return (
         <>
-          {COLUMN_GROUPS.map((group, groupIndex) => (
+          {columnGroups.map((group, groupIndex) => (
             <div key={groupIndex} className="flex max-md:hidden">
               {group.columns.map((column, index) => (
                 <Fragment key={column.key}>
@@ -982,7 +963,6 @@ export default function PublicCountriesV2({
     if (grouped) {
       const rows = federationGroups.map((group, index) => {
         const isOpen = openGroups.has(group.key)
-        const option = FEDERATION_OPTIONS.find((candidate) => candidate.key === group.key)
         const matches = group.rows.flatMap((row) => row.matches)
         return (
           <Fragment key={group.key}>
@@ -996,22 +976,8 @@ export default function PublicCountriesV2({
               style={gridStyle}
             >
               <span className="text-right text-[14px] font-semibold tabular-nums text-[var(--kv-text-subtle)]">{index + 1}</span>
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="shrink-0 text-[16px] font-bold" data-tooltip={option ? `${option.title}\n${option.region}` : group.region || undefined}>
-                  {group.label}
-                </span>
-                {group.region ? <span className="min-w-0 truncate text-[13px] font-semibold text-[var(--kv-text-muted)] max-md:hidden">{group.region}</span> : null}
-                {group.first && group.last ? (
-                  <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip={`Pierwszy i ostatni mecz z rywalami z tej grupy (${scope}):\n${datesText(group.first, group.last)}`}>
-                    ({formatYearRange(group.first.year, group.last.year)})
-                  </span>
-                ) : null}
-                <span className="shrink-0 whitespace-nowrap text-[13px] text-[var(--kv-text-muted)]" data-tooltip-info="Rywale z tej grupy na liście">
-                  · {group.rows.length}<span className="max-md:hidden"> {pluralPl(group.rows.length, ...RIVAL_WORDS)}</span>
-                </span>
-                <KvExpandChevron open={isOpen} />
-              </span>
-              {valueCells(group.stats, matches)}
+              <FederationGroupName group={group} open={isOpen} scope={scope} />
+              {valueCells(group.stats, matches, group.rivals)}
             </div>
             {isOpen ? group.rows.map((row, rowIndex) => rivalRow(row, rowIndex, `fg:${group.key}`, true)) : null}
           </Fragment>
@@ -1019,7 +985,7 @@ export default function PublicCountriesV2({
       })
       return (
         <>
-          {mobileSort(STATS_SORT.keys)}
+          {mobileSort(FEDERATIONS_SORT.keys)}
           {renderTable(gridStyle, minRem, header, rows, 0)}
         </>
       )
@@ -1163,7 +1129,10 @@ export default function PublicCountriesV2({
   // Render
   // -------------------------------------------------------------------------
 
-  const tabs: KvTab<Tab>[] = [{ key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> }]
+  const tabs: KvTab<Tab>[] = [
+    { key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> },
+    { key: 'goals', label: 'Bramki', icon: (cls) => <GoalIcon className={cls} /> },
+  ]
 
   const latest = firstSummary?.latest ?? null
   const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = isFirst
@@ -1209,10 +1178,12 @@ export default function PublicCountriesV2({
     <KvCardLayout
       title="Rywale"
       shortTitle="Rywale"
-      view={{ label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: view === 'all' && !toggleOn && presentation === 'table' }}
+      view={goalsTab
+        ? { label: goalsView.label, isDefault: goalsView.isDefault }
+        : { label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '), isDefault: view === 'all' && !toggleOn && presentation === 'table' }}
       activeFilters={activeFilterChips(filters, filterOptions, (patch) => update(patch), { q: ui.q, onClear: () => update({ q: '' }) })}
       statsIcon={<GlobeIcon className="h-9 w-9 shrink-0 text-[var(--kv-icon)]" />}
-      stats={stats}
+      stats={goalsTab ? goalsView.stats : stats}
       sidebar={
         <>
           <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder="Szukaj: rywal…" ariaLabel="Szukaj rywala" />
@@ -1222,7 +1193,7 @@ export default function PublicCountriesV2({
             options={filterOptions}
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
-            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={decadesReason} />}
+            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={goalsTab ? goalsView.decadesReason : decadesReason} />}
             disabled={{ opp: 'Lista na tej karcie to rywale Polski — wybór rywala nie ma tu zastosowania' }}
           />
         </>
@@ -1231,8 +1202,19 @@ export default function PublicCountriesV2({
       activeTab={ui.tab}
       tabsAriaLabel="Zakładki karty Rywale"
       activeFilterCount={activeFilterCount}
-      onTabChange={() => undefined}
+      onTabChange={(next) => {
+        if (next === ui.tab) return
+        setExpandedKey(null)
+        setOpenGroups(new Set())
+        if (next === 'goals') onSummariesNeeded()
+        // Widok zostaje, jeśli jest na nowej zakładce (Wszyscy, Wg konfederacji); inaczej — widok na start.
+        const current: string = goalsTab ? ui.goals.view : ui.view
+        const goalsNext: GoalsView = next === 'goals' && (GOALS_VIEWS as readonly string[]).includes(current) ? (current as GoalsView) : 'all'
+        const generalNext: View = next === 'general' && (VIEWS as readonly string[]).includes(current) ? (current as View) : 'all'
+        update({ ...GENERAL_DEFAULTS, tab: next, view: generalNext, goals: { ...DEFAULT_GOALS_UI, view: goalsNext } }, true)
+      }}
     >
+      {goalsTab ? goalsView.content : (<>
       {/* Pasek „Pokaż”: widoki (przyciski) i progi „>1” / „>5” (pola wyboru — łączą się z każdym widokiem). */}
       <KvViewBar<View>
         ariaLabel="Pokaż — lista rywali"
@@ -1256,6 +1238,7 @@ export default function PublicCountriesV2({
       {mapOn ? (
         <KvViewBar<MapShow> label="Na mapie" ariaLabel="Pokaż na mapie" active={mapShow} onChange={selectMapShow} options={MAP_SHOW_OPTIONS} />
       ) : null}
+      {chartOn ? <KvChartNameBar {...CHART_NAMES[isFirst ? 'first' : 'all']} /> : null}
       {!data ? (
         <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie rywali…'}</KvPanelMessage>
       ) : mapOn ? (
@@ -1267,6 +1250,7 @@ export default function PublicCountriesV2({
       ) : (
         renderStats()
       )}
+      </>)}
     </KvCardLayout>
   )
 }
