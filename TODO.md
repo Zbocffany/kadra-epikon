@@ -27,7 +27,8 @@ Wg dekad zrobione 2026-12-22, Wg wieku z wykresami punktów i dwiema mapami — 
 ### 1. Przebudowa kart na wzór Piłkarzy
 
 Kolejność (ustalona 2026-12-02): ~~Trenerzy~~ → ~~Sędziowie~~ → ~~**Mecze**~~ (z punktem 1d — stadiony; wysłane
-2026-12-23) → **Kluby** → **Rywale** (do 2026-12-23 „Kraje”; razem z mapą świata) → **Miasta i stadiony**, a po nich
+2026-12-23) → ~~**Kluby**~~ → ~~**Rywale**~~ (do 2026-12-23 „Kraje”; razem z mapą świata; wszystkie zakładki przejrzane
+przez użytkownika 2026-12-30) → **Miasta i stadiony**, a po nich
 karta **Serie** (decyzja użytkownika 2026-12-15; zakres — punkt „Karta Serie” w „Później”). Decyzje użytkownika
 2026-12-23: karta Kraje przemianowana na **Rywale** (odpowiada na pytanie „z kim”; dokumentacja §14) i **Kluby przed
 Rywalami** — część statystyk według krajów może przejść do Klubów (kraj klubu), ale „na razie nic na sztywno — wyjdzie
@@ -103,12 +104,14 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   2026-12-29 (tabela 9 punktów zaakceptowana: czyste konta i bez gola jako liczba + %, bez +/−; najwyższe wyniki od
   strony Polski; widoki Wszyscy · Wg konfederacji · Najwyższe wyniki · Karne, wykres „Atak i obrona”, mapa; po pierwszym
   przeglądzie: w grupach sam skrót konfederacji, kolumna Rywale — także w Ogólnych, zamiast % kolumna Na mecz → Razem;
-  belka „Na wykresie” przy każdym wykresie; wysłane 2026-12-29; **czeka na ponowny przegląd użytkownika**) →
+  belka „Na wykresie” przy każdym wykresie; wysłane 2026-12-29; przejrzane przez użytkownika 2026-12-30) →
   ~~**Kartki**~~ — zrobione 2026-12-29 (tabela 9 punktów zaakceptowana, wariant B: widoki Wszyscy · Wg konfederacji
   · Najwięcej kartek — po uwadze użytkownika wiersze to mecze; czerwone w kolumnach i w rozwinięciu, „bez kartki”
-  w dymku; wykres „Kartki na mecz”, mapa;
-  **czeka na przegląd użytkownika**) → **Zawodnicy** (Polacy przeciw rywalowi, strzelcy obu stron,
-  Jedenastka). Strona pojedynczego kraju `/countries/[id]` — **później**: podstrony meczów, ludzi, miast i krajów
+  w dymku; wykres „Kartki na mecz”, mapa; wysłane 2026-12-29, 20e360d;
+  przejrzane przez użytkownika 2026-12-30) → ~~**Zawodnicy**~~ — zrobione 2026-12-29 (tabela 9 punktów zaakceptowana:
+  w widokach zawodników wiersz = zawodnik z rywalem, na start ▼ Gole, Jedenastka rywala bez klubów, bez kolumny
+  Debiutanci; widoki Wszyscy · Polacy · Zawodnicy rywali, Jedenastka Polaków i rywala; przejrzane przez użytkownika
+  2026-12-30). **Karta Rywale gotowa.** Strona pojedynczego kraju `/countries/[id]` — **później**: podstrony meczów, ludzi, miast i krajów
   dostaną inny układ niż karty ze statystykami.
 
 - (2026-11-30, ustalenia panelu filtrów) Sekcja „Rywal” na karcie Rywale — wyszarzona z dymkiem (kraj wybiera sama
@@ -129,8 +132,9 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   „ograniczonym ruchu” (prefers-reduced-motion) — sam suwak. Robić po uzupełnieniu meczów 1922–1986 (dziś przed 1980
   jest jeden mecz — animacja do 1980 byłaby pusta).
 
-- (2026-12-21, decyzja użytkownika) **Jedenastka** (forma „Jedenastka”, dokumentacja §26) — przy przebudowie Rywali
-  (Polacy przeciw rywalowi) i Kluby (zawodnicy klubu w kadrze); dziś jest w Meczach i Trenerach.
+- ~~(2026-12-21, decyzja użytkownika) **Jedenastka** (forma „Jedenastka”, dokumentacja §26) — przy przebudowie Rywali
+  (Polacy przeciw rywalowi) i Kluby (zawodnicy klubu w kadrze); dziś jest w Meczach i Trenerach.~~ — zrobione: Kluby
+  2026-12-27, Rywale → Zawodnicy 2026-12-29 (Polacy przeciw rywalowi i jedenastka rywala).
 
 Sędziowie — otwarty pomysł: powiązanie sędziów z trenerami / piłkarzami (nieuzgodnione).
 

@@ -88,4 +88,14 @@ describe('buildBestEleven', () => {
     expect(eleven.bench).toEqual([])
     expect(eleven.matches).toBe(0)
   })
+
+  it('jedenastka rywala: zawodnicy i formacja drużyny przeciwnej, Polacy pominięci', () => {
+    const m = match(0, '2001-01-01')
+    const rivals = lineup(m, 'r', 3, 5, 2).map((p) => ({ ...p, rows: p.rows.map((row) => ({ ...row, isPolandPlayer: false })) }))
+    const poles = lineup(m, 'p', 4, 4, 2)
+    const eleven = buildBestEleven([...poles, ...rivals], new Set([0]), 5, undefined, 'rival')
+    expect(eleven.formation).toMatchObject({ label: '3-5-2', matches: 1, total: 1 })
+    expect(lastNames(eleven.lines.DEF).every((name) => name?.startsWith('r'))).toBe(true)
+    expect(buildBestEleven([...poles, ...rivals], new Set([0])).formation?.label).toBe('4-4-2')
+  })
 })

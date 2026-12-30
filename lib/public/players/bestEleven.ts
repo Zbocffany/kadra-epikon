@@ -18,6 +18,11 @@ import type { PlayerPosition, PlayerRow, PublicPlayer } from '@/lib/public/playe
 // ze wszystkich wyjściowych jedenastek zestawu.
 export type ElevenRowFilter = (player: PublicPlayer, row: PlayerRow) => boolean
 
+// Czyja jedenastka: Polski (na start) albo rywala (Rywale → Zawodnicy, 2026-12-29 — zawodnicy rywala z meczów z Polską,
+// formacja z wyjściowych jedenastek rywala).
+export type ElevenTeam = 'poland' | 'rival'
+const ofTeam = (row: PlayerRow, team: ElevenTeam) => row.isPolandPlayer === (team === 'poland')
+
 export const ELEVEN_LINES: readonly PlayerPosition[] = ['GK', 'DEF', 'MID', 'ATT']
 export const ELEVEN_BENCH_SIZE = 5
 
@@ -75,11 +80,11 @@ export function compareElevenPlayers(a: ElevenPlayer, b: ElevenPlayer): number {
 }
 
 // Najczęstsza formacja wyjściowej jedenastki w zestawie (mecze z 11 wyjściowymi, jednym bramkarzem i znanymi pozycjami).
-function formationOf(players: readonly PublicPlayer[], inSet: ReadonlySet<number>): ElevenFormation | null {
+function formationOf(players: readonly PublicPlayer[], inSet: ReadonlySet<number>, team: ElevenTeam): ElevenFormation | null {
   const starters = new Map<number, { match: PublicMatch, counts: Record<PlayerPosition, number>, unknown: number }>()
   for (const player of players) {
     for (const row of player.rows) {
-      if (!row.isPolandPlayer || row.isStarting !== true || !inSet.has(row.match.idx)) continue
+      if (!ofTeam(row, team) || row.isStarting !== true || !inSet.has(row.match.idx)) continue
       let entry = starters.get(row.match.idx)
       if (!entry) starters.set(row.match.idx, entry = { match: row.match, counts: emptyCounts(), unknown: 0 })
       if (row.position) entry.counts[row.position] += 1
@@ -108,14 +113,15 @@ function formationOf(players: readonly PublicPlayer[], inSet: ReadonlySet<number
   return { def, mid, att, label, matches, total }
 }
 
-// Występy Polaków w zestawie, zawodnik po zawodniku (z pozycją, kolejnością i pierwszym / ostatnim meczem).
-export function elevenCandidates(players: readonly PublicPlayer[], inSet: ReadonlySet<number>, keepRow?: ElevenRowFilter): ElevenPlayer[] {
+// Występy Polaków (albo zawodników rywala) w zestawie, zawodnik po zawodniku (z pozycją, kolejnością i pierwszym /
+// ostatnim meczem).
+export function elevenCandidates(players: readonly PublicPlayer[], inSet: ReadonlySet<number>, keepRow?: ElevenRowFilter, team: ElevenTeam = 'poland'): ElevenPlayer[] {
   const candidates: ElevenPlayer[] = []
   for (const player of players) {
     let entry: ElevenPlayer | null = null
     const lastMatchAt: Partial<Record<PlayerPosition, PublicMatch>> = {}
     for (const row of player.rows) {
-      if (!row.isPolandPlayer || !row.played || !inSet.has(row.match.idx)) continue
+      if (!ofTeam(row, team) || !row.played || !inSet.has(row.match.idx)) continue
       if (keepRow && !keepRow(player, row)) continue
       if (!entry) {
         entry = {
@@ -157,9 +163,9 @@ export function elevenCandidates(players: readonly PublicPlayer[], inSet: Readon
   return candidates
 }
 
-export function buildBestEleven(players: readonly PublicPlayer[], inSet: ReadonlySet<number>, benchSize = ELEVEN_BENCH_SIZE, keepRow?: ElevenRowFilter): BestEleven {
-  const formation = formationOf(players, inSet)
-  const candidates = elevenCandidates(players, inSet, keepRow)
+export function buildBestEleven(players: readonly PublicPlayer[], inSet: ReadonlySet<number>, benchSize = ELEVEN_BENCH_SIZE, keepRow?: ElevenRowFilter, team: ElevenTeam = 'poland'): BestEleven {
+  const formation = formationOf(players, inSet, team)
+  const candidates = elevenCandidates(players, inSet, keepRow, team)
   const matches = new Set(candidates.flatMap((candidate) => candidate.matches.map((match) => match.idx))).size
   const lines = emptyLines()
   if (!formation) return { formation, lines, bench: candidates.slice(0, benchSize), matches }

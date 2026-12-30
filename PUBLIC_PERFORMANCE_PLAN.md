@@ -2855,3 +2855,35 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Sprawdzenie (Edge): 1440 — 986/986, 1280 — 907/907; 390 i 360 — strona bez przewijania w bok; sortowania (Polska,
   Czerwone rywala, ▲ Razem, Data), szukaj „niemcy”, „>5”, dekady (50 wierszy z kolorem, legenda; w Wszyscy — bez),
   rozwinięcie na komputerze i telefonie, dymek 176 px; bez błędów w konsoli; tsc, eslint, vitest (451) bez błędów.
+
+## [2026-12-29] Rywale → Zawodnicy
+
+- Tabela 9 punktów zaakceptowana przez użytkownika („1. ok, 2. ok, 3. bez klubów, 4. pominąć”): w widokach zawodników
+  wiersz = zawodnik z rywalem (rekord w wierszu rywala miał ex aequo u 36 z 91 rywali przy golach i u 68 przy meczach),
+  na start ▼ Gole, Jedenastka rywala bez klubów (bez dodatkowych 187 KB), bez kolumny Debiutanci.
+- Moduł `components/countries/RivalPlayersTab.tsx` (jak Kartki: `parsePlayersUi` / `writePlayersUi` pod `tab=players`),
+  logika `lib/public/countries/players.ts`: `playerPairs` (zawodnik × wiersz rywala — ZSRR w Rosji; sama ławka się nie
+  liczy; bilans Polski z `outcomeForSide`, karne = remis; reprezentacje z dni meczów), `pairsByRival`, `rivalScorers`
+  (z przebiegu meczów, bez samobójczych), `bestPairs` (rekordy ramki z ex aequo), `comparePairs` (przy tych samych golach
+  wyżej mniej meczów). Testy obok (5).
+- Widoki: Wszyscy (rywale: Mecze · Polacy: Zawodnicy · Strzelcy · Rywal: Strzelcy; Finlandia 169 Polaków, Szwecja 25
+  strzelców rywala), Polacy (Lewandowski–Rumunia 8 goli w 5 meczach, „6114 par · zawodnik i rywal”), Zawodnicy rywali
+  (Lineker 6, Wasiluk 4, Ronaldo 4). Ramka: 550 · 211 · 551 / Zawodnicy · Najwięcej meczów 8 · Najwięcej goli 8 /
+  5669 · 551 · 6 — w Polakach krótkie podpisy (dwulinijkowe „Najwięcej meczów z rywalem” podnosiły ramkę względem
+  pozostałych widoków; opis w dymku).
+- Zbiory na żądanie (`PublicCountriesTable`): `players-poland` po otwarciu zakładki, `players-rivals` tylko w widoku
+  Zawodnicy rywali, `match-summary` tylko w Wszyscy (strzelcy rywala), `player-clubs-poland` — Jedenastka Polaków;
+  występy dekodowane katalogiem karty (te same numery meczów).
+- Jedenastka (§26): `buildBestEleven` dostał parametr `team` ('poland' | 'rival') — formacja i kandydaci z drużyny
+  przeciwnej; `KvBestEleven team="rival"` — koszulka w szarości, dymek „jedenastce rywala”, bez klubów (`clubs`
+  undefined — bez linijki klubów). Anglia: Polacy 4-4-2 w 8 z 17 meczów (Furtok, Kosecki po 6), rywal 4-4-2 w 12 z 17
+  (Pearce 7, Lineker 5 meczów i 6 goli). Kluby / Mecze / Trenerzy — Jedenastka bez zmian (sprawdzone).
+- Telefon: kolumny liczb w widokach zawodników 3,25 rem (przy 4,5 rem ucinało się „R. Lewandowski”); przy 360 px ucina
+  się tylko „J. Błaszczykowski”, przy 390 px nic; Wszyscy — 4 rem (długie nazwy rywali ucinają się jak w Ogólnych).
+- Odstępstwo od tabeli: nazwisko i rywal w jednej linijce (flaga, reprezentacja, lata), nie rywal pod nazwiskiem —
+  wiersze mają wysokość jak w innych tabelach.
+- Sprawdzenie (Edge): 1440 — 986/986, 1280 — 907/907, 1024 — tabela przewija się w ramce (jak inne zakładki); 390
+  i 360 — strona bez przewijania w bok; rozwinięcia (Anglia: strzelcy rywala + 120 Polaków po 10; Lewandowski–Rumunia;
+  Lineker), dymki kolumn i ramki, skróty „Jedenastka →” / „Jedenastka rywala →” (adres `as=eleven&eg=…`), karta
+  zawodnika na boisku, szukaj „niemcy” (102 pary, Boniek przy RFN) i „lewandowski” z „>5”, „>5” w Zawodnikach rywali
+  (16 par), kolory dekad (wiersze par), jasny motyw; bez błędów w konsoli; tsc, eslint, vitest (457) bez błędów.
