@@ -9,6 +9,7 @@ import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import CountryFlag from '@/components/CountryFlag'
 import { GoalIcon } from '@/components/icons'
 import { KvExpandChevron } from '@/components/kadra-v2/KadraV2Expand'
+import { KvFormerNamesIcon } from '@/components/kadra-v2/KadraV2Parts'
 import { formatDate } from '@/lib/matches/display'
 import { formatNumber, formatYearRange, pluralPl } from '@/lib/public/format'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
@@ -56,7 +57,7 @@ export function clubPlaceTooltip(club: PublicClub, otherCountries: readonly Club
 }
 
 // Nazwa klubu w wierszu: flaga kraju klubu (obecny kraj miasta), nazwa (odnośnik do strony klubu; nigdy w dwóch
-// linijkach), dopisek o dawnych nazwach (nazwy z latami w dymku), okres w nawiasie (komputer) i strzałka rozwinięcia.
+// linijkach), ikona dawnych nazw (nazwy z latami w dymku), okres w nawiasie (komputer) i strzałka rozwinięcia.
 export function ClubNameCell({
   club,
   tooltip,
@@ -84,15 +85,9 @@ export function ClubNameCell({
       >
         {club.name}
       </SmartPrefetchLink>
-      {/* Dopisek zamiast listy „w tym …” (nie mieściła się; decyzja 2026-12-23, jak w karcie Stadiony) — nazwy z latami w dymku. */}
-      {formerNames.length > 0 ? (
-        <span
-          className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-[var(--kv-text-muted)] max-md:hidden"
-          data-tooltip={`${formerTitle}: ${formerNames.map((entry) => `${entry.name} (${formatYearRange(entry.fromYear, entry.toYear)})`).join(', ')}`}
-        >
-          · {formerNames.length} {pluralPl(formerNames.length, 'dawna nazwa', 'dawne nazwy', 'dawnych nazw')}
-        </span>
-      ) : null}
+      {/* Ikona zamiast dopisku „1 dawna nazwa” (decyzja 2026-12-30, jak w karcie Miasta i stadiony) — nazwy z latami w dymku. */}
+      <KvFormerNamesIcon title={formerTitle} names={formerNames.map((entry) => `${entry.name} (${formatYearRange(entry.fromYear, entry.toYear)})`)} />
+
       {period ? (
         <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden" data-tooltip={period.title}>
           ({period.text})

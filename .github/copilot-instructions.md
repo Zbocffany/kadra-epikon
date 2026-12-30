@@ -544,25 +544,70 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Ramka: średnia ważona parami meczów. Uwaga: przy 1–2 meczach Rotacja składu i Z opaską są przypadkowe — przełącznik „>5”.
 - Później: oś czasu kadencji (wykres).
 
-## 13) Miasta i stadiony (karta V2, migracja 069)
+## 13) Miasta i stadiony (karta V2, migracje 069 i 106)
 
 - Jedna karta pod dwoma adresami: `/cities` (tryb Miasta) i `/stadiums` (tryb Stadiony); przełącznik pod tytułem zmienia
   adres. W menu jeden przycisk „Miasta i stadiony” (aktywny na obu adresach — pole `also` w `PublicTopMenu`).
-  Logika w `lib/public/venues/`, karta `components/venues/PublicVenuesV2.tsx`.
-- Zakładka Mecze liczy się z samego katalogu meczów (rozegrane, statystyczne, bez walkowerów); kraj miejsca = kraj z dnia
-  meczu (Moskwa raz pod ZSRR, raz pod Rosją). Katalog od formatu 2 ma kod FIFA kraju rozegrania.
+  Logika w `lib/public/venues/`, karta `components/venues/PublicVenuesV2.tsx`, części wspólne `venueParts.tsx`, zakładka
+  Urodzeni `VenueBirthsTab.tsx` (z Rywali — `countryParts.tsx`: ramka tabeli, wynik z flagami, progi „>1” / „>5”).
+- Od 2026-12-30 na szkielecie kart Rywale / Kluby (`KvHeadGroup`, `KvHeadCount`, `KvMobileSort`, `KvExpansion`,
+  `kvGroupRowClass`; stare `KvTable` / `KvSortHeaderGroup` / `<details>` usunięte z karty). Układ (decyzje
+  użytkownika 2026-12-30): wspólne zakładki raz dla obu trybów — **Ogólne** · Frekwencja · Zawodnicy (dwie ostatnie —
+  do zrobienia, każda po tabeli 9 punktów) i **Urodzeni** tylko w Miastach.
+- **Ogólne** (tabela 9 punktów zaakceptowana 2026-12-30) — liczy się z samego katalogu meczów (rozegrane, statystyczne,
+  bez walkowerów); kraj miejsca = kraj z dnia meczu (Moskwa raz pod ZSRR, raz pod Rosją — dwie flagi, kraje z latami
+  w dymku nazwy). Katalog od formatu 2 ma kod FIFA kraju rozegrania.
+  Pokaż: Wszystkie · Wg krajów · **Wg miast** (tylko Stadiony; wszystkie miasta, także z jednym stadionem) · **Pierwszy
+  mecz** · ☐ Polskie · ☐ Zagraniczne · ☐ >1 · ☐ >5. Polskie / Zagraniczne (2026-12-30, jak w Klubach; adres
+  `loc=pl|foreign`, `venueLocationOf`): kraj miejsca w dniu meczu — ten sam co flaga w wierszu (kod FIFA `POL`;
+  miasto polskie przed wojną, dziś w innym kraju — Polskie), jedno wyklucza drugie; liczą z tych samych meczów tabela,
+  wykres i ramka (Polskie: 29 miast, 248 meczów; Zagraniczne: 172 miasta w 82 krajach, 325 meczów), w Pierwszym meczu —
+  kraj pierwszego meczu. >1 / >5 — więcej niż 1 / 5 meczów w miejscu, jedno wyklucza drugie; adres `min=1|5`.
+  Kolumny: Lp · nazwa (flagi, okres w nawiasie — daty w dymku) · Bilans Polski: Mecze · Z · R · P · % zw. · Bramki
+  Polski: + · − · +/− · Pkt/mecz. Średniej frekwencji tu nie ma (decyzja 2026-12-30 — przeniesiona do zakładki
+  Frekwencja). Jedna kolumna liczby na początku: Miasta → Wszystkie — **Stadiony** (stadiony miasta, w dymku mecze na
+  każdym); Wg krajów — **Miasta** / **Stadiony** w grupie; Wg miast — **Stadiony** w grupie (w wierszach w środku grup
+  puste pole; z tą kolumną nazwa od 12 rem — tabela mieści się przy 1280 px). Na start ▼ Mecze, przy równych — Pkt/mecz;
+  inna kolumna — przy równych więcej meczów, potem nazwa. Grupy na start zwinięte, w nagłówku „83 kraje” / „201 miast”.
+  Stadion w wierszu (od 103, §32): krótka nazwa, ikona dawnych nazw (zegar ze strzałką wstecz, `KvFormerNamesIcon`;
+  decyzja 2026-12-30 zamiast dopisku „1 dawna nazwa” — we wszystkich widokach, tylko komputer; dymek „Dawna nazwa / Dawne
+  nazwy w meczach na liście:” i nazwy z latami, każda w linijce; telefon — linijka „Dawne nazwy” nad meczami
+  w rozwinięciu) i szary dopisek z miastem (w grupie miasta — bez niego); pełna nazwa — w dymku. Bez dopisku „· stary
+  stadion” (decyzja 2026-12-30: mylił, jakby cały wiersz był starym obiektem) — podział na stary i nowy obiekt jest
+  w rozwinięciu, lata starego — w dymku nazwy. Przy
+  braku miejsca najpierw ucina się dopisek (`shrink-[100000]` — przy małym współczynniku nazwa traciła ułamek piksela
+  i dostawała „…”), potem nazwa. Pole „Szukaj” — nazwa, krótka i dawna nazwa stadionu, miasto stadionu, kraj z dnia meczu.
+  Rozwinięcie: miasto z kilkoma stadionami — na górze stadiony z latami i bilansem (od najnowszego); stadion z kilkoma
+  nazwami albo starym i nowym obiektem — kolejne nazwy z dnia meczu (`VenueRow.parts`, `splitVenueParts`; stadion
+  z meczami tylko na starym obiekcie — jedna pozycja „· stary stadion”, np. Stadion Widzewa 1990–2010); mecze od
+  najnowszego (przy sortowaniu po statystyce z odpowiednikiem w meczu — z największą wartością na górze), w Miastach przy
+  meczu stadion z dnia meczu, w Stadionach — nazwa z dnia meczu, gdy stadion miał kilka; w Miastach na dole „Strona
+  miasta →”. Telefon: Lp · nazwa · Mecze + kolumna zmienna z „Według” (na start Pkt/mecz); stadion bez dopisku z miastem
+  (nazwa i tak się nie mieści), pełna nazwa z miastem w linijce nad meczami.
+  **Pierwszy mecz** (jak w Rywalach, §14): Nr (kolejność pierwszych meczów w całej historii — `buildFirstVenueRows` +
+  `numberInOrder`, §22) · miejsce · Pierwszy mecz (data, wynik z flagami) · Rozgrywki · Rywal · Mecze (cała historia);
+  filtry wybierają, czyje pierwsze mecze widać, liczby i rozwinięcie są z całej historii. Na start ▲ Nr. Ramka: Miasta /
+  Stadiony · 1. mecz wygrany (%) · Ostatnie nowe / Ostatni nowy (rok, w dymku miejsce i mecz). Telefon: Nr · miejsce ·
+  data · wynik. Kolory dekad tylko w tym widoku (dekada pierwszego meczu); w pozostałych wiersze to miejsca.
+  Ramka pozostałych widoków: Miasta · Kraje · Mecze / Stadiony · Miasta · Mecze.
+  Wykres (ikonka, `RivalsBarsChart`): Wszystkie — 20 miejsc z największą liczbą meczów (odcinki Z / R / P; powtórzona
+  krótka nazwa stadionu z miastem w nawiasie; przy Polskie / Zagraniczne tytuł „… w Polsce” / „… za granicą”).
+  Kliknięcie — wiersz w tabeli. Pierwszy mecz bez wykresu (decyzja 2026-12-30: wykres nowych miejsc według dekad
+  usunięty; adres z `as=chart` otwiera tabelę).
+  **Mapa miast** (decyzje 2026-12-30; do zrobienia po wypełnieniu współrzędnych): kropki miast (pole ∝ wartości, duże
+  pod małymi), ujęcia Europa · Świat · Polska jak w Klubach (na start Europa), Ogólne → Wszystkie — „Na mapie” Mecze ·
+  Stadiony, Frekwencja — średnia. Migracja 106: `tbl_Cities.latitude` / `longitude` (WGS84, obie albo żadna)
+  i `wikidata_id` (jedna pozycja = jedno miasto). Nowe miasta — współrzędne z Wikidata przy zapisie w adminie (link
+  z sekcji [MIASTA] pliku importu, inaczej nazwa i kraj — tylko jedno trafienie), poprawki na stronie miasta.
 - Zakładka Urodzeni (tylko Miasta): zbiór `player-birthplaces` + piłkarze Polski, pobierane dopiero po wejściu na zakładkę;
   kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
   Format 2 (077): miasto `[id, name, voivodeship, countryName, countryFifa]` — województwo (dzisiejsze, np. 'Śląskie')
   i dzisiejszy kraj miasta (tylko gdy brak województwa, np. Lwów → Ukraina); używa go mapa „Skąd pochodzą” w Piłkarzach.
   Od 097 zbiór ma też rywali Polski urodzonych w Polsce (Piłkarze → Rywale → „Urodzeni w Polsce”); zakładka Urodzeni
   i mapa biorą tylko reprezentantów Polski (`buildBirthEntries`, mapa tylko w trybie Polska), więc nic się tu nie zmienia.
-- Pokaż (widoki): Wszystkie / Wg krajów (belki krajów z sumami, rozwijane jak lata na karcie Mecze).
-- Stadion w wierszu (od 103, §32): obecna krótka nazwa, obok miasto i szary dopisek „· 1 dawna nazwa” / „· 2 dawne
-  nazwy” / „· stary stadion” (decyzja 2026-12-23 zamiast „w tym …”, które się nie mieściło); pełna nazwa i dawne nazwy
-  z latami — w dymku. Rozwinięcie jak w Rywalach (`VenueRow.parts`, `splitVenueParts`): przy więcej niż jednej części
-  belki kolejnych nazw z dnia meczu (najnowsza na górze, „· stary stadion” przy uwadze) z bilansem i meczami pod spodem;
-  jedna część — sama lista meczów. Pole „Szukaj” także po krótkiej i dawnej nazwie.
+  Od 2026-12-30 na szkielecie karty bez zmian treści (moduł `VenueBirthsTab`, stan pod `tab=births`): Wszystkie /
+  Wg krajów (kolumna Miasta w grupie), na start ▼ Piłkarze, telefon — Piłkarze + kolumna zmienna (Występy); rozwinięcie —
+  reprezentanci od największej liczby występów, na dole „Strona miasta →”. Własna tabela 9 punktów — później.
 
 ## 14) Rywale (karta V2, do 2026-12-23 „Kraje”; migracja 070)
 
@@ -728,7 +773,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   `<details>` usunięte z karty). Zakładka **Ogólne** (tabela 9 punktów zaakceptowana przez użytkownika 2026-12-23):
   - kolumny Zawodnicy · Mecze · **% meczów** (2026-12-27: mecze z zawodnikiem klubu z meczów z zakresu filtrów; w roku /
     dekadzie — z meczów tego okresu; liczba całkowita, „<1%”) · Występy · Gole · Asysty pod podpisem „Reprezentanci Polski” / „Zawodnicy rywali”,
-    na start ▼ Występy; Lp; przy nazwie flaga obecnego kraju miasta klubu, dopisek o dawnych nazwach i okres
+    na start ▼ Występy; Lp; przy nazwie flaga obecnego kraju miasta klubu, ikona dawnych nazw (§16 „Dawne nazwy”) i okres
     w nawiasie (lata meczów z zawodnikiem klubu, wg filtrów; dymek — daty; tylko komputer; w roku widoku Wg lat bez
     okresu). Dymek nazwy — miasto i kraj klubu (od 104);
   - telefon: „Według” + kolumna stała Zawodnicy + zmienna (na start Występy, `show` jak w Sędziach);
@@ -821,7 +866,7 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
     dorobek (mecze, gole) — cała kariera w kadrze, także w innych klubach. Przełączniki Polskie / Zagraniczne (kraj klubu
     w dniu debiutu; na wykresach ich nie ma) i „>1” (więcej niż jeden debiutant; w roku / dekadzie — w tym okresie).
     Szukaj — nazwa klubu, także dawna.
-  - Wszystkie: klub (flaga, nazwa, dopisek dawnych nazw z dni debiutów, okres pierwszy – ostatni debiut) · grupa
+  - Wszystkie: klub (flaga, nazwa, ikona dawnych nazw z dni debiutów, okres pierwszy – ostatni debiut) · grupa
     **Debiutanci**: Liczba · % debiutantów (z debiutów w zakresie filtrów — bez przełączników i szukaj) · Średni wiek
     (lata z przecinkiem, dymek — najmłodszy i najstarszy) · Gole w debiucie · grupa **Dorobek w kadrze**: Mecze (suma
     meczów debiutantów) · 10+ meczów (`DEBUT_CAPS_THRESHOLD`); na start ▼ Liczba; nazwa od 14rem (mieści się na
@@ -967,9 +1012,11 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   w składzie (`club_team_id`), a bez wpisu — okres gry z `tbl_Person_Team_Periods` z dnia meczu (jak strona meczu).
   Występy i gole NIE są liczone w tym zbiorze — karta łączy go z faktami piłkarzy (`players-poland` / `players-rivals`)
   po (osoba, numer meczu), więc liczby zgadzają się z kartą Piłkarze.
-- Dawne nazwy: wiersz klubu pokazuje szary dopisek „1 dawna nazwa” / „2 dawne nazwy” dla nazw z meczów na liście,
-  pełna lista z latami w dymku (`ClubRow.formerNameYears`; jak w karcie Stadiony, 2026-12-23); wyszukiwanie po obecnej
-  i dawnych nazwach. Karta Rywale zostaje przy „w tym …” (nazwy krajów są krótkie).
+- Dawne nazwy: przy nazwie klubu ikona (zegar ze strzałką wstecz, `KvFormerNamesIcon` w KadraV2Parts — wspólna
+  z kartą Miasta i stadiony; decyzja 2026-12-30 zamiast szarego dopisku „1 dawna nazwa” z 2026-12-23) dla nazw z meczów
+  na liście; po najechaniu dymek z nagłówkiem („Dawne nazwy w meczach na liście” — przy jednej „Dawna nazwa …”) i nazwami
+  z latami, każda w osobnej linijce (`ClubRow.formerNameYears`). Tylko komputer (dymki działają po najechaniu myszą);
+  telefon — linijka „Dawne nazwy” nad zawodnikami w rozwinięciu. Wyszukiwanie po obecnej i dawnych nazwach. Karta Rywale zostaje przy „w tym …” (nazwy krajów są krótkie).
 - „Konfederacja rywala” działa jak wszędzie (rywal Polski w meczu): w trybie Rywale wybiera zawodników reprezentacji
   z tej konfederacji, niezależnie od ligi ich klubu. Filtr po kraju klubu („Kraj klubu”) — osobna sekcja, na razie brak.
 
@@ -2687,8 +2734,9 @@ ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ
   wykresy, filtry; pełna — strona meczu i stadionu, dymki, wyszukiwarka.
 - Gdzie która nazwa: mecz (wiersz, rozwinięcie, Okrągłe liczby, strona meczu, strona miasta) — **nazwa z dnia meczu**;
   strona meczu dopisuje „· dziś …” i uwagę o obiekcie. Grupowanie według stadionu (filtr „Stadion”, Frekwencja → Wg
-  stadionów, karta Stadiony) — obecna nazwa (krótka w wierszu i w filtrze, pełna w dymku), w karcie Stadiony dopisek
-  „· 1 dawna nazwa” / „· stary stadion” (dawne nazwy z meczów na liście w dymku) i części po rozwinięciu (§13).
+  stadionów, karta Stadiony) — obecna nazwa (krótka w wierszu i w filtrze, pełna w dymku), w karcie Stadiony ikona
+  dawnych nazw (nazwy z meczów na liście z latami w dymku, od 2026-12-30; „stary stadion” — tylko w rozwinięciu) i części po
+  rozwinięciu (§13).
 - Katalog meczów format 7: słownik `stadiums` = `[id, name, short_name, periods]`, okres
   `[name, short_name, valid_from, valid_to, note]`; `PublicMatch`: `venueStadiumName` / `venueStadiumShortName` /
   `venueStadiumNote` (z dnia meczu) i `venueStadiumCurrentName` / `venueStadiumCurrentShortName` (obecne).

@@ -2887,3 +2887,71 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   Lineker), dymki kolumn i ramki, skróty „Jedenastka →” / „Jedenastka rywala →” (adres `as=eleven&eg=…`), karta
   zawodnika na boisku, szukaj „niemcy” (102 pary, Boniek przy RFN) i „lewandowski” z „>5”, „>5” w Zawodnikach rywali
   (16 par), kolory dekad (wiersze par), jasny motyw; bez błędów w konsoli; tsc, eslint, vitest (457) bez błędów.
+
+## [2026-12-30] Miasta i stadiony → Ogólne (nowy układ karty)
+
+- Układ karty przyjęty przez użytkownika: wspólne zakładki raz dla obu trybów — Ogólne · Frekwencja · Zawodnicy,
+  Urodzeni tylko w Miastach; Frekwencja w obu trybach; mapa miast z kropkami (ujęcia jak w Klubach — „spójnie”).
+  Tabela 9 punktów Ogólnych zaakceptowana („1. usunąć z ogólnych, 2. tak, 3. wszystkie”): średnia frekwencja
+  przeniesiona do przyszłej zakładki Frekwencja, widok Pierwszy mecz (jak w Rywalach), Wg miast — wszystkie 201 miast
+  (171 z jednym stadionem; sortowanie po kolumnie Stadiony wyciąga 30 z kilkoma). Uwaga użytkownika: „dostosowanie do
+  nowego designu i mechanizmów” — karta przeniesiona na szkielet Rywali / Klubów (stare KvTable / KvSortHeaderGroup /
+  `<details>` usunięte), Urodzeni — ten sam szkielet bez zmian treści (moduł `VenueBirthsTab`).
+- Logika (`lib/public/venues/venues.ts`): `VenueStats.pointsPerMatch`, `VenueRow.stadiumCount`, `groupStadiumsByCity`
+  (Wg miast), `buildFirstVenueRows` (numer miejsca — kolejność pierwszych meczów, §22), `compareMatches` z godziną.
+  Testy obok (+3).
+- Liczby (wszystkie mecze): 201 miast w 83 krajach, 243 stadiony; Warszawa 91 meczów 57-21-13 (2,11 pkt/mecz), Stadion
+  Legii 2,22 — lepiej niż Narodowy 2,02; Londyn 0-0-7, Solna 0-1-7. Pierwszy mecz: 41% wygranych (83 z 201 miast),
+  ostatnie nowe miasto — Porto 2024, ostatni nowy stadion — Nationalarenan 2026.
+- Telefon: stadion bez szarego dopisku z miastem (krótka nazwa i tak się nie mieści — „Stadion Nar…”), pełna nazwa
+  z miastem w linijce nad meczami; dopisek ucina się przed nazwą (`shrink-[100000]` — przy `shrink-[100]` nazwa
+  traciła ułamek piksela i dostawała „…”).
+- Migracja 106 (`tbl_Cities.latitude`, `longitude`, `wikidata_id` — struktura pod mapę miast) przygotowana; do
+  nałożenia przez użytkownika. Wypełnienie z Wikidata i automatyczne współrzędne w adminie — TODO.
+- Sprawdzenie (Edge): 1440 — 986/986, 1280 — 907/907 we wszystkich widokach obu trybów i w Urodzonych; 390 i 360 —
+  strona bez przewijania w bok; rozwinięcia (Warszawa — 4 stadiony z bilansem, Budapeszt w Pierwszym meczu, Stadion
+  Legii — dawna nazwa), Wg miast posortowane po Stadionach (Warszawa, Bukareszt, Dublin, Moskwa po 4), szukaj „warsz”
+  i „zsrr” z „>1” (Moskwa), Pierwszy mecz z „>5” (14 miast), kolory dekad tylko w Pierwszym meczu, wykresy obu widoków,
+  jasny motyw; bez błędów w konsoli; tsc, eslint, vitest (460) bez błędów.
+
+## [2026-12-30] Ikona dawnych nazw (Miasta i stadiony, Kluby)
+
+- Uwaga użytkownika: „Ten napis 1 dawna nazwa albo dawne nazwy trzeba zastąpić jakąś ikonką, po najechaniu na którą
+  wyświetlała by się te nazwa lub nazwy we wszystkich widokach”. Nowy klocek `KvFormerNamesIcon` (KadraV2Parts) z ikoną
+  `HistoryIcon` (zegar ze strzałką wstecz, KadraV2Icons) tuż za nazwą stadionu (`VenueName`) i klubu (`ClubNameCell` —
+  Ogólne, Debiuty, Wiek, Kartki, oba tryby). Dymek: „Dawne nazwy w meczach na liście:” (przy jednej — „Dawna nazwa …”;
+  w Debiutach „… w dniach debiutów”) i nazwy z latami, każda w osobnej linijce. Dopisek „· stary stadion” zostaje
+  tekstem (8 obiektów, to uwaga o obiekcie, nie dawna nazwa).
+- Telefon bez ikony (dymki działają tylko po najechaniu myszą, dotknięcie je chowa): stadion dostał linijkę „Dawne nazwy”
+  nad meczami w rozwinięciu (`stadiumPhoneLines`, Ogólne i Pierwszy mecz) — jak Kluby, które ją już miały.
+- Migracja 106 nałożona przez użytkownika — kolumny `latitude`, `longitude`, `wikidata_id` w `tbl_Cities` sprawdzone
+  zapytaniem tylko do odczytu.
+- Sprawdzenie (Edge 1440): ikona we wszystkich widokach stadionów (Wszystkie — 9 na pierwszej stronie, Wg miast
+  w grupie, Pierwszy mecz — 11; Wg krajów — wiersze to kraje, bez ikon) i w zakładkach Klubów (w trybie Polska dawne
+  nazwy mają tylko Górnik Konin i Ząbkovia Ząbki; Rywale — KF Tirana: Nentori Tirana, Sportklub Tirana); dymek po
+  najechaniu, żadnego napisu „dawna nazwa” w tabelach, nazwy bez ucięcia, tabela 986/986; jasny motyw; telefon 390 —
+  ikona ukryta, „Dawne nazwy” w rozwinięciu; bez błędów w konsoli; tsc, eslint, vitest (460) bez błędów.
+- Druga uwaga: „To stary stadion myli trochę — usuń z wierszy, ale zostaw zestawienia z podziałem na stary/nowy
+  w rozwinięciu”. Dopisek „· stary stadion” zniknął z wierszy (`stadiumNoteLabel` usunięte); w rozwinięciu zostaje
+  podział (Wembley: „Wembley (2013–2021) 0-0-2 · Wembley · stary stadion (1989–1999) 0-0-5”), a stadiony z meczami
+  tylko na starym obiekcie (5: Jose Alvalade, Zentralstadion Leipzig, Tehelne pole, Estadio Nacional de Costa Rica,
+  Stadion Widzewa) dostały w rozwinięciu jedną pozycję („Stadion Widzewa · stary stadion (1990–2010) 2-3-2”), żeby
+  informacja nie zginęła. Lata starego obiektu zostają też w dymku nazwy. Sprawdzone w Edge (1440 i 390).
+
+## [2026-12-30] Miasta i stadiony → Ogólne: Polskie / Zagraniczne, Pierwszy mecz bez wykresu
+
+- Uwaga użytkownika: „Wykres do pierwszego meczu można usunąć, ale do karty Ogólne dodałbym jeszcze przełączniki
+  Polskie i Zagraniczne do belki Pokaż, ale żeby działały też dla wykresów”.
+- Pierwszy mecz bez wykresu (ikonki formy w tym widoku nie ma, stary adres z `as=chart` otwiera tabelę); usunięte
+  wiersze wykresu według dekad, legenda i przejście z dekady do tabeli.
+- Polskie / Zagraniczne (pola wyboru w pasku „Pokaż” przed „>1” / „>5”, wykluczają się nawzajem; adres
+  `loc=pl|foreign` jak w Klubach): kraj miejsca w dniu meczu — ten sam co flaga w wierszu (`venueLocationOf`
+  w `lib/public/venues/venues.ts`, kod FIFA `POL`; test obok). Mecze odfiltrowane przed budową wierszy, więc tabela,
+  wykres (tytuł „… w Polsce” / „… za granicą”) i ramka liczą z tych samych meczów; w Pierwszym meczu — kraj
+  pierwszego meczu. Dziś żadne miasto nie zmieniało kraju (Polska ↔ zagranica) — reguła jest gotowa na mecze
+  przedwojenne.
+- Liczby: Polskie — 29 miast, 40 stadionów, 248 meczów (Warszawa 91, Chorzów 36, Wrocław 19); Zagraniczne — 172
+  miasta w 82 krajach, 203 stadiony, 325 meczów (na czele Solna 8, Londyn 7, Dublin 6); Zagraniczne z „>1” — 72 miasta.
+- Sprawdzenie (Edge): 1440 — tabela 986/986 we wszystkich widokach z przełącznikiem, klikanie (Polskie → Zagraniczne
+  odznacza Polskie, łączy się z „>1”), wykres przełącza się bez wyjścia do tabeli; telefon 390 i 360 — bez przewijania
+  w bok, zaznaczone pole widoczne w zwiniętym pasku; bez błędów w konsoli; tsc, eslint, vitest (461) bez błędów.

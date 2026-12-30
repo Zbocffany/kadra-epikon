@@ -90,7 +90,7 @@ Kolumny na telefonie pozostałych kart (propozycja z 2026-11-29 — do potwierdz
 |---|---|
 | ~~Rywale~~ (zrobione 2026-12-28) | rywal · Mecze · kolumna zmienna (Pkt/mecz) |
 | ~~Kluby~~ (zrobione 2026-12-23) | klub · Zawodnicy · Występy |
-| Miasta i stadiony — Mecze / Urodzeni | nazwa · Mecze · bilans / Piłkarze · Występy |
+| ~~Miasta i stadiony~~ (Ogólne zrobione 2026-12-30) | miejsce · Mecze · kolumna zmienna (Pkt/mecz) / Urodzeni: Piłkarze · Występy |
 
 Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
 
@@ -113,6 +113,26 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   Debiutanci; widoki Wszyscy · Polacy · Zawodnicy rywali, Jedenastka Polaków i rywala; przejrzane przez użytkownika
   2026-12-30). **Karta Rywale gotowa.** Strona pojedynczego kraju `/countries/[id]` — **później**: podstrony meczów, ludzi, miast i krajów
   dostaną inny układ niż karty ze statystykami.
+
+  **Układ karty Miasta i stadiony** (przyjęty przez użytkownika 2026-12-30: wspólne zakładki raz dla obu trybów, osobno
+  tylko Urodzeni; każda zakładka przed budową — tabela 9 punktów; „dostosowanie do nowego designu i mechanizmów”):
+  ~~**Ogólne**~~ — zrobione 2026-12-30 (tabela 9 punktów zaakceptowana: średnia frekwencja z Ogólnych usunięta, widok
+  Pierwszy mecz, Wg miast — wszystkie miasta; karta na szkielecie Rywali / Klubów, Urodzeni przeniesione na ten sam
+  szkielet bez zmian treści; dokumentacja §13; po uwagach — ikona dawnych nazw zamiast dopisku „1 dawna nazwa”, też
+  w Klubach; „stary stadion” tylko w rozwinięciu; przełączniki Polskie / Zagraniczne, Pierwszy mecz bez wykresu;
+  czeka na przegląd) → **Frekwencja** (oba tryby: Średnio · Rekord ·
+  Najmniej · Razem, w Stadionach Wg miast; mapa miast — kropka wg średniej) → **Zawodnicy** (oba tryby: kto najczęściej
+  grał i strzelał w danym miejscu, Jedenastka) → **Urodzeni** (tylko Miasta; tabela 9 punktów).
+  - **Mapa miast** (decyzje 2026-12-30): kropki miast (pole ∝ wartości, duże pod małymi), ujęcia Europa · Świat ·
+    Polska jak w Klubach, na start Europa; Ogólne → Wszystkie — „Na mapie” Mecze · Stadiony. Kroki: migracja 106
+    (`tbl_Cities.latitude` / `longitude` / `wikidata_id`) — ~~nałożona~~ 2026-12-30 → skrypt z Wikidata
+    (miasta meczów i miasta urodzenia reprezentantów, sprawdzenie: punkt w kraju miasta, lista wątpliwych) → migracja
+    z wypełnieniem i katalogiem meczów ze współrzędnymi → mapa (mapa Polski — rzutowanie z
+    `scripts/build-poland-voivodeships-map.mjs` do udostępnienia).
+  - **Automatyczne współrzędne** (prośba użytkownika 2026-12-30): przy zapisie nowego miasta w adminie (formularz
+    Miasta, okienka „Nowe miasto” w meczu, klubie, osobie i imporcie) — Wikidata po linku z sekcji [MIASTA] pliku
+    importu, inaczej po nazwie i kraju (zapis tylko przy jednym trafieniu, inaczej komunikat); strona miasta — pola
+    Szerokość · Długość · Wikidata i przycisk „Pobierz z Wikidata”; Kontrole — „Miasta meczów bez współrzędnych”.
 
 - (2026-11-30, ustalenia panelu filtrów) Sekcja „Rywal” na karcie Rywale — wyszarzona z dymkiem (kraj wybiera sama
   karta), nie schowana.

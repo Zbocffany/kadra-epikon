@@ -6,7 +6,7 @@
 // i asysty z faktów piłkarzy (te same co na karcie Piłkarze).
 // Zakładka Ogólne:
 // - kolumny Zawodnicy · Mecze · % meczów (2026-12-27) · Występy · Gole · Asysty (na start ▼ Występy); przy nazwie — flaga kraju klubu (obecny kraj
-//   miasta), dopisek „1 dawna nazwa” (nazwy z latami w dymku) i okres w nawiasie (lata meczów z zawodnikiem klubu, wg
+//   miasta), ikona dawnych nazw (nazwy z latami w dymku) i okres w nawiasie (lata meczów z zawodnikiem klubu, wg
 //   filtrów; tylko komputer);
 // - telefon: „Według” + kolumna stała Zawodnicy + zmienna (na start Występy);
 // - pasek „Pokaż”: Wszystkie / Wg krajów (kraj klubu) / Wg konfederacji (2026-12-27; dzisiejsza konfederacja kraju klubu)
@@ -1132,7 +1132,7 @@ export default function PublicClubsV2({
   }
 
   // Nazwa klubu: flaga kraju klubu (obecny kraj miasta), nazwa (odnośnik do strony klubu; nigdy w dwóch linijkach),
-  // dopisek o dawnych nazwach i okres w nawiasie (komputer; w roku widoku Wg lat bez okresu — byłby zawsze ten rok),
+  // ikona dawnych nazw i okres w nawiasie (komputer; w roku widoku Wg lat bez okresu — byłby zawsze ten rok),
   // strzałka rozwinięcia.
   function clubName(row: ClubRow, open: boolean, showPeriod: boolean) {
     return (

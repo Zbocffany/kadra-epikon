@@ -2,10 +2,25 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import CountryFlag from '@/components/CountryFlag'
-import { ChevronDownIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { ChevronDownIcon, HistoryIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { infoTooltip, useKvFilterCount, type KvFilterDependence } from '@/components/kadra-v2/KadraV2Tooltip'
 
 // Wspólne klocki wyglądu „Kadra V2” (paleta: sekcja KADRA V2 w app/globals.css).
+
+// Ikona dawnych nazw przy nazwie w wierszu (stadion — Miasta i stadiony, klub — Kluby) zamiast dopisku „1 dawna nazwa”
+// (decyzja użytkownika 2026-12-30): po najechaniu dymek z nagłówkiem i nazwami z latami, każda w osobnej linijce.
+// Nagłówek „Dawne nazwy …” przy jednej nazwie przechodzi w „Dawna nazwa …”. Telefon bez ikony (dymek pokazuje się
+// tylko po najechaniu myszą) — dawne nazwy w linijce nad meczami w rozwinięciu.
+export function KvFormerNamesIcon({ title, names }: { title: string; names: readonly string[] }) {
+  if (names.length === 0) return null
+  const heading = names.length === 1 ? title.replace(/^Dawne nazwy/, 'Dawna nazwa') : title
+  const text = `${heading}:\n${names.join('\n')}`
+  return (
+    <span role="img" aria-label={text} data-tooltip={text} className="inline-flex shrink-0 text-[var(--kv-text-muted)] hover:text-[var(--kv-text)] max-md:hidden">
+      <HistoryIcon className="h-[15px] w-[15px]" />
+    </span>
+  )
+}
 
 export function KvDivider({ className = 'h-8' }: { className?: string }) {
   return <span aria-hidden className={`${className} w-px shrink-0 bg-[var(--kv-divider)]`} />

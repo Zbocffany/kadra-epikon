@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
 import { decodePlayers, type PlayersDataset } from '@/lib/public/players/players'
-import { buildVenueRows, groupVenuesByCountry, isVenueStatsMatch } from '@/lib/public/venues/venues'
+import { buildFirstVenueRows, buildVenueRows, groupStadiumsByCity, groupVenuesByCountry, isVenueStatsMatch, venueLocationOf } from '@/lib/public/venues/venues'
 import { buildBirthEntries, buildBirthplaceRows, decodeBirthplaces, groupBirthplacesByCountry, type BirthplacesDataset } from '@/lib/public/venues/birthplaces'
 import type { PublicPersonTuple } from '@/lib/public/people'
 
@@ -112,6 +112,35 @@ describe('miejsca meczów', () => {
       ['ZSRR', ['Moskwa'], 1],
       ['Rosja', ['Moskwa'], 1],
     ])
+  })
+
+  it('Ogólne: Pkt/mecz i liczba stadionów miasta', () => {
+    const rows = buildVenueRows(venueMatches, 'cities')
+    const moscow = rows.find((row) => row.name === 'Moskwa')
+    // Remis i porażka: 1 punkt w 2 meczach.
+    expect(moscow?.stats.pointsPerMatch).toBe(0.5)
+    expect(moscow?.stadiumCount).toBe(2)
+    expect(rows.find((row) => row.name === 'Warszawa')?.stats.pointsPerMatch).toBe(3)
+    expect(buildVenueRows(venueMatches, 'stadiums').every((row) => row.stadiumCount === 1)).toBe(true)
+  })
+
+  it('Wg miast: stadiony w grupie swojego miasta', () => {
+    const groups = groupStadiumsByCity(venueMatches)
+    expect(groups.map((g) => [g.name, g.rows.map((r) => r.name).sort(), g.stats.matches, g.flags.map((f) => f.name)])).toEqual([
+      ['Warszawa', ['Narodowy'], 1, ['Polska']],
+      ['Moskwa', ['Dynamo', 'Łużniki'], 2, ['ZSRR', 'Rosja']],
+    ])
+  })
+
+  it('Polskie / Zagraniczne: kraj miejsca w dniu meczu', () => {
+    expect(venueMatches.map((m) => [m.id, venueLocationOf(m)])).toEqual([['m0', 'polish'], ['m1', 'foreign'], ['m2', 'foreign']])
+  })
+
+  it('Pierwszy mecz: numer według kolejności pierwszych meczów', () => {
+    const rows = buildFirstVenueRows(venueMatches, 'stadiums')
+    expect(rows.map((row) => [row.number, row.name, row.first.id])).toEqual([[1, 'Dynamo', 'm1'], [2, 'Łużniki', 'm2'], [3, 'Narodowy', 'm0']])
+    const cities = buildFirstVenueRows(venueMatches, 'cities')
+    expect(cities.map((row) => [row.number, row.name, row.first.id, row.stats.matches])).toEqual([[1, 'Moskwa', 'm1', 2], [2, 'Warszawa', 'm0', 1]])
   })
 })
 

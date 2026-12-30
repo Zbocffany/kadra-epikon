@@ -135,6 +135,17 @@ export function StadiumIcon({ className }: IconProps) {
   )
 }
 
+// Zegar ze strzałką wstecz — dawne nazwy (stadionu, klubu) przy nazwie w wierszu.
+export function HistoryIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...base}>
+      <path d="M4 12a8 8 0 1 0 2.35-5.65L4 8.5" />
+      <path d="M4 4.5v4h4" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  )
+}
+
 export function FlagIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} {...base}>

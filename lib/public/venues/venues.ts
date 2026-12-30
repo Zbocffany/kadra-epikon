@@ -2,9 +2,20 @@
 // Kraj miejsca to kraj z dnia meczu (np. Moskwa: ZSRR, a później Rosja), jak w filtrze „Miejsce rozegrania meczu”.
 
 import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import { numberInOrder } from '@/lib/public/numbering'
+import { POLISH_COLLATOR } from '@/lib/public/people'
 
 export type VenueKind = 'cities' | 'stadiums'
 export type VenueFlag = { name: string; fifa: string | null }
+// Przełączniki „Polskie” / „Zagraniczne” (Ogólne): kraj miejsca w dniu meczu — ten sam co flaga w wierszu (jak kraj
+// klubu w karcie Kluby: miasto przed wojną polskie, dziś w innym kraju, to mecz w Polsce).
+export type VenueLocation = 'polish' | 'foreign'
+
+const POLAND_FIFA = 'POL'
+
+export function venueLocationOf(match: PublicMatch): VenueLocation {
+  return match.venueCountryFifa === POLAND_FIFA ? 'polish' : 'foreign'
+}
 
 // Mecze do zestawień miejsc: rozegrane, liczone do statystyk, z Polską, bez walkowerów (nie mają miejsca).
 export function isVenueStatsMatch(match: PublicMatch): boolean {
@@ -20,13 +31,15 @@ export type VenueStats = {
   conceded: number
   // Średnia frekwencja z meczów, przy których jest wpisana liczba widzów (null = brak danych).
   attendanceAvg: number | null
+  // Średnia punktów Polski na mecz (3 za zwycięstwo, 1 za remis; karne = remis); null = brak meczów.
+  pointsPerMatch: number | null
   fromYear: number
   toYear: number
 }
 
 // Bilans i bramki z perspektywy Polski (karne = remis, jak na innych kartach).
 export function venueStats(matches: readonly PublicMatch[]): VenueStats {
-  const stats: VenueStats = { matches: 0, wins: 0, draws: 0, losses: 0, scored: 0, conceded: 0, attendanceAvg: null, fromYear: 0, toYear: 0 }
+  const stats: VenueStats = { matches: 0, wins: 0, draws: 0, losses: 0, scored: 0, conceded: 0, attendanceAvg: null, pointsPerMatch: null, fromYear: 0, toYear: 0 }
   let attendanceSum = 0
   let attendanceCount = 0
   for (const match of matches) {
@@ -47,6 +60,7 @@ export function venueStats(matches: readonly PublicMatch[]): VenueStats {
     }
   }
   if (attendanceCount > 0) stats.attendanceAvg = Math.round(attendanceSum / attendanceCount)
+  if (stats.matches > 0) stats.pointsPerMatch = (stats.wins * 3 + stats.draws) / stats.matches
   return stats
 }
 
@@ -66,6 +80,8 @@ export type VenueRow = {
   // Dla stadionu: miasto, w którym leży.
   cityId: string | null
   cityName: string | null
+  // Miasto: liczba stadionów z meczów na liście (kolumna Stadiony, karta Ogólne). Stadion: 1.
+  stadiumCount: number
   // Kraje z dnia meczów (zwykle jeden).
   flags: VenueFlag[]
   // Mecze chronologicznie.
@@ -86,8 +102,8 @@ export type VenuePart = {
 
 export type VenueNameHistory = { name: string; note: string | null; fromYear: number; toYear: number }
 
-function compareMatches(a: PublicMatch, b: PublicMatch): number {
-  return a.date.localeCompare(b.date) || a.idx - b.idx
+export function compareMatches(a: PublicMatch, b: PublicMatch): number {
+  return a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '') || a.idx - b.idx
 }
 
 // Nowa część za każdym razem, gdy w kolejnych meczach zmienia się nazwa z dnia meczu albo uwaga o obiekcie.
@@ -125,7 +141,7 @@ function venueNameHistory(parts: readonly VenuePart[], currentName: string): Ven
 
 // Wiersze miast albo stadionów z podanych meczów (mecze bez miasta / stadionu są pomijane).
 export function buildVenueRows(matches: readonly PublicMatch[], kind: VenueKind): VenueRow[] {
-  const byKey = new Map<string, { row: Omit<VenueRow, 'stats' | 'flags' | 'formerNames' | 'history' | 'parts'>; flags: Map<string, string | null> }>()
+  const byKey = new Map<string, { row: Omit<VenueRow, 'stats' | 'flags' | 'formerNames' | 'history' | 'parts' | 'stadiumCount'>; flags: Map<string, string | null> }>()
   for (const match of matches) {
     const key = kind === 'cities' ? match.venueCityId : match.venueStadiumId
     const name = kind === 'cities' ? match.venueCityName : match.venueStadiumCurrentName
@@ -153,11 +169,13 @@ export function buildVenueRows(matches: readonly PublicMatch[], kind: VenueKind)
     const parts = kind === 'stadiums' ? splitVenueParts(sorted) : []
     const history = venueNameHistory(parts, row.name)
     const formerNames = [...new Set(history.map((entry) => entry.name).filter((name) => name !== row.name))]
+    const stadiumCount = kind === 'cities' ? new Set(sorted.map((match) => match.venueStadiumId).filter(Boolean)).size : 1
     return {
       ...row,
       formerNames,
       history,
       parts,
+      stadiumCount,
       matches: sorted,
       flags: [...flags.entries()].map(([name, fifa]) => ({ name, fifa })),
       stats: venueStats(sorted),
@@ -192,4 +210,41 @@ export function groupVenuesByCountry(matches: readonly PublicMatch[], kind: Venu
     rows: buildVenueRows(group.matches, kind),
     stats: venueStats(group.matches),
   }))
+}
+
+export type VenueCityGroup = {
+  // Id miasta.
+  key: string
+  name: string
+  // Kraje z dnia meczów (zwykle jeden; Moskwa — ZSRR i Rosja).
+  flags: VenueFlag[]
+  // Stadiony miasta.
+  rows: VenueRow[]
+  stats: VenueStats
+}
+
+// Stadiony → widok „Wg miast” (decyzja użytkownika 2026-12-30: wszystkie miasta, także z jednym stadionem): mecze
+// pogrupowane po mieście, w środku stadiony.
+export function groupStadiumsByCity(matches: readonly PublicMatch[]): VenueCityGroup[] {
+  return buildVenueRows(matches, 'cities').map((city) => ({
+    key: city.key,
+    name: city.name,
+    flags: city.flags,
+    rows: buildVenueRows(city.matches, 'stadiums'),
+    stats: city.stats,
+  }))
+}
+
+// Widok „Pierwszy mecz” (decyzja użytkownika 2026-12-30, jak w Rywalach): pierwszy mecz Polski w każdym mieście albo
+// na każdym stadionie z całej historii (bez filtrów) i numer miejsca — kolejność pierwszych meczów (`numberInOrder`,
+// §22; w meczu jest jedno miejsce, więc ex aequo się nie zdarza). Liczby wiersza — z całej historii; filtry karty
+// wybierają tylko, czyje pierwsze mecze widać (jak Pożegnania w Piłkarzach).
+export type FirstVenueRow = VenueRow & { number: number; first: PublicMatch }
+
+export function buildFirstVenueRows(matches: readonly PublicMatch[], kind: VenueKind): FirstVenueRow[] {
+  const rows = buildVenueRows(matches, kind)
+  const numbers = numberInOrder(rows.map((row) => [row.key, row.matches[0]] as const), compareMatches)
+  return rows
+    .map((row) => ({ ...row, number: numbers.get(row.key) ?? 0, first: row.matches[0] }))
+    .sort((a, b) => a.number - b.number || POLISH_COLLATOR.compare(a.name, b.name))
 }
