@@ -594,15 +594,49 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   krótka nazwa stadionu z miastem w nawiasie; przy Polskie / Zagraniczne tytuł „… w Polsce” / „… za granicą”).
   Kliknięcie — wiersz w tabeli. Pierwszy mecz bez wykresu (decyzja 2026-12-30: wykres nowych miejsc według dekad
   usunięty; adres z `as=chart` otwiera tabelę).
-  **Mapa miast** (decyzje 2026-12-30; do zrobienia po wypełnieniu współrzędnych): kropki miast (pole ∝ wartości, duże
-  pod małymi), ujęcia Europa · Świat · Polska jak w Klubach (na start Europa), Ogólne → Wszystkie — „Na mapie” Mecze ·
-  Stadiony, Frekwencja — średnia. Migracja 106: `tbl_Cities.latitude` / `longitude` (WGS84, obie albo żadna)
+  **Mapa miast i stadionów** (`KvCityDotMap`, decyzje 2026-12-30; zrobiona 2026-12-30 w Ogólne → Wszystkie, oba tryby;
+  Frekwencja — średnia, później): kropka = miasto albo stadion (decyzja użytkownika 2026-12-30: stadiony jako mapa
+  trybu Stadiony, nie jako miara mapy miast — 171 z 201 miast ma jeden stadion, mapa liczby stadionów była prawie
+  jednolita) we współrzędnych miasta z bazy; stadiony nie mają własnych (`tbl_Stadiums`: nazwa, miasto, krótka
+  nazwa) — i nie trzeba: Narodowy i stadion Legii dzieli ok. 2 km, na mapie Polski ok. 2 px. Pole ∝ liczbie meczów
+  (`lib/public/maps/cityDots.ts`:
+  największa 22 px, na telefonie 14 px, najmniejsza 3 px; legenda 1 · 10 · najwięcej), duże pod małymi (Katowice
+  widać na Chorzowie), jeden kolor (`--kv-map-4`, półprzezroczysty), kraje bez kolorów (podkład, dzisiejsze granice).
+  Ujęcia Europa (na start) · Świat · Polska (województwa, to samo rzutowanie co ścieżki — `POLAND_MAP_PROJECTION`
+  ze `scripts/build-poland-voivodeships-map.mjs`; w ujęciu Polska tylko miasta dzisiejszej Polski, mapa obok
+  zestawienia); belka „Na mapie” z jedną nazwą — Mecze (`KvChartNameBar on="map"`). Ta sama lista co tabela (filtry,
+  Polskie / Zagraniczne, „>1” / „>5”, wyszukiwarka). Najechanie — pole w rogu mapy i pod mapą; kliknięcie — wybór
+  (reszta przygaszona), pod mapą szczegóły: Mecze · Bilans · Pkt/mecz, a dalej w Miastach listy Stadiony (link do
+  Meczów z filtrem stadionu) i Mecze (od najnowszego), „Strona miasta →”; w Stadionach — miasto, liczba stadionów
+  w mieście, dopisek „Pozostałe: …” (ten sam punkt mapy), dawne nazwy, mecze (nazwa z dnia meczu, gdy inna), „Mecze
+  na stadionie →” i „Strona miasta →”. Stadiony jednego miasta jeden na drugim (duży pod spodem — tarcza), każdy do
+  wybrania z zestawienia; ta sama krótka nazwa w kilku miastach — z miastem w nawiasie (jak na wykresie), kolumna
+  nazwy szersza (`wideNames`). Spoza kadru — „Poza mapą Europy: N …” / „Poza Polską: N …” z przyciskiem szerszego
+  ujęcia; bez współrzędnych — kafelki pod listą. Adres: `as=map`, `mregion=world` / `poland`; forma
+  niezapamiętywana (ikona mapy zawsze od Europy).
+  Migracja 106: `tbl_Cities.latitude` / `longitude` (WGS84, obie albo żadna)
   i `wikidata_id` (jedna pozycja = jedno miasto). Nowe miasta — współrzędne z Wikidata przy zapisie w adminie (link
   z sekcji [MIASTA] pliku importu, inaczej nazwa i kraj — tylko jedno trafienie), poprawki na stronie miasta.
+  Wypełnienie (107, 2026-12-30): 446 miast — miasta meczów (także szkiców) i miasta urodzenia reprezentantów Polski.
+  Identyfikator: artykuł polskiej Wikipedii o nazwie z bazy; strona ujednoznaczniająca albo brak artykułu — wyszukanie
+  w Wikidata, a przy kilku kandydatach — artykuł o piłkarzu urodzonym w tym miejscu (link do konkretnej wsi) albo stadion
+  meczu. Każdy punkt sprawdzony na kształtach mapy serwisu (world-atlas 1:50 mln z podziałem Wielkiej Brytanii; kraj
+  miasta, w Polsce — województwo; miasta nadmorskie do 15 km „w morzu” — przyjęte). Wyjątki przyjęte świadomie:
+  Jerozolima (Stare Miasto — na mapie w granicach Palestyny), Serravalle (San Marino na mapie 1:50 mln uproszczone).
+  Drugie sprawdzenie — typ pozycji (P31): miasto o nazwie kraju dostawało kraj (Andora, Gwatemala, Kuwejt, Luksemburg
+  — zamienione na stolice), Queretaro — stan zamiast miasta; przy nowych miastach odrzucać kraj / stan / prowincję.
+  Sprawdzenie po kraju nie łapie tej samej nazwy w jednym kraju (Hershey: Nebraska zamiast Pensylwanii — poprawione
+  po przejrzeniu listy); przy nowym mieście meczu porównać z miejscem stadionu.
+  Walentynowo (Józef Dankowski; dwie wsie, źródła nie rozstrzygają) — wieś w kujawsko-pomorskim według użytkownika;
+  107 wpisuje też województwo.
+  Zbiory publiczne (108): katalog meczów format 8 — miasto `[id, name, voivodeship, todayCountryIdx, lat, lon]`,
+  `PublicMatch.venueCityLat` / `venueCityLon`; `player-birthplaces` format 3 — miasto `[…, countryFifa, lat, lon]`,
+  `BirthCity.lat` / `lon`. 4 miejsca po przecinku (ok. 10 m), null = brak; bez pola serwer rzuca „nałóż migrację 108”.
 - Zakładka Urodzeni (tylko Miasta): zbiór `player-birthplaces` + piłkarze Polski, pobierane dopiero po wejściu na zakładkę;
   kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
-  Format 2 (077): miasto `[id, name, voivodeship, countryName, countryFifa]` — województwo (dzisiejsze, np. 'Śląskie')
-  i dzisiejszy kraj miasta (tylko gdy brak województwa, np. Lwów → Ukraina); używa go mapa „Skąd pochodzą” w Piłkarzach.
+  Format 2 (077): miasto `[id, name, voivodeship, countryName, countryFifa]` (format 3 (108): + `lat`, `lon`) —
+  województwo (dzisiejsze, np. 'Śląskie') i dzisiejszy kraj miasta (tylko gdy brak województwa, np. Lwów → Ukraina);
+  używa go mapa „Skąd pochodzą” w Piłkarzach.
   Od 097 zbiór ma też rywali Polski urodzonych w Polsce (Piłkarze → Rywale → „Urodzeni w Polsce”); zakładka Urodzeni
   i mapa biorą tylko reprezentantów Polski (`buildBirthEntries`, mapa tylko w trybie Polska), więc nic się tu nie zmienia.
   Od 2026-12-30 na szkielecie karty bez zmian treści (moduł `VenueBirthsTab`, stan pod `tab=births`): Wszystkie /

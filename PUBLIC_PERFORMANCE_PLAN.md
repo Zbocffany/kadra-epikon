@@ -2955,3 +2955,67 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Sprawdzenie (Edge): 1440 — tabela 986/986 we wszystkich widokach z przełącznikiem, klikanie (Polskie → Zagraniczne
   odznacza Polskie, łączy się z „>1”), wykres przełącza się bez wyjścia do tabeli; telefon 390 i 360 — bez przewijania
   w bok, zaznaczone pole widoczne w zwiniętym pasku; bez błędów w konsoli; tsc, eslint, vitest (461) bez błędów.
+
+## [2026-12-30] Współrzędne miast z Wikidata (migracja 107)
+
+- Commit 784be41 (Ogólne, Polskie / Zagraniczne, ikona dawnych nazw, 106) wypchnięty.
+- Skrypt jednorazowy (tylko odczyt publicznych API Wikipedii i Wikidata, bez zapisu do bazy): 446 miast — 223 miasta
+  meczów z bazy (także szkiców) i 251 miast urodzenia 620 reprezentantów Polski (28 wspólnych). Kroki: tytuł
+  artykułu polskiej Wikipedii = nazwa z bazy → identyfikator; strona ujednoznaczniająca albo brak — wyszukanie
+  w Wikidata (kandydaci ze współrzędnymi w kraju miasta, w Polsce — w województwie). Sprawdzenie punktu na tych samych
+  kształtach, na których rysuje mapa serwisu (world-atlas 1:50 mln, Wielka Brytania z podziałem, województwa).
+- Wynik: 401 od razu, 10 nadmorskich „w morzu” na mapie 1:50 mln (do 9 km od brzegu — przyjęte), 8 z wyszukania,
+  24 z kilkoma kandydatami, 3 bez trafienia. Rozstrzygnięte: miasto, nie gmina / prowincja / stan (Mendoza, Puebla,
+  Murcja, Liège, San José), stadion meczu (Frankfurt — Waldstadion nad Menem, Saint-Denis — Stade de France, New
+  Britain — Connecticut, San Fernando — Kadyks), artykuł o piłkarzu z linkiem do konkretnej wsi (Trzebiechów —
+  Pawlak, powiat zielonogórski; Wierzbica — Zieliński, powiat radomski; Zebrzydowice — Staniek, wieś koło Cieszyna;
+  Golkowice — Jałocha; Góra — Kałużny; Chełm — Gilewicz). Poprawione: Jerozolima (wyszukanie wybrało przystanek
+  kolejowy, bo punkt miasta leży na mapie w granicach Palestyny — wzięte miasto Q1218), Solna — gmina Solna
+  (Q109010), Serravalle — castello San Marino (Q185412). Walentynowo (Józef Dankowski; dwie wsie, wielkopolskie
+  i kujawsko-pomorskie, w bazie bez województwa) — użytkownik wskazał kujawsko-pomorskie (Q7961714); 107 wpisuje też
+  województwo. Drugie sprawdzenie — typy pozycji (P31) wszystkich 445: Andora, Gwatemala, Kuwejt i Luksemburg dostały kraj (artykuł Wikipedii o tej nazwie to państwo — punkt i tak
+  w kraju, więc pierwsze sprawdzenie tego nie złapało), Queretaro — stan; zamienione na stolice / miasto Q173121.
+  Przegląd listy: Hershey wskazywało Nebraskę (ta sama nazwa w jednym kraju) — zamienione na Hershey w Pensylwanii
+  (Q868666, Hersheypark Stadium).
+- Migracja 107 (446 miast, nadpisuje tylko puste pola) sprawdzona zapytaniem tylko do odczytu: wszystkie
+  identyfikatory miast istnieją i są puste, identyfikatory Wikidata bez powtórzeń. Nałożona przez użytkownika 2026-12-30 (446 z 3494 miast ze współrzędnymi).
+  Zakres miast urodzenia = zbiór `player-birthplaces`: wszyscy reprezentanci Polski z miastem urodzenia, w każdym kraju
+  (602 z 604; 13 urodzonych poza dzisiejszą Polską), plus 18 rywali urodzonych w Polsce. Bez miasta urodzenia:
+  Andrzej Milczarski, Krzysztof Maciejewski — na mapie ich nie będzie. Punkt miasta nie zależy od kraju w dniu urodzenia
+  (Wrocław przed 1945 — ta sama kropka, mapa w dzisiejszych granicach).
+  Wikidata ogranicza zapytania (429) — skrypt pyta raz na sekundę i czeka według Retry-After.
+
+### Współrzędne w zbiorach publicznych (migracja 108, 2026-12-30)
+
+- `get_public_match_catalog` (z 103) i `get_public_player_birthplaces` (z 097): w słowniku miast na końcu `lat`, `lon`
+  (zaokrąglone do 4 miejsc, ok. 10 m, liczba bez zer na końcu; null = brak). Katalog format 8, urodzenia format 3;
+  `split` w `server.ts` rzuca „nałóż migrację 108”, gdy pola brak. Definicje wzięte z plików 103 i 097 — porównane
+  z bazą (`pg_get_functiondef`, bez komentarzy identyczne).
+- Próba zapytaniem tylko do odczytu: miasta urodzenia 251 / 251 ze współrzędnymi (słownik 24,7 tys. znaków), miasta
+  publicznych meczów 201 / 201 (ok. 16 tys. znaków). Ciała katalogu nie da się uruchomić rolą tylko do odczytu
+  (brak uprawnień do `football_successor_of`) — sprawdzony sam słownik miast.
+- Dekodery: `PublicMatch.venueCityLat` / `venueCityLon`, `BirthCity.lat` / `lon`; testy dekodowania (starszy format —
+  null). Nałożona przez użytkownika 2026-12-30; po nałożeniu: katalog 201 / 201 miast ze współrzędnymi (Warszawa
+  `[…, "Mazowieckie", 23, 52.23, 21.0111]`), urodzenia 251 / 251 (Lwów — Ukraina); jedyny mecz bez miasta — walkower
+  Rosja – Polska 2022. Strony z katalogiem i urodzeniami bez błędów (Edge).
+
+### Mapa miast (Miasta i stadiony → Ogólne → Wszystkie, 2026-12-30)
+
+- Tabela 9 punktów zaakceptowana; decyzje użytkownika: jeden kolor kropek, kliknięcie — szczegóły miasta pod mapą.
+- `KvCityDotMap` (nowy, ładowany po wybraniu formy): podkład `buildShapes` z `KvWorldMap` (teraz eksportuje też
+  odwzorowanie) albo województwa; kropka miasta — pole ∝ wartości (`cityDots.ts`, testy), duże pod małymi, pole
+  wskazania co najmniej 8 px. Zestawienie, pole pod mapą i szczegóły — części `KvMapRegions` (szczegóły dostały
+  link na dole: „Strona miasta →”).
+- Dane z rozkładu: 201 miast, 110 z jednym meczem, 2 powyżej 20 (Warszawa 91, Chorzów 36); w kadrze Europy 162,
+  w Polsce 29. Stąd skala pola (nie promienia) i legenda 1 · 10 · 91.
+- Sprawdzenie w Edge: ujęcia, Mecze / Stadiony, Polskie / Zagraniczne, „>5”, wyszukiwarka bez wyników, najechanie
+  i kliknięcie (Warszawa: 4 stadiony, 91 meczów, link do strony miasta), jasny i ciemny motyw, telefon 390 px bez
+  przewijania w poziomie; bez błędów JS.
+- Po uwadze użytkownika (mapy się dublowały): miara „Stadiony” zdjęta z mapy miast, w trybie Stadiony — mapa
+  stadionów (243 stadiony w 201 miastach; więcej niż jeden ma 30 miast, w Polsce 7). Kropka w punkcie miasta —
+  `tbl_Stadiums` nie ma współrzędnych, a dokładne i tak by się nie rozdzieliły (Narodowy – Legia ok. 2 km ≈ 2 px na
+  mapie Polski). Warszawa jako tarcza: Narodowy 52 pod spodem, Legia 36, Dziesięciolecia 2, Polonia 1. W kadrze
+  Europy 200 stadionów, w Polsce 40. `MapRegion.link` → `links` (kilka odnośników), `KvMapRegionList` —
+  `wideNames`, `KvChartNameBar` — `on="map"` (belka „Na mapie” z jedną nazwą). Edge: oba tryby, wybór stadionu
+  (linki do Meczów z filtrem stadionu i do strony miasta), Zagraniczne + „>5” (Wembley 7, Råsunda 6, Baudouin 6),
+  telefon 390 px; bez błędów JS.

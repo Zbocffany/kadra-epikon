@@ -124,11 +124,17 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   Najmniej · Razem, w Stadionach Wg miast; mapa miast — kropka wg średniej) → **Zawodnicy** (oba tryby: kto najczęściej
   grał i strzelał w danym miejscu, Jedenastka) → **Urodzeni** (tylko Miasta; tabela 9 punktów).
   - **Mapa miast** (decyzje 2026-12-30): kropki miast (pole ∝ wartości, duże pod małymi), ujęcia Europa · Świat ·
-    Polska jak w Klubach, na start Europa; Ogólne → Wszystkie — „Na mapie” Mecze · Stadiony. Kroki: migracja 106
-    (`tbl_Cities.latitude` / `longitude` / `wikidata_id`) — ~~nałożona~~ 2026-12-30 → skrypt z Wikidata
-    (miasta meczów i miasta urodzenia reprezentantów, sprawdzenie: punkt w kraju miasta, lista wątpliwych) → migracja
-    z wypełnieniem i katalogiem meczów ze współrzędnymi → mapa (mapa Polski — rzutowanie z
-    `scripts/build-poland-voivodeships-map.mjs` do udostępnienia).
+    Polska jak w Klubach, na start Europa; Ogólne → Wszystkie — „Na mapie” Mecze (Stadiony — od 2026-12-30 osobna
+    mapa trybu Stadiony). Kroki: migracja 106 (`tbl_Cities.latitude` / `longitude` / `wikidata_id`) — ~~nałożona~~
+    2026-12-30 → ~~skrypt z Wikidata~~ 2026-12-30 (446 miast meczów i urodzenia reprezentantów; wątpliwe
+    rozstrzygnięte według artykułów o piłkarzach i stadionów) → migracja 107 z wypełnieniem (446 miast; Walentynowo
+    — kujawsko-pomorskie) — ~~nałożona~~
+    2026-12-30 → katalog meczów i miejsca urodzenia ze współrzędnymi (migracja 108, katalog format 8, urodzenia
+    format 3) — ~~nałożona~~ 2026-12-30 → ~~mapa~~ — zrobiona 2026-12-30 (`KvCityDotMap`, Ogólne → Wszystkie;
+    jeden kolor kropek, kliknięcie — szczegóły pod mapą; w Miastach — stadiony, mecze, „Strona miasta →”; po uwadze
+    użytkownika miara „Stadiony” przeniesiona do trybu Stadiony jako mapa stadionów — kropka w punkcie miasta, pole wg
+    meczów, szczegóły: mecze, „Mecze na stadionie →”, „Strona miasta →”; czeka na przegląd). Ta sama mapa — później
+    Frekwencja (średnia; w Stadionach — frekwencja stadionu) i Urodzeni.
   - **Automatyczne współrzędne** (prośba użytkownika 2026-12-30): przy zapisie nowego miasta w adminie (formularz
     Miasta, okienka „Nowe miasto” w meczu, klubie, osobie i imporcie) — Wikidata po linku z sekcji [MIASTA] pliku
     importu, inaczej po nazwie i kraju (zapis tylko przy jednym trafieniu, inaczej komunikat); strona miasta — pola

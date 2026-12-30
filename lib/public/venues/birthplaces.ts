@@ -2,15 +2,17 @@
 // Zbiór „player-birthplaces” (migracja 069, format 2 od 077) wiąże osobę z miastem; występy i gole pochodzą ze zbioru
 // piłkarzy Polski, kraj urodzenia — z krotki osoby (historyczny, z dnia urodzenia: np. Lwów 1930 = Polska).
 // Od 077 miasto ma też województwo (dzisiejsze) i — gdy leży poza dzisiejszą Polską — dzisiejszy kraj.
+// Od 108 (format 3) — współrzędne miasta (mapa miejsc urodzenia).
 
 import type { PublicPlayer } from '@/lib/public/players/players'
 import type { VenueFlag } from '@/lib/public/venues/venues'
 
 export type BirthplacesDataset = {
   version: number
-  // [id, name, voivodeship, countryName, countryFifa] — trzy ostatnie od 077 (starsze dane: tylko [id, name]).
-  // voivodeship np. 'Śląskie'; countryName / countryFifa tylko dla miast bez województwa (dzisiejszy kraj miasta).
-  cities: Array<[string, string, (string | null)?, (string | null)?, (string | null)?]>
+  // [id, name, voivodeship, countryName, countryFifa, latitude, longitude] — trzy po nazwie od 077 (starsze dane: tylko
+  // [id, name]), współrzędne od 108 (null = brak). voivodeship np. 'Śląskie'; countryName / countryFifa tylko dla miast
+  // bez województwa (dzisiejszy kraj miasta).
+  cities: Array<[string, string, (string | null)?, (string | null)?, (string | null)?, (number | null)?, (number | null)?]>
   // [personId, cityIdx]
   people: Array<[string, number]>
 }
@@ -23,6 +25,9 @@ export type BirthCity = {
   // Dzisiejszy kraj miasta — tylko dla miast bez województwa (np. Lwów → Ukraina).
   countryName: string | null
   countryFifa: string | null
+  // Współrzędne miasta (od 108; null = brak).
+  lat: number | null
+  lon: number | null
 }
 
 const decoded = new WeakMap<BirthplacesDataset, Map<string, BirthCity>>()
@@ -31,12 +36,14 @@ const decoded = new WeakMap<BirthplacesDataset, Map<string, BirthCity>>()
 export function decodeBirthplaces(dataset: BirthplacesDataset): Map<string, BirthCity> {
   const cached = decoded.get(dataset)
   if (cached) return cached
-  const cities = dataset.cities.map(([id, name, voivodeship, countryName, countryFifa]): BirthCity => ({
+  const cities = dataset.cities.map(([id, name, voivodeship, countryName, countryFifa, lat, lon]): BirthCity => ({
     id,
     name,
     voivodeship: voivodeship ?? null,
     countryName: countryName ?? null,
     countryFifa: countryFifa ?? null,
+    lat: lat ?? null,
+    lon: lon ?? null,
   }))
   const result = new Map<string, BirthCity>()
   for (const [personId, cityIdx] of dataset.people) {

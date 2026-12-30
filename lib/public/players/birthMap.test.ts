@@ -17,7 +17,7 @@ function player(id: string, birth: { name?: string | null; current?: string | nu
 }
 
 function city(name: string, voivodeship: string | null, country: [string, string] | null = null): BirthCity {
-  return { id: name, name, voivodeship, countryName: country?.[0] ?? null, countryFifa: country?.[1] ?? null }
+  return { id: name, name, voivodeship, countryName: country?.[0] ?? null, countryFifa: country?.[1] ?? null, lat: null, lon: null }
 }
 
 describe('birthPlaceOf', () => {

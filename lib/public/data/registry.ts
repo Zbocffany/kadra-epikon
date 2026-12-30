@@ -10,8 +10,8 @@ export const PUBLIC_DATASETS = {
   // Format 4 (086): miasto z województwem i dzisiejszym krajem (mapa Frekwencji). Format 5 (098): minuta przerwania
   // meczu, w którym zaliczono wynik z boiska (długość meczu, minuty gry, notka przy wyniku). Format 6 (101): rok edycji
   // MŚ / ME / LN (rotacja „w edycji”, druga linijka wiersza meczu). Format 7 (103): stadion z krótką nazwą i dawnymi
-  // nazwami z okresami (nazwa z dnia meczu).
-  'match-catalog': { format: 7 },
+  // nazwami z okresami (nazwa z dnia meczu). Format 8 (108): współrzędne miasta (mapa miast).
+  'match-catalog': { format: 8 },
   // Piłkarze Polski / rywali: osoby + fakty (występy) z numerami meczów z katalogu.
   'players-poland': { format: 1 },
   'players-rivals': { format: 1 },
@@ -20,8 +20,8 @@ export const PUBLIC_DATASETS = {
   // Sędziowie meczów Polski: osoby + fakty „sędzia w meczu” z numerami meczów z katalogu.
   referees: { format: 1 },
   // Miasta urodzenia reprezentantów Polski (zakładka Urodzeni): [personId, cityIdx] + słownik miast.
-  // Format 2 (077): miasto z województwem i dzisiejszym krajem.
-  'player-birthplaces': { format: 2 },
+  // Format 2 (077): miasto z województwem i dzisiejszym krajem. Format 3 (108): współrzędne miasta.
+  'player-birthplaces': { format: 3 },
   // Klub zawodnika w meczu (karta Kluby, migracja 072): [personIdx, matchIdx, clubIdx] + kluby i ich dawne nazwy.
   // Dwie części jak piłkarze: Polska (od razu) i rywale (po przełączeniu). Format 2 (104): miasto i województwo klubu
   // oraz kraj miasta klubu w okresach (Polskie / Zagraniczne wg dnia meczu). Format 3 (105): konfederacje krajów

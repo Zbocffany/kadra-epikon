@@ -23,7 +23,7 @@
 // (NRD) — kafelki pod listą, jak „Poza dzisiejszą Polską” na mapie Polski.
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { geoAzimuthalEqualArea, geoEqualEarth, geoPath, type GeoPermissibleObjects } from 'd3-geo'
+import { geoAzimuthalEqualArea, geoEqualEarth, geoPath, type GeoPermissibleObjects, type GeoProjection } from 'd3-geo'
 import type { Polygon } from 'geojson'
 import KvMapReadout from '@/components/kadra-v2/KvMapReadout'
 import {
@@ -57,13 +57,16 @@ export type WorldMapMetric = MapMetric
 export type WorldMapRow = MapRow
 export type WorldMapRegion = MapRegion
 
-type Shape = { key: string; fifa: string | null; d: string; cx: number; cy: number; area: number }
+export type WorldShape = { key: string; fifa: string | null; d: string; cx: number; cy: number; area: number }
+type Shape = WorldShape
 
 const PAD = 8
-const FRAME_WIDTH = 1000
+export const WORLD_FRAME_WIDTH = 1000
+const FRAME_WIDTH = WORLD_FRAME_WIDTH
 // Europa w szerokim pojemniku: kadr 1,6 : 1; węższy pojemnik (od `WIDE_FROM` px w dół) — kadr dopasowany do Europy.
 const EUROPE_WIDE_HEIGHT = 625
-const WIDE_FROM = 600
+export const WORLD_WIDE_FROM = 600
+const WIDE_FROM = WORLD_WIDE_FROM
 const PAGE = MAP_PAGE
 const PEOPLE_PAGE = MAP_ROWS_PAGE
 const CAPS = MAP_CAPS
@@ -83,8 +86,8 @@ const WORLD_TOP_BAND = 64
 const EMPTY_PREFIX = 'empty:'
 
 // Kształty w ujęciu: ścieżka, środek i pole największego wielokąta (np. Francja bez Korsyki) — miejsce pierścienia małego
-// kraju. Europa przycięta do ramki.
-function buildShapes(features: readonly WorldFeature[], frame: WorldMapFrame, wide: boolean): { shapes: Shape[]; width: number; height: number } {
+// kraju. Europa przycięta do ramki. Odwzorowanie ujęcia — także dla kropek miast (`KvCityDotMap`).
+export function buildShapes(features: readonly WorldFeature[], frame: WorldMapFrame, wide: boolean): { shapes: Shape[]; width: number; height: number; projection: GeoProjection } {
   const projection = frame === 'europe' ? geoAzimuthalEqualArea().rotate([-15, -52]) : geoEqualEarth()
   const fitTarget: GeoPermissibleObjects = frame === 'europe' ? EUROPE_FIT : { type: 'FeatureCollection', features: features.map((item) => item.feature) }
   let height: number
@@ -126,7 +129,7 @@ function buildShapes(features: readonly WorldFeature[], frame: WorldMapFrame, wi
     const [cx, cy] = path.centroid(best)
     shapes.push({ key: item.key, fifa: item.fifaCode, d, cx, cy, area: bestArea })
   }
-  return { shapes, width: FRAME_WIDTH, height }
+  return { shapes, width: FRAME_WIDTH, height, projection }
 }
 
 export default function KvWorldMap({

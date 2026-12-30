@@ -60,7 +60,8 @@ export type MatchCatalogDataset = {
   federations?: Array<[string, string]>
   // [id, name, voivodeship, todayCountryIdx] — dwa ostatnie od formatu 4 (086): dzisiejsze województwo (null = poza
   // Polską albo nie wpisane) i dzisiejszy kraj miasta (numer w `countries`; kraj w krotce meczu jest z dnia meczu).
-  cities: Array<[string, string, (string | null)?, (number | null)?]>
+  // Od formatu 8 (108) na końcu latitude, longitude (null = brak współrzędnych) — mapa miast.
+  cities: Array<[string, string, (string | null)?, (number | null)?, (number | null)?, (number | null)?]>
   // [id, name, short_name, periods] — dwa ostatnie od formatu 7 (103): krótka nazwa (null = pełna) i dawne nazwy
   // z okresami (null = brak); starsze odpowiedzi mają tylko [id, name].
   stadiums: Array<[string, string, (string | null)?, (CatalogStadiumPeriod[] | null)?]>
@@ -104,6 +105,9 @@ export type PublicMatch = {
   venueCityName: string | null
   // Dzisiejsze województwo miasta meczu (np. 'Śląskie'; null = poza Polską albo nie wpisane; od formatu 4).
   venueVoivodeship: string | null
+  // Współrzędne miasta meczu (od formatu 8; null = brak) — mapa miast.
+  venueCityLat: number | null
+  venueCityLon: number | null
   // Dzisiejszy kraj miasta meczu (Lipsk 1974 — Niemcy, nie NRD); bez danych — kraj z dnia meczu.
   venueTodayCountryName: string | null
   venueTodayCountryFifa: string | null
@@ -226,6 +230,8 @@ export function decodeMatchCatalog(catalog: MatchCatalogDataset): PublicMatch[] 
       venueCityId: city?.[0] ?? null,
       venueCityName: city?.[1] ?? null,
       venueVoivodeship: city?.[2] ?? null,
+      venueCityLat: city?.[4] ?? null,
+      venueCityLon: city?.[5] ?? null,
       venueTodayCountryName: todayCountry?.[1] ?? null,
       venueTodayCountryFifa: todayCountry?.[2] ?? null,
       venueStadiumId: stadium?.[0] ?? null,

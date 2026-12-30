@@ -2,6 +2,8 @@
 // Źródło: public/maps/poland-voivodeships.geojson. Odwzorowanie poprzeczne Merkatora z południkiem 19° E
 // (jak polskie mapy urzędowe), dopasowane do szerokości 600. Punkty zaokrąglone do 0,1 i przerzedzone
 // (odstęp < 2 jednostki — przy szerokości do ~600 px niewidoczne) — plik kilka razy mniejszy od GeoJSON, bez d3 w przeglądarce.
+// Zapisuje też parametry odwzorowania (`POLAND_MAP_PROJECTION`) — kropki miast na mapie Polski (Miasta → Ogólne → mapa)
+// liczone w przeglądarce tym samym odwzorowaniem co ścieżki.
 // Uruchomienie: node scripts/build-poland-voivodeships-map.mjs
 
 import fs from 'node:fs'
@@ -43,6 +45,10 @@ const out = `// Wygenerowane przez scripts/build-poland-voivodeships-map.mjs —
 
 export const POLAND_MAP_WIDTH = ${WIDTH}
 export const POLAND_MAP_HEIGHT = ${height}
+
+// Odwzorowanie ścieżek: geoTransverseMercator().rotate([rotate, 0]).scale(scale).translate(translate) — punkt [lon, lat]
+// trafia w układ współrzędnych ścieżek (z marginesem).
+export const POLAND_MAP_PROJECTION = ${JSON.stringify({ rotate: -19, scale: projection.scale(), translate: [projection.translate()[0] + dx, projection.translate()[1] + dy] })}
 
 export type VoivodeshipShape = { name: string; d: string; cx: number; cy: number }
 

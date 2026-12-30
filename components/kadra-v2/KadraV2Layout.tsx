@@ -305,12 +305,14 @@ export function KvShowMore({ remaining, onClick, pageSize = KV_PAGE_SIZE }: { re
 }
 
 // Druga belka przy wykresie, który pokazuje jedną rzecz (zasada drugiej belki, decyzja użytkownika 2026-12-14): jeden
-// zapalony przycisk z nazwą tego, co jest na wykresie — mówi, co widać, i każdy wykres ma ten sam układ.
-export function KvChartNameBar({ label, title }: { label: string; title: string }) {
+// zapalony przycisk z nazwą tego, co jest na wykresie — mówi, co widać, i każdy wykres ma ten sam układ. Mapa z jedną
+// miarą — to samo z belką „Na mapie” (`on="map"`).
+export function KvChartNameBar({ label, title, on = 'chart' }: { label: string; title: string; on?: 'chart' | 'map' }) {
+  const bar = on === 'map' ? 'Na mapie' : 'Na wykresie'
   return (
     <KvViewBar<'single'>
-      label="Na wykresie"
-      ariaLabel="Na wykresie — co pokazuje"
+      label={bar}
+      ariaLabel={`${bar} — co pokazuje`}
       active="single"
       onChange={() => {}}
       options={[{ key: 'single', label, title }]}

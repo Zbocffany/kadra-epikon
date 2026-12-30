@@ -59,6 +59,10 @@ const SOURCES = {
       if (catalog.matches.some((match) => match.length < 28)) {
         throw new Error('get_public_match_catalog zwraca mecze bez roku edycji — nałóż migrację 101')
       }
+      // Format 8 (108): współrzędne na końcu krotki miasta — [id, name, voivodeship, todayCountryIdx, lat, lon].
+      if (catalog.cities.some((city) => city.length < 6)) {
+        throw new Error('get_public_match_catalog zwraca miasta bez współrzędnych — nałóż migrację 108')
+      }
       return { 'match-catalog': catalog }
     },
   },
@@ -95,7 +99,14 @@ const SOURCES = {
   },
   birthplaces: {
     rpc: 'get_public_player_birthplaces',
-    split: (raw) => ({ 'player-birthplaces': raw as BirthplacesDataset }),
+    split: (raw) => {
+      const birthplaces = raw as BirthplacesDataset
+      // Format 3 (108): współrzędne na końcu krotki miasta — bez nich błąd zamiast zapisania w cache starego kształtu.
+      if (birthplaces.cities.some((city) => city.length < 7)) {
+        throw new Error('get_public_player_birthplaces zwraca miasta bez współrzędnych — nałóż migrację 108')
+      }
+      return { 'player-birthplaces': birthplaces }
+    },
   },
   searchIndex: {
     rpc: 'get_public_search_index',

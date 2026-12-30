@@ -8,7 +8,10 @@
 // - Wszystkie — Bilans Polski (Mecze · Z · R · P · % zw.), Bramki Polski (+ · − · +/−) i Pkt/mecz; w Miastach na początku
 //   kolumna Stadiony (w dymku stadiony z meczami). Na start od największej liczby meczów (przy równej — Pkt/mecz).
 //   Wykres: 20 miejsc z największą liczbą meczów (odcinki Z/R/P) — jedyny wykres Ogólnych. Średnia frekwencja —
-//   w zakładce Frekwencja (decyzja użytkownika 2026-12-30: z Ogólnych usunięta);
+//   w zakładce Frekwencja (decyzja użytkownika 2026-12-30: z Ogólnych usunięta). Mapa (2026-12-30; `KvCityDotMap`):
+//   kropka = miasto albo stadion (w punkcie miasta; decyzja użytkownika 2026-12-30 — stadiony w trybie Stadiony, nie
+//   jako miara mapy miast), pole ∝ liczbie meczów, ujęcia Europa · Świat · Polska, kliknięcie — szczegóły pod mapą; ta
+//   sama lista co tabela (filtry, Polskie / Zagraniczne, „>1” / „>5”, wyszukiwarka);
 // - Wg krajów — grupy według kraju z dnia meczu, na start zwinięte, kolumna Miasta / Stadiony (liczba w grupie);
 // - Wg miast (tylko Stadiony; wszystkie miasta, także z jednym stadionem — decyzja 2026-12-30) — grupy miast, w środku
 //   stadiony, kolumna Stadiony;
@@ -47,7 +50,9 @@ import {
   type KvOrderLabels,
   type KvSortDir,
 } from '@/components/kadra-v2/KadraV2Table'
-import { FormLoading, PhoneSummary } from '@/components/clubs/clubParts'
+import { countText, FormLoading, PhoneSummary } from '@/components/clubs/clubParts'
+import type { CityDot, CityDotFrame } from '@/components/kadra-v2/KvCityDotMap'
+import type { MapMetric, MapRow } from '@/components/kadra-v2/KvMapRegions'
 import type { RivalsBarLegend, RivalsBarRow } from '@/components/countries/RivalsBarsChart'
 import {
   compareNullable,
@@ -64,7 +69,7 @@ import {
   type Period,
 } from '@/components/countries/countryParts'
 import { BIRTHS_VIEWS, DEFAULT_BIRTHS_UI, parseBirthsUi, useVenueBirthsTab, writeBirthsUi, type BirthsData, type BirthsUi, type BirthsView } from '@/components/venues/VenueBirthsTab'
-import { CITY_WORDS, COUNTRY_WORDS, placeWords, stadiumPhoneLines, VenueFlags, venueMatchesQuery, VenueName } from '@/components/venues/venueParts'
+import { CITY_WORDS, COUNTRY_WORDS, placeWords, STADIUM_WORDS, stadiumPhoneLines, VenueFlags, venueMatchesQuery, VenueName } from '@/components/venues/venueParts'
 import { formatDate } from '@/lib/matches/display'
 import { matchCompetitionLabel, matchCompetitionTooltip } from '@/lib/public/matches/editions'
 import {
@@ -139,8 +144,10 @@ type UiState = MatchFilterState & {
   loc: VenueLocation | 'all'
   // Telefon: statystyka w kolumnie zmiennej, gdy „Według” wskazuje kolumnę stałą (Mecze) — ostatnio wybrana.
   show: StatKey | null
-  // Forma (tylko Wszystkie — wykres).
+  // Forma (tylko Wszystkie — wykres; w Miastach także mapa).
   as: KvPresentation
+  // Mapa: ujęcie (Europa na start, w adresie mregion=world / poland).
+  mregion: CityDotFrame
 }
 
 function parseUiState(search: string, mode: Mode): UiState {
@@ -161,12 +168,13 @@ function parseUiState(search: string, mode: Mode): UiState {
     min: readMinMatches(general.get('min')),
     loc: general.get('loc') === 'pl' ? 'polish' : general.get('loc') === 'foreign' ? 'foreign' : 'all',
     show: STAT_KEYS.find((key) => key === general.get('show')) ?? null,
-    as: general.get('as') === 'chart' ? 'chart' : 'table',
+    as: general.get('as') === 'chart' ? 'chart' : general.get('as') === 'map' ? 'map' : 'table',
+    mregion: general.get('mregion') === 'world' ? 'world' : general.get('mregion') === 'poland' ? 'poland' : 'europe',
   }
 }
 
 // Stan Ogólnych na start (przy zmianie zakładki i trybu).
-const GENERAL_DEFAULTS = { view: 'all', sort: null, dir: 'desc', min: 'all', loc: 'all', show: null, as: 'table' } as const satisfies Partial<UiState>
+const GENERAL_DEFAULTS = { view: 'all', sort: null, dir: 'desc', min: 'all', loc: 'all', show: null, as: 'table', mregion: 'europe' } as const satisfies Partial<UiState>
 
 function buildSearch(state: UiState): string {
   const params = new URLSearchParams()
@@ -188,6 +196,8 @@ function buildSearch(state: UiState): string {
   writeMinMatches(params, state.min)
   if (state.show) params.set('show', state.show)
   if (state.as !== 'table') params.set('as', state.as)
+  if (state.as === 'map' && state.mregion !== 'europe') params.set('mregion', state.mregion)
+
   const search = params.toString()
   return search ? `?${search}` : ''
 }
@@ -314,6 +324,21 @@ const RivalsBarsChart = dynamic(() => import('@/components/countries/RivalsBarsC
   ssr: false,
   loading: () => <FormLoading text="Wczytywanie wykresu…" />,
 })
+
+// Mapa miast i stadionów — jak wykres, dopiero po wybraniu formy (granice krajów i d3).
+const KvCityDotMap = dynamic(() => import('@/components/kadra-v2/KvCityDotMap'), {
+  ssr: false,
+  loading: () => <FormLoading text="Wczytywanie mapy…" />,
+})
+
+// Belka „Na mapie” — jedna miara (zasada drugiej belki).
+const MAP_NAME = {
+  cities: { label: 'Mecze', title: 'Pole kropki — liczba meczów Polski w mieście (filtry i przełączniki jak w tabeli)' },
+  stadiums: {
+    label: 'Mecze',
+    title: 'Pole kropki — liczba meczów Polski na stadionie (filtry i przełączniki jak w tabeli). Kropka w punkcie miasta — stadiony jednego miasta leżą jedna na drugiej, każdy wybierzesz z zestawienia pod mapą',
+  },
+} as const
 
 // ---------------------------------------------------------------------------
 // Pomocnicze
@@ -459,9 +484,10 @@ export default function PublicVenuesV2({
   const grouped = view === 'countries' || view === 'cities'
   const min = ui.min
   const location: VenueLocation | null = ui.loc === 'all' ? null : ui.loc
-  // Wykres tylko w widoku Wszystkie (Pierwszy mecz bez wykresu — decyzja 2026-12-30).
-  const presentation: KvPresentation = ui.as === 'chart' && view === 'all' ? 'chart' : 'table'
+  // Wykres i mapa tylko w widoku Wszystkie (Pierwszy mecz bez wykresu — decyzja 2026-12-30).
+  const presentation: KvPresentation = view === 'all' && (ui.as === 'chart' || ui.as === 'map') ? ui.as : 'table'
   const chartOn = presentation === 'chart'
+  const mapOn = presentation === 'map'
 
   useEffect(() => {
     if (activeTab === 'births') onBirthsNeeded()
@@ -640,6 +666,119 @@ export default function PublicVenuesV2({
   function selectChartPlace(id: string) {
     openInTable(`v:${id}`, placeRows.findIndex((row) => row.key === id), `[data-place-row="${id}"]`)
   }
+
+  // --- Mapa: te same wiersze co tabela (filtry, Polskie / Zagraniczne, „>1” / „>5”, wyszukiwarka) ---
+
+  const mapMetric: MapMetric = { label: 'Mecze', format: formatNumber, integer: true }
+  const mapDots = useMemo<CityDot[]>(() => {
+    if (!mapOn) return []
+    // Mecze od najnowszego; przy stadionie nazwa z dnia meczu tylko, gdy inna niż obecna.
+    const matchRowsOf = (matches: readonly PublicMatch[], stadiumName: string | null): MapRow[] =>
+      [...matches].reverse().map((match) => ({
+        key: match.id,
+        name: `${match.homeTeamName} – ${match.awayTeamName}`,
+        href: `/matches/${match.id}`,
+        sub: [
+          formatDate(match.date),
+          matchCompetitionLabel(match),
+          stadiumName === null || match.venueStadiumName !== stadiumName ? match.venueStadiumShortName ?? match.venueStadiumName : null,
+        ].filter(Boolean).join(' · '),
+        values: [match.finalScore ?? '–', String(match.year)],
+      }))
+    // Mecze na stadionie w karcie Mecze (filtr miejsca: kraj i miasto ostatniego meczu, stadion).
+    const stadiumHref = (stadiumId: string, matches: readonly PublicMatch[]) => {
+      const lastMatch = matches[matches.length - 1]
+      const params = new URLSearchParams()
+      if (lastMatch?.venueCountryId) params.set('vcountry', lastMatch.venueCountryId)
+      if (lastMatch?.venueCityId) params.set('vcity', lastMatch.venueCityId)
+      params.set('vstadium', stadiumId)
+      return `/matches?${params.toString()}`
+    }
+    const tilesOf = (stats: VenueStats, where: string): CityDot['tiles'] => [
+      ['Mecze', formatNumber(stats.matches), null],
+      ['Bilans', balanceText(stats), `Zwycięstwa-remisy-porażki Polski ${where} (karne = remis)`],
+      ['Pkt/mecz', formatPointsPerMatch(stats.pointsPerMatch), 'Średnia punktów Polski na mecz (3 za zwycięstwo, 1 za remis)'],
+    ]
+    // Kraj w dniu meczów inny niż dzisiejszy (Moskwa: ZSRR i Rosja) — dopisek pod nazwą; kropka i flaga — dziś.
+    const countryNote = (row: VenueRow, todayName: string | null) =>
+      row.flags.some((flag) => flag.name !== todayName) ? `W dniu meczów: ${row.flags.map((flag) => flag.name).join(', ')}` : null
+
+    if (!isCities) {
+      // Stadiony jednego miasta (z listy) — w tym samym punkcie mapy; ta sama krótka nazwa w kilku miastach — z miastem.
+      const byCity = new Map<string, VenueRow[]>()
+      const shortCount = new Map<string, number>()
+      for (const row of placeRows) {
+        if (row.cityId) byCity.set(row.cityId, [...(byCity.get(row.cityId) ?? []), row])
+        shortCount.set(row.shortName, (shortCount.get(row.shortName) ?? 0) + 1)
+      }
+      return placeRows.map((row): CityDot => {
+        const { stats } = row
+        const last = row.matches[row.matches.length - 1]
+        const todayFifa = last?.venueTodayCountryFifa ?? null
+        const others = (row.cityId ? byCity.get(row.cityId) ?? [] : []).filter((other) => other.key !== row.key).sort((a, b) => b.stats.matches - a.stats.matches)
+        const name = (shortCount.get(row.shortName) ?? 0) > 1 && row.cityName ? `${row.shortName} (${row.cityName})` : row.shortName
+        return {
+          key: row.key,
+          name,
+          fifa: todayFifa,
+          value: stats.matches,
+          summary: [row.cityName, matchesText(stats.matches), `bilans ${balanceText(stats)}`, others.length > 0 ? `w mieście ${countText(others.length + 1, STADIUM_WORDS)}` : null]
+            .filter(Boolean)
+            .join(' · '),
+          names: [],
+          note: [
+            countryNote(row, last?.venueTodayCountryName ?? null),
+            row.formerNames.length > 0 ? `Dawniej: ${row.formerNames.join(', ')}` : null,
+            // Pozostałe stadiony miasta — ten sam punkt mapy (w zestawieniu każdy osobno).
+            others.length > 0 ? `Pozostałe: ${others.map((other) => `${other.shortName} (${formatNumber(other.stats.matches)})`).join(', ')}` : null,
+          ].filter(Boolean).join(' · ') || undefined,
+          tiles: tilesOf(stats, 'na tym stadionie'),
+          rows: matchRowsOf(row.matches, row.name),
+          links: [
+            { href: stadiumHref(row.key, row.matches), label: 'Mecze na stadionie' },
+            ...(row.cityId ? [{ href: `/cities/${row.cityId}`, label: 'Strona miasta' }] : []),
+          ],
+          lat: last?.venueCityLat ?? null,
+          lon: last?.venueCityLon ?? null,
+          inPoland: todayFifa === 'POL',
+        }
+      })
+    }
+
+    return placeRows.map((row): CityDot => {
+      const { stats } = row
+      const last = row.matches[row.matches.length - 1]
+      const todayFifa = last?.venueTodayCountryFifa ?? null
+      const stadiums = cityStadiums(row)
+      // Stadion → lista meczów na nim.
+      const stadiumRows: MapRow[] = stadiums.map((stadium) => ({
+        key: stadium.key,
+        name: stadium.shortName,
+        href: stadiumHref(stadium.key, stadium.matches),
+        sub: formatYearRange(stadium.stats.fromYear, stadium.stats.toYear),
+        values: [formatNumber(stadium.stats.matches), balanceText(stadium.stats)],
+      }))
+      return {
+        key: row.key,
+        name: row.name,
+        fifa: todayFifa,
+        value: stats.matches,
+        summary: `${matchesText(stats.matches)} · bilans ${balanceText(stats)} · ${countText(row.stadiumCount, STADIUM_WORDS)}`,
+        names: stadiums.map((stadium) => stadium.shortName),
+        note: countryNote(row, last?.venueTodayCountryName ?? null) ?? undefined,
+        tiles: tilesOf(stats, 'w tym mieście'),
+        rows: stadiumRows,
+        lists: [
+          { key: 'stadiums', label: 'Stadiony', header: ['Stadion', 'Mecze', 'Z-R-P'], rows: stadiumRows },
+          { key: 'matches', label: 'Mecze', header: ['Mecz', 'Wynik', 'Rok'], rows: matchRowsOf(row.matches, null) },
+        ],
+        links: [{ href: `/cities/${row.key}`, label: 'Strona miasta' }],
+        lat: last?.venueCityLat ?? null,
+        lon: last?.venueCityLon ?? null,
+        inPoland: todayFifa === 'POL',
+      }
+    })
+  }, [mapOn, placeRows, isCities])
 
   // --- Ramka ---
 
@@ -1038,6 +1177,35 @@ export default function PublicVenuesV2({
   }
 
   // -------------------------------------------------------------------------
+  // Render: mapa
+  // -------------------------------------------------------------------------
+
+  function renderMap() {
+    if (mapDots.length === 0) return <KvPanelMessage>{emptyText}</KvPanelMessage>
+    const where = location === 'polish' ? ' w Polsce' : location === 'foreign' ? ' za granicą' : ''
+    return (
+      <KvCityDotMap
+        // Inny tryb — inne kropki: wybór i strona zestawienia od nowa.
+        key={mode}
+        cities={mapDots}
+        metric={mapMetric}
+        frame={ui.mregion}
+        onFrameChange={(mregion) => update({ mregion })}
+        title={`${isCities ? 'Miasta' : 'Stadiony'} meczów${where}`}
+        listTitle={isCities ? 'Miasta' : 'Stadiony'}
+        regionWords={isCities ? CITY_WORDS : STADIUM_WORDS}
+        rowHeader={isCities ? ['Stadion', 'Mecze', 'Z-R-P'] : ['Mecz', 'Wynik', 'Rok']}
+        listName={isCities ? 'szczegóły miasta' : 'szczegóły stadionu'}
+        itemOf={isCities ? 'miasta' : 'stadionu'}
+        wideNames={!isCities}
+        offMapTitle={isCities ? 'Miasta bez współrzędnych' : 'Stadiony w miastach bez współrzędnych'}
+        offMapNote={`${isCities ? 'Miasto nie ma' : 'Miasto stadionu nie ma'} jeszcze współrzędnych w bazie — nie ma go na mapie, liczby są w tabeli`}
+        ariaLabel={`Mapa ${isCities ? 'miast' : 'stadionów'} meczów Polski`}
+      />
+    )
+  }
+
+  // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
 
@@ -1085,7 +1253,7 @@ export default function PublicVenuesV2({
   // „Polskie” / „Zagraniczne” wykluczają się nawzajem (zaznaczenie jednego odznacza drugi), jak w Klubach; działają
   // w każdym widoku, na wykresie i w ramce.
   const placesWord = isCities ? 'miasta' : 'stadiony'
-  const locationTitle = (where: string) => `Tylko ${placesWord} ${where} — kraj w dniu meczu, jak flaga w wierszu (w „Pierwszym meczu” — w dniu pierwszego meczu). Działa też na wykresie. Łączy się z każdym wyborem w „Pokaż”.`
+  const locationTitle = (where: string) => `Tylko ${placesWord} ${where} — kraj w dniu meczu, jak flaga w wierszu (w „Pierwszym meczu” — w dniu pierwszego meczu). Działa też na wykresie i mapie. Łączy się z każdym wyborem w „Pokaż”.`
   const locationLabels: Record<VenueLocation, string> = { polish: 'Polskie', foreign: 'Zagraniczne' }
   const viewToggles = [
     { key: 'polish', label: 'Polskie', title: locationTitle('w Polsce'), active: location === 'polish', onToggle: () => update({ loc: location === 'polish' ? 'all' : 'polish' }) },
@@ -1101,7 +1269,12 @@ export default function PublicVenuesV2({
   ].filter(Boolean).join(' · ')
 
   const chartTitle = `20 ${isCities ? 'miast' : 'stadionów'} z największą liczbą meczów — bilans Polski w każdym (ta sama lista co tabela)`
-  const presentationOptions: KvPresentationOption[] = view === 'all' ? [{ key: 'chart', title: chartTitle }] : []
+  const presentationOptions: KvPresentationOption[] = view === 'all'
+    ? [
+        { key: 'chart', title: chartTitle },
+        { key: 'map', title: `${isCities ? 'miasta' : 'stadiony'} na mapie — Europa, świat albo Polska; wielkość kropki — liczba meczów (ta sama lista co tabela)` },
+      ]
+    : []
 
   return (
     <KvCardLayout
@@ -1180,14 +1353,20 @@ export default function PublicVenuesV2({
         options={viewOptions}
         toggles={viewToggles}
         presentation={presentationOptions.length > 0 ? (
-          <KvPresentationSwitch active={presentation} options={presentationOptions} onChange={(next) => update({ as: next })} />
+          // Mapa zaczyna się od Europy (zasada: forma niezapamiętywana).
+          <KvPresentationSwitch active={presentation} options={presentationOptions} onChange={(next) => update({ as: next, mregion: 'europe' })} />
         ) : undefined}
       />
       {chartOn ? <KvChartNameBar {...CHART_NAME} /> : null}
+      {mapOn ? (
+        <KvChartNameBar on="map" {...MAP_NAME[mode]} />
+      ) : null}
       {!data ? (
         <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie miejsc…'}</KvPanelMessage>
       ) : chartOn ? (
         renderChart()
+      ) : mapOn ? (
+        renderMap()
       ) : isFirst ? (
         renderFirst()
       ) : (

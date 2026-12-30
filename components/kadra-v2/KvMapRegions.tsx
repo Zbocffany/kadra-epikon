@@ -57,6 +57,8 @@ export type MapRegion = {
   tiles: ReadonlyArray<readonly [label: string, value: string, note: string | null]>
   rows: readonly MapRow[]
   lists?: readonly MapList[]
+  // Odnośniki pod liczbami w szczegółach (mapa miast: „Strona miasta →”; stadionów — też „Mecze na stadionie →”).
+  links?: ReadonlyArray<{ href: string; label: string }>
 }
 
 export const MAP_PAGE = 20
@@ -142,6 +144,7 @@ export function KvMapRegionList({
   barOf,
   show,
   flags,
+  wideNames = false,
   className = '',
 }: {
   regions: readonly MapRegion[]
@@ -157,9 +160,12 @@ export function KvMapRegionList({
   barOf?: (value: number | null) => number
   show: (value: number | null) => string
   flags: boolean
+  // Dłuższe nazwy (stadiony z miastem w nawiasie): kolumna nazwy do 15rem, pasek co najmniej 3rem.
+  wideNames?: boolean
   className?: string
 }) {
   const bar = barOf ?? ((value: number | null) => (maxValue > 0 && value !== null ? Math.max(value, 0) / maxValue : 0))
+  const columns = wideNames ? 'grid-cols-[minmax(0,15rem)_minmax(3rem,1fr)_3.5rem]' : 'grid-cols-[minmax(0,10rem)_minmax(0,1fr)_3.5rem]'
   return (
     <>
       <ul className={`mt-1.5 ${className}`}>
@@ -172,7 +178,7 @@ export function KvMapRegionList({
               onMouseLeave={() => onHover(null)}
               onFocus={() => onHover(region.key)}
               onBlur={() => onHover(null)}
-              className={`grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_3.5rem] items-center gap-2 rounded-md px-2 py-[3px] text-left transition-colors hover:bg-[var(--kv-row-bg-hover)] focus-visible:bg-[var(--kv-row-bg-hover)] ${hoverKey === region.key ? 'bg-[var(--kv-row-bg-hover)]' : ''}`}
+              className={`grid w-full ${columns} items-center gap-2 rounded-md px-2 py-[3px] text-left transition-colors hover:bg-[var(--kv-row-bg-hover)] focus-visible:bg-[var(--kv-row-bg-hover)] ${hoverKey === region.key ? 'bg-[var(--kv-row-bg-hover)]' : ''}`}
             >
               <span className="flex min-w-0 items-center gap-2">
                 {flags ? <KvMapRegionFlag region={region} /> : null}
@@ -312,6 +318,15 @@ export function KvMapRegionDetails({
             </div>
           ))}
         </dl>
+        {region.links && region.links.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {region.links.map((link) => (
+              <SmartPrefetchLink key={link.href} href={link.href} className="text-[14px] font-semibold text-[var(--kv-green-bright)] hover:underline">
+                {link.label} →
+              </SmartPrefetchLink>
+            ))}
+          </div>
+        ) : null}
       </div>
       <div>
         {lists.length > 1 ? (

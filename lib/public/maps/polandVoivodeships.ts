@@ -4,6 +4,10 @@
 export const POLAND_MAP_WIDTH = 600
 export const POLAND_MAP_HEIGHT = 561
 
+// Odwzorowanie ścieżek: geoTransverseMercator().rotate([rotate, 0]).scale(scale).translate(translate) — punkt [lon, lat]
+// trafia w układ współrzędnych ścieżek (z marginesem).
+export const POLAND_MAP_PROJECTION = {"rotate":-19,"scale":5442.220049981533,"translate":[285.6502698285825,5214.832855830738]}
+
 export type VoivodeshipShape = { name: string; d: string; cx: number; cy: number }
 
 export const VOIVODESHIP_SHAPES: readonly VoivodeshipShape[] = [

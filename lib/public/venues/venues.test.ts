@@ -173,6 +173,12 @@ describe('miasta urodzenia', () => {
   const cities = decodeBirthplaces(birthplaces)
   const allowAll = new Uint8Array(matches.length).fill(1)
 
+  it('miasto ze współrzędnymi (format 3, 108); starszy format — bez współrzędnych', () => {
+    const withCoords = decodeBirthplaces({ ...birthplaces, cities: [['city-lwow', 'Lwów', null, 'Ukraina', 'UKR', 49.842, 24.0316], ['city-waw', 'Warszawa']] })
+    expect(withCoords.get('p-a')).toMatchObject({ name: 'Lwów', countryFifa: 'UKR', lat: 49.842, lon: 24.0316 })
+    expect(withCoords.get('p-c')).toMatchObject({ name: 'Warszawa', lat: null, lon: null })
+  })
+
   it('liczy zawodników z występem, występy i gole wg filtrów', () => {
     const rows = buildBirthplaceRows(buildBirthEntries(decodedPlayers, cities, allowAll))
     expect(rows).toHaveLength(1)

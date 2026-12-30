@@ -76,6 +76,18 @@ describe('decodeMatchCatalog', () => {
     expect(matches[1]).toMatchObject({ venueVoivodeship: null, venueTodayCountryName: 'Niemcy' })
   })
 
+  it('współrzędne miasta meczu (format 8, 108); starszy format — bez współrzędnych', () => {
+    const withCoords: MatchCatalogDataset = {
+      ...catalog,
+      cities: [['city-waw', 'Warszawa', 'Mazowieckie', 0, 52.23, 21.0111], ['city-ber', 'Berlin', null, 1, null, null]],
+      matches: [catalog.matches[0], catalog.matches[1]],
+    }
+    const [home, away] = decodeMatchCatalog(withCoords)
+    expect(home).toMatchObject({ venueCityName: 'Warszawa', venueCityLat: 52.23, venueCityLon: 21.0111 })
+    expect(away).toMatchObject({ venueCityName: 'Berlin', venueCityLat: null, venueCityLon: null })
+    expect(matches[0]).toMatchObject({ venueCityLat: null, venueCityLon: null })
+  })
+
   it('minuta przerwania meczu (format 5, 098); starszy format — mecz rozegrany do końca; dymek wyniku', () => {
     // Malta – Polska 0:2 (1980): przerwany w 77. minucie, zaliczono wynik z boiska.
     const abandoned = tuple({ 0: 'm-mlt', 1: '1980-12-07', 11: 0, 12: 2 })
@@ -290,7 +302,7 @@ describe('loadPublicDatasets — spójność wersji', () => {
     expect(data['match-catalog'].version).toBe(8)
     expect(data['players-poland'].version).toBe(8)
     expect(requested).toEqual([
-      '/api/public/data/match-catalog?v=7&f=7',
+      '/api/public/data/match-catalog?v=7&f=8',
       '/api/public/data/players-poland?v=7&f=1',
       '/api/public/data/players-poland?v=8&f=1',
     ])
