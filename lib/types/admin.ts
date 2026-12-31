@@ -9,6 +9,8 @@ export type InlineCreateState = {
   label?: string
   error?: string
   warning?: string
+  // Po zapisie — informacja pod polem wyboru (np. nowe miasto: współrzędne z Wikidata albo ich brak).
+  notice?: { text: string; tone: 'info' | 'warning' }
   version: number
 }
 

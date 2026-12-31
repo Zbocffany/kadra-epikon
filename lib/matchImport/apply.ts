@@ -37,6 +37,8 @@ export type PersonPrefill = {
   birthCityCountry: string | null
   /** Województwo nowego miasta w Polsce (z sekcji [MIASTA]). */
   birthCityVoivodeship: string | null
+  /** Link do artykułu o nowym mieście (z sekcji [MIASTA]) — okno „Nowe miasto” pobierze z niego współrzędne. */
+  birthCityLink: string | null
   /** Kraj na liście krajów osoby: zawodnik — drużyna w meczu; trener i sędzia — null (okno podpowie kraj urodzenia;
    *  trener nie reprezentuje prowadzonej drużyny — np. Urugwajczyk prowadzący Kostarykę). */
   representedCountryId: string | null
@@ -64,6 +66,7 @@ export type PendingClub = {
   proposedName: string
   proposedCityName: string | null
   cityVoivodeship: string | null
+  cityLink: string | null
   cityName: string | null
   countryName: string | null
   cityId: string | null
@@ -153,6 +156,7 @@ function personSlot(person: PersonPreview, representedCountryId: string | null):
         birthCityName: person.file.birthPlace ? toPolishLetters(person.file.birthPlace) : null,
         birthCityCountry: person.file.birthPlaceCountry,
         birthCityVoivodeship: person.file.birthPlaceVoivodeship,
+        birthCityLink: person.file.birthPlaceLink,
         representedCountryId,
         link: person.link,
         notes: person.notes,
@@ -169,6 +173,7 @@ function pendingClub(club: ClubPreview): PendingClub {
     proposedName: toPolishLetters(club.fileValue ?? ''),
     proposedCityName: club.city ? toPolishLetters(club.city) : null,
     cityVoivodeship: club.cityVoivodeship,
+    cityLink: club.cityLink,
     cityName: club.city,
     countryName: club.country,
     cityId: club.cityId,

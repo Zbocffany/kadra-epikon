@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { deleteCity, updateCity, saveCityPeriod, deleteCityPeriod } from '../actions'
+import { deleteCity, updateCity, saveCityPeriod, deleteCityPeriod, refreshCityCoordinates } from '../actions'
 import { createCountryInline } from '@/app/admin/countries/actions'
 import {
   getAdminCityDetails,
@@ -138,6 +138,46 @@ export default async function AdminCityDetailsPage({
         />
       </div>
 
+      {!isEdit ? (
+        // Współrzędne (mapy miast, stadionów i urodzeń) — skąd są i czy są; „Pobierz z Wikidata” poza formularzem edycji.
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-800 pt-3 text-sm">
+          {city.latitude !== null && city.longitude !== null ? (
+            <p className="text-neutral-300">
+              Współrzędne: <span className="font-mono">{city.latitude}, {city.longitude}</span>
+              {' · '}
+              <a
+                href={`https://www.openstreetmap.org/?mlat=${city.latitude}&mlon=${city.longitude}#map=11/${city.latitude}/${city.longitude}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-neutral-100"
+              >
+                mapa
+              </a>
+              {city.wikidata_id ? (
+                <>
+                  {' · Wikidata: '}
+                  <a href={`https://www.wikidata.org/wiki/${city.wikidata_id}`} target="_blank" rel="noreferrer" className="font-mono underline hover:text-neutral-100">
+                    {city.wikidata_id}
+                  </a>
+                </>
+              ) : null}
+            </p>
+          ) : (
+            <p className="text-amber-300 light:text-amber-700">Brak współrzędnych — miasta nie ma na mapach miast, stadionów i urodzeń.</p>
+          )}
+          <form action={refreshCityCoordinates}>
+            <input type="hidden" name="id" value={city.id} />
+            <button
+              type="submit"
+              title={city.wikidata_id ? `Współrzędne z pozycji ${city.wikidata_id}` : 'Szuka miasta w Wikidata po nazwie, kraju i województwie — zapisuje tylko przy jednym pasującym miejscu'}
+              className="rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-800"
+            >
+              Pobierz z Wikidata
+            </button>
+          </form>
+        </div>
+      ) : null}
+
       {isEdit ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -187,6 +227,52 @@ export default async function AdminCityDetailsPage({
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* Współrzędne (106): obie albo żadna; kropka albo przecinek. Wikidata — „Q…” albo adres strony. */}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="latitude" className="text-sm font-medium text-neutral-300">
+              Szerokość geograficzna
+            </label>
+            <input
+              id="latitude"
+              name="latitude"
+              type="text"
+              inputMode="decimal"
+              placeholder="np. 52.22977"
+              defaultValue={city.latitude ?? ''}
+              className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 font-mono text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="longitude" className="text-sm font-medium text-neutral-300">
+              Długość geograficzna
+            </label>
+            <input
+              id="longitude"
+              name="longitude"
+              type="text"
+              inputMode="decimal"
+              placeholder="np. 21.01178"
+              defaultValue={city.longitude ?? ''}
+              className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 font-mono text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <label htmlFor="wikidata_id" className="text-sm font-medium text-neutral-300">
+              Wikidata
+            </label>
+            <input
+              id="wikidata_id"
+              name="wikidata_id"
+              type="text"
+              placeholder="np. Q270"
+              defaultValue={city.wikidata_id ?? ''}
+              className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 font-mono text-sm text-neutral-100 focus:border-neutral-500 focus:outline-none focus:ring-1 focus:ring-neutral-500"
+            />
+            <p className="text-xs text-neutral-500">
+              Jedna pozycja Wikidata = jedno miasto. Po zapisie „Pobierz z Wikidata” weźmie współrzędne z tej pozycji.
+            </p>
           </div>
         </div>
       ) : null}

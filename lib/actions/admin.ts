@@ -38,6 +38,11 @@ export function redirectWithSaved(path: string): never {
   redirect(withQueryParam(path, 'saved', '1'))
 }
 
+/** Zapisane, z komunikatem do przeczytania (np. skąd współrzędne miasta) — zielony pasek jak „Dodano”. */
+export function redirectWithNotice(path: string, message: string): never {
+  redirect(withQueryParam(path, 'notice', message))
+}
+
 export function inlineError(prevState: InlineCreateState, message: string): InlineCreateState {
   return {
     ok: false,
@@ -57,12 +62,14 @@ export function inlineWarning(prevState: InlineCreateState, message: string): In
 export function inlineSuccess(
   prevState: InlineCreateState,
   id: string,
-  label: string
+  label: string,
+  notice?: InlineCreateState['notice']
 ): InlineCreateState {
   return {
     ok: true,
     id,
     label,
+    ...(notice ? { notice } : {}),
     version: prevState.version + 1,
   }
 }

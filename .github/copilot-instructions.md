@@ -615,8 +615,21 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   ujęcia; bez współrzędnych — kafelki pod listą. Adres: `as=map`, `mregion=world` / `poland`; forma
   niezapamiętywana (ikona mapy zawsze od Europy).
   Migracja 106: `tbl_Cities.latitude` / `longitude` (WGS84, obie albo żadna)
-  i `wikidata_id` (jedna pozycja = jedno miasto). Nowe miasta — współrzędne z Wikidata przy zapisie w adminie (link
-  z sekcji [MIASTA] pliku importu, inaczej nazwa i kraj — tylko jedno trafienie), poprawki na stronie miasta.
+  i `wikidata_id` (jedna pozycja = jedno miasto). Nowe miasta — współrzędne z Wikidata przy zapisie w adminie
+  (`lib/wikidata/cities.ts`, `coordinatesForNewCity` w `app/admin/cities/actions.ts`; formularz Miasta i okienka
+  „Nowe miasto” w meczu, klubie, osobie i imporcie). Kolejność: identyfikator zapisany przy mieście → link z sekcji
+  [MIASTA] pliku importu (ukryte pole `wiki_link`; tylko miejsce o tej nazwie) → artykuł polskiej Wikipedii o nazwie
+  z bazy → wyszukiwanie w Wikidata (pl, potem en). Kandydat odpada, gdy to kraj / stan / prowincja / jednostka
+  administracyjna (P31 i początek opisu), nie ma współrzędnych na Ziemi, leży w innym kraju albo — w Polsce — w innym
+  województwie. Kilka pasujących: województwo, potem artykuł w polskiej Wikipedii; dalej nic się nie zapisuje
+  (komunikat). Trafienie z artykułu przy innych miejscach o tej nazwie w kraju (np. „Hershey” — wieś w Nebrasce, mecz
+  w Pensylwanii) — zapis z ostrzeżeniem, które wymienia pozostałe. Identyfikator innego miasta — w okienku najpierw
+  ostrzeżenie o duplikacie, zapis bez identyfikatora. Błąd Wikidata nie blokuje zapisu (komunikat). Zapytania jedno
+  po drugim, przy 429 jedno czekanie (Retry-After, najwyżej 8 s) na całe wyszukiwanie. Strona miasta: współrzędne
+  i identyfikator (podgląd z linkami do mapy OSM i Wikidata, pola w trybie edycji) oraz „Pobierz z Wikidata”
+  (inne miejsce — wpisać jego identyfikator i pobrać). Kontrole → „Współrzędne miast” (`lib/admin/cityCoordinatesCheck.ts`):
+  miasta meczów i miasta urodzenia reprezentantów Polski (zawodnik kadry meczowej Polski) bez współrzędnych, bez
+  szkiców PARTIAL; wiersz prowadzi do strony miasta.
   Wypełnienie (107, 2026-12-30): 446 miast — miasta meczów (także szkiców) i miasta urodzenia reprezentantów Polski.
   Identyfikator: artykuł polskiej Wikipedii o nazwie z bazy; strona ujednoznaczniająca albo brak artykułu — wyszukanie
   w Wikidata, a przy kilku kandydatach — artykuł o piłkarzu urodzonym w tym miejscu (link do konkretnej wsi) albo stadion
@@ -2389,6 +2402,10 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   długa nazwa bez krótkiej (obecna albo dawna, ponad 30 znaków), stadion bez meczów (z klubem, dla którego jest
   domowy). Wiersz prowadzi do meczu albo stadionu. Liczona w kodzie (`getAdminStadiumCheck`, `lib/db/checks.ts` +
   `buildStadiumCheck`, `lib/admin/stadiumCheck.ts`) — małe tabele, bez funkcji SQL.
+- Trzecia: „Współrzędne miast” (`/admin/checks/cities`, 2026-12-30, §13): miasta meczów i miasta urodzenia
+  reprezentantów Polski (zawodnik kadry meczowej Polski) bez współrzędnych — takich miast nie ma na mapach; bez
+  szkiców PARTIAL. Filtry na zagnieżdżonych tabelach (`!inner`, `getAdminCityCoordinatesCheck`) — baza zwraca tylko
+  wiersze do pokazania (zwykle zero); wiersz prowadzi do strony miasta z przyciskiem „Pobierz z Wikidata”.
 - Nowa kontrola: funkcja `get_admin_*` (STABLE, SECURITY DEFINER, tylko service_role, bez podbicia wersji cache) —
   przy małych tabelach wystarczy odczyt w `lib/db/checks.ts` — czyste funkcje i testy w `lib/admin/`, karta na
   `/admin/checks` z liczbą do przejrzenia.

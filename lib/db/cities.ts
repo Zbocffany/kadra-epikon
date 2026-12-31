@@ -24,6 +24,10 @@ export type AdminCityDetails = {
   country_name: string | null
   country_fifa_code: string | null
   voivodeship: string | null
+  // Współrzędne (WGS84, migracja 106; obie albo żadna) i identyfikator Wikidata.
+  latitude: number | null
+  longitude: number | null
+  wikidata_id: string | null
 }
 
 export type AdminCityPeriod = {
@@ -112,7 +116,7 @@ export async function getAdminCityDetails(id: string): Promise<AdminCityDetails 
 
   const { data: city, error: cityError } = await supabase
     .from('tbl_Cities')
-    .select('id, city_name, voivodeship, current_country_id')
+    .select('id, city_name, voivodeship, current_country_id, latitude, longitude, wikidata_id')
     .eq('id', id)
     .maybeSingle()
 
@@ -144,6 +148,9 @@ export async function getAdminCityDetails(id: string): Promise<AdminCityDetails 
     country_name: countryName,
     country_fifa_code: countryFifaCode,
     voivodeship: city.voivodeship ?? null,
+    latitude: city.latitude === null || city.latitude === undefined ? null : Number(city.latitude),
+    longitude: city.longitude === null || city.longitude === undefined ? null : Number(city.longitude),
+    wikidata_id: city.wikidata_id ?? null,
   }
 }
 

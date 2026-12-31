@@ -133,6 +133,8 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [createError, setCreateError] = useState<string | undefined>()
   const [createWarning, setCreateWarning] = useState<string | undefined>()
+  // Informacja z zapisu (np. współrzędne nowego miasta z Wikidata) — pod polem, dopóki wybrana jest ta pozycja.
+  const [createdNotice, setCreatedNotice] = useState<{ id: string; text: string; tone: 'info' | 'warning' } | null>(null)
   const [isPending, startTransition] = useTransition()
   const wrapperRef = useRef<HTMLDivElement>(null)
   const inlineFormRef = useRef<HTMLDivElement>(null)
@@ -223,6 +225,7 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
       if (result.ok && result.id && result.label) {
         const newId = result.id
         const newLabel = result.label
+        setCreatedNotice(result.notice ? { id: newId, ...result.notice } : null)
         const nextOpt = { id: newId, [displayKey]: newLabel } as T
         setAllOptions((prev) => {
           if (prev.some((opt) => opt.id === newId)) return prev
@@ -504,6 +507,10 @@ export default function AdminSelectField<T extends AdminSelectOption = AdminSele
           )}
         </div>
       </div>
+
+      {createdNotice && createdNotice.id === value ? (
+        <p className={`text-xs ${createdNotice.tone === 'warning' ? 'text-amber-300 light:text-amber-700' : 'text-neutral-400'}`}>{createdNotice.text}</p>
+      ) : null}
 
       {canCreateInline && dialogOpen && !disabled && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center px-4 py-6">

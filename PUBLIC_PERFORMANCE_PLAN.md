@@ -3019,3 +3019,32 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   `wideNames`, `KvChartNameBar` — `on="map"` (belka „Na mapie” z jedną nazwą). Edge: oba tryby, wybór stadionu
   (linki do Meczów z filtrem stadionu i do strony miasta), Zagraniczne + „>5” (Wembley 7, Råsunda 6, Baudouin 6),
   telefon 390 px; bez błędów JS.
+
+### Automatyczne współrzędne miast w adminie (2026-12-30)
+
+- Prośba użytkownika (po przeglądzie map): nowe miasto dostaje współrzędne z Wikidata przy zapisie — formularz Miasta
+  i okienka „Nowe miasto” w meczu, klubie, osobie i imporcie; plus kontrola. Bez migracji (kolumny z 106).
+- `lib/wikidata/cities.ts` (testy z udawanym API): identyfikator zapisany przy mieście → link z sekcji [MIASTA] pliku
+  importu (ukryte pole `wiki_link`, z `PendingClub.cityLink` / `PersonPrefill.birthCityLink`; tylko miejsce o tej
+  nazwie) → artykuł polskiej Wikipedii → wyszukiwanie (pl, potem en). Sprawdzenie kandydata jak przy 107: nie kraj /
+  stan / prowincja / kanton (P31 i początek opisu), współrzędne na Ziemi, kraj, w Polsce województwo. Kilka pasujących —
+  województwo, potem artykuł w polskiej Wikipedii, inaczej nic się nie zapisuje.
+- Próba na żywo: Kraków, Londyn, Wilno, Chorzów — artykuł; Querétaro — miasto (nie stan), Luksemburg i Andora — stolica
+  (nie kraj); Walentynowo bez województwa i Saint-Denis we Francji — kilka miejsc, bez zapisu; „Kraków” w Niemczech —
+  odrzucony z powodem; Ostrowiec Świętokrzyski — z linku. **Hershey** — artykuł w polskiej Wikipedii to wieś
+  w Nebrasce (mecz był w Pensylwanii): stąd dodatkowe wyszukiwanie po trafieniu z artykułu i zapis z ostrzeżeniem,
+  które wymienia inne miejsca o tej nazwie w kraju (tu Hershey w Pensylwanii i w Kalifornii); przy Krakowie, Londynie
+  i Wilnie ostrzeżenia nie ma.
+- Wikimedia ogranicza serie zapytań (429, Retry-After 7 s — po moich próbach): zapytania jedno po drugim co 250 ms,
+  jedno czekanie po 429 (najwyżej 8 s) na całe wyszukiwanie, potem komunikat „Wikidata nie odpowiada”, a miasto
+  zapisuje się bez współrzędnych. Identyfikator innego miasta — w okienku ostrzeżenie o duplikacie (zapis po
+  potwierdzeniu, bez identyfikatora).
+- Strona miasta: współrzędne (link do mapy OSM), identyfikator (link do Wikidata) albo „Brak współrzędnych”, przycisk
+  „Pobierz z Wikidata”; w edycji pola Szerokość · Długość · Wikidata (obie albo żadna, zakresy, format Q…).
+  Komunikat bez błędu — nowy parametr `notice` (`redirectWithNotice`), pod polem wyboru w okienku — `notice`
+  w `inlineSuccess` (szary albo bursztynowy przy ostrzeżeniu).
+- Kontrole → „Współrzędne miast” (dopisek użytkownika: też miasta urodzenia Polaków): miasta meczów i miasta urodzenia
+  reprezentantów Polski bez współrzędnych, bez szkiców PARTIAL. Dziś obie listy puste (zapytanie tylko do odczytu:
+  0 i 0; 3048 z 3494 miast w bazie bez współrzędnych — to miasta spoza meczów i reprezentantów).
+- Sprawdzenie: vitest 63 pliki / 483 testy, tsc, eslint. Stron admina nie da się sprawdzić w Edge (logowanie) —
+  przejrzane przez użytkownika 2026-12-31.

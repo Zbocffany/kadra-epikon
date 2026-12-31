@@ -70,7 +70,8 @@ export function normalizeWikidataId(value: string | null | undefined): string | 
   return link?.kind === 'wikidata' ? link.id : null
 }
 
-async function getJson<T>(url: string, fetchImpl: FetchLike): Promise<T> {
+/** Zapytanie JSON do API Wikipedii / Wikidata z limitem czasu (wspólne dla klubów i miast). */
+export async function getJson<T>(url: string, fetchImpl: FetchLike): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {

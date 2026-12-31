@@ -120,7 +120,7 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   Pierwszy mecz, Wg miast — wszystkie miasta; karta na szkielecie Rywali / Klubów, Urodzeni przeniesione na ten sam
   szkielet bez zmian treści; dokumentacja §13; po uwagach — ikona dawnych nazw zamiast dopisku „1 dawna nazwa”, też
   w Klubach; „stary stadion” tylko w rozwinięciu; przełączniki Polskie / Zagraniczne, Pierwszy mecz bez wykresu;
-  czeka na przegląd) → **Frekwencja** (oba tryby: Średnio · Rekord ·
+  przejrzane przez użytkownika 2026-12-30 razem z mapami) → **Frekwencja** (oba tryby: Średnio · Rekord ·
   Najmniej · Razem, w Stadionach Wg miast; mapa miast — kropka wg średniej) → **Zawodnicy** (oba tryby: kto najczęściej
   grał i strzelał w danym miejscu, Jedenastka) → **Urodzeni** (tylko Miasta; tabela 9 punktów).
   - **Mapa miast** (decyzje 2026-12-30): kropki miast (pole ∝ wartości, duże pod małymi), ujęcia Europa · Świat ·
@@ -133,12 +133,16 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
     format 3) — ~~nałożona~~ 2026-12-30 → ~~mapa~~ — zrobiona 2026-12-30 (`KvCityDotMap`, Ogólne → Wszystkie;
     jeden kolor kropek, kliknięcie — szczegóły pod mapą; w Miastach — stadiony, mecze, „Strona miasta →”; po uwadze
     użytkownika miara „Stadiony” przeniesiona do trybu Stadiony jako mapa stadionów — kropka w punkcie miasta, pole wg
-    meczów, szczegóły: mecze, „Mecze na stadionie →”, „Strona miasta →”; czeka na przegląd). Ta sama mapa — później
+    meczów, szczegóły: mecze, „Mecze na stadionie →”, „Strona miasta →”; obie mapy przejrzane 2026-12-30, wysłane
+    be94005). Ta sama mapa — później
     Frekwencja (średnia; w Stadionach — frekwencja stadionu) i Urodzeni.
-  - **Automatyczne współrzędne** (prośba użytkownika 2026-12-30): przy zapisie nowego miasta w adminie (formularz
-    Miasta, okienka „Nowe miasto” w meczu, klubie, osobie i imporcie) — Wikidata po linku z sekcji [MIASTA] pliku
-    importu, inaczej po nazwie i kraju (zapis tylko przy jednym trafieniu, inaczej komunikat); strona miasta — pola
-    Szerokość · Długość · Wikidata i przycisk „Pobierz z Wikidata”; Kontrole — „Miasta meczów bez współrzędnych”.
+  - ~~**Automatyczne współrzędne**~~ — zrobione 2026-12-30 (prośba użytkownika; kronika, dokumentacja §13; bez
+    migracji; admin przejrzany przez użytkownika 2026-12-31): przy zapisie
+    nowego miasta w adminie (formularz Miasta, okienka „Nowe miasto” w meczu, klubie, osobie i imporcie) — Wikidata po
+    linku z sekcji [MIASTA] pliku importu, inaczej po nazwie i kraju (zapis tylko przy jednym trafieniu, inaczej
+    komunikat; trafienie z artykułu, gdy w kraju są inne miejsca o tej nazwie — zapis z ostrzeżeniem); strona miasta —
+    pola Szerokość · Długość · Wikidata i przycisk „Pobierz z Wikidata”; Kontrole → „Współrzędne miast”: miasta meczów
+    i (dopisek użytkownika) miasta urodzenia reprezentantów Polski bez współrzędnych.
 
 - (2026-11-30, ustalenia panelu filtrów) Sekcja „Rywal” na karcie Rywale — wyszarzona z dymkiem (kraj wybiera sama
   karta), nie schowana.

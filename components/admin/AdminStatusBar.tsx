@@ -10,9 +10,13 @@ type StatusPayload = {
   message: string
 }
 
-function resolveStatus(added: string | null, saved: string | null, error: string | null): StatusPayload | null {
+function resolveStatus(added: string | null, saved: string | null, error: string | null, notice: string | null): StatusPayload | null {
   if (error) {
     return { tone: 'error', message: error }
+  }
+
+  if (notice) {
+    return { tone: 'success', message: notice }
   }
 
   if (added) {
@@ -31,7 +35,7 @@ export default function AdminStatusBar() {
   const searchParams = useSearchParams()
 
   const status = useMemo(
-    () => resolveStatus(searchParams.get('added'), searchParams.get('saved'), searchParams.get('error')),
+    () => resolveStatus(searchParams.get('added'), searchParams.get('saved'), searchParams.get('error'), searchParams.get('notice')),
     [searchParams]
   )
 

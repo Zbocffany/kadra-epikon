@@ -20,8 +20,9 @@ type CreateCityInlineFormProps = {
   countries: AdminCountryOption[]
   federations: AdminFederation[]
   onCountryOptionCreated?: (option: InlineCreatedOption) => void
-  /** Import z pliku: nazwa, kraj i województwo nowego miasta wpisane wstępnie (2026-12-03). */
-  prefill?: { name?: string | null; countryId?: string | null; voivodeship?: string | null }
+  /** Import z pliku: nazwa, kraj i województwo nowego miasta wpisane wstępnie (2026-12-03); link z sekcji [MIASTA] —
+   *  współrzędne z Wikidata przy zapisie (2026-12-30). */
+  prefill?: { name?: string | null; countryId?: string | null; voivodeship?: string | null; link?: string | null }
 }
 
 export function renderCreateCityInlineForm({
@@ -33,6 +34,7 @@ export function renderCreateCityInlineForm({
 }: CreateCityInlineFormProps) {
   return (
     <div className="space-y-3">
+      {prefill?.link ? <input type="hidden" name="wiki_link" value={prefill.link} /> : null}
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${scope}_city_name`} className="text-xs text-neutral-400">
           Nazwa miasta

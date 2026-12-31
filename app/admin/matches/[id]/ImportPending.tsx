@@ -133,6 +133,7 @@ function ImportClubModal({
           name: pending.proposedCityName,
           countryId: countries.find((country) => foldText(country.name) === foldText(pending.countryName ?? ''))?.id ?? '',
           voivodeship: voivodeshipFromText(pending.cityVoivodeship),
+          link: pending.cityLink,
         }
       : undefined
 

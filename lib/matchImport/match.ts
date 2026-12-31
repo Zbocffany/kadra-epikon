@@ -116,6 +116,8 @@ export type PersonPreview = {
     birthPlaceCountry: string | null
     /** Województwo miasta urodzenia z sekcji [MIASTA] (nowe miasta w Polsce). */
     birthPlaceVoivodeship: string | null
+    /** Link do artykułu o mieście urodzenia z sekcji [MIASTA] — współrzędne nowego miasta z Wikidata. */
+    birthPlaceLink: string | null
   }
   /** Opis osoby z bazy przy dopasowaniu (np. inna pisownia). */
   note: string | null
@@ -134,6 +136,8 @@ export type ClubPreview = ClubMatch & {
   country: string | null
   cityId: string | null
   cityVoivodeship: string | null
+  /** Link do artykułu o mieście klubu z sekcji [MIASTA] (współrzędne nowego miasta). */
+  cityLink: string | null
   usedBy: number
 }
 export type NewCity = { name: string; country: string | null; usedBy: string[] }
@@ -458,20 +462,22 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
   }
   const clubById = new Map(db.clubs.map((c) => [c.id, c]))
   const warnings: ImportIssue[] = [...parseWarnings]
-  // Województwo z sekcji [MIASTA] (opcjonalnej) — dla nowych miast w Polsce.
-  const voivodeshipOf = (name: string | null, country: string | null) =>
+  // Województwo i link z sekcji [MIASTA] (opcjonalnej) — dla nowych miast (województwo — w Polsce; link — Wikidata).
+  const fileCity = (name: string | null, country: string | null) =>
     name
       ? parsed.cities.find(
           (c) => foldText(c.name) === foldText(name) && (!country || !c.country || foldText(c.country) === foldText(country))
-        )?.voivodeship ?? null
+        ) ?? null
       : null
+  const voivodeshipOf = (name: string | null, country: string | null) => fileCity(name, country)?.voivodeship ?? null
+  const cityLinkOf = (name: string | null, country: string | null) => fileCity(name, country)?.link ?? null
 
   // Kluby z [KLUBY] — każdy dopasowany raz.
   const clubMatches = new Map<string, ClubPreview>()
   for (const club of parsed.clubs) {
     const city = matchCity(club.city, club.country, db.cities)
     const wikidata = club.link ? db.clubWikidata?.get(club.link) ?? null : null
-    clubMatches.set(club.name, { ...matchClub(club, db.clubs, cityName, wikidata), line: club.line, city: club.city, country: club.country, cityId: city.cityId, cityVoivodeship: voivodeshipOf(club.city, club.country), usedBy: 0 })
+    clubMatches.set(club.name, { ...matchClub(club, db.clubs, cityName, wikidata), line: club.line, city: club.city, country: club.country, cityId: city.cityId, cityVoivodeship: voivodeshipOf(club.city, club.country), cityLink: cityLinkOf(club.city, club.country), usedBy: 0 })
   }
 
   const appearancesByPerson = new Map<string, DbClubAppearance[]>()
@@ -531,7 +537,7 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
     if (role === 'player' && club && !clubMatches.has(club)) {
       // „brak klubu” nie musi być w [KLUBY] — dopasowujemy osobno (raz).
       const synthetic: ImportClub = { line: file.line, name: club, city: null, country: null, link: null, notes: [] }
-      clubMatches.set(club, { ...matchClub(synthetic, db.clubs, cityName), line: file.line, city: null, country: null, cityId: null, cityVoivodeship: null, usedBy: 0 })
+      clubMatches.set(club, { ...matchClub(synthetic, db.clubs, cityName), line: file.line, city: null, country: null, cityId: null, cityVoivodeship: null, cityLink: null, usedBy: 0 })
     }
     if (role === 'player') {
       const base: ClubMatch = club
@@ -572,6 +578,7 @@ export function buildImportPreview(parsed: ParsedImport, parseWarnings: ImportIs
         birthPlace: file.birthPlace,
         birthPlaceCountry: file.birthPlaceCountry,
         birthPlaceVoivodeship: voivodeshipOf(file.birthPlace, file.birthPlaceCountry),
+        birthPlaceLink: cityLinkOf(file.birthPlace, file.birthPlaceCountry),
       },
       note: person.note,
       candidates: person.candidates,

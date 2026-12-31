@@ -516,6 +516,8 @@ export default function AddPersonModal({
             }}
             inlineForm={(
               <div className="space-y-3">
+                {/* Link z sekcji [MIASTA] — współrzędne nowego miasta z Wikidata (tylko gdy nazwa się zgadza). */}
+                {prefillNewCity && prefill?.birthCityLink ? <input type="hidden" name="wiki_link" value={prefill.birthCityLink} /> : null}
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="inline_add_person_city_name" className="text-xs text-neutral-400">
                     Nazwa miasta
