@@ -34,7 +34,8 @@
 // Zakładka Zawodnicy (oba tryby; 2026-12-31, układ i tabela 9 punktów zaakceptowane przez użytkownika) — moduł
 // VenuePlayersTab: Wszyscy (wiersz = miejsce) · Polacy · Zawodnicy rywali (wiersz = zawodnik w miejscu), Jedenastka
 // Polaków i jedenastka rywali z flagami reprezentacji.
-// Zakładka Urodzeni (tylko Miasta) — moduł VenueBirthsTab. Części wspólne — venueParts.tsx, z Rywali — countryParts.tsx.
+// Zakładka Urodzeni (tylko Miasta; tabela 9 punktów 2026-12-31 — Wg województw, Polskie / Zagraniczne, mapy) — moduł
+// VenueBirthsTab. Części wspólne — venueParts.tsx, z Rywali — countryParts.tsx.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
@@ -1776,7 +1777,7 @@ export default function PublicVenuesV2({
       stats={tabView ? tabView.stats : stats}
       sidebar={
         <>
-          {playersTabOn && ui.players.view !== 'all'
+          {(playersTabOn && ui.players.view !== 'all') || activeTab === 'births'
             ? <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder={isCities ? 'Szukaj: miasto, zawodnik…' : 'Szukaj: stadion, miasto, zawodnik…'} ariaLabel="Szukaj miejsca albo zawodnika" />
             : <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder={isCities ? 'Szukaj: miasto, kraj…' : 'Szukaj: stadion, miasto, kraj…'} ariaLabel="Szukaj miejsca" />}
           <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />

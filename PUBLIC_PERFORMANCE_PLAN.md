@@ -3135,3 +3135,25 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   „Każdy zawodnik rywali…”; Hungaria koruti stadion (1 mecz) — „Węgry – Polska 1:0 · 18.12.1921”, „Mecz →”; telefon
   360 px — Mecze 2021 (3-5-2, linia 5 pomocników) bez nachodzenia kółek na podpisy, napis na pionowym boisku.
   vitest 63 pliki / 486 testów, tsc, eslint.
+
+### Miasta i stadiony → Urodzeni (2026-12-31)
+
+- Tabela 9 punktów zaakceptowana przez użytkownika 2026-12-31 („1. dokładnie tak 2. tak 3. tak”, potem „tak”):
+  (1) Polskie = reguła „Urodzeni w Polsce” (`isBornInPoland`: w Polsce w dniu urodzenia albo miasto dziś w Polsce);
+  (2) w Wg województw ostatnia grupa „Poza dzisiejszą Polską”; (3) mapa województw, choć częściowo powtarza „Skąd
+  pochodzą” z Piłkarzy. Mapa miast na start w ujęciu Polska; w dymku Występów średnia na piłkarza.
+- Dane (zbiór `player-birthplaces`, format 3): 548 z 550 reprezentantów z miastem urodzenia (bez miasta — Maciejewski,
+  Milczarski); 224 miasta, wszystkie ze współrzędnymi; 135 miast z jednym piłkarzem, 6 z ponad 10 (Warszawa 33 / 729
+  występów / 146 goli, Kraków 32, Poznań 24, Łódź 22). Polskie 537, Zagraniczne 11 (m.in. Tivoli, Slough, Sao Paulo,
+  Warri, Kurytyba, Wilno, Kowel, Erywań). 16 województw (Śląskie — 84 piłkarzy z 31 miast), poza dzisiejszą Polską 11.
+- Logika (`lib/public/venues/birthplaces.ts`): `BirthEntry` z `firstYear` / `lastYear` i `bornInPoland`,
+  `filterBirthEntries`, `BirthplaceRow.fromYear` / `toYear`, `groupBirthplacesByVoivodeship` (klucz — województwo
+  małymi literami; `none` — „Bez województwa”, `abroad` — „Poza dzisiejszą Polską”); test w `venues.test.ts` (Lwów
+  1930 — Polska → dziś Ukraina, liczy się do Polskich i do „Poza dzisiejszą Polską”).
+- Sprawdzenie w Edge (bez błędów JS): Wszystkie — „1 Warszawa (1921–2026) 33 729 146”, dymki (5 z największą liczbą
+  występów, „Średnio na piłkarza: 22,1”, 5 strzelców), rozwinięcie — „Robert Lewandowski 1988 2008–2026 172 występy
+  92 gole”; Wg województw — Śląskie 31 / 84 / 1514 / 130, na końcu „Poza dzisiejszą Polską 11 11 208 32”;
+  Zagraniczne — 11 miast; szukanie „cash” — Slough; Wg krajów — Polska 213 / 537 / 8251 / 833, bez ikony mapy; mapa
+  miast — Polska, „213 miast”, „Poza Polską: 11 miast”; mapa województw (Występy) — Śląskie 1514, kafelek „Poza
+  dzisiejszą Polską 208”. Telefon 390 px — rozwinięte województwo i miasto („ur. 1964”, „Lata w kadrze 1980–2004”) oraz
+  mapa bez poziomego przewijania. vitest 63 pliki / 487 testów, tsc, eslint.

@@ -698,9 +698,25 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   używa go mapa „Skąd pochodzą” w Piłkarzach.
   Od 097 zbiór ma też rywali Polski urodzonych w Polsce (Piłkarze → Rywale → „Urodzeni w Polsce”); zakładka Urodzeni
   i mapa biorą tylko reprezentantów Polski (`buildBirthEntries`, mapa tylko w trybie Polska), więc nic się tu nie zmienia.
-  Od 2026-12-30 na szkielecie karty bez zmian treści (moduł `VenueBirthsTab`, stan pod `tab=births`): Wszystkie /
-  Wg krajów (kolumna Miasta w grupie), na start ▼ Piłkarze, telefon — Piłkarze + kolumna zmienna (Występy); rozwinięcie —
-  reprezentanci od największej liczby występów, na dole „Strona miasta →”. Własna tabela 9 punktów — później.
+  Od 2026-12-30 na szkielecie karty (moduł `VenueBirthsTab`, stan pod `tab=births`); tabela 9 punktów zaakceptowana
+  2026-12-31 (decyzje użytkownika: Polskie = reguła „Urodzeni w Polsce”, w Wg województw grupa „Poza dzisiejszą
+  Polską”, mapa województw mimo podobieństwa do „Skąd pochodzą”):
+  - Widoki **Wszystkie** · **Wg krajów** (kraj z dnia urodzenia) · **Wg województw** (`groupBirthplacesByVoivodeship`:
+    dzisiejsze województwo; miasta bez województwa w dzisiejszej Polsce — „Bez województwa”; reszta — „Poza dzisiejszą
+    Polską”; obie grupy zawsze na końcu, bez numeru, przygaszone, nie liczą się do „16 województw” w nagłówku). W grupach
+    kolumna Miasta (w kraju / w województwie). Na start ▼ Piłkarze; telefon — Piłkarze + kolumna zmienna (Występy).
+  - Przełączniki **Polskie** / **Zagraniczne** (`loc=pl|foreign`, wykluczają się) — `isBornInPoland` na piłkarzach
+    (`filterBirthEntries`, przed grupowaniem): w Polsce w dniu urodzenia albo w mieście, które dziś leży w Polsce
+    (Lwów 1930, Bytom 1930); działają też na mapach.
+  - Wiersz miasta: flagi, nazwa, okres gry urodzonych tam piłkarzy „(1921–2026)” (`fromYear` / `toYear` z lat występów
+    w filtrach; na telefonie w podsumowaniu „Lata w kadrze”). Dymki: Piłkarze — 5 z największą liczbą występów; Występy —
+    „Średnio na piłkarza: X,X”; Gole — 5 najlepszych strzelców. Rozwinięcie miasta — piłkarze od największej liczby
+    występów: nazwisko (†), rok urodzenia (dymek — pełna data; telefon „ur. RRRR”), lata w kadrze, występy, gole;
+    „Pokaż więcej”, na dole „Strona miasta →”. Wyszukiwarka: miasto albo zawodnik („Szukaj: miasto, zawodnik…”).
+  - Mapy (tylko ikoną, nie zapamiętywane; w Wg krajów bez ikony mapy), belka **„Na mapie: Piłkarze · Występy · Gole”**
+    (`mshow`): Wszystkie — `KvCityDotMap` z kropkami miast, na start ujęcie Polska (`mregion`), flaga dzisiejszego
+    kraju, w dymku „W dniu urodzenia: …” gdy inny; Wg województw — `KvPolandMap` (dzisiejsze województwa, rozwinięcie —
+    miasta z piłkarzami), „Poza dzisiejszą Polską” jako kafelek pod mapą.
 
 ## 14) Rywale (karta V2, do 2026-12-23 „Kraje”; migracja 070)
 

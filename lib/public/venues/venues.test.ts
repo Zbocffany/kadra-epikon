@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
 import { decodePlayers, type PlayersDataset } from '@/lib/public/players/players'
 import { buildFirstVenueRows, buildVenueRows, groupStadiumsByCity, groupVenuesByCountry, hasVenueAttendance, isVenueStatsMatch, venueAttendance, venueLocationOf } from '@/lib/public/venues/venues'
-import { buildBirthEntries, buildBirthplaceRows, decodeBirthplaces, groupBirthplacesByCountry, type BirthplacesDataset } from '@/lib/public/venues/birthplaces'
+import { buildBirthEntries, buildBirthplaceRows, decodeBirthplaces, filterBirthEntries, groupBirthplacesByCountry, groupBirthplacesByVoivodeship, type BirthplacesDataset } from '@/lib/public/venues/birthplaces'
 import type { PublicPersonTuple } from '@/lib/public/people'
 
 // Kraje: 0 = Polska, 1 = ZSRR, 2 = Rosja; miasta: 0 = Warszawa, 1 = Moskwa; stadiony: 0 = Narodowy, 1 = Łużniki, 2 = Dynamo.
@@ -215,5 +215,34 @@ describe('miasta urodzenia', () => {
   it('wg krajów: kraj urodzenia z dnia urodzenia', () => {
     const groups = groupBirthplacesByCountry(buildBirthEntries(decodedPlayers, cities, allowAll))
     expect(groups.map((g) => [g.name, g.stats.players])).toEqual([['Polska', 1], ['Ukraina', 1]])
+  })
+
+  it('Urodzeni (2026-12-31): lata gry, Polskie / Zagraniczne („Urodzeni w Polsce”), Wg województw', () => {
+    // Delta — Lwów 1930: Polska w dniu urodzenia, dziś Ukraina (Polskie, ale w Wg województw poza dzisiejszą Polską).
+    const withDelta = decodePlayers({
+      ...players,
+      people: [...players.people, ['p-d', null, 'Delta', null, '1930-01-01', null, 0, 1, [0], [], 1, 1]],
+      facts: [...players.facts, [3, 1, 1, PLAYED_POLAND, 0, 0, 0, 0, 90, 0]],
+    }, matches)
+    const regions = decodeBirthplaces({
+      ...birthplaces,
+      cities: [['city-lwow', 'Lwów', null, 'Ukraina', 'UKR'], ['city-waw', 'Warszawa', 'Mazowieckie']],
+      people: [['p-a', 1], ['p-b', 0], ['p-c', 1], ['p-d', 0]],
+    })
+    const entries = buildBirthEntries(withDelta, regions, allowAll)
+    expect(entries.map((e) => [e.player.last_name, e.firstYear, e.lastYear, e.bornInPoland])).toEqual([
+      ['Alfa', 2005, 2012, true],
+      ['Beta', 2012, 2012, false],
+      ['Delta', 1985, 1985, true],
+    ])
+    expect(buildBirthplaceRows(entries).map((r) => [r.name, r.fromYear, r.toYear])).toEqual([['Warszawa', 2005, 2012], ['Lwów', 1985, 2012]])
+    const names = (list: readonly { player: { last_name: string | null } }[]) => list.map((e) => e.player.last_name)
+    expect(names(filterBirthEntries(entries, 'polish'))).toEqual(['Alfa', 'Delta'])
+    expect(names(filterBirthEntries(entries, 'foreign'))).toEqual(['Beta'])
+    expect(filterBirthEntries(entries, null)).toBe(entries)
+    // Lwów z Polskimi: ten sam wiersz miasta, tylko Delta.
+    expect(buildBirthplaceRows(filterBirthEntries(entries, 'polish')).map((r) => [r.name, r.stats.players])).toEqual([['Warszawa', 1], ['Lwów', 1]])
+    const groups = groupBirthplacesByVoivodeship(entries)
+    expect(groups.map((g) => [g.key, g.name, g.stats.players, g.rows.length])).toEqual([['mazowieckie', 'Mazowieckie', 1, 1], ['abroad', 'Poza dzisiejszą Polską', 2, 1]])
   })
 })

@@ -127,7 +127,11 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   Wszyscy · Polacy · Zawodnicy rywali, pary zawodnik i miejsce; Jedenastka tylko w Stadiony → Wszyscy z belką
   „Na boisku: Polacy · Rywale” — jedenastka rywali z flagami; to samo w Rywale → Zawodnicy — „Na boisku: Polacy ·
   Rywal”, decyzja użytkownika 2026-12-31; wszystkie boiska: liczba meczów w kółku na ramieniu koszulki, przy samych
-  jedynkach napis zamiast zawodników; dokumentacja §13, §14 i §26, kronika) — **czeka na przegląd użytkownika** → **Urodzeni** (tylko Miasta; tabela 9 punktów).
+  jedynkach napis zamiast zawodników; dokumentacja §13, §14 i §26, kronika; wysłani 5f8ca02) → ~~**Urodzeni**~~ —
+  zrobieni 2026-12-31 (tylko Miasta; tabela 9 punktów zaakceptowana: Wszystkie · Wg krajów · Wg województw z grupą
+  „Poza dzisiejszą Polską”, Polskie / Zagraniczne wg reguły „Urodzeni w Polsce”, okres gry w wierszu miasta, dymki,
+  rok urodzenia i lata w kadrze w rozwinięciu, wyszukiwarka po zawodniku, mapa miast i mapa województw; dokumentacja
+  §13, kronika) — **czeka na przegląd użytkownika**.
   - **Mapa miast** (decyzje 2026-12-30): kropki miast (pole ∝ wartości, duże pod małymi), ujęcia Europa · Świat ·
     Polska jak w Klubach, na start Europa; Ogólne → Wszystkie — „Na mapie” Mecze (Stadiony — od 2026-12-30 osobna
     mapa trybu Stadiony). Kroki: migracja 106 (`tbl_Cities.latitude` / `longitude` / `wikidata_id`) — ~~nałożona~~
@@ -139,7 +143,8 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
     jeden kolor kropek, kliknięcie — szczegóły pod mapą; w Miastach — stadiony, mecze, „Strona miasta →”; po uwadze
     użytkownika miara „Stadiony” przeniesiona do trybu Stadiony jako mapa stadionów — kropka w punkcie miasta, pole wg
     meczów, szczegóły: mecze, „Mecze na stadionie →”, „Strona miasta →”; obie mapy przejrzane 2026-12-30, wysłane
-    be94005). Ta sama mapa — ~~Frekwencja~~ (2026-12-31, Średnio · Razem), później Urodzeni.
+    be94005). Ta sama mapa — ~~Frekwencja~~ (2026-12-31, Średnio · Razem), ~~Urodzeni~~ (2026-12-31, Piłkarze · Występy · Gole,
+    na start Polska; do tego mapa województw).
   - ~~**Automatyczne współrzędne**~~ — zrobione 2026-12-30 (prośba użytkownika; kronika, dokumentacja §13; bez
     migracji; admin przejrzany przez użytkownika 2026-12-31): przy zapisie
     nowego miasta w adminie (formularz Miasta, okienka „Nowe miasto” w meczu, klubie, osobie i imporcie) — Wikidata po
