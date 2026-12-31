@@ -4,7 +4,7 @@ import type { CountryRow } from '@/lib/public/countries/countries'
 import { decodeMatchSummary, type MatchSummaryDataset, type MatchSummaryGoalTuple } from '@/lib/public/matches/summary'
 import { matchFlow, type MatchFlow } from '@/lib/public/matches/results'
 import type { PlayerRow, PublicPlayer } from '@/lib/public/players/players'
-import { bestPairs, comparePairs, pairsByRival, playerPairs, rivalScorers, rivalTeamOf } from '@/lib/public/countries/players'
+import { bestPairs, comparePairs, pairsByRow, playerPairs, rivalScorers, rivalTeamOf } from '@/lib/public/countries/players'
 
 // Mecz Polski (Polska gospodarzem — strona 1, albo gościem — 2); rywal z dnia meczu: nazwa i kod FIFA.
 function m(idx: number, date: string, home: number, away: number, rival: [string, string], side: 1 | 2 = 1): PublicMatch {
@@ -56,11 +56,11 @@ describe('playerPairs', () => {
   it('łączy mecze zawodnika z wierszem rywala (dawne państwo u następcy), bez samej ławki', () => {
     const a = player('a', 'Alfa', true, [[m3, 1, 0], [m1, 2, 1], [m2, 0, 0, false], [m4, 0, 1]])
     const pairs = playerPairs([a], ROWS, true)
-    const russia = pairs.find((pair) => pair.rival.key === 'rus')!
+    const russia = pairs.find((pair) => pair.row.key === 'rus')!
     expect(russia.rows.map((item) => item.match.idx)).toEqual([1, 3])
     expect([russia.goals, russia.assists, russia.wins, russia.draws, russia.losses]).toEqual([3, 1, 1, 1, 0])
     expect(russia.teams.map((team) => team.name)).toEqual(['ZSRR', 'Rosja'])
-    const england = pairs.find((pair) => pair.rival.key === 'eng')!
+    const england = pairs.find((pair) => pair.row.key === 'eng')!
     expect([england.goals, england.assists, england.losses]).toEqual([0, 1, 1])
   })
 
@@ -73,6 +73,21 @@ describe('playerPairs', () => {
     expect(rivalTeamOf(m2)).toEqual({ name: 'Rosja', fifa: 'RUS' })
   })
 
+  it('wiersz miejsca (Miasta i stadiony → Zawodnicy): pary zawodnik i miasto, flagi rywali z dnia meczu', () => {
+    // Te same mecze w dwóch miastach — wiersz to miejsce (nie rywal), drużyny rywali różne.
+    const places = [
+      { key: 'waw', name: 'Warszawa', matches: [m1, m4] },
+      { key: 'mos', name: 'Moskwa', matches: [m2, m3] },
+    ]
+    const a = player('a', 'Alfa', true, [[m1, 1, 0], [m4, 0, 0], [m3, 2, 0]])
+    const pairs = playerPairs([a], places, true)
+    expect(pairs.map((pair) => [pair.key, pair.rows.length, pair.goals])).toEqual([['a|waw', 2, 1], ['a|mos', 1, 2]])
+    expect(pairs[0].row.name).toBe('Warszawa')
+    const r = player('r', 'Rywal', false, [[m1, 1, 0], [m4, 1, 0]])
+    expect(playerPairs([r], places, false)[0].teams.map((team) => team.name)).toEqual(['ZSRR', 'Anglia'])
+    expect(pairsByRow(pairs).get('mos')?.map((pair) => pair.player.id)).toEqual(['a'])
+  })
+
   it('rekordy listy i pary według rywala', () => {
     const a = player('a', 'Alfa', true, [[m1, 2, 0], [m3, 0, 0], [m4, 2, 0]])
     const b = player('b', 'Beta', true, [[m1, 0, 0], [m2, 0, 0], [m3, 0, 0]])
@@ -81,7 +96,7 @@ describe('playerPairs', () => {
     expect(goals.value).toBe(2)
     expect(goals.pairs.map((pair) => pair.key)).toEqual(['a|rus', 'a|eng'])
     expect(bestPairs(pairs, (pair) => pair.rows.length)?.pairs.map((pair) => pair.key)).toEqual(['b|rus'])
-    expect(pairsByRival(pairs).get('rus')?.length).toBe(2)
+    expect(pairsByRow(pairs).get('rus')?.length).toBe(2)
   })
 
   it('sortowanie par: przy tych samych golach wyżej mniej meczów; Mecze — przy remisie więcej goli', () => {

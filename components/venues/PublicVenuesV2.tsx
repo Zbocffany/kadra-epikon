@@ -31,6 +31,9 @@
 // nazwy po kolei; mecze po kolei (od pierwszego — widać, jak zmieniały się trybuny), przy każdym liczba widzów. Ramka:
 // Miasta / Stadiony · Średnio · Rekord. Wykres (Wszystkie): 20 miejsc, „Na wykresie” Średnio i rekord (pełny słupek
 // średniej na bladym tle rekordu) · Razem; mapa: kropki jak w Ogólnych, „Na mapie” Średnio · Razem.
+// Zakładka Zawodnicy (oba tryby; 2026-12-31, układ i tabela 9 punktów zaakceptowane przez użytkownika) — moduł
+// VenuePlayersTab: Wszyscy (wiersz = miejsce) · Polacy · Zawodnicy rywali (wiersz = zawodnik w miejscu), Jedenastka
+// Polaków i jedenastka rywali z flagami reprezentacji.
 // Zakładka Urodzeni (tylko Miasta) — moduł VenueBirthsTab. Części wspólne — venueParts.tsx, z Rywali — countryParts.tsx.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -38,7 +41,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 
 import CountryFlag from '@/components/CountryFlag'
-import { PeopleIcon, PersonIcon, PitchIcon } from '@/components/kadra-v2/KadraV2Icons'
+import { PeopleIcon, PersonIcon, PitchIcon, ShirtIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvChartNameBar, KvModeSwitch, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KvExpandChevron, KvExpansion, KvExpansionLink, kvGroupRowClass, KvMatchLine, kvOrderExpansion } from '@/components/kadra-v2/KadraV2Expand'
@@ -78,6 +81,20 @@ import {
   type Period,
 } from '@/components/countries/countryParts'
 import { BIRTHS_VIEWS, DEFAULT_BIRTHS_UI, parseBirthsUi, useVenueBirthsTab, writeBirthsUi, type BirthsData, type BirthsUi, type BirthsView } from '@/components/venues/VenueBirthsTab'
+import {
+  DEFAULT_VENUE_PLAYERS_UI,
+  parseVenuePlayersUi,
+  useVenuePlayersTab,
+  VENUE_PLAYERS_VIEWS,
+  writeVenuePlayersUi,
+  type VenuePlayersUi,
+  type VenuePlayersView,
+} from '@/components/venues/VenuePlayersTab'
+import type { GoalsDataStatus } from '@/components/countries/RivalGoalsTab'
+import type { PlayerClubs } from '@/lib/public/clubs/clubs'
+import { matchFlows } from '@/lib/public/matches/results'
+import type { MatchSummary } from '@/lib/public/matches/summary'
+import type { PublicPlayer } from '@/lib/public/players/players'
 import { CITY_WORDS, COUNTRY_WORDS, placeWords, STADIUM_WORDS, stadiumPhoneLines, VenueFlags, venueMatchesQuery, VenueName } from '@/components/venues/venueParts'
 import { formatDate } from '@/lib/matches/display'
 import { matchCompetitionLabel, matchCompetitionTooltip } from '@/lib/public/matches/editions'
@@ -122,9 +139,10 @@ export type { BirthsData } from '@/components/venues/VenueBirthsTab'
 // ---------------------------------------------------------------------------
 
 type Mode = VenueKind
-type Tab = 'general' | 'attendance' | 'births'
-// Zakładki z listą miejsc (wspólny szkielet): Ogólne i Frekwencja.
-type StatsTab = Exclude<Tab, 'births'>
+type Tab = 'general' | 'attendance' | 'players' | 'births'
+// Zakładki z listą miejsc (wspólny szkielet): Ogólne i Frekwencja (Zawodnicy i Urodzeni — osobne moduły).
+type StatsTab = Exclude<Tab, 'births' | 'players'>
+const isStatsTab = (tab: Tab): tab is StatsTab => tab === 'general' || tab === 'attendance'
 type View = 'all' | 'countries' | 'cities' | 'first'
 type BalanceKey = 'matches' | 'wins' | 'draws' | 'losses' | 'winPct' | 'scored' | 'conceded' | 'diff' | 'ppm'
 // Frekwencja: średnio, rekord, najmniej, razem (widzowie).
@@ -159,7 +177,8 @@ type UiState = MatchFilterState & {
   tab: Tab
   view: View
   q: string
-  // Zakładka Urodzeni (VenueBirthsTab) — własny stan; w adresie tylko przy otwartej zakładce.
+  // Zakładki Zawodnicy (VenuePlayersTab) i Urodzeni (VenueBirthsTab) — własny stan; w adresie tylko przy otwartej zakładce.
+  players: VenuePlayersUi
   births: BirthsUi
   sort: SortKey | null
   dir: KvSortDir
@@ -180,16 +199,17 @@ type UiState = MatchFilterState & {
 function parseUiState(search: string, mode: Mode): UiState {
   const params = new URLSearchParams(search)
   const rawTab = params.get('tab')
-  const tab: Tab = rawTab === 'attendance' ? 'attendance' : mode === 'cities' && rawTab === 'births' ? 'births' : 'general'
-  // Pola listy miejsc tylko z adresu Ogólnych i Frekwencji (adres Urodzeni ma własne view / sort).
-  const general = tab !== 'births' ? params : new URLSearchParams()
+  const tab: Tab = rawTab === 'attendance' ? 'attendance' : rawTab === 'players' ? 'players' : mode === 'cities' && rawTab === 'births' ? 'births' : 'general'
+  // Pola listy miejsc tylko z adresu Ogólnych i Frekwencji (adresy Zawodników i Urodzonych mają własne view / sort).
+  const general = isStatsTab(tab) ? params : new URLSearchParams()
   const rawSort = general.get('sort')
   return {
     ...readMatchFilters(params),
     mode,
     tab,
-    view: viewsOf(mode, tab === 'births' ? 'general' : tab).find((key) => key === general.get('view')) ?? 'all',
+    view: viewsOf(mode, isStatsTab(tab) ? tab : 'general').find((key) => key === general.get('view')) ?? 'all',
     q: params.get('q') ?? '',
+    players: tab === 'players' ? parseVenuePlayersUi(params) : DEFAULT_VENUE_PLAYERS_UI,
     births: tab === 'births' ? parseBirthsUi(params) : DEFAULT_BIRTHS_UI,
     sort: rawSort && (SORT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as SortKey) : null,
     dir: general.get('dir') === 'asc' ? 'asc' : 'desc',
@@ -213,6 +233,13 @@ function buildSearch(state: UiState): string {
     if (state.q.trim()) params.set('q', state.q.trim())
     writeMatchFilters(params, state)
     writeBirthsUi(params, state.births)
+    return `?${params.toString()}`
+  }
+  if (state.tab === 'players') {
+    params.set('tab', 'players')
+    if (state.q.trim()) params.set('q', state.q.trim())
+    writeMatchFilters(params, state)
+    writeVenuePlayersUi(params, state.players)
     return `?${params.toString()}`
   }
   if (state.tab === 'attendance') params.set('tab', 'attendance')
@@ -678,6 +705,15 @@ function attendanceDots(rows: readonly VenueRow[], isCities: boolean, measure: A
 // ---------------------------------------------------------------------------
 
 export type VenuesData = { matches: readonly PublicMatch[] }
+// Zbiory zakładki Zawodnicy: piłkarze Polski i rywali, kluby Polaków (Jedenastka).
+export type VenuesPlayersKind = 'poland' | 'rivals' | 'clubs'
+export type VenuesPlayers = {
+  poland: readonly PublicPlayer[] | null
+  rivals: readonly PublicPlayer[] | null
+  clubs: PlayerClubs | null
+  status: Record<VenuesPlayersKind, GoalsDataStatus>
+  error: Record<VenuesPlayersKind, string | null>
+}
 
 type PlaceGroup = { key: string; name: string; flags: VenueFlag[]; rows: VenueRow[]; stats: VenueStats; count: number; matches: PublicMatch[] }
 
@@ -690,6 +726,12 @@ export default function PublicVenuesV2({
   births,
   birthsError,
   onBirthsNeeded,
+  summaries,
+  summariesStatus,
+  summariesError,
+  onSummariesNeeded,
+  players,
+  onPlayersNeeded,
   initialSearch,
   basePath = '/people',
 }: {
@@ -700,6 +742,14 @@ export default function PublicVenuesV2({
   births: BirthsData | null
   birthsError: string | null
   onBirthsNeeded: () => void
+  // Zakładka Zawodnicy: przebieg meczów (strzelcy rywali w Wszyscy), piłkarze (Polska na start, rywale — w ich widoku)
+  // i kluby Polaków (Jedenastka) — pobierane dopiero po wejściu na zakładkę / widok.
+  summaries: ReadonlyMap<number, MatchSummary> | null
+  summariesStatus: GoalsDataStatus
+  summariesError: string | null
+  onSummariesNeeded: () => void
+  players: VenuesPlayers
+  onPlayersNeeded: (kind: VenuesPlayersKind) => void
   initialSearch: string
   basePath?: string
 }) {
@@ -713,8 +763,9 @@ export default function PublicVenuesV2({
   const activeTab: Tab = isCities || ui.tab !== 'births' ? ui.tab : 'general'
   const generalTab = activeTab === 'general'
   const attTab = activeTab === 'attendance'
-  // Ogólne i Frekwencja — wspólny szkielet listy miejsc (Urodzeni — osobny moduł).
-  const listTab = activeTab !== 'births'
+  // Ogólne i Frekwencja — wspólny szkielet listy miejsc (Zawodnicy i Urodzeni — osobne moduły).
+  const listTab = isStatsTab(activeTab)
+  const playersTabOn = activeTab === 'players'
   const statsTab: StatsTab = attTab ? 'attendance' : 'general'
   const withEmpty = attTab && ui.empty
   const attMeasure: AttendanceMeasure = ui.ashow
@@ -731,6 +782,21 @@ export default function PublicVenuesV2({
   useEffect(() => {
     if (activeTab === 'births') onBirthsNeeded()
   }, [activeTab, onBirthsNeeded])
+
+  // Zawodnicy: Wszyscy — przebieg meczów (strzelcy rywali); piłkarze Polski (Zawodnicy rywali — rywali); Jedenastka
+  // (tylko Stadiony → Wszyscy): Polacy — kluby, „Na boisku: Rywale” — piłkarze rywali. Także po wejściu przyciskiem
+  // Wstecz / Dalej.
+  const playersView: VenuePlayersView | null = playersTabOn ? ui.players.view : null
+  const playersEleven: 'poland' | 'rival' | null = playersView === 'all' && mode === 'stadiums' && ui.players.as === 'eleven' ? ui.players.eteam : null
+  useEffect(() => {
+    if (playersView === 'all') onSummariesNeeded()
+  }, [playersView, onSummariesNeeded])
+  useEffect(() => {
+    if (playersView === 'rivals') onPlayersNeeded('rivals')
+    else if (playersView) onPlayersNeeded('poland')
+    if (playersEleven === 'poland') onPlayersNeeded('clubs')
+    if (playersEleven === 'rival') onPlayersNeeded('rivals')
+  }, [playersView, playersEleven, onPlayersNeeded])
 
   useEffect(() => {
     const onPopState = () => {
@@ -872,7 +938,34 @@ export default function PublicVenuesV2({
     loading: data ? null : <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie miejsc…'}</KvPanelMessage>,
     basePath,
   })
-  const tabView = activeTab === 'births' ? birthsTab : null
+
+  // --- Zakładka Zawodnicy: mecze w zakresie filtrów (Polskie / Zagraniczne — w stanie zakładki), przebiegi meczów ---
+
+  const playersMatches = useMemo(
+    () => (playersTabOn ? venueMatches.filter((match) => allowed[match.idx] === 1) : NO_MATCHES),
+    [playersTabOn, venueMatches, allowed]
+  )
+  const flows = useMemo(() => (playersTabOn && summaries ? matchFlows(venueMatches, summaries) : null), [playersTabOn, venueMatches, summaries])
+  const playersTab = useVenuePlayersTab({
+    active: playersTabOn,
+    kind: mode,
+    matches: playersMatches,
+    flows,
+    flowsStatus: summariesStatus,
+    flowsError: summariesError,
+    players: { poland: players.poland, rivals: players.rivals },
+    playersStatus: { poland: players.status.poland, rivals: players.status.rivals },
+    playersError: { poland: players.error.poland, rivals: players.error.rivals },
+    clubs: players.clubs,
+    query,
+    filtered: countActiveMatchFilters(filters) > 0,
+    state: ui.players,
+    onChange: (patch, push) => update({ players: { ...ui.players, ...patch } }, push),
+    resetKey: `${VENUES_PATH[mode]}${buildSearch(ui)}`,
+    loading: data ? null : <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie miejsc…'}</KvPanelMessage>,
+  })
+  // Zakładka z własnym modułem (Zawodnicy, Urodzeni) — null w Ogólnych i Frekwencji.
+  const tabView = activeTab === 'births' ? birthsTab : playersTabOn ? playersTab : null
 
   // --- Wykres ---
 
@@ -1548,6 +1641,7 @@ export default function PublicVenuesV2({
   const tabs: KvTab<Tab>[] = [
     { key: 'general', label: 'Ogólne', icon: (cls) => <PitchIcon className={cls} /> },
     { key: 'attendance', label: 'Frekwencja', icon: (cls) => <PeopleIcon className={cls} /> },
+    { key: 'players', label: 'Zawodnicy', icon: (cls) => <ShirtIcon className={cls} /> },
     ...(isCities ? [{ key: 'births' as const, label: 'Urodzeni', icon: (cls: string) => <PersonIcon className={cls} /> }] : []),
   ]
 
@@ -1660,13 +1754,15 @@ export default function PublicVenuesV2({
           onChange={(next) => {
             setExpandedKey(null)
             setOpenGroups(new Set())
-            // Widok zostaje, jeśli jest w nowym trybie („Wg miast” tylko w Stadionach); Urodzeni tylko w Miastach.
+            // Widok zostaje, jeśli jest w nowym trybie („Wg miast” tylko w Stadionach); Urodzeni tylko w Miastach;
+            // Zawodnicy — ten sam widok, reszta od nowa (inne wiersze).
             const nextTab: Tab = next === 'stadiums' && ui.tab === 'births' ? 'general' : ui.tab
             update({
               ...GENERAL_DEFAULTS,
               mode: next,
               tab: nextTab,
-              view: viewsOf(next, nextTab === 'births' ? 'general' : nextTab).includes(view) ? view : 'all',
+              view: viewsOf(next, isStatsTab(nextTab) ? nextTab : 'general').includes(view) ? view : 'all',
+              players: { ...DEFAULT_VENUE_PLAYERS_UI, view: ui.players.view },
               births: next === 'stadiums' ? DEFAULT_BIRTHS_UI : ui.births,
             }, true)
           }}
@@ -1680,14 +1776,16 @@ export default function PublicVenuesV2({
       stats={tabView ? tabView.stats : stats}
       sidebar={
         <>
-          <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder={isCities ? 'Szukaj: miasto, kraj…' : 'Szukaj: stadion, miasto, kraj…'} ariaLabel="Szukaj miejsca" />
+          {playersTabOn && ui.players.view !== 'all'
+            ? <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder={isCities ? 'Szukaj: miasto, zawodnik…' : 'Szukaj: stadion, miasto, zawodnik…'} ariaLabel="Szukaj miejsca albo zawodnika" />
+            : <KvFilterSearch value={ui.q} onChange={(q) => update({ q })} placeholder={isCities ? 'Szukaj: miasto, kraj…' : 'Szukaj: stadion, miasto, kraj…'} ariaLabel="Szukaj miejsca" />}
           <KvClearFiltersButton count={activeFilterCount} onClick={() => update({ ...EMPTY_MATCH_FILTERS, q: '' })} />
           <MatchFiltersPanel
             state={filters}
             options={filterOptions}
             onChange={(patch) => update(patch)}
             onVenueSelect={selectVenue}
-            periodPinned={<KvDecadesToggle meaning={decadesMeaning} disabledReason={tabView ? tabView.decadesReason : decadesReason} />}
+            periodPinned={<KvDecadesToggle meaning={(playersTabOn ? playersTab.decadesMeaning : undefined) ?? decadesMeaning} disabledReason={tabView ? tabView.decadesReason : decadesReason} />}
           />
         </>
       }
@@ -1700,11 +1798,12 @@ export default function PublicVenuesV2({
         setExpandedKey(null)
         setOpenGroups(new Set())
         // Widok zostaje, jeśli jest na nowej zakładce (Wszystkie, Wg krajów); inaczej — widok na start.
-        const current: string = activeTab === 'births' ? ui.births.view : view
+        const current: string = activeTab === 'births' ? ui.births.view : activeTab === 'players' ? ui.players.view : view
         update({
           ...GENERAL_DEFAULTS,
           tab: next,
-          view: next !== 'births' && (viewsOf(mode, next) as readonly string[]).includes(current) ? (current as View) : 'all',
+          view: isStatsTab(next) && (viewsOf(mode, next) as readonly string[]).includes(current) ? (current as View) : 'all',
+          players: { ...DEFAULT_VENUE_PLAYERS_UI, view: next === 'players' && (VENUE_PLAYERS_VIEWS as readonly string[]).includes(current) ? (current as VenuePlayersView) : 'all' },
           births: { ...DEFAULT_BIRTHS_UI, view: next === 'births' && (BIRTHS_VIEWS as readonly string[]).includes(current) ? (current as BirthsView) : 'all' },
         }, true)
       }}

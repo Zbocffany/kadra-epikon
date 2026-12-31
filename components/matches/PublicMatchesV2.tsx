@@ -165,7 +165,7 @@ import { tournamentYears } from '@/lib/public/matches/tournaments'
 import { decodePlayers } from '@/lib/public/players/players'
 import { buildBestEleven } from '@/lib/public/players/bestEleven'
 import { decodePlayerClubs } from '@/lib/public/clubs/clubs'
-import type { KvElevenGroup, KvElevenGroups } from '@/components/kadra-v2/KvBestEleven'
+import type { KvElevenGroup, KvElevenGroups, KvElevenSingles } from '@/components/kadra-v2/KvBestEleven'
 import { indexPlayerFacts, matchKeepers, periodPeople, sharedRanks, topTies, type MatchKeeper, type PeriodCoach, type PeriodPeople, type PeriodPlayer } from '@/lib/public/matches/periodPeople'
 import { decodeMatchSummary, formatGoalMinute } from '@/lib/public/matches/summary'
 import { firstGoalSide, flowBalance, isSwing, lateGained, LATE_MINUTE, matchFlows, type FirstGoalSide, type FlowGoal, type FlowMiss, type LateEffect, type MatchFlow, type ResultState } from '@/lib/public/matches/results'
@@ -408,6 +408,13 @@ const ELEVEN_GROUP_HEADINGS: Record<ElevenGrouping, string> = {
   year: 'Najczęściej grający w roku',
   decade: 'Najczęściej grający w dekadzie',
   competition: 'Najczęściej grający w rozgrywkach',
+}
+// Napis zamiast boiska, gdy nikt nie zagrał dwa razy (bez grupy — mecze z listy).
+const ELEVEN_SINGLES: Record<ElevenGrouping | 'list', KvElevenSingles> = {
+  list: { many: 'Każdy zawodnik zagrał w meczach z listy tylko raz', one: 'Jeden mecz na liście' },
+  year: { many: 'Każdy zawodnik zagrał w tym roku tylko raz', one: 'Jeden mecz w tym roku' },
+  decade: { many: 'Każdy zawodnik zagrał w tej dekadzie tylko raz', one: 'Jeden mecz w tej dekadzie' },
+  competition: { many: 'Każdy zawodnik zagrał w tych rozgrywkach tylko raz', one: 'Jeden mecz w tych rozgrywkach' },
 }
 const ELEVEN_GROUP_WORDS: Record<ElevenGrouping, { prevLabel: string, nextLabel: string, placeholder: string, playLabel?: string }> = {
   year: { prevLabel: 'Poprzedni rok', nextLabel: 'Następny rok', placeholder: 'Wpisz rok…', playLabel: 'kolejne lata' },
@@ -4765,6 +4772,7 @@ export default function PublicMatchesV2({
           emptyNote={elevenGrouping ? 'Brak meczów ze składami w tej grupie.' : 'Brak meczów ze składami w zakresie filtrów.'}
           groups={elevenGroups}
           clubs={elevenClubs}
+          singles={ELEVEN_SINGLES[elevenGrouping ?? 'list']}
         />
       )
     }

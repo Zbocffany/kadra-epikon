@@ -13,10 +13,12 @@
 //   sortowania: Strzelcy — od goli, reszta — od meczów), na dole „Strona rywala →”.
 // - Polacy / Zawodnicy rywali — wiersz = zawodnik przeciw rywalowi (para): Mecze · Gole · Asysty · Bilans Polski
 //   (Z · R · P); na start ▼ Gole (przy tej samej liczbie wyżej mniej meczów). Rozwinięcie: mecze zawodnika z rywalem
-//   z jego golami i asystami, na dole „Strona zawodnika →” (Zawodnicy rywali — na górze „Jedenastka rywala →”).
+//   z jego golami i asystami, na dole „Strona zawodnika →”.
 //   „>1” / „>5” — więcej niż jeden / pięć meczów z tym rywalem; szukaj — rywal albo nazwisko.
-// - Jedenastka (ikonka zamiast wykresu i mapy): Wszyscy — najczęściej grający Polacy przeciw rywalowi, Zawodnicy rywali
-//   — jedenastka rywala (szara koszulka, bez klubów); przełącznik rywali nad boiskiem (`eg` — wiersz rywala).
+// - Jedenastka (ikonka zamiast wykresu i mapy) — tylko Wszyscy (decyzja użytkownika 2026-12-31, jak w Miastach
+//   i stadionach: w parach boiska nie ma), druga belka „Na boisku” (`eteam`): Polacy — najczęściej grający przeciw
+//   rywalowi (z klubami) · Rywal — jedenastka rywala (szara koszulka, bez klubów); przełącznik rywali nad boiskiem
+//   (`eg` — wiersz rywala).
 // - Telefon: Wszyscy — Polacy (kolumna stała) + zmienna z „Według” (na start Strzelcy); zawodnicy — Gole (stała)
 //   + zmienna (na start Mecze). Kolory dekad: tylko widoki zawodników (dekada, w której najczęściej grał z rywalem).
 
@@ -74,7 +76,7 @@ import { outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import type { PlayerClubs } from '@/lib/public/clubs/clubs'
 import type { MatchFlow } from '@/lib/public/matches/results'
 import type { PlayerRow, PublicPlayer } from '@/lib/public/players/players'
-import { buildBestEleven } from '@/lib/public/players/bestEleven'
+import { buildBestEleven, type ElevenTeam } from '@/lib/public/players/bestEleven'
 import { careerDecade } from '@/lib/public/decades'
 import { displayName, POLISH_COLLATOR, shortDisplayName } from '@/lib/public/people'
 import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
@@ -82,7 +84,7 @@ import { buildCountryRows, type CountryRow } from '@/lib/public/countries/countr
 import {
   bestPairs,
   comparePairs,
-  pairsByRival,
+  pairsByRow,
   pairValue,
   playerPairs,
   rivalScorers,
@@ -114,12 +116,14 @@ export type PlayersUi = {
   // Telefon: kolumna zmienna, gdy „Według” wskazuje kolumnę stałą — ostatnio wybrana.
   show: SortKey | null
   min: MinMatches
-  // Jedenastka (Wszyscy, Zawodnicy rywali) i wybrany rywal na przełączniku (klucz wiersza rywala).
+  // Jedenastka (tylko Wszyscy), wybrany rywal na przełączniku (klucz wiersza rywala) i belka „Na boisku” (eteam=rival
+  // — tylko przy otwartym boisku, na start zawsze Polacy).
   as: 'table' | 'eleven'
   eg: string | null
+  eteam: ElevenTeam
 }
 
-export const DEFAULT_PLAYERS_UI: PlayersUi = { view: 'all', sort: null, dir: 'desc', show: null, min: 'all', as: 'table', eg: null }
+export const DEFAULT_PLAYERS_UI: PlayersUi = { view: 'all', sort: null, dir: 'desc', show: null, min: 'all', as: 'table', eg: null, eteam: 'poland' }
 
 const asSortKey = (value: string | null): SortKey | null => EVERY_KEY.find((key) => key === value) ?? null
 
@@ -132,6 +136,7 @@ export function parsePlayersUi(params: URLSearchParams): PlayersUi {
     min: readMinMatches(params.get('min')),
     as: params.get('as') === 'eleven' ? 'eleven' : 'table',
     eg: params.get('eg'),
+    eteam: params.get('eteam') === 'rival' ? 'rival' : 'poland',
   }
 }
 
@@ -146,14 +151,15 @@ export function writePlayersUi(params: URLSearchParams, state: PlayersUi) {
   if (state.as === 'eleven') {
     params.set('as', 'eleven')
     if (state.eg) params.set('eg', state.eg)
+    if (state.eteam === 'rival') params.set('eteam', 'rival')
   }
 }
 
-// Klucz „Pokaż więcej” bez formy i rywala Jedenastki.
+// Klucz „Pokaż więcej” bez formy, rywala i drużyny Jedenastki.
 function listKeyOf(key: string): string {
   const [path, search = ''] = key.split('?')
   const params = new URLSearchParams(search)
-  for (const name of ['as', 'eg']) params.delete(name)
+  for (const name of ['as', 'eg', 'eteam']) params.delete(name)
   const rest = params.toString()
   return rest ? `${path}?${rest}` : path
 }
@@ -228,10 +234,12 @@ const VIEW_OPTIONS: ReadonlyArray<{ key: PlayersView; label: string; title?: str
 ]
 const VIEW_LABELS: Record<PlayersView, string> = { all: 'Wszyscy', poland: 'Polacy', rivals: 'Zawodnicy rywali' }
 
-const ELEVEN_TITLES: Partial<Record<PlayersView, string>> = {
-  all: 'najczęściej grający Polacy przeciw rywalowi, w najczęstszej formacji — rywal po rywalu (przełącznik nad boiskiem)',
-  rivals: 'jedenastka rywala: najczęściej grający przeciw Polsce zawodnicy rywala, w najczęstszej formacji rywala — rywal po rywalu (przełącznik nad boiskiem)',
-}
+const ELEVEN_TITLE = 'najczęściej grający w meczach z rywalem, w najczęstszej formacji — Polacy albo zawodnicy rywala (belka „Na boisku”), rywal po rywalu (przełącznik nad boiskiem)'
+// Belka „Na boisku” (Wszyscy → Jedenastka); wiersz to jeden rywal, więc „Rywal” w liczbie pojedynczej.
+const ELEVEN_TEAM_OPTIONS: ReadonlyArray<{ key: ElevenTeam; label: string; title?: string }> = [
+  { key: 'poland', label: 'Polacy', title: 'Najczęściej grający Polacy przeciw rywalowi, z klubami z dni meczów' },
+  { key: 'rival', label: 'Rywal', title: 'Jedenastka rywala: najczęściej grający przeciw Polsce zawodnicy rywala, w jego najczęstszej formacji' },
+]
 const ELEVEN_WORDS = { prevLabel: 'Poprzedni rywal', nextLabel: 'Następny rywal', placeholder: 'Wpisz rywala…', matchesTitle: 'mecze z rywalem' }
 
 const KvBestEleven = dynamic(() => import('@/components/kadra-v2/KvBestEleven').then((module) => module.KvBestEleven), { ssr: false, loading: KvElevenLoading })
@@ -464,7 +472,9 @@ export function useRivalPlayersTab({
   const spec = SPECS[view]
   const min = state.min
   const pairView = view !== 'all'
-  const elevenOn = state.as === 'eleven' && view !== 'poland'
+  const elevenAvailable = view === 'all'
+  const elevenOn = state.as === 'eleven' && elevenAvailable
+  const elevenRival = elevenOn && state.eteam === 'rival'
   const presentation: KvPresentation = elevenOn ? 'eleven' : 'table'
   const polishPlayers = players.poland
   const rivalPlayers = players.rivals
@@ -510,7 +520,7 @@ export function useRivalPlayersTab({
   // Wszyscy: rywale z listy (szukaj, „>1” / „>5” — mecze z rywalem), Polacy i strzelcy rywala.
   const allRows = useMemo<AllRow[]>(() => {
     if (!active || view !== 'all') return []
-    const byRival = pairsByRival(polishPairs)
+    const byRival = pairsByRow(polishPairs)
     return countryRows
       .filter((row) => rowMatchesQuery(row, query) && passesMin(row.stats.matches, min))
       .map((row) => {
@@ -526,7 +536,7 @@ export function useRivalPlayersTab({
     const source = view === 'rivals' ? rivalPairs : polishPairs
     const sortBy: PairSortKey = sortKey === 'players' || sortKey === 'scorers' || sortKey === 'rScorers' ? 'goals' : sortKey
     return source
-      .filter((pair) => (!query || rowMatchesQuery(pair.rival, query) || playerMatchesQuery(pair.player, query)) && passesMin(pair.rows.length, min))
+      .filter((pair) => (!query || rowMatchesQuery(pair.row, query) || playerMatchesQuery(pair.player, query)) && passesMin(pair.rows.length, min))
       .sort(comparePairs(sortBy, sortDir))
   }, [active, pairView, view, rivalPairs, polishPairs, query, min, sortKey, sortDir])
 
@@ -581,33 +591,27 @@ export function useRivalPlayersTab({
     ]
   }, [view, allRows, pairs, playersReady, flows])
 
-  // --- Jedenastka: przełącznik rywali (Wszyscy — w kolejności tabeli; Zawodnicy rywali — rywale z listy od największej
-  // liczby meczów); na start rozwinięty rywal (`eg`) albo pierwszy z listy ---
+  // --- Jedenastka (Wszyscy): przełącznik rywali w kolejności tabeli; na start rozwinięty rywal (`eg`) albo pierwszy
+  // z listy; „Na boisku”: Polacy albo zawodnicy rywala ---
 
-  const elevenRivals = useMemo<CountryRow[]>(() => {
-    if (!elevenOn) return []
-    if (view === 'all') return allRows.map((item) => item.row)
-    const byKey = new Map<string, CountryRow>()
-    for (const pair of pairs) byKey.set(pair.rival.key, pair.rival)
-    return [...byKey.values()].sort((a, b) => b.stats.matches - a.stats.matches || POLISH_COLLATOR.compare(a.name, b.name))
-  }, [elevenOn, view, allRows, pairs])
-  const elevenRival = elevenOn ? elevenRivals.find((row) => row.key === state.eg) ?? elevenRivals[0] ?? null : null
-  const elevenGroupList = useMemo<KvElevenGroup[]>(() => elevenRivals.map((row) => ({
+  const elevenRows = useMemo<CountryRow[]>(() => (elevenOn ? allRows.map((item) => item.row) : []), [elevenOn, allRows])
+  const elevenRow = elevenOn ? elevenRows.find((row) => row.key === state.eg) ?? elevenRows[0] ?? null : null
+  const elevenGroupList = useMemo<KvElevenGroup[]>(() => elevenRows.map((row) => ({
     key: row.key,
     label: row.name,
     sub: formatYearRange(row.stats.fromYear, row.stats.toYear),
     search: row.predecessors.join(' '),
     matches: row.stats.matches,
-    goals: view === 'rivals' ? row.stats.conceded : row.stats.scored,
-  })), [elevenRivals, view])
-  const elevenPlayers = view === 'rivals' ? rivalPlayers : polishPlayers
+    goals: elevenRival ? row.stats.conceded : row.stats.scored,
+  })), [elevenRows, elevenRival])
+  const elevenPlayers = elevenRival ? rivalPlayers : polishPlayers
   const eleven = useMemo(() => {
-    if (!elevenRival || !elevenPlayers) return null
-    return buildBestEleven(elevenPlayers, new Set(elevenRival.matches.map((match) => match.idx)), undefined, undefined, view === 'rivals' ? 'rival' : 'poland')
-  }, [elevenRival, elevenPlayers, view])
+    if (!elevenRow || !elevenPlayers) return null
+    return buildBestEleven(elevenPlayers, new Set(elevenRow.matches.map((match) => match.idx)), undefined, undefined, elevenRival ? 'rival' : 'poland')
+  }, [elevenRow, elevenPlayers, elevenRival])
 
   function openEleven(key: string) {
-    change({ as: 'eleven', eg: key }, true)
+    change({ as: 'eleven', eg: key, eteam: 'poland' }, true)
     kvScrollToEleven()
   }
 
@@ -804,7 +808,6 @@ export function useRivalPlayersTab({
     if (pairs.length === 0) return <KvPanelMessage>Brak zawodników pasujących do filtrów.</KvPanelMessage>
     const { gridStyle, minRem } = tableGrid(18)
     const visible = pairs.slice(0, visibleCount)
-    const rivalsView = view === 'rivals'
     const body = visible.map((pair, index) => {
       const key = `p:${pair.key}`
       const open = openRow === key
@@ -826,15 +829,6 @@ export function useRivalPlayersTab({
               items={kvOrderExpansion([...pair.rows].reverse(), rowValueOf(sortKey))}
               itemKey={(row) => row.match.id}
               renderItem={(row) => <KvMatchLine match={row.match} score={<MatchScore match={row.match} />} cell={<GoalMarks row={row} />} />}
-              top={rivalsView ? (
-                <div className="kv-row flex flex-wrap items-center justify-end gap-x-6 gap-y-1 px-3 py-2 md:px-4">
-                  <KvElevenShortcut
-                    label="Jedenastka rywala"
-                    title={`Jedenastka rywala: najczęściej grający przeciw Polsce zawodnicy — ${pair.rival.name}, w najczęstszej formacji`}
-                    onClick={() => openEleven(pair.rival.key)}
-                  />
-                </div>
-              ) : undefined}
               summary={<PhoneSummary items={[['Rywal', pair.teams.map((team) => team.name).join(', ')], ...hiddenSummary(period.text, values)]} />}
               footer={<KvExpansionLink href={`/people/${pair.player.id}`}>Strona zawodnika</KvExpansionLink>}
             />
@@ -863,11 +857,11 @@ export function useRivalPlayersTab({
   }
 
   function renderEleven() {
-    if (!elevenRival) return <KvPanelMessage>Brak rywali pasujących do filtrów.</KvPanelMessage>
-    const rivalsView = view === 'rivals'
+    if (!elevenRow) return <KvPanelMessage>Brak rywali pasujących do filtrów.</KvPanelMessage>
+    const rivalsView = elevenRival
     const groups: KvElevenGroups = {
       list: elevenGroupList,
-      active: elevenRival.key,
+      active: elevenRow.key,
       onChange: (eg) => change({ eg }),
       chronological: false,
       ...ELEVEN_WORDS,
@@ -876,11 +870,14 @@ export function useRivalPlayersTab({
     return (
       <KvBestEleven
         eleven={eleven}
+        loading={rivalsView && rivalPlayers === null}
+        error={rivalsView && playersStatus.rivals === 'error' ? playersError.rivals ?? 'błąd' : null}
         title={rivalsView ? 'Najczęściej grający zawodnicy rywala przeciw Polsce' : 'Najczęściej grający Polacy przeciw rywalowi'}
         emptyNote="Brak meczów ze składami z tym rywalem (w zakresie filtrów)."
         groups={groups}
         team={rivalsView ? 'rival' : 'poland'}
         clubs={rivalsView ? undefined : clubs}
+        singles={{ many: rivalsView ? 'Każdy zawodnik rywala zagrał z Polską tylko raz' : 'Każdy Polak zagrał z tym rywalem tylko raz', one: 'Jeden mecz z tym rywalem' }}
       />
     )
   }
@@ -907,17 +904,13 @@ export function useRivalPlayersTab({
     { key: 'gt1', label: '>1', title: minTitle('jednym meczem'), active: min === 'gt1', onToggle: () => change({ min: min === 'gt1' ? 'all' : 'gt1' }) },
     { key: 'gt5', label: '>5', title: minTitle('pięcioma meczami'), active: min === 'gt5', onToggle: () => change({ min: min === 'gt5' ? 'all' : 'gt5' }) },
   ]
-  const elevenTitle = ELEVEN_TITLES[view]
-  const presentationOptions: KvPresentationOption[] = elevenTitle ? [{ key: 'eleven', title: elevenTitle }] : []
+  const presentationOptions: KvPresentationOption[] = elevenAvailable ? [{ key: 'eleven', title: ELEVEN_TITLE }] : []
   const toggleOn = min !== 'all'
   const viewLabel = [view !== 'all' || !toggleOn ? VIEW_LABELS[view] : null, toggleOn ? (min === 'gt5' ? '>5' : '>1') : null].filter(Boolean).join(' · ')
 
-  // Jedenastka rozwiniętego rywala (Wszyscy — wiersz rywala, Zawodnicy rywali — rywal pary); bez rozwiniętego — pierwszy.
+  // Jedenastka rozwiniętego rywala; bez rozwiniętego — pierwszy z listy.
   function expandedRival(): string | null {
-    if (!openRow) return null
-    if (openRow.startsWith('r:')) return openRow.slice(2)
-    if (openRow.startsWith('p:')) return pairs.find((pair) => `p:${pair.key}` === openRow)?.rival.key ?? null
-    return null
+    return openRow?.startsWith('r:') ? openRow.slice(2) : null
   }
 
   const content = active ? (
@@ -929,7 +922,7 @@ export function useRivalPlayersTab({
           if (next === view) return
           setOpenRow(null)
           // Nowy widok zaczyna się od tabeli (zasada serwisu 2026-12-16).
-          change({ view: next, sort: null, dir: 'desc', show: null, as: 'table', eg: null })
+          change({ view: next, sort: null, dir: 'desc', show: null, as: 'table', eg: null, eteam: 'poland' })
         }}
         options={VIEW_OPTIONS}
         toggles={toggles}
@@ -937,17 +930,26 @@ export function useRivalPlayersTab({
           <KvPresentationSwitch
             active={presentation}
             options={presentationOptions}
-            onChange={(next) => change(next === 'eleven' ? { as: 'eleven', eg: expandedRival() } : { as: 'table' })}
+            onChange={(next) => change(next === 'eleven' ? { as: 'eleven', eg: expandedRival(), eteam: 'poland' } : { as: 'table' })}
           />
         ) : undefined}
       />
+      {elevenOn ? (
+        <KvViewBar<ElevenTeam>
+          label="Na boisku"
+          ariaLabel="Na boisku — czyja jedenastka"
+          active={state.eteam}
+          onChange={(eteam) => change({ eteam })}
+          options={ELEVEN_TEAM_OPTIONS}
+        />
+      ) : null}
       {renderBody()}
     </>
   ) : null
 
   return {
     stats,
-    label: [viewLabel, kvPresentationLabel(presentation)].filter(Boolean).join(' · '),
+    label: [viewLabel, kvPresentationLabel(presentation), elevenRival ? 'Rywal' : null].filter(Boolean).join(' · '),
     isDefault: view === 'all' && !toggleOn && presentation === 'table',
     content,
     decadesReason,

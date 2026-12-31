@@ -552,8 +552,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Urodzeni `VenueBirthsTab.tsx` (z Rywali — `countryParts.tsx`: ramka tabeli, wynik z flagami, progi „>1” / „>5”).
 - Od 2026-12-30 na szkielecie kart Rywale / Kluby (`KvHeadGroup`, `KvHeadCount`, `KvMobileSort`, `KvExpansion`,
   `kvGroupRowClass`; stare `KvTable` / `KvSortHeaderGroup` / `<details>` usunięte z karty). Układ (decyzje
-  użytkownika 2026-12-30): wspólne zakładki raz dla obu trybów — **Ogólne** · **Frekwencja** · Zawodnicy (ostatnia —
-  do zrobienia, po tabeli 9 punktów) i **Urodzeni** tylko w Miastach.
+  użytkownika 2026-12-30): wspólne zakładki raz dla obu trybów — **Ogólne** · **Frekwencja** · **Zawodnicy** (ikona
+  koszulki) i **Urodzeni** tylko w Miastach.
 - **Ogólne** (tabela 9 punktów zaakceptowana 2026-12-30) — liczy się z samego katalogu meczów (rozegrane, statystyczne,
   bez walkowerów); kraj miejsca = kraj z dnia meczu (Moskwa raz pod ZSRR, raz pod Rosją — dwie flagi, kraje z latami
   w dymku nazwy). Katalog od formatu 2 ma kod FIFA kraju rozegrania.
@@ -664,6 +664,33 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   mapie” Średnio · Razem; szczegóły pod mapą — kafelki Średnio · Rekord · Razem, w Miastach listy Stadiony (Mecze ·
   Średnio) i Mecze (po kolei, z liczbą widzów). Legenda kropek przy wartościach od 1000 — okrągłe progi z szeregu
   1 · 2 · 5 × 10ⁿ (`dotLegendValues`, np. 5000 · 20 000 · 98 513).
+- **Zawodnicy** (oba tryby, `tab=players`; układ i tabela 9 punktów zaakceptowane przez użytkownika 2026-12-31; moduł
+  `components/venues/VenuePlayersTab.tsx` na wzór Rywale → Zawodnicy, §14) — te same mecze co w Ogólnych; liczą się mecze,
+  w których zawodnik zagrał (sama ławka nie), gole bez samobójczych i serii karnych. Pary liczy wspólny kod Rywali
+  (`lib/public/countries/players.ts`: od 2026-12-31 `PlayerPair<R>` z polem `row` — rywal albo miejsce, `PairRow` =
+  klucz, nazwa, mecze; `pairsByRow`). Zbiory po otwarciu zakładki (`PublicVenuesTable`): `players-poland`,
+  `players-rivals` w ich widoku i na boisku „Rywale”, `match-summary` (strzelcy rywali) tylko w Wszyscy,
+  `player-clubs-poland` — Jedenastka Polaków. Stan zakładki osobno (`VenuePlayersUi`, w adresie tylko przy otwartej
+  zakładce; Polskie / Zagraniczne — `loc` w stanie zakładki). Pokaż: Wszyscy · Polacy · Zawodnicy rywali · ☐ Polskie · ☐ Zagraniczne ·
+  ☐ >1 · ☐ >5 (Wszyscy — mecze w miejscu, pary — mecze zawodnika w tym miejscu; u rywali najwięcej 4 — „>5” pusty).
+  **Wszyscy** — wiersz = miejsce: Mecze · Polacy: Zawodnicy ▼ · Strzelcy · Rywale: Strzelcy (w dymkach 5 osób);
+  rozwinięcie: linijka „Strzelcy rywali: …” (w Stadionach ze skrótem „Jedenastka →”), Polacy w miejscu (od meczów, przy sortowaniu po
+  Strzelcach — od goli), w Miastach „Strona miasta →”. **Polacy** / **Zawodnicy rywali** — wiersz = para („5888 par ·
+  zawodnik i miasto”; rekord w wierszu miejsca odpadł — ex aequo w 184 z 201 miast): zawodnik (przy rywalu flaga
+  reprezentacji z dnia meczu) · miejsce (flaga, nazwa, przy stadionie szary dopisek z miastem; telefon — w drugiej
+  linijce) · lata · Mecze · Gole ▼ · Asysty · Bilans Polski Z · R · P; rozwinięcie — mecze zawodnika w miejscu,
+  „Strona zawodnika →”. Szukaj w parach — miejsce albo nazwisko („Szukaj:
+  miasto, zawodnik…”). Ramka: Wszyscy — Polacy · Strzelcy Polski · Strzelcy rywali; Polacy — Zawodnicy · Najwięcej
+  meczów · Najwięcej goli; Zawodnicy rywali — Zawodnicy · Strzelcy · Najwięcej goli Polsce. Telefon jak w Rywalach.
+  Kolory dekad tylko w parach. Ikonka Jedenastka zamiast wykresu i mapy — **tylko Stadiony → Wszyscy** (decyzja
+  użytkownika 2026-12-31, po pierwszej wersji z boiskiem w Wszyscy i w Zawodnikach rywali obu trybów: w Miastach boisko
+  niepotrzebne — miasto to kilka stadionów; boisko w widoku par było niespójne), pod „Pokaż” druga belka **„Na boisku:
+  Polacy · Rywale”** (`eteam=rival` tylko przy otwartym boisku; ikonka, skrót i zmiana widoku — zawsze Polacy):
+  Polacy — najczęściej grający na stadionie (z klubami); Rywale — **jedenastka rywali z flagą reprezentacji przy każdym
+  nazwisku** (pomysł użytkownika: na stadionie grały różne drużyny — na Narodowym 38 — flagi zawsze, także na Wembley
+  z samą Anglią, żeby układ nie skakał; w Rywale → Zawodnicy bez flag), z prawej gole rywali. Przełącznik — stadion:
+  krótka nazwa, miasto w dopisku (nazwa z miastem w nawiasie się ucinała). Pary (Polacy, Zawodnicy rywali) bez Jedenastki
+  i bez skrótu do niej.
 - Zakładka Urodzeni (tylko Miasta): zbiór `player-birthplaces` + piłkarze Polski, pobierane dopiero po wejściu na zakładkę;
   kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
   Format 2 (077): miasto `[id, name, voivodeship, countryName, countryFifa]` (format 3 (108): + `lat`, `lon`) —
@@ -775,9 +802,9 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 - **Zawodnicy** (2026-12-29, tabela 9 punktów zaakceptowana — decyzje: w widokach zawodników wiersz = zawodnik, bo
   rekord w wierszu rywala miał ex aequo u 36 z 91 rywali (gole) i u 68 (mecze); na start ▼ Gole; Jedenastka rywala bez
   klubów; bez kolumny Debiutanci; moduł `components/countries/RivalPlayersTab.tsx`, logika
-  `lib/public/countries/players.ts`; adres `tab=players`, `as=eleven`, `eg` = wiersz rywala). Mecze jak w Ogólne; liczą
+  `lib/public/countries/players.ts`; adres `tab=players`, `as=eleven`, `eg` = wiersz rywala, `eteam=rival`). Mecze jak w Ogólne; liczą
   się mecze, w których zawodnik zagrał (sama ławka nie), gole bez samobójczych i serii karnych (fakty występu). Zbiory:
-  `players-poland` po otwarciu zakładki, `players-rivals` dopiero w widoku Zawodnicy rywali, `match-summary` (strzelcy
+  `players-poland` po otwarciu zakładki, `players-rivals` dopiero w widoku Zawodnicy rywali i na boisku „Rywal”, `match-summary` (strzelcy
   rywala) tylko w Wszyscy, `player-clubs-poland` — Jedenastka Polaków; występy dekodowane katalogiem karty.
   Pokaż: Wszyscy · Polacy · Zawodnicy rywali · ☐ >1 · ☐ >5 (w widokach zawodników — więcej niż 1 / 5 meczów z tym
   rywalem). **Wszyscy** — wiersz = rywal: Mecze · Polacy (Zawodnicy · Strzelcy) · Rywal (Strzelcy); w dymkach najwięcej
@@ -789,16 +816,18 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   lata · Mecze · Gole · Asysty · Bilans Polski (Z · R · P; przy zawodniku rywala — bilans Polski w meczach z nim, karne =
   remis). Na start ▼ Gole, przy tej samej liczbie wyżej mniej meczów (`comparePairs`). Szukaj — rywal albo nazwisko
   („Szukaj: rywal, zawodnik…”). Rozwinięcie: mecze zawodnika z rywalem (od najnowszego; sortowanie z odpowiednikiem —
-  na górze największe) z jego golami, karnymi, asystami i samobójami przy wyniku, na dole „Strona zawodnika →”;
-  Zawodnicy rywali — na górze „Jedenastka rywala →”. Ramka: Wszyscy — Polacy · Strzelcy Polski · Strzelcy rywali;
+  na górze największe) z jego golami, karnymi, asystami i samobójami przy wyniku, na dole „Strona zawodnika →”. Ramka: Wszyscy — Polacy · Strzelcy Polski · Strzelcy rywali;
   Polacy — Zawodnicy (każdy raz) · Najwięcej meczów · Najwięcej goli (z jednym rywalem — pary w dymku; krótkie podpisy,
   bo dwulinijkowe podnosiły ramkę); Zawodnicy rywali — Zawodnicy · Strzelcy · Najwięcej goli Polsce. Telefon:
   Wszyscy — Polacy (stała) + zmienna z „Według” (na start Strzelcy Polski), kolumny 4 rem; zawodnicy — Gole (stała) +
   zmienna (na start Mecze), kolumny 3,25 rem (przy 360 px ucina się tylko „J. Błaszczykowski”). Forma: zamiast wykresu
-  i mapy ikonka Jedenastka (§26) — Wszyscy: najczęściej grający Polacy przeciw rywalowi (z klubami), Zawodnicy
-  rywali: **jedenastka rywala** (`team="rival"`: szara koszulka, bez klubów, formacja z wyjściowych jedenastek
-  rywala); przełącznik rywali — w Wszyscy w kolejności tabeli, w Zawodnicy rywali rywale z listy od największej liczby
-  meczów; z prawej mecze i gole Polski / rywala; na start rozwinięty rywal. Polacy — bez formy. Kolory dekad: tylko
+  i mapy ikonka Jedenastka (§26) — **tylko Wszyscy** (decyzja użytkownika 2026-12-31, jak w Miastach i stadionach:
+  wcześniej jedenastka rywala była w widoku Zawodnicy rywali, ze skrótem „Jedenastka rywala →” w rozwinięciu pary),
+  pod „Pokaż” druga belka **„Na boisku: Polacy · Rywal”** (wiersz to jeden rywal — liczba pojedyncza; `eteam=rival`
+  tylko przy otwartym boisku, ikonka, skrót i zmiana widoku — zawsze Polacy): Polacy — najczęściej grający przeciw
+  rywalowi (z klubami); Rywal — **jedenastka rywala** (`team="rival"`: szara koszulka, bez klubów, formacja
+  z wyjściowych jedenastek rywala); przełącznik rywali w kolejności tabeli; z prawej mecze i gole Polski / rywala; na
+  start rozwinięty rywal. Pary (Polacy, Zawodnicy rywali) — bez formy. Kolory dekad: tylko
   widoki zawodników (dekada, w której zawodnik najczęściej grał z rywalem — `careerDecade`); Wszyscy — wiersze to
   rywale.
 - Poprzednicy doliczani do następcy wg `tbl_Successions` (ZSRR → Rosja, RFN → Niemcy, Czechosłowacja → Czechy,
@@ -2440,17 +2469,34 @@ Cel: prosto, ale spójnie. Nie robimy bazy geopolitycznej, zapisujemy tylko zmia
   2026-12-21: dwie kadencje to dwie drużyny — Piechniczek 1981–1986 i 1996–1997 osobno; zastępstwa bez Jedenastki — to
   nie kadencja, a 1–3 mecze to skład tych meczów, nie „najczęściej grający”); Kluby → Polska → Ogólne → Wszystkie
   (2026-12-27, klub po klubie — tylko występy jako gracze klubu, §16); Rywale → Zawodnicy (2026-12-29, rywal po
-  rywalu, §14): Wszyscy — Polacy przeciw rywalowi, Zawodnicy rywali — **jedenastka rywala**: `buildBestEleven(…, team:
+  rywalu, §14; tylko Wszyscy, belka „Na boisku: Polacy · Rywal”): Polacy przeciw rywalowi albo **jedenastka rywala**: `buildBestEleven(…, team:
   'rival')` liczy zawodników i formację drużyny przeciwnej (`ElevenTeam`), `KvBestEleven team="rival"` — ta sama
   koszulka w szarości (`grayscale(1)`), dymek formacji „jedenastce rywala”; bez `clubs` (undefined) — bez linijki
-  klubów i bez „i kluby” w podpowiedzi (decyzja użytkownika: bez doczytywania klubów rywali, 187 KB).
+  klubów i bez „i kluby” w podpowiedzi (decyzja użytkownika: bez doczytywania klubów rywali, 187 KB); Miasta
+  i stadiony → Zawodnicy (2026-12-31, §13; tylko Stadiony → Wszyscy, belka „Na boisku: Polacy · Rywale”): stadion po
+  stadionie, na boisku „Rywale” jedenastka rywali z różnych drużyn —
+  `teamOf` (`KvElevenTeamOf`: flaga reprezentacji z ostatniego meczu zawodnika w zestawie) rysuje flagę przy nazwisku na
+  boisku i u rezerwowych (bez dymku), nazwę drużyny — w szczegółach; napisy „jedenastki rywali”.
+- **Same jedynki** (decyzja użytkownika 2026-12-31): gdy nikt w zestawie — na boisku ani wśród rezerwowych — nie zagrał
+  dwa razy, nie ma najczęściej grających (wybór byłby według minut), więc zamiast zawodników puste boisko tej samej
+  wielkości z napisem w ramce jak podpisy, na środku; bez formacji w nagłówku, rezerwowych i podpowiedzi. Kilka meczów:
+  zdanie karty i „Nie ma najczęściej grających.”; jeden mecz (grupa ma jeden mecz): „Jeden mecz na tym stadionie”, mecz
+  (gospodarz – gość, wynik, karne, data) i „Mecz →” do jego strony. Słowa — właściwość `singles` (`KvElevenSingles`:
+  `many`, `one`), na każdej karcie: Mecze (z listy, w tym roku, w tej dekadzie, w tych rozgrywkach), Trenerzy (w tej
+  kadencji), Kluby (jako gracz tego klubu), Rywale (Polak z tym rywalem, zawodnik rywala z Polską), Stadiony (Polak,
+  zawodnik rywali na tym stadionie). To nie próg liczby meczów (por. „bez programowego minimum”) — definicja: nie ma kogo
+  nazwać najczęściej grającym; wystarczy jeden zawodnik z dwoma meczami i boisko jest pełne. Skala (2026-12-31): Stadiony —
+  rywale 200 z 242 (144 z jednym meczem), Polacy 161 z 243; Rywale — 16 i 15 z 91; Kluby — 37 z 284 (33 z jednym
+  meczem); Mecze Wg lat — tylko 1921.
 - Zasady liczenia: kolejność — występy, minuty, gole, asysty, alfabetycznie. Formacja = obrońcy-pomocnicy-napastnicy
   wyjściowej jedenastki (baza zna 4 linie, więc 4-2-3-1 to 4-5-1); najczęstsza w zestawie, remis — z nowszym meczem;
   liczą się mecze z 11 wyjściowymi, jednym bramkarzem i znanymi pozycjami. Pozycja zawodnika — najczęstsza w jego
   występach z zestawu (remis — z nowszego występu). Linie wypełniają się od góry kolejności; brak chętnych — najwyżej
   stojący, który na tej pozycji zagrał choć raz. Rezerwowi — kolejnych 5.
 - Wygląd: grafiki użytkownika w `public/boisko/` (boisko poziome i obrócone, koszulka; oryginały PNG trzymamy poza
-  repozytorium). Na koszulce sama liczba meczów, pod nią inicjał i nazwisko w ciemnej ramce; gole — liczba z ikonką
+  repozytorium). Liczba meczów — w ciemnym kółku na prawym ramieniu koszulki, trochę wysuniętym poza nią (uwaga
+  użytkownika 2026-12-31: cyfra na piersi wyglądała jak numer na koszulce; kółko z szerokości koszulki, najmniej 14 px,
+  także u rezerwowych), koszulka bez liczby; pod nią inicjał i nazwisko w ciemnej ramce; gole — liczba z ikonką
   piłki (komputer w ramce z nazwiskiem, telefon z prawej przy dole koszulki — pod ramką wchodziły na koszulkę
   zawodnika z linii niżej; rezerwowi — przy nazwisku, telefon pod nim). Gęsta linia — co drugi zawodnik
   przesunięty (telefon: 4 w linii — mały krok, 5+ — większy). Wielkość zawodników według szerokości boiska

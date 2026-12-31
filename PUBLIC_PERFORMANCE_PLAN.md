@@ -3080,3 +3080,58 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
 - Przegląd użytkownika 2026-12-31: zakładka w porządku. Użytkownik uzupełnił liczby widzów meczów bez liczby —
   Kuwejt 1991 (25 000), Izrael 1993 (2000) i 1998 (12 000), Azerbejdżan 2007 (26 000); Polska – Słowenia 2016 przy
   sprawdzeniu (zapytanie tylko do odczytu) nadal bez liczby.
+- Po przeglądzie: Polska – Słowenia 2016 też uzupełniona (40 119) — wszystkie 5 meczów ma liczbę widzów; Frekwencja
+  liczy teraz 200 miast (Kuwejt doszedł), średnio 25 312.
+
+### Miasta i stadiony → Zawodnicy (2026-12-31)
+
+- Układ i tabela 9 punktów zaakceptowane przez użytkownika („twoje propozycje akceptuję”, potem „zrób tak”), z jego
+  pomysłem: jedenastka rywali na stadionach z flagami reprezentacji przy nazwiskach. Wzór — Rywale → Zawodnicy.
+- Z danych (mecze statystyczne): 550 Polaków (211 strzelców), 5669 zawodników rywali (551 strzelców). Pary Polaków:
+  5888 z miastem / 6043 ze stadionem, „>1” 1131, „>5” 109; rywale — 7971 par, najwięcej 4 mecze w jednym miejscu
+  (Pearce, Wembley), więc „>5” pusty. Rekordy: Lewandowski w Warszawie 51 meczów i 39 goli (Narodowy 45 i 35), Loulé —
+  5 goli w 2 meczach. Najwięcej Polaków: Warszawa 280, Chorzów 203, Poznań 153; strzelców rywali: Narodowy 44,
+  Śląski 29, Wembley 13 (Scholes 3). Rekord w wierszu miejsca odpadł: ex aequo w 184 z 201 miast (mecze), 69 ze 161
+  (gole). Jedenastka rywali: jeden rywal na 189 z 243 stadionów (Wembley — sama Anglia), reszta mieszana (Narodowy —
+  38 rywali: 5 Albańczyków, 4 Szkotów, Gakpo, Vitaioli).
+- Wspólny kod par: `lib/public/countries/players.ts` — `PlayerPair<R extends PairRow>` z polem `row` (było `rival`),
+  `playerPairs` / `pairsByRow` (było `pairsByRival`) / `bestPairs` ogólne; Rywale bez zmian w działaniu (sprawdzone
+  w Edge: Polacy — Lewandowski z Rumunią 8 goli, Wszyscy — Finlandia 169). Nowy test: pary zawodnik i miasto.
+- Moduł `components/venues/VenuePlayersTab.tsx` (stan `VenuePlayersUi`, `tab=players`, `loc` w stanie zakładki),
+  `PublicVenuesTable` dociąga `match-summary`, `players-poland`, `players-rivals`, `player-clubs-poland` dopiero
+  po wejściu na zakładkę / widok. Ikona zakładki — koszulka (ludzie są już na Frekwencji).
+- `KvBestEleven`: nowa właściwość `teamOf` — flaga przy nazwisku na boisku (telefon — margines na otoczce, nie na
+  obrazku pod połyskiem) i u rezerwowych, nazwa drużyny w szczegółach, napisy „jedenastki rywali”. Przełącznik
+  (17 rem): stadion — krótka nazwa, miasto w dopisku (z miastem w nawiasie „Stadion Narodowy (Warsza…”).
+- Sprawdzenie w Edge (bez błędów JS): Miasta / Stadiony × Wszyscy / Polacy / Zawodnicy rywali (liczby jak w analizie),
+  rozwinięcie Warszawy (strzelcy rywali, 280 Polaków po 10, „Strona miasta”), skróty „Jedenastka →” i „Jedenastka rywali →”
+  (adres `as=eleven&eg=…`), jedenastka rywali na Narodowym i Wembley z flagami, dymek zawodnika („Szkocja”),
+  Zagraniczne (505 Polaków), „>5” u rywali — pusto, zmiana trybu zostawia zakładkę i widok, zmiana zakładki — Ogólne
+  od nowa; Ogólne, Frekwencja i Urodzeni bez zmian; telefon 390 px bez poziomego przewijania; jasny motyw. vitest
+  63 pliki / 486 testów, tsc, eslint.
+- Zmiana po pierwszej wersji (decyzja użytkownika 2026-12-31: „W miastach nie jest potrzebne boisko…”, „w Stadionach
+  to teraz jest niespójne — przenieść boisko z rywali do widoku Wszyscy, tam druga belka Polacy, Rywale”, potem „zrób
+  wszystko”): Jedenastka tylko w Stadiony → Wszyscy, pod „Pokaż” belka „Na boisku: Polacy · Rywale” (`eteam=rival`
+  tylko przy otwartym boisku; ikonka, skrót „Jedenastka →” i zmiana widoku — zawsze Polacy); w Miastach boiska nie ma
+  (ani ikonki, ani skrótu), pary bez Jedenastki i bez skrótu „Jedenastka rywali →”. Dane: `players-rivals` także na
+  boisku „Rywale” (i od razu z adresu `as=eleven&eteam=rival`), kluby Polaków — tylko przy Polakach na boisku.
+- To samo w Rywale → Zawodnicy: Jedenastka tylko w Wszyscy, belka „Na boisku: Polacy · Rywal” (wiersz to jeden
+  rywal — liczba pojedyncza; jedenastka rywala bez flag, jak dotąd), z widoku Zawodnicy rywali boisko i skrót
+  „Jedenastka rywala →” zniknęły. Stary adres `view=rivals&as=eleven` otwiera tabelę.
+- Sprawdzenie w Edge (bez błędów JS): Miasta — bez ikonki i skrótu; Stadiony → Wszyscy — skrót w rozwinięciu, ikonka,
+  belka Polacy / Rywale (Śląski: Neco, Sheringham, Ljungberg, Ibrahimović z flagami; z prawej „34 gole rywali”),
+  powrót do Polaków; pary obu trybów — bez ikonki; adres z `eteam=rival` od razu z jedenastką rywali; Rywale →
+  Wszyscy → Jedenastka → Rywal (Finlandia 4-3-3, szara koszulka), Zawodnicy rywali i Polacy bez ikonki, rozwinięcie
+  pary bez skrótu; telefon 390 px — obie belki bez poziomego przewijania. vitest 63 pliki / 486 testów, tsc, eslint.
+- Boisko (`KvBestEleven`, wszystkie karty), decyzje użytkownika 2026-12-31: (1) liczba meczów z piersi koszulki
+  („na pierwszy rzut oka wygląda jak numer”) do ciemnego kółka na prawym ramieniu (wysuniętego trochę poza koszulkę,
+  wielkość z szerokości koszulki, najmniej 14 px; rezerwowi też); (2) „a gdyby w ogóle nie podawać zawodników, tylko
+  dać sam napis?” — gdy nikt w zestawie nie zagrał dwa razy, puste boisko z napisem na środku: kilka meczów — zdanie
+  karty („Każdy zawodnik rywali zagrał na tym stadionie tylko raz”) i „Nie ma najczęściej grających.”; jeden mecz —
+  „Jeden mecz na tym stadionie”, mecz z datą i „Mecz →”. Słowa z karty (`singles`). Skala: Stadiony — rywale 200 z 242
+  (144 z jednym meczem, 56 z kilkoma — Krzyszkowiaka 9 meczów, 7 rywali), Polacy 161 z 243; Rywale — 16 i 15 z 91;
+  Kluby — 37 z 284; Mecze Wg lat — 1921.
+- Sprawdzenie w Edge (bez błędów JS): Śląski — kółka na boisku i u rezerwowych; Krzyszkowiaka (rywale) — napis
+  „Każdy zawodnik rywali…”; Hungaria koruti stadion (1 mecz) — „Węgry – Polska 1:0 · 18.12.1921”, „Mecz →”; telefon
+  360 px — Mecze 2021 (3-5-2, linia 5 pomocników) bez nachodzenia kółek na podpisy, napis na pionowym boisku.
+  vitest 63 pliki / 486 testów, tsc, eslint.

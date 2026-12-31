@@ -37,10 +37,12 @@ export default function PublicCountriesTable({ version, initialSearch }: { versi
 
   // Zawodnicy: zbiory pobierane po otwarciu zakładki / widoku (adres z nimi — od razu).
   const initialView = initialTab === 'players' ? initial.get('view') ?? 'all' : null
+  const initialEleven = initialView === 'all' && initial.get('as') === 'eleven'
+  const initialRivalEleven = initialEleven && initial.get('eteam') === 'rival'
   const [requested, setRequested] = useState<Record<CountriesPlayersKind, boolean>>(() => ({
     poland: initialView === 'all' || initialView === 'poland',
-    rivals: initialView === 'rivals',
-    clubs: initialView === 'all' && initial.get('as') === 'eleven',
+    rivals: initialView === 'rivals' || initialRivalEleven,
+    clubs: initialEleven && !initialRivalEleven,
   }))
   const requestPlayers = useCallback((kind: CountriesPlayersKind) => {
     setRequested((current) => (current[kind] ? current : { ...current, [kind]: true }))

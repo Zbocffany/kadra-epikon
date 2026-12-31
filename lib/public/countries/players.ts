@@ -7,6 +7,8 @@
 //   mecze, w których zawodnik zagrał (sama ławka — nie). Gole bez serii karnych i bez samobójczych (fakty występu).
 //   Polak — przeciw rywalowi, zawodnik rywala — przeciw Polsce (ten sam wiersz rywala). Bilans — Polski (karne = remis).
 // - Reprezentacja z dnia meczu (`teams`): ZSRR przy zawodniku, który grał w wierszu Rosji.
+// - Od 2026-12-31 także Miasta i stadiony → Zawodnicy: wiersz karty (`row`) to rywal (CountryRow) albo miejsce
+//   (VenueRow) — liczenie par, sortowanie i rekordy są wspólne (`PairRow`: klucz, nazwa, mecze).
 
 import { outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import type { CountryRow } from '@/lib/public/countries/countries'
@@ -17,11 +19,14 @@ import { displayName, POLISH_COLLATOR } from '@/lib/public/people'
 
 export type PairTeam = { name: string; fifa: string | null }
 
-export type PlayerPair = {
-  // `${id zawodnika}|${wiersz rywala}`.
+// Wiersz karty, z którym zawodnik tworzy parę: rywal (Rywale) albo miasto / stadion (Miasta i stadiony).
+export type PairRow = { key: string; name: string; matches: readonly PublicMatch[] }
+
+export type PlayerPair<R extends PairRow = CountryRow> = {
+  // `${id zawodnika}|${klucz wiersza}`.
   key: string
   player: PublicPlayer
-  rival: CountryRow
+  row: R
   // Reprezentacje rywala z dni meczów (np. ZSRR, potem Rosja), od najwcześniejszej.
   teams: PairTeam[]
   // Występy zawodnika w tych meczach, chronologicznie.
@@ -47,20 +52,20 @@ function compareRows(a: PlayerRow, b: PlayerRow): number {
   return a.match.date.localeCompare(b.match.date) || (a.match.time ?? '').localeCompare(b.match.time ?? '') || a.match.idx - b.match.idx
 }
 
-// Pary zawodnik × rywal z wierszy rywali (`rows` — mecze w zakresie filtrów). `polish` — Polacy albo zawodnicy rywali.
-export function playerPairs(players: readonly PublicPlayer[], rows: readonly CountryRow[], polish: boolean): PlayerPair[] {
-  const rivalOf = new Map<number, CountryRow>()
-  for (const row of rows) for (const match of row.matches) rivalOf.set(match.idx, row)
-  const pairs = new Map<string, PlayerPair>()
+// Pary zawodnik × wiersz (rywal albo miejsce; `rows` — mecze w zakresie filtrów). `polish` — Polacy albo zawodnicy rywali.
+export function playerPairs<R extends PairRow>(players: readonly PublicPlayer[], rows: readonly R[], polish: boolean): PlayerPair<R>[] {
+  const rowOf = new Map<number, R>()
+  for (const row of rows) for (const match of row.matches) rowOf.set(match.idx, row)
+  const pairs = new Map<string, PlayerPair<R>>()
   for (const player of players) {
     for (const row of player.rows) {
       if (!row.played || row.isPolandPlayer !== polish) continue
-      const rival = rivalOf.get(row.match.idx)
-      if (!rival) continue
-      const key = `${player.id}|${rival.key}`
+      const owner = rowOf.get(row.match.idx)
+      if (!owner) continue
+      const key = `${player.id}|${owner.key}`
       let pair = pairs.get(key)
       if (!pair) {
-        pair = { key, player, rival, teams: [], rows: [], goals: 0, assists: 0, wins: 0, draws: 0, losses: 0 }
+        pair = { key, player, row: owner, teams: [], rows: [], goals: 0, assists: 0, wins: 0, draws: 0, losses: 0 }
         pairs.set(key, pair)
       }
       pair.rows.push(row)
@@ -82,15 +87,15 @@ export function playerPairs(players: readonly PublicPlayer[], rows: readonly Cou
   return [...pairs.values()]
 }
 
-// Pary według wiersza rywala (Wszyscy: Polacy przeciw rywalowi, liczby kolumn).
-export function pairsByRival(pairs: readonly PlayerPair[]): Map<string, PlayerPair[]> {
-  const byRival = new Map<string, PlayerPair[]>()
+// Pary według wiersza (Wszyscy: Polacy przeciw rywalowi / w miejscu, liczby kolumn).
+export function pairsByRow<R extends PairRow>(pairs: readonly PlayerPair<R>[]): Map<string, PlayerPair<R>[]> {
+  const byRow = new Map<string, PlayerPair<R>[]>()
   for (const pair of pairs) {
-    const list = byRival.get(pair.rival.key)
+    const list = byRow.get(pair.row.key)
     if (list) list.push(pair)
-    else byRival.set(pair.rival.key, [pair])
+    else byRow.set(pair.row.key, [pair])
   }
-  return byRival
+  return byRow
 }
 
 // ---------------------------------------------------------------------------
@@ -99,7 +104,7 @@ export function pairsByRival(pairs: readonly PlayerPair[]): Map<string, PlayerPa
 
 export type PairSortKey = 'matches' | 'goals' | 'assists' | 'wins' | 'draws' | 'losses'
 
-export function pairValue(pair: PlayerPair, key: PairSortKey): number {
+export function pairValue(pair: PlayerPair<PairRow>, key: PairSortKey): number {
   switch (key) {
     case 'goals': return pair.goals
     case 'assists': return pair.assists
@@ -111,16 +116,16 @@ export function pairValue(pair: PlayerPair, key: PairSortKey): number {
 }
 
 // Gole i asysty — przy tej samej liczbie wyżej zawodnik z mniejszą liczbą meczów (tabela 9 punktów), potem więcej
-// asyst / goli; Mecze — więcej goli; bilans — więcej meczów, potem więcej goli. Na końcu nazwisko i rywal.
+// asyst / goli; Mecze — więcej goli; bilans — więcej meczów, potem więcej goli. Na końcu nazwisko i wiersz.
 export function comparePairs(key: PairSortKey, dir: 'asc' | 'desc') {
   const factor = dir === 'desc' ? 1 : -1
-  return (a: PlayerPair, b: PlayerPair) =>
+  return (a: PlayerPair<PairRow>, b: PlayerPair<PairRow>) =>
     factor * (pairValue(b, key) - pairValue(a, key))
     || (key === 'goals' || key === 'assists'
       ? a.rows.length - b.rows.length || (key === 'goals' ? b.assists - a.assists : b.goals - a.goals)
       : key === 'matches' ? b.goals - a.goals : b.rows.length - a.rows.length || b.goals - a.goals)
     || POLISH_COLLATOR.compare(displayName(a.player), displayName(b.player))
-    || POLISH_COLLATOR.compare(a.rival.name, b.rival.name)
+    || POLISH_COLLATOR.compare(a.row.name, b.row.name)
 }
 
 // ---------------------------------------------------------------------------
@@ -148,10 +153,10 @@ export function rivalScorers(matches: readonly PublicMatch[], flows: ReadonlyMap
 // Rekordy listy (ramka): najwięcej meczów / goli w parze; ex aequo — wszystkie pary z tą wartością
 // ---------------------------------------------------------------------------
 
-export type PairRecord = { value: number; pairs: PlayerPair[] }
+export type PairRecord<P extends PlayerPair<PairRow> = PlayerPair> = { value: number; pairs: P[] }
 
-export function bestPairs(pairs: readonly PlayerPair[], valueOf: (pair: PlayerPair) => number): PairRecord | null {
-  let best: PairRecord | null = null
+export function bestPairs<P extends PlayerPair<PairRow>>(pairs: readonly P[], valueOf: (pair: P) => number): PairRecord<P> | null {
+  let best: PairRecord<P> | null = null
   for (const pair of pairs) {
     const value = valueOf(pair)
     if (value <= 0) continue

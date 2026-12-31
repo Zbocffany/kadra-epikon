@@ -4065,6 +4065,7 @@ export default function PublicCoachesV2({
         emptyNote="Brak meczów ze składami w tej kadencji (w zakresie filtrów)."
         groups={groups}
         clubs={playerClubs}
+        singles={{ many: 'Każdy zawodnik zagrał w tej kadencji tylko raz', one: 'Jeden mecz w tej kadencji' }}
       />
     )
   }

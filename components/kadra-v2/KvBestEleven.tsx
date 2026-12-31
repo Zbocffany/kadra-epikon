@@ -5,7 +5,8 @@
 //
 // - Komputer: boisko poziome (bramkarz z lewej, atak w prawo), pod nim rezerwowi i pole szczegółów.
 // - Telefon: boisko pionowe (bramkarz na dole); linie z 4+ zawodnikami — co drugi przesunięty (podpisy się nie nachodzą).
-// - Na koszulce liczba meczów zawodnika w zestawie, pod nią inicjał i nazwisko oraz gole. Najechanie / dotyk / fokus —
+// - Liczba meczów zawodnika w zestawie — w kółku na prawym ramieniu koszulki (uwaga użytkownika 2026-12-31: cyfra na
+//   piersi wyglądała jak numer na koszulce), pod koszulką inicjał i nazwisko oraz gole. Najechanie / dotyk / fokus —
 //   szczegóły (z klubami z dni meczów): zawodnik z boiska — karta obok niego (telefon — nad nim albo pod nim),
 //   rezerwowy — pole pod boiskiem.
 // - Przełącznik grup (Wg lat, Wg dekad, Wg rozgrywek, trenerzy): ‹ › i strzałki ← → na klawiaturze, nazwa grupy —
@@ -19,8 +20,15 @@
 //   z cieniem nad obrazem boiska — ok. 30 klatek na sekundę zamiast 60.
 // - Jedenastka rywala (`team="rival"`, Rywale → Zawodnicy, 2026-12-29): zawodnicy rywala z meczów z Polską — koszulka
 //   w szarości (grafika jest w barwach Polski), bez klubów (decyzja użytkownika: bez doczytywania klubów rywali).
+// - Flaga reprezentacji przy nazwisku (`teamOf`, Miasta i stadiony → Zawodnicy rywali, 2026-12-31): jedenastka rywali
+//   na stadionie łączy zawodników różnych drużyn — flaga na boisku i u rezerwowych (bez dymku, nazwa — w szczegółach).
+// - Same jedynki (nikt w zestawie nie zagrał dwa razy; decyzja użytkownika 2026-12-31): nie ma najczęściej grających,
+//   więc zamiast zawodników na pustym boisku (ta sama wielkość — nic nie skacze) napis w ramce jak podpisy; przy jednym
+//   meczu — ten mecz ze skrótem do jego strony. Słowa napisu podaje karta (`singles`); bez formacji i rezerwowych.
 
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import CountryFlag from '@/components/CountryFlag'
+import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import { GoalIcon } from '@/components/icons'
 import { PeopleIcon, SearchIcon } from '@/components/kadra-v2/KadraV2Icons'
 import { useKvDesktop } from '@/components/kadra-v2/KadraV2Presentation'
@@ -30,7 +38,8 @@ import type { PlayerClubs } from '@/lib/public/clubs/clubs'
 import { formatNumber, normalizeText, pluralPl } from '@/lib/public/format'
 import { shortDisplayName, displayName } from '@/lib/public/people'
 import type { PlayerPosition } from '@/lib/public/players/players'
-import type { BestEleven, ElevenPlayer, ElevenTeam } from '@/lib/public/players/bestEleven'
+import { ELEVEN_LINES, type BestEleven, type ElevenPlayer, type ElevenTeam } from '@/lib/public/players/bestEleven'
+import type { PublicMatch } from '@/lib/public/matches/catalog'
 
 const POSITION_WORDS: Record<PlayerPosition, string> = { GK: 'bramkarz', DEF: 'obrońca', MID: 'pomocnik', ATT: 'napastnik' }
 
@@ -43,6 +52,10 @@ const PLAY_STEP_MS = 2500
 const LEAVE_MS = 400
 
 type Spot = { entry: ElevenPlayer, along: number, across: number }
+
+// Reprezentacja zawodnika (flaga przy nazwisku) — nazwa i kod FIFA; null — bez flagi.
+export type KvElevenTeamFlag = { name: string, fifa: string | null }
+export type KvElevenTeamOf = (entry: ElevenPlayer) => KvElevenTeamFlag | null
 
 function spotsOf(eleven: BestEleven, vertical: boolean): Spot[] {
   const spots: Spot[] = []
@@ -76,7 +89,7 @@ function spotStyle(spot: Spot, vertical: boolean, shirtHeight: number): CSSPrope
 }
 
 // Grafiki od użytkownika (2026-12-21; oryginały przeskalowane do WebP): boisko z góry 1600 × 975 (105 : 64) i obrócone
-// na telefon, koszulka Polski z przezroczystym tłem 320 × 350 — liczba meczów nakładana na pierś.
+// na telefon, koszulka Polski z przezroczystym tłem 320 × 350 (od 2026-12-31 bez liczby — mecze w kółku na ramieniu).
 const PITCH_IMAGE = { horizontal: '/boisko/pitch.webp', vertical: '/boisko/pitch-vertical.webp' }
 const SHIRT_IMAGE = '/boisko/shirt.webp'
 const SHIRT_RATIO = 350 / 320
@@ -92,14 +105,25 @@ function Pitch({ vertical }: { vertical: boolean }) {
 // Koszulka rywala — ta sama grafika w szarości (biała z szarym pasem zamiast czerwonego).
 const RIVAL_SHIRT_FILTER = 'grayscale(1)'
 
+// Koszulka z liczbą meczów w kółku na prawym ramieniu (ciemne jak ramka z nazwiskiem; wysunięte trochę poza koszulkę —
+// czyta się jak licznik, nie numer zawodnika). Wielkość kółka z szerokości koszulki, najmniej 14 px (rezerwowi).
 function Shirt({ value, width, rival = false }: { value: number, width: number, rival?: boolean }) {
+  const badge = Math.max(14, Math.round(width * 0.46))
   return (
     <span className="relative block drop-shadow-[0_3px_4px_rgba(0,0,0,0.5)]" style={{ width, height: width * SHIRT_RATIO }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={SHIRT_IMAGE} alt="" aria-hidden className="block h-full w-full select-none" draggable={false} style={rival ? { filter: RIVAL_SHIRT_FILTER } : undefined} />
       <span
-        className="absolute inset-x-0 text-center font-barlow font-bold leading-none tabular-nums text-[#111827]"
-        style={{ top: '40%', fontSize: width * (value >= 100 ? 0.34 : 0.4) }}
+        className="absolute flex items-center justify-center rounded-full border border-white/40 font-barlow font-bold leading-none tabular-nums text-[#ffffff]"
+        style={{
+          background: 'var(--kv-pitch-label-bg)',
+          height: badge,
+          minWidth: badge,
+          padding: `0 ${Math.round(badge * 0.2)}px`,
+          fontSize: Math.round(badge * 0.68),
+          top: -Math.round(badge * 0.22),
+          right: -Math.round(badge * 0.38),
+        }}
       >
         {value}
       </span>
@@ -118,6 +142,14 @@ const LABEL_CLASS: Record<FigureSize, string> = {
   large: 'max-w-[13rem] gap-2 px-2.5 py-0.5 text-[15px]',
 }
 const GOAL_ICON_CLASS: Record<FigureSize, string> = { phone: 'h-3 w-3', small: 'h-[13px] w-[13px]', medium: 'h-[14px] w-[14px]', large: 'h-[15px] w-[15px]' }
+// Flaga w ramce z nazwiskiem; telefon — ramka bez odstępu między elementami, więc margines przy fladze.
+const FLAG_CLASS: Record<FigureSize, string> = { phone: 'h-[8px] w-[12px]', small: 'h-[10px] w-[15px]', medium: 'h-[11px] w-[16px]', large: 'h-[12px] w-[18px]' }
+
+// Flaga przy nazwisku (bez dymku — reprezentacja jest w szczegółach zawodnika).
+function TeamFlag({ team, className, wrapClass = '' }: { team: KvElevenTeamFlag | null, className: string, wrapClass?: string }) {
+  if (!team) return null
+  return <span className={`flex shrink-0 items-center ${wrapClass}`}><CountryFlag fifaCode={team.fifa} countryName={team.name} tooltip="" className={className} /></span>
+}
 
 function figureSizeOf(vertical: boolean, pitchWidth: number): FigureSize {
   if (vertical) return 'phone'
@@ -127,10 +159,10 @@ function figureSizeOf(vertical: boolean, pitchWidth: number): FigureSize {
   return 'large'
 }
 
-// Zawodnik na boisku: koszulka z liczbą meczów, ramka z nazwiskiem; gole — na komputerze w ramce (mniej miejsca
+// Zawodnik na boisku: koszulka z liczbą meczów (kółko na ramieniu), ramka z nazwiskiem; gole — na komputerze w ramce (mniej miejsca
 // w pionie), na telefonie z prawej strony, przy dole koszulki (wąsko w poziomie, a pod ramką wchodziły na koszulkę zawodnika
 // z linii niżej). Gole poza układem przycisku — środek zostaje na koszulce.
-function Figure({ entry, size, highlighted, rival }: { entry: ElevenPlayer, size: FigureSize, highlighted: boolean, rival: boolean }) {
+function Figure({ entry, size, highlighted, rival, team }: { entry: ElevenPlayer, size: FigureSize, highlighted: boolean, rival: boolean, team: KvElevenTeamFlag | null }) {
   const vertical = size === 'phone'
   return (
     <>
@@ -148,6 +180,7 @@ function Figure({ entry, size, highlighted, rival }: { entry: ElevenPlayer, size
         className={`mt-0.5 flex max-w-full items-center rounded-md border border-white/25 font-semibold leading-tight text-[#ffffff] shadow-[0_2px_6px_rgba(0,0,0,0.35)] ${LABEL_CLASS[size]}`}
         style={{ background: 'var(--kv-pitch-label-bg)' }}
       >
+        <TeamFlag team={team} className={FLAG_CLASS[size]} wrapClass={vertical ? 'mr-1' : ''} />
         <span className="truncate">{shortDisplayName(entry.player)}</span>
         {!vertical && entry.goals > 0 ? (
           <span className="flex shrink-0 items-center gap-1 border-l border-white/25 pl-2 tabular-nums">
@@ -179,7 +212,7 @@ function clubsOf(entry: ElevenPlayer, clubs: PlayerClubs): Array<{ name: string,
 
 // Szczegóły zawodnika: `card` — karta obok zawodnika z boiska (wąska, fakty w osobnych wierszach), inaczej pole pod
 // boiskiem (rezerwowi; szerokie — trzy wiersze). `clubs` undefined — bez linijki klubów (jedenastka rywala).
-function Details({ entry, clubs, card = false }: { entry: ElevenPlayer, clubs: PlayerClubs | null | undefined, card?: boolean }) {
+function Details({ entry, clubs, team, card = false }: { entry: ElevenPlayer, clubs: PlayerClubs | null | undefined, team: KvElevenTeamFlag | null, card?: boolean }) {
   const strong = (value: ReactNode) => <span className="font-semibold tabular-nums text-[var(--kv-text)]">{value}</span>
   const others = (['GK', 'DEF', 'MID', 'ATT'] as const)
     .filter((line) => line !== entry.position && entry.byPosition[line] > 0)
@@ -211,6 +244,7 @@ function Details({ entry, clubs, card = false }: { entry: ElevenPlayer, clubs: P
     return (
       <div className="flex flex-col gap-0.5 text-[var(--kv-text-muted)]">
         <div className="text-[14px] font-semibold leading-tight text-[var(--kv-text)]">{displayName(entry.player)}</div>
+        {team ? <div className="flex items-center gap-1.5"><TeamFlag team={team} className="h-[11px] w-[16px]" />{team.name}</div> : null}
         <div>{position}</div>
         <div className="mt-1">{apps}</div>
         <div>{goals}</div>
@@ -221,7 +255,7 @@ function Details({ entry, clubs, card = false }: { entry: ElevenPlayer, clubs: P
   }
   return (
     <div className="text-[var(--kv-text-muted)]">
-      <div><span className="font-semibold text-[var(--kv-text)]">{displayName(entry.player)}</span>{' · '}{position}</div>
+      <div><span className="font-semibold text-[var(--kv-text)]">{displayName(entry.player)}</span>{team ? ` · ${team.name}` : ''}{' · '}{position}</div>
       <div className="text-[12.5px]">{apps}{' · '}{goals}{' · '}{period}</div>
       {clubLine ? <div className="text-[12.5px]">{clubLine}</div> : null}
     </div>
@@ -257,6 +291,45 @@ function cardPosition(box: {
     left: clamp(side, CARD_MARGIN, pitchWidth - cardWidth - CARD_MARGIN),
     top: clamp(figureTop + figureHeight / 2 - cardHeight / 2, CARD_MARGIN, pitchHeight - cardHeight - CARD_MARGIN),
   }
+}
+
+// ---------------------------------------------------------------------------
+// Same jedynki — napis zamiast zawodników
+// ---------------------------------------------------------------------------
+
+// Słowa napisu (karta): `many` — zdanie przy kilku meczach („Każdy zawodnik rywali zagrał na tym stadionie tylko raz”),
+// `one` — początek przy jednym meczu („Jeden mecz na tym stadionie”), dalej mecz i skrót „Mecz →”.
+export type KvElevenSingles = { many: string, one: string }
+const DEFAULT_SINGLES: KvElevenSingles = { many: 'Każdy zawodnik zagrał w tych meczach tylko raz', one: 'Jeden mecz' }
+
+const matchText = (match: PublicMatch) =>
+  `${match.homeTeamName} – ${match.awayTeamName} ${match.finalScore ?? '–'}${match.shootoutScore ? ` (karne ${match.shootoutScore})` : ''}`
+
+function SinglesNote({ words, match, vertical }: { words: KvElevenSingles, match: PublicMatch | null, vertical: boolean }) {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center p-4">
+      <div
+        className={`flex max-w-[30rem] flex-col items-center gap-1 rounded-lg border border-white/25 px-4 py-2.5 text-center leading-snug text-[#ffffff] shadow-[0_2px_6px_rgba(0,0,0,0.35)] ${vertical ? 'text-[13.5px]' : 'text-[15px]'}`}
+        style={{ background: 'var(--kv-pitch-label-bg)' }}
+        role="status"
+      >
+        {match ? (
+          <>
+            <span className="font-semibold">{words.one}</span>
+            <span className="text-[13px] text-[#c3cad2]">{matchText(match)} · {formatDate(match.date)}</span>
+            <SmartPrefetchLink href={`/matches/${match.id}`} className="text-[13.5px] font-semibold text-[#4ade80] hover:underline">
+              Mecz →
+            </SmartPrefetchLink>
+          </>
+        ) : (
+          <>
+            <span className="font-semibold">{words.many}</span>
+            <span className="text-[13px] text-[#c3cad2]">Nie ma najczęściej grających.</span>
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -537,6 +610,8 @@ export function KvBestEleven({
   groups,
   clubs,
   team = 'poland',
+  teamOf,
+  singles = DEFAULT_SINGLES,
 }: {
   eleven: BestEleven | null
   loading?: boolean
@@ -552,8 +627,19 @@ export function KvBestEleven({
   clubs?: PlayerClubs | null
   // Czyja jedenastka (koszulka, dymek formacji): Polski albo rywala.
   team?: ElevenTeam
+  // Flaga reprezentacji przy nazwisku (jedenastka zawodników różnych drużyn); brak — bez flag.
+  teamOf?: KvElevenTeamOf
+  // Napis, gdy nikt w zestawie nie zagrał dwa razy (zamiast zawodników).
+  singles?: KvElevenSingles
 }) {
   const rival = team === 'rival'
+  // Jedenastka zawodników różnych drużyn (z flagami) — „rywali”, jednej drużyny — „rywala”.
+  const rivalWord = teamOf ? 'rywali' : 'rywala'
+  const flagOf = (entry: ElevenPlayer): KvElevenTeamFlag | null => (teamOf ? teamOf(entry) : null)
+  const teamWord = (entry: ElevenPlayer) => {
+    const flag = flagOf(entry)
+    return flag ? `, ${flag.name}` : ''
+  }
   const desktop = useKvDesktop()
   const vertical = !desktop
   const [active, setActive] = useState<string | null>(null)
@@ -561,7 +647,18 @@ export function KvBestEleven({
   const [playing, setPlaying] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
 
-  const spots = useMemo(() => (eleven?.formation ? spotsOf(eleven, vertical) : []), [eleven, vertical])
+  // Same jedynki: nikt na boisku ani wśród rezerwowych nie ma dwóch meczów (rezerwowi to kolejni w kolejności od
+  // meczów, więc to samo co „nikt w zestawie”). Jeden mecz — gdy grupa ma jeden mecz (bez grupy — mecze ze składem).
+  const singlesOn = useMemo(() => {
+    if (!eleven?.formation) return false
+    const entries = [...ELEVEN_LINES.flatMap((line) => eleven.lines[line]), ...eleven.bench]
+    return entries.length > 0 && entries.every((entry) => entry.apps <= 1)
+  }, [eleven])
+  const groupMatches = groups?.list.find((group) => group.key === groups.active)?.matches
+  const singleMatch = singlesOn && eleven && eleven.matches === 1 && (groupMatches ?? 1) === 1
+    ? [...ELEVEN_LINES.flatMap((line) => eleven.lines[line]), ...eleven.bench][0]?.first ?? null
+    : null
+  const spots = useMemo(() => (eleven?.formation && !singlesOn ? spotsOf(eleven, vertical) : []), [eleven, vertical, singlesOn])
   const everyone = eleven ? [...spots.map((spot) => spot.entry), ...eleven.bench] : []
   const activeEntry = everyone.find((entry) => entry.player.id === active) ?? null
   // Wskazany zawodnik z boiska — karta obok niego; rezerwowy — pole pod boiskiem.
@@ -668,7 +765,14 @@ export function KvBestEleven({
   if (error) body = <div className="px-2 py-10 text-center text-[14px] text-[var(--kv-text-muted)]">Nie udało się wczytać zawodników ({error}).</div>
   else if (loading || !eleven) body = <div className="px-2 py-10 text-center text-[14px] text-[var(--kv-text-muted)]">Wczytywanie zawodników…</div>
   else if (!eleven.formation) body = <div className="px-2 py-10 text-center text-[14px] text-[var(--kv-text-muted)]">{emptyNote}</div>
-  else {
+  else if (singlesOn) {
+    body = (
+      <div className={`relative mx-auto w-full overflow-hidden rounded-lg border border-[var(--kv-pitch-border)] ${vertical ? 'aspect-[64/105] max-w-[26rem]' : 'aspect-[105/64]'}`}>
+        <Pitch vertical={vertical} />
+        <SinglesNote words={singles} match={singleMatch} vertical={vertical} />
+      </div>
+    )
+  } else {
     body = (
       <>
         <div
@@ -691,7 +795,7 @@ export function KvBestEleven({
               className="kv-eleven-out pointer-events-none absolute left-0 top-0 flex flex-col items-center"
               style={spotStyle(spot, vertical, shirtHeight)}
             >
-              <Figure entry={spot.entry} size={size} highlighted={false} rival={rival} />
+              <Figure entry={spot.entry} size={size} highlighted={false} rival={rival} team={flagOf(spot.entry)} />
             </span>
           )) : null}
           {spots.map((spot) => {
@@ -704,11 +808,11 @@ export function KvBestEleven({
                 type="button"
                 className="kv-eleven-player kv-eleven-in absolute left-0 top-0 flex flex-col items-center outline-none transition-[translate,opacity] duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none focus-visible:[&>span:first-child]:ring-2 focus-visible:[&>span:first-child]:ring-[var(--kv-green-bright)]"
                 style={{ ...spotStyle(spot, vertical, shirtHeight), opacity: dimmed ? 0.55 : 1, zIndex: isActive ? 2 : 1 }}
-                aria-label={`${displayName(entry.player)} — ${POSITION_WORDS[entry.position]}, ${appsLabel(entry.apps)}, ${goalsLabel(entry.goals)}`}
+                aria-label={`${displayName(entry.player)}${teamWord(entry)} — ${POSITION_WORDS[entry.position]}, ${appsLabel(entry.apps)}, ${goalsLabel(entry.goals)}`}
                 data-eleven-id={entry.player.id}
                 {...pointer(entry.player.id)}
               >
-                <Figure entry={entry} size={size} highlighted={isActive} rival={rival} />
+                <Figure entry={entry} size={size} highlighted={isActive} rival={rival} team={flagOf(entry)} />
               </button>
             )
           })}
@@ -722,7 +826,7 @@ export function KvBestEleven({
               className="pointer-events-none absolute left-0 top-0 z-[3] rounded-lg border border-white/10 bg-[#2a2f36]/95 px-3 py-2 text-left text-[12px] leading-snug shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm"
               style={{ width: vertical ? 'calc(100% - 16px)' : '15rem', visibility: 'hidden', '--kv-text': '#ffffff', '--kv-text-muted': '#c3cad2' } as CSSProperties}
             >
-              <Details entry={activeSpot.entry} clubs={clubs} card />
+              <Details entry={activeSpot.entry} clubs={clubs} team={flagOf(activeSpot.entry)} card />
             </div>
           ) : null}
         </div>
@@ -744,13 +848,16 @@ export function KvBestEleven({
                     key={entry.player.id}
                     type="button"
                     className={`kv-eleven-in flex min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] outline-none sm:gap-2 sm:text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--kv-green-bright)] ${isActive ? 'bg-[var(--kv-chart-grid)]' : ''}`}
-                    aria-label={`${displayName(entry.player)} — rezerwowy, ${POSITION_WORDS[entry.position]}, ${appsLabel(entry.apps)}, ${goalsLabel(entry.goals)}`}
+                    aria-label={`${displayName(entry.player)}${teamWord(entry)} — rezerwowy, ${POSITION_WORDS[entry.position]}, ${appsLabel(entry.apps)}, ${goalsLabel(entry.goals)}`}
                     {...pointer(entry.player.id)}
                   >
-                    <span className="shrink-0"><Shirt value={entry.apps} width={vertical ? 26 : 30} rival={rival} /></span>
+                    <span className="mr-1 shrink-0"><Shirt value={entry.apps} width={vertical ? 26 : 30} rival={rival} /></span>
                     {/* Telefon (dwie wąskie kolumny): gole pod nazwiskiem, w wysokości koszulki — nazwisko ma całą szerokość. */}
                     <span className="flex min-w-0 items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-0 max-sm:leading-tight">
-                      <span className="max-w-full truncate font-semibold text-[var(--kv-text)]">{shortDisplayName(entry.player)}</span>
+                      <span className="flex max-w-full min-w-0 items-center gap-1.5">
+                        <TeamFlag team={flagOf(entry)} className="h-[10px] w-[15px]" />
+                        <span className="truncate font-semibold text-[var(--kv-text)]">{shortDisplayName(entry.player)}</span>
+                      </span>
                       {/* Gole jak na boisku — liczba z ikonką piłki (bez goli — nic). */}
                       {entry.goals > 0 ? (
                         <span className="flex shrink-0 items-center gap-1 font-semibold tabular-nums text-[var(--kv-text-muted)] max-sm:text-[12px]">
@@ -768,11 +875,11 @@ export function KvBestEleven({
 
         <div className="mt-2 min-h-[3.4rem] border-t border-[var(--kv-chart-grid)] px-1 pt-1.5 text-[13px]" role="status">
           {/* Rezerwowy — szczegóły tutaj; zawodnik z boiska — karta obok niego (tu tylko dla czytników ekranu). */}
-          {activeEntry && !activeSpot ? <Details entry={activeEntry} clubs={clubs} /> : (
+          {activeEntry && !activeSpot ? <Details entry={activeEntry} clubs={clubs} team={flagOf(activeEntry)} /> : (
             <div className="text-[var(--kv-text-subtle)]">
-              Na koszulce — mecze zawodnika w tym zestawie, {vertical ? 'obok koszulki' : 'przy nazwisku'} — gole. {touch ? 'Dotknij zawodnika' : 'Najedź na zawodnika'}, aby zobaczyć szczegóły{clubs === undefined ? '' : ' i kluby'}.
-              <div className="text-[12px]">Kolejność: mecze, potem minuty, gole, asysty. Formacja — najczęstsze ustawienie wyjściowej jedenastki{rival ? ' rywala' : ''} (obrońcy-pomocnicy-napastnicy).</div>
-              {activeSpot ? <div className="sr-only"><Details entry={activeSpot.entry} clubs={clubs} /></div> : null}
+              W kółku na ramieniu — mecze zawodnika w tym zestawie, {vertical ? 'przy dole koszulki' : 'przy nazwisku'} — gole. {touch ? 'Dotknij zawodnika' : 'Najedź na zawodnika'}, aby zobaczyć szczegóły{clubs === undefined ? '' : ' i kluby'}.
+              <div className="text-[12px]">Kolejność: mecze, potem minuty, gole, asysty. Formacja — najczęstsze ustawienie wyjściowej jedenastki{rival ? ` ${rivalWord}` : ''} (obrońcy-pomocnicy-napastnicy).</div>
+              {activeSpot ? <div className="sr-only"><Details entry={activeSpot.entry} clubs={clubs} team={flagOf(activeSpot.entry)} /></div> : null}
             </div>
           )}
         </div>
@@ -789,10 +896,10 @@ export function KvBestEleven({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 pb-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">{title}</span>
-        {eleven?.formation ? (
+        {eleven?.formation && !singlesOn ? (
           <span
             className="text-[13px] text-[var(--kv-text-muted)]"
-            data-tooltip={`Formacja: obrońcy-pomocnicy-napastnicy w wyjściowej jedenastce ${rival ? 'rywala' : 'Polski'} — najczęstsza w tym zestawie meczów`}
+            data-tooltip={`Formacja: obrońcy-pomocnicy-napastnicy w wyjściowej jedenastce ${rival ? rivalWord : 'Polski'} — najczęstsza w tym zestawie meczów`}
           >
             Formacja <span className="font-barlow text-[17px] font-bold text-[var(--kv-text)]">{eleven.formation.label}</span>
             {' '}· w {formatNumber(eleven.formation.matches)} z {formatNumber(eleven.formation.total)} {setLabel}

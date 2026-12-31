@@ -465,16 +465,18 @@ export default function PublicCountriesV2({
   const [visibleCount, setVisibleCount] = useState(KV_PAGE_SIZE)
 
   // Bramki, Kartki i Zawodnicy → Wszyscy (strzelcy rywala) potrzebują przebiegu meczów; Zawodnicy — piłkarzy (Polacy
-  // na start, rywale w ich widoku), Jedenastka Polaków — klubów. Także po wejściu przyciskiem Wstecz / Dalej.
+  // na start, rywale w ich widoku i na boisku „Rywal”), Jedenastka Polaków — klubów. Także po wejściu przyciskiem
+  // Wstecz / Dalej.
   const playersView = ui.tab === 'players' ? ui.players.view : null
-  const playersEleven = ui.tab === 'players' && ui.players.as === 'eleven'
+  const playersEleven: 'poland' | 'rival' | null = playersView === 'all' && ui.players.as === 'eleven' ? ui.players.eteam : null
   useEffect(() => {
     if (ui.tab === 'goals' || ui.tab === 'cards' || playersView === 'all') onSummariesNeeded()
   }, [ui.tab, playersView, onSummariesNeeded])
   useEffect(() => {
     if (playersView === 'rivals') onPlayersNeeded('rivals')
     else if (playersView) onPlayersNeeded('poland')
-    if (playersView === 'all' && playersEleven) onPlayersNeeded('clubs')
+    if (playersEleven === 'poland') onPlayersNeeded('clubs')
+    if (playersEleven === 'rival') onPlayersNeeded('rivals')
   }, [playersView, playersEleven, onPlayersNeeded])
 
   useEffect(() => {

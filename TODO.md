@@ -123,8 +123,11 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   przejrzane przez użytkownika 2026-12-30 razem z mapami) → ~~**Frekwencja**~~ — zrobiona 2026-12-31 (tabela
   9 punktów zaakceptowana; oba tryby: Średnio · Rekord · Najmniej · Razem, w Stadionach Wg miast, pole „Z meczami bez
   kibiców”, wykres średniej na tle rekordu, mapa Średnio · Razem; dokumentacja §13, kronika; przejrzana przez
-  użytkownika 2026-12-31) → **Zawodnicy** (oba tryby: kto najczęściej
-  grał i strzelał w danym miejscu, Jedenastka) → **Urodzeni** (tylko Miasta; tabela 9 punktów).
+  użytkownika 2026-12-31) → ~~**Zawodnicy**~~ — zrobieni 2026-12-31 (tabela 9 punktów zaakceptowana; oba tryby:
+  Wszyscy · Polacy · Zawodnicy rywali, pary zawodnik i miejsce; Jedenastka tylko w Stadiony → Wszyscy z belką
+  „Na boisku: Polacy · Rywale” — jedenastka rywali z flagami; to samo w Rywale → Zawodnicy — „Na boisku: Polacy ·
+  Rywal”, decyzja użytkownika 2026-12-31; wszystkie boiska: liczba meczów w kółku na ramieniu koszulki, przy samych
+  jedynkach napis zamiast zawodników; dokumentacja §13, §14 i §26, kronika) — **czeka na przegląd użytkownika** → **Urodzeni** (tylko Miasta; tabela 9 punktów).
   - **Mapa miast** (decyzje 2026-12-30): kropki miast (pole ∝ wartości, duże pod małymi), ujęcia Europa · Świat ·
     Polska jak w Klubach, na start Europa; Ogólne → Wszystkie — „Na mapie” Mecze (Stadiony — od 2026-12-30 osobna
     mapa trybu Stadiony). Kroki: migracja 106 (`tbl_Cities.latitude` / `longitude` / `wikidata_id`) — ~~nałożona~~

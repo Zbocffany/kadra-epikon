@@ -1513,6 +1513,7 @@ export default function PublicClubsV2({
           emptyNote="Brak meczów ze składami z zawodnikami tego klubu (w zakresie filtrów)."
           groups={groups}
           clubs={modeData.clubs}
+          singles={{ many: 'Każdy zawodnik zagrał w reprezentacji jako gracz tego klubu tylko raz', one: 'Gracze tego klubu: jeden mecz w reprezentacji' }}
         />
       )
     }
