@@ -64,6 +64,38 @@ export function venueStats(matches: readonly PublicMatch[]): VenueStats {
   return stats
 }
 
+// Zakładka Frekwencja (2026-12-31, tabela 9 punktów zaakceptowana przez użytkownika): mecz z liczbą widzów — liczba
+// większa od zera, a z polem „Z meczami bez kibiców” także 0 (2020–2021); mecze bez liczby nie wchodzą nigdy.
+export function hasVenueAttendance(match: PublicMatch, withEmpty: boolean): boolean {
+  return match.attendance !== null && (withEmpty || match.attendance > 0)
+}
+
+export type VenueAttendance = {
+  // Mecze z liczbą widzów (z podanych).
+  matches: number
+  // Średnia na mecz, zaokrąglona; null = brak meczów z liczbą widzów.
+  average: number | null
+  // Mecz z największą i najmniejszą widownią (przy równej liczbie — wcześniejszy).
+  record: PublicMatch | null
+  lowest: PublicMatch | null
+  total: number
+}
+
+// Frekwencja z meczów (mecze bez liczby widzów pominięte — o tym, czy wchodzą mecze z 0, decyduje wywołujący).
+export function venueAttendance(matches: readonly PublicMatch[]): VenueAttendance {
+  const result: VenueAttendance = { matches: 0, average: null, record: null, lowest: null, total: 0 }
+  for (const match of [...matches].sort(compareMatches)) {
+    const attendance = match.attendance
+    if (attendance === null) continue
+    result.matches += 1
+    result.total += attendance
+    if (!result.record || attendance > (result.record.attendance ?? 0)) result.record = match
+    if (!result.lowest || attendance < (result.lowest.attendance ?? 0)) result.lowest = match
+  }
+  if (result.matches > 0) result.average = Math.round(result.total / result.matches)
+  return result
+}
+
 export type VenueRow = {
   // Id miasta albo stadionu.
   key: string

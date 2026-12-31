@@ -120,8 +120,10 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
   Pierwszy mecz, Wg miast — wszystkie miasta; karta na szkielecie Rywali / Klubów, Urodzeni przeniesione na ten sam
   szkielet bez zmian treści; dokumentacja §13; po uwagach — ikona dawnych nazw zamiast dopisku „1 dawna nazwa”, też
   w Klubach; „stary stadion” tylko w rozwinięciu; przełączniki Polskie / Zagraniczne, Pierwszy mecz bez wykresu;
-  przejrzane przez użytkownika 2026-12-30 razem z mapami) → **Frekwencja** (oba tryby: Średnio · Rekord ·
-  Najmniej · Razem, w Stadionach Wg miast; mapa miast — kropka wg średniej) → **Zawodnicy** (oba tryby: kto najczęściej
+  przejrzane przez użytkownika 2026-12-30 razem z mapami) → ~~**Frekwencja**~~ — zrobiona 2026-12-31 (tabela
+  9 punktów zaakceptowana; oba tryby: Średnio · Rekord · Najmniej · Razem, w Stadionach Wg miast, pole „Z meczami bez
+  kibiców”, wykres średniej na tle rekordu, mapa Średnio · Razem; dokumentacja §13, kronika; przejrzana przez
+  użytkownika 2026-12-31) → **Zawodnicy** (oba tryby: kto najczęściej
   grał i strzelał w danym miejscu, Jedenastka) → **Urodzeni** (tylko Miasta; tabela 9 punktów).
   - **Mapa miast** (decyzje 2026-12-30): kropki miast (pole ∝ wartości, duże pod małymi), ujęcia Europa · Świat ·
     Polska jak w Klubach, na start Europa; Ogólne → Wszystkie — „Na mapie” Mecze (Stadiony — od 2026-12-30 osobna
@@ -134,8 +136,7 @@ Karta **Rywale** (do 2026-12-23 „Kraje”) — uwagi zebrane wcześniej:
     jeden kolor kropek, kliknięcie — szczegóły pod mapą; w Miastach — stadiony, mecze, „Strona miasta →”; po uwadze
     użytkownika miara „Stadiony” przeniesiona do trybu Stadiony jako mapa stadionów — kropka w punkcie miasta, pole wg
     meczów, szczegóły: mecze, „Mecze na stadionie →”, „Strona miasta →”; obie mapy przejrzane 2026-12-30, wysłane
-    be94005). Ta sama mapa — później
-    Frekwencja (średnia; w Stadionach — frekwencja stadionu) i Urodzeni.
+    be94005). Ta sama mapa — ~~Frekwencja~~ (2026-12-31, Średnio · Razem), później Urodzeni.
   - ~~**Automatyczne współrzędne**~~ — zrobione 2026-12-30 (prośba użytkownika; kronika, dokumentacja §13; bez
     migracji; admin przejrzany przez użytkownika 2026-12-31): przy zapisie
     nowego miasta w adminie (formularz Miasta, okienka „Nowe miasto” w meczu, klubie, osobie i imporcie) — Wikidata po

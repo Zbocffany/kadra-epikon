@@ -552,8 +552,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Urodzeni `VenueBirthsTab.tsx` (z Rywali — `countryParts.tsx`: ramka tabeli, wynik z flagami, progi „>1” / „>5”).
 - Od 2026-12-30 na szkielecie kart Rywale / Kluby (`KvHeadGroup`, `KvHeadCount`, `KvMobileSort`, `KvExpansion`,
   `kvGroupRowClass`; stare `KvTable` / `KvSortHeaderGroup` / `<details>` usunięte z karty). Układ (decyzje
-  użytkownika 2026-12-30): wspólne zakładki raz dla obu trybów — **Ogólne** · Frekwencja · Zawodnicy (dwie ostatnie —
-  do zrobienia, każda po tabeli 9 punktów) i **Urodzeni** tylko w Miastach.
+  użytkownika 2026-12-30): wspólne zakładki raz dla obu trybów — **Ogólne** · **Frekwencja** · Zawodnicy (ostatnia —
+  do zrobienia, po tabeli 9 punktów) i **Urodzeni** tylko w Miastach.
 - **Ogólne** (tabela 9 punktów zaakceptowana 2026-12-30) — liczy się z samego katalogu meczów (rozegrane, statystyczne,
   bez walkowerów); kraj miejsca = kraj z dnia meczu (Moskwa raz pod ZSRR, raz pod Rosją — dwie flagi, kraje z latami
   w dymku nazwy). Katalog od formatu 2 ma kod FIFA kraju rozegrania.
@@ -645,6 +645,25 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
   Zbiory publiczne (108): katalog meczów format 8 — miasto `[id, name, voivodeship, todayCountryIdx, lat, lon]`,
   `PublicMatch.venueCityLat` / `venueCityLon`; `player-birthplaces` format 3 — miasto `[…, countryFifa, lat, lon]`,
   `BirthCity.lat` / `lon`. 4 miejsca po przecinku (ok. 10 m), null = brak; bez pola serwer rzuca „nałóż migrację 108”.
+- **Frekwencja** (oba tryby, `tab=attendance`; układ i tabela 9 punktów zaakceptowane przez użytkownika 2026-12-31) —
+  ten sam szkielet co Ogólne, liczona z meczów z liczbą widzów (`hasVenueAttendance`, `venueAttendance` w
+  `lib/public/venues/venues.ts`): mecz bez liczby (null) się nie liczy, mecz z 0 widzów (8 meczów, wszystkie
+  2020–2021) — tylko z polem ☐ „Z meczami bez kibiców” (adres `empty=1`; bez niego np. Reggio Emilia znika z listy).
+  Pokaż: Wszystkie · Wg krajów · Wg miast (tylko Stadiony) — bez Pierwszego meczu · ☐ Polskie · ☐ Zagraniczne · ☐ >1 ·
+  ☐ >5 · ☐ Z meczami bez kibiców; „>1” / „>5” liczy mecze z liczbą widzów. Kolumny: Lp · nazwa · Mecze (z liczbą
+  widzów) | Widzowie: **Średnio** · Rekord · Najmniej · Razem; w Miastach → Wszystkie bez kolumny Stadiony (Wg krajów /
+  Wg miast — liczba w grupie jak w Ogólnych). Na start ▼ Średnio; Rekord tylko ▼, Najmniej tylko ▲ (`FIXED_DIR`, jak w Mecze → Frekwencja), przy równych
+  Mecze — średnia. Rekord i Najmniej to jeden mecz — w dymku liczba widzów, mecz, data i stadion; Średnio / Razem —
+  „z N meczów”. Rozwinięcie: miasto z kilkoma stadionami — stadiony z tymi samymi kolumnami (kolejność jak tabela),
+  stadion z kilkoma nazwami — nazwy po kolei; mecze **po kolei od pierwszego** (widać zmiany trybun, np. Śląski: 80 tys.
+  w 1981, 7 tys. w 1998, 53 tys. w 2018), przy meczu liczba widzów pogrubiona. Ramka: Miasta / Stadiony · Średnio ·
+  Rekord (mecz w dymku). Telefon: Mecze + kolumna zmienna z „Według” (na start Średnio).
+  Wykres (Wszystkie, `RivalsBarsChart`): 20 miejsc; „Na wykresie” Średnio i rekord (pełny słupek średniej na bladym tle
+  rekordu — `RivalsBarRow.background`, legenda `backgroundLegend`, przezroczystość 0,38 dla ciemnego motywu) · Razem
+  (adres `ashow=sum`); oś skrócona („10 tys.”, „1 mln” — `tickFormat`). Mapa: kropki jak w Ogólnych, pole wg „Na
+  mapie” Średnio · Razem; szczegóły pod mapą — kafelki Średnio · Rekord · Razem, w Miastach listy Stadiony (Mecze ·
+  Średnio) i Mecze (po kolei, z liczbą widzów). Legenda kropek przy wartościach od 1000 — okrągłe progi z szeregu
+  1 · 2 · 5 × 10ⁿ (`dotLegendValues`, np. 5000 · 20 000 · 98 513).
 - Zakładka Urodzeni (tylko Miasta): zbiór `player-birthplaces` + piłkarze Polski, pobierane dopiero po wejściu na zakładkę;
   kraj urodzenia z dnia urodzenia; liczą się zawodnicy z co najmniej jednym występem wg filtrów.
   Format 2 (077): miasto `[id, name, voivodeship, countryName, countryFifa]` (format 3 (108): + `lat`, `lon`) —

@@ -32,4 +32,11 @@ describe('dotLegendValues', () => {
     expect(dotLegendValues(1)).toEqual([1])
     expect(dotLegendValues(0)).toEqual([])
   })
+
+  it('duże liczby (widzowie): okrągła wartość do połowy największej, mniejsza o dwa kroki 1 · 2 · 5', () => {
+    expect(dotLegendValues(98513)).toEqual([5000, 20000, 98513])
+    expect(dotLegendValues(3201171)).toEqual([200000, 1000000, 3201171])
+    expect(dotLegendValues(57538)).toEqual([5000, 20000, 57538])
+    expect(dotLegendValues(1500)).toEqual([100, 500, 1500])
+  })
 })

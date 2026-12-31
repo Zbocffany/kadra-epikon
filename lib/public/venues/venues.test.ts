@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeMatchCatalog, type MatchCatalogDataset, type MatchCatalogTuple } from '@/lib/public/matches/catalog'
 import { decodePlayers, type PlayersDataset } from '@/lib/public/players/players'
-import { buildFirstVenueRows, buildVenueRows, groupStadiumsByCity, groupVenuesByCountry, isVenueStatsMatch, venueLocationOf } from '@/lib/public/venues/venues'
+import { buildFirstVenueRows, buildVenueRows, groupStadiumsByCity, groupVenuesByCountry, hasVenueAttendance, isVenueStatsMatch, venueAttendance, venueLocationOf } from '@/lib/public/venues/venues'
 import { buildBirthEntries, buildBirthplaceRows, decodeBirthplaces, groupBirthplacesByCountry, type BirthplacesDataset } from '@/lib/public/venues/birthplaces'
 import type { PublicPersonTuple } from '@/lib/public/people'
 
@@ -134,6 +134,28 @@ describe('miejsca meczów', () => {
 
   it('Polskie / Zagraniczne: kraj miejsca w dniu meczu', () => {
     expect(venueMatches.map((m) => [m.id, venueLocationOf(m)])).toEqual([['m0', 'polish'], ['m1', 'foreign'], ['m2', 'foreign']])
+  })
+
+  it('Frekwencja: mecze z liczbą widzów (0 tylko z polem „bez kibiców”), średnia, rekord, najmniej, razem', () => {
+    const withEmpty = decodeMatchCatalog({
+      ...catalog,
+      matches: [
+        match('a', '2010-01-01', { 20: 30000 }),
+        match('b', '2012-01-01', { 20: 45001 }),
+        match('c', '2014-01-01', { 20: 45001 }),
+        match('d', '2021-03-28', { 20: 0 }),
+        match('e', '2016-11-14', { 20: null }),
+      ],
+    })
+    expect(withEmpty.filter((m) => hasVenueAttendance(m, false)).map((m) => m.id)).toEqual(['a', 'b', 'c'])
+    expect(withEmpty.filter((m) => hasVenueAttendance(m, true)).map((m) => m.id)).toEqual(['a', 'b', 'c', 'd'])
+    const counted = venueAttendance(withEmpty.filter((m) => hasVenueAttendance(m, false)))
+    // Rekord przy równej liczbie — wcześniejszy mecz; średnia zaokrąglona.
+    expect(counted).toMatchObject({ matches: 3, average: 40001, total: 120002 })
+    expect([counted.record?.id, counted.lowest?.id]).toEqual(['b', 'a'])
+    const all = venueAttendance(withEmpty)
+    expect([all.matches, all.lowest?.id]).toEqual([4, 'd'])
+    expect(venueAttendance([])).toEqual({ matches: 0, average: null, record: null, lowest: null, total: 0 })
   })
 
   it('Pierwszy mecz: numer według kolejności pierwszych meczów', () => {

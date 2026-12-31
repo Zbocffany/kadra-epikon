@@ -7,6 +7,8 @@
 // - Bramki → Wszyscy („Atak i obrona”, 2026-12-29, `diverging`) — dwa słupki od wspólnej osi pośrodku: pierwszy odcinek
 //   w lewo (stracone na mecz), drugi w prawo (zdobyte na mecz), ta sama skala po obu stronach, przerywane linie średnich
 //   listy (w legendzie z wartościami).
+// - Miasta i stadiony → Frekwencja (2026-12-31, `background`) — pełny słupek średniej na bladym tle rekordu (ten sam
+//   kolor, przezroczysty), podziałka w tysiącach („50 tys.”, `tickFormat`).
 // Odcinki od osi, 2 px przerwy między nimi (szary remis rozdziela zielony i czerwony), koniec słupka zaokrąglony (4 px),
 // przy osi prosty; z prawej napis od karty („9-7-2”). Układ i obsługa jak PlayerOpponentsChart: najechanie (telefon:
 // dotknięcie, liczby w polu pod wykresem) — liczby; kliknięcie (telefon: drugie dotknięcie) — wiersz w tabeli.
@@ -14,7 +16,8 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 
-export type RivalsBarLegend = { key: string; label: string; color: string }
+// opacity — blade tło słupka (`background`); bez niej — pełny kolor.
+export type RivalsBarLegend = { key: string; label: string; color: string; opacity?: number }
 
 export type RivalsBarRow = {
   id: string
@@ -27,13 +30,16 @@ export type RivalsBarRow = {
   value: string
   // Linijki dymku pod nazwą.
   lines: readonly string[]
+  // Blade tło od osi do tej wartości (np. rekord za słupkiem średniej) — kolor z `backgroundLegend`.
+  background?: number
 }
 
 // Tryb dwustronny: średnie listy [lewa, prawa] (przerywane linie; null — bez linii) i ich opis w legendzie.
 export type RivalsBarDiverging = { averages: readonly [number, number] | null; averageLabel: string }
 
 const AXIS_BAND = 22
-const STEPS = [1, 2, 5, 10, 20, 25, 50, 100]
+// Do 100 — liczby meczów; dalej — widzowie (Frekwencja: średnio do ok. 100 tys., razem do ok. 3 mln).
+const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000, 2500000, 5000000]
 // Tryb dwustronny — średnie na mecz (ułamki).
 const FRACTION_STEPS = [0.25, 0.5, 1, 2, 5]
 const BAR_H = 12
@@ -62,6 +68,8 @@ export default function RivalsBarsChart({
   ariaLabel,
   valueWidth = [112, 84],
   diverging,
+  backgroundLegend,
+  tickFormat = tickText,
 }: {
   rows: readonly RivalsBarRow[]
   legend: readonly RivalsBarLegend[]
@@ -75,6 +83,10 @@ export default function RivalsBarsChart({
   // Miejsce na napis z prawej: komputer, telefon (px).
   valueWidth?: readonly [number, number]
   diverging?: RivalsBarDiverging
+  // Blade tło słupków (`RivalsBarRow.background`) — kolor, przezroczystość i podpis w legendzie.
+  backgroundLegend?: RivalsBarLegend
+  // Podpisy podziałki (np. „50 tys.”).
+  tickFormat?: (value: number) => string
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : Math.min(window.innerWidth, 1200)))
@@ -99,6 +111,7 @@ export default function RivalsBarsChart({
   const bottom = top + rows.length * rowH
   const height = bottom + (rows.length > 12 ? AXIS_BAND : 6)
   const totalOf = (row: RivalsBarRow) => row.segments.reduce((sum, value) => sum + value, 0)
+  const reachOf = (row: RivalsBarRow) => Math.max(totalOf(row), row.background ?? 0)
 
   // Oś od zera do najdłuższego słupka, zaokrąglonego w górę do kroku podziałki (krok liczony od zaokrąglonej osi).
   // Dwustronny: oś pośrodku, po każdej stronie połowa szerokości, skala do najdłuższego słupka z obu stron.
@@ -106,10 +119,10 @@ export default function RivalsBarsChart({
   const axisX = diverging ? nameW + half : nameW
   const highest = diverging
     ? Math.max(0.5, ...rows.flatMap((row) => [row.segments[0] ?? 0, row.segments[1] ?? 0]), ...(diverging.averages ?? []))
-    : Math.max(1, ...rows.map(totalOf))
+    : Math.max(1, ...rows.map(reachOf))
   const roundUp = (step: number) => Math.ceil(highest / step - 1e-9) * step
   const steps = diverging ? FRACTION_STEPS : STEPS
-  const step = steps.find((candidate) => (candidate / roundUp(candidate)) * half >= 44) ?? steps[steps.length - 1]
+  const step = steps.find((candidate) => (candidate / roundUp(candidate)) * half >= 44) ?? steps.find((candidate) => candidate >= highest) ?? steps[steps.length - 1]
   const max = roundUp(step)
   const x = (value: number) => nameW + (value / max) * plotW
   // Dwustronny: wartość w lewo (strona 0) albo w prawo (strona 1) od osi.
@@ -119,8 +132,8 @@ export default function RivalsBarsChart({
   const tickXs: Array<{ key: string; x: number; label: string }> = diverging
     ? ticks.flatMap((tick) => (tick === 0
       ? [{ key: '0', x: axisX, label: '0' }]
-      : [{ key: `l${tick}`, x: sideX(tick, 0), label: tickText(tick) }, { key: `r${tick}`, x: sideX(tick, 1), label: tickText(tick) }]))
-    : ticks.map((tick) => ({ key: String(tick), x: x(tick), label: String(tick) }))
+      : [{ key: `l${tick}`, x: sideX(tick, 0), label: tickFormat(tick) }, { key: `r${tick}`, x: sideX(tick, 1), label: tickFormat(tick) }]))
+    : ticks.map((tick) => ({ key: String(tick), x: x(tick), label: tickFormat(tick) }))
 
   const rowAt = (clientY: number, target: SVGSVGElement) => {
     const offset = clientY - target.getBoundingClientRect().top - top
@@ -178,7 +191,7 @@ export default function RivalsBarsChart({
   const tipH = 30 + (activeRow ? activeRow.lines.length * 19 : 0) + 22
   const rowTop = active !== null ? top + active * rowH : 0
   const tipTop = rowTop + rowH + 4 + tipH > height && rowTop - tipH - 4 >= 0 ? rowTop - tipH - 4 : rowTop + rowH + 4
-  const anchorX = activeRow ? (diverging ? sideX(activeRow.segments[1] ?? 0, 1) : x(totalOf(activeRow))) : nameW
+  const anchorX = activeRow ? (diverging ? sideX(activeRow.segments[1] ?? 0, 1) : x(reachOf(activeRow))) : nameW
   const tipLeft = anchorX + 12 + tipW <= width ? anchorX + 12 : Math.max(0, anchorX - 12 - tipW)
   const hintText = touch || narrow ? `Dotknij jeszcze raz — ${hint}` : `Kliknij — ${hint}`
 
@@ -192,6 +205,12 @@ export default function RivalsBarsChart({
             {item.label}
           </span>
         ))}
+        {backgroundLegend ? (
+          <span className="inline-flex items-center gap-1.5">
+            <svg width={14} height={10} aria-hidden><rect x={0} y={0} width={14} height={10} rx={2} fill={backgroundLegend.color} fillOpacity={backgroundLegend.opacity ?? 1} /></svg>
+            {backgroundLegend.label}
+          </span>
+        ) : null}
         {diverging?.averages ? (
           <span className="inline-flex items-center gap-1.5">
             <svg width={14} height={10} aria-hidden><line x1={7} x2={7} y1={0} y2={10} stroke="var(--kv-text-muted)" strokeWidth={1.5} strokeDasharray="3 2" /></svg>
@@ -255,6 +274,9 @@ export default function RivalsBarsChart({
                 >
                   {narrow ? row.short : row.name}
                 </text>
+                {!diverging && backgroundLegend && (row.background ?? 0) > 0 ? (
+                  <path d={barPath(x(0), x(row.background ?? 0), barY, BAR_H, true)} fill={backgroundLegend.color} fillOpacity={backgroundLegend.opacity ?? 1} />
+                ) : null}
                 {diverging ? row.segments.slice(0, 2).map((value, segment) => {
                   if (value <= 0) return null
                   // Przerwa 2 px przy osi (po 1 px z każdej strony).

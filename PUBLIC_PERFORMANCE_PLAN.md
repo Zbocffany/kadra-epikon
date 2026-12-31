@@ -3048,3 +3048,35 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   0 i 0; 3048 z 3494 miast w bazie bez współrzędnych — to miasta spoza meczów i reprezentantów).
 - Sprawdzenie: vitest 63 pliki / 483 testy, tsc, eslint. Stron admina nie da się sprawdzić w Edge (logowanie) —
   przejrzane przez użytkownika 2026-12-31.
+
+### Miasta i stadiony → Frekwencja (2026-12-31)
+
+- Układ zakładki i tabela 9 punktów zaakceptowane przez użytkownika („Do decyzji — obie propozycje są ok”: mapa
+  z „Na mapie” Średnio · Razem; ramka Miasta / Stadiony · Średnio · Rekord). Oba tryby, adres `tab=attendance`.
+- Z danych (katalog, 573 mecze statystyczne): 560 z liczbą widzów > 0, 8 z 0 (wszystkie 2020-09 – 2021-03 —
+  pandemia; poza nią meczów bez kibiców nie ma), 5 bez liczby (null: Kuwejt 1991, Izrael 1993 i 1998, Azerbejdżan
+  2007, Słowenia 2016 we Wrocławiu). Liczba widzów: 199 z 201 miast i 239 z 243 stadionów; tylko mecze z 0 — miasto Reggio
+  Emilia, stadiony Città del Tricolore, Johan Cruijff Arena i Puskás Aréna; tylko null — Kuwejt (miasto i stadion). „>1”:
+  88 miast / 96 stadionów, „>5”: 14 / 12. Średnio 25 351 (w Polsce 27 740, za granicą 23 506); 44 mecze do 1000
+  widzów to prawdziwe sparingi z obozów zimowych.
+- Liczenie: `hasVenueAttendance` (null odpada zawsze, 0 — tylko z polem „Z meczami bez kibiców”, adres `empty=1`)
+  i `venueAttendance` (średnia zaokrąglona, Rekord / Najmniej — przy równych wcześniejszy mecz, Razem) w
+  `lib/public/venues/venues.ts`; lista miejsc, „>1” / „>5”, ramka, wykres i mapa liczą z tych samych meczów.
+- Tabela: Mecze | Widzowie: Średnio ▼ · Rekord (tylko ▼) · Najmniej (tylko ▲) · Razem; Rekord / Najmniej w dymku —
+  mecz. Bez Pierwszego meczu; Wg krajów i Wg miast (Stadiony) jak w Ogólnych. Rozwinięcie: stadiony miasta z tymi
+  samymi kolumnami, mecze po kolei od pierwszego z liczbą widzów (Śląski: 80 tys. w 1981, 7 tys. w 1998, 5 tys.
+  w 2009, 53 tys. w 2018; Warszawa: Narodowy 52 246, Dziesięciolecia 45 000, Legia 11 073, Polonia 6800).
+- Wykres: `RivalsBarsChart` dostał tło słupka (`background`, legenda `backgroundLegend`, przezroczystość 0,38 —
+  0,3 ginęło w ciemnym motywie), skrócone opisy osi (`tickFormat`, „10 tys.”) i kroki osi do 5 mln. Mapa: legenda
+  kropek przy dużych liczbach — okrągłe progi 1 · 2 · 5 × 10ⁿ (`dotLegendValues`: 98 513 → 5000 · 20 000 · 98 513).
+- Lint React Compiler (`preserve-manual-memoization`): domyślny klucz sortowania liczony z prostych wartości, nie
+  z obiektu `spec` przekazywanego dalej — inaczej 9 błędów w `placeRows` / `groups`.
+- Sprawdzenie w Edge (bez błędów JS): ramka 199 / 25 351 / 98 513, na górze Sao Paulo, Kalkuta, Lipsk, Londyn; „>1” —
+  Kalkuta, 88 / 26 634 / 90 000; Rekord po drugim kliknięciu dalej ▼, Najmniej ▲ (Antalya); rozwinięcie Warszawy
+  i Śląskiego; `empty=1` — Reggio Emilia z 0; Wg krajów (Indie, Anglia, Brazylia); wykres Średnio i rekord oraz
+  Razem (jasny i ciemny motyw); mapa Europa i mapa stadionów Polska; telefon 390 px bez poziomego przewijania;
+  Ogólne i Urodzeni bez zmian; zmiana zakładki zachowuje widok, zmiana trybu — zakładkę. vitest 63 pliki / 485 testów,
+  tsc, eslint.
+- Przegląd użytkownika 2026-12-31: zakładka w porządku. Użytkownik uzupełnił liczby widzów meczów bez liczby —
+  Kuwejt 1991 (25 000), Izrael 1993 (2000) i 1998 (12 000), Azerbejdżan 2007 (26 000); Polska – Słowenia 2016 przy
+  sprawdzeniu (zapytanie tylko do odczytu) nadal bez liczby.
