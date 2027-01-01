@@ -2915,8 +2915,12 @@ ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ
   * Wszystkie — forma „Wykres”: **pasek formy** (`StreakFormChart`, 2027-01-01; kod ładowany po wybraniu formy):
     wiersz = rok (tylko lata z meczami ciągu, przeskok lat — odstęp), kwadracik = mecz po kolei w kolorze wyniku Polski
     (`--kv-chart-win / draw / loss`, karne = remis). Wyróżnione = serie z tabeli (filtry, okres, szukaj; od 2 meczów)
-    w pełnym kolorze, reszta meczów blada (28% koloru); najechanie — obwódka całej serii i dymek (mecz, seria, miejsce,
-    daty, „mecz N z M”); kliknięcie — tabela z rozwiniętą serią (Wstecz — wykres). Liczba w ostatnim meczu serii —
+    w pełnym kolorze, reszta meczów blada (28% koloru); najechanie — obwódka całej serii i **panel serii przypięty do
+    serii** (decyzja użytkownika 2027-01-01 — dymek nad kursorem zasłaniał wcześniejsze mecze serii): seria, miejsce,
+    daty, „Mecz N z M: …”; nad pierwszym wierszem serii, a bez miejsca pod przyklejonymi belkami (`.kv-nav`,
+    `.kv-compact`) — pod ostatnim; w poziomie przy wskazanym meczu; panel w `main.kadra-v2` (kolory motywu), `fixed`,
+    idzie za serią przy przewijaniu. Mecze poza serią — zwykły dymek. Kliknięcie — tabela z rozwiniętą serią (Wstecz —
+    wykres). Liczba w ostatnim meczu serii —
     tylko serie z miejsc 1–3 w historii. Z prawej (komputer) bilans roku Z-R-P. Przy wykresie belka „Seria” nazywa się
     „Na wykresie” (ten sam wybór `kind`); „Teraz” zostaje nad paskiem; nowy widok — tabela. Z rywalami / Na
     stadionach — bez wykresu.
@@ -2932,3 +2936,30 @@ ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ
     jak wykres Rywali (najechanie / dotknięcie — liczby, kliknięcie / drugie dotknięcie — tabela z serią; ← → Enter Esc).
     Okres zawęża oś do lat meczów w okresie. Seria 1921–1980 (bez zwycięstwa, porażki) jest dziś szerokim blokiem —
     zniknie po dopisaniu meczów (bez dopisków w UI).
+- **Drużynowe → Gole** (`tab=goals`; tabela 9 punktów zaakceptowana 2027-01-01): belka „Seria” — Z golem · Bez gola ·
+  Minuty bez gola · Bez straconego · Ze straconym · Minuty bez straconego (`kind` = `scored` / `blank` / `blankMin` /
+  `clean` / `conceded` / `cleanMin`; na start Z golem). Zmiana zakładki zostawia widok Pokaż i filtry, a rodzaj,
+  sortowanie i formę ustawia od nowa. Pokaż i filtry jak w Wynikach, minuty też w Z rywalami / Na stadionach.
+  * Rodzaje meczowe (`goalHit`): gole z wyniku meczu — z dogrywką, gol samobójczy rywala liczy się Polsce, bez serii
+    karnych. Nazwa „Bez straconego” zostaje (dymek — „czyste konta”). Kolumny, „Teraz”, rozwinięcie i wykresy (Pasek
+    formy, Oś czasu) — jak w Wynikach; kolor: z golem / bez straconego — `--kv-chart-win`, bez gola / ze straconym —
+    `--kv-chart-loss`. **Pasek formy w Golach bez Z-R-P** (decyzja użytkownika 2027-01-01 — czerwony w zakładce znaczy
+    „bez gola” / „ze straconym”, nie porażkę): kwadracik w kolorze warunku pary rodzajów (`FORM_PAIRS` → `marks`
+    w `StreakFormChart`) — Z golem / Bez gola: zielony = Polska strzeliła gola; Bez straconego / Ze straconym: zielony =
+    czyste konto; oba rodzaje pary mają ten sam pasek, różnią się wyróżnionymi seriami. Wynik meczu — w dymku. Kolumna
+    z prawej — mecze rodzaju z belki w roku („7 z 10”, nagłówek = nazwa rodzaju; dymek — też gole roku).
+  * **Minuty** (`findMinuteStreaks`, przebieg meczów z `match-summary` — zbiór ładowany dopiero po wybraniu rodzaju
+    w minutach; do tego czasu panel „Wczytywanie przebiegu meczów…”, ramka Serie „–”): seria biegnie od gola do gola
+    przez kolejne mecze ciągu. Minuty bez doliczonego czasu (gol w 90+3 = 90′, w 45+2 = 45′); mecz z dogrywką — 120;
+    przerwany / złoty gol — do tej minuty (`MatchFlow.length`). Mecz bez pewnych minut goli kończy serię. Rozmiar serii
+    (`size`) = minuty; na liście od 90 minut (`MIN_MINUTES`); miejsca ex aequo. Kontrola: suma minut wszystkich odcinków
+    = łączna długość meczów (51 647).
+  * Wszystkie (minuty): # · Okres (data, flaga i minuta początku i końca, np. „15.11.2011 78′ – 08.06.2012 51′”) ·
+    Minuty · Mecze · Trener · Przerwał (strzelec i minuta; przy „bez gola” — strzelec Polski z flagą POL, dymek — mecz).
+    „Teraz”: „66 minut bez straconego gola · od 24′ meczu ze Szwecją · trwa · bez miejsca”. Rozwinięcie — minuty serii
+    w każdym meczu („od 78′”, „90′”, „do 51′”), na dole „Przerwał — Gol: …” albo „Seria trwa — nie przerwał jej jeszcze
+    żaden gol.”. Ramka Rekord z „′” (513′). Wykres tylko **Oś czasu** (wysokość — minuty, podziałka 1–2–5 × 10ⁿ, do 6
+    odcinków); wyszukiwarka znajduje też strzelca.
+  * Rekordy (573 mecze, 2027-01-01): Z golem 21 (2020–2022), Bez gola 6 (1999–2000), Bez straconego 5 (2011–2012), Ze
+    straconym 11 (2024); Minuty bez straconego 513′ (15.11.2011 – 08.06.2012, przerwał Salpingidis 51′), Minuty bez
+    gola 661′.

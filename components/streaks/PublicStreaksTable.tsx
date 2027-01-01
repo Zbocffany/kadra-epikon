@@ -1,16 +1,43 @@
 'use client'
 
-import { useMemo } from 'react'
-import PublicStreaksV2, { type StreaksData } from '@/components/streaks/PublicStreaksV2'
+import { useCallback, useMemo, useState } from 'react'
+import PublicStreaksV2, { type FlowsStatus, type StreaksData } from '@/components/streaks/PublicStreaksV2'
 import { usePublicDatasets } from '@/lib/public/data/client'
 import { decodeMatchCatalog } from '@/lib/public/matches/catalog'
+import { matchFlows } from '@/lib/public/matches/results'
+import { decodeMatchSummary } from '@/lib/public/matches/summary'
 
-// Zbiory z rejestru (lib/public/data/registry.ts): Drużynowe → Wyniki liczy się z samego katalogu meczów.
+// Zbiory z rejestru (lib/public/data/registry.ts): serie meczów liczą się z samego katalogu meczów.
 const DATASETS = ['match-catalog'] as const
+// Przebieg meczów (minuty goli) — dopiero po wybraniu serii minut (Gole → Minuty bez gola / bez straconego) albo adres
+// z nimi.
+const SUMMARY_DATASETS = ['match-summary'] as const
+const MINUTE_KINDS = ['blankMin', 'cleanMin']
 
 export default function PublicStreaksTable({ version, initialSearch }: { version: number; initialSearch?: string }) {
   const { data, error } = usePublicDatasets(DATASETS, version)
   const decoded = useMemo<StreaksData | null>(() => (data ? { matches: decodeMatchCatalog(data['match-catalog']) } : null), [data])
+
+  const initial = new URLSearchParams(initialSearch ?? '')
+  const [flowsRequested, setFlowsRequested] = useState(() => initial.get('tab') === 'goals' && MINUTE_KINDS.includes(initial.get('kind') ?? ''))
+  const summaryData = usePublicDatasets(SUMMARY_DATASETS, version, flowsRequested)
+  const requestFlows = useCallback(() => setFlowsRequested(true), [])
+  // Numery meczów jak w katalogu (ta sama wersja danych).
+  const flows = useMemo(
+    () => (summaryData.data && decoded ? matchFlows(decoded.matches, decodeMatchSummary(summaryData.data['match-summary'])) : null),
+    [summaryData.data, decoded]
+  )
+  const flowsStatus: FlowsStatus = !flowsRequested ? 'idle' : flows ? 'ready' : summaryData.error ? 'error' : 'loading'
+
   // Szkielet karty od razu (ten sam układ co po wczytaniu) — komunikat „Wczytywanie…” pojawia się w panelu treści.
-  return <PublicStreaksV2 data={decoded} error={error} initialSearch={initialSearch ?? ''} />
+  return (
+    <PublicStreaksV2
+      data={decoded}
+      error={error}
+      initialSearch={initialSearch ?? ''}
+      flows={flows}
+      flowsStatus={flowsStatus}
+      onFlowsNeeded={requestFlows}
+    />
+  )
 }

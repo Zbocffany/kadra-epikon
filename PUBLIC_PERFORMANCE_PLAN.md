@@ -3210,3 +3210,41 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   1921–1980 szerokim blokiem (zostaje — pełne dane); Okres 2000–2026 w jasnym motywie — oś 2000–2025, 7 ×3 na granicy
   dziesiątki wyróżnione razem; telefon 390 px (Porażki) — podpisy piętrami, bez poziomego przewijania. vitest 64 pliki /
   493 testy, tsc, eslint.
+
+### Serie → Drużynowe → Gole (2027-01-01)
+
+- Prośba użytkownika „rób kolejną zakładkę w kolejności”; tabela 9 punktów zaakceptowana („oki”, z moimi propozycjami
+  do pytań 1–4). Zakładka Gole (`tab=goals`), belka „Seria”: Z golem · Bez gola · Minuty bez gola · Bez straconego ·
+  Ze straconym · Minuty bez straconego; Pokaż — Wszystkie · Z rywalami · Na stadionach (minuty też w grupach).
+- Liczenie (`lib/public/streaks/streaks.ts`): `goalHit` — gole z wyniku meczu (dogrywka, samobójcze rywala — Polsce,
+  bez karnych); `findMinuteStreaks` — od gola do gola przez kolejne mecze, minuty bez doliczonego czasu, dogrywka 120,
+  przerwany mecz do swojej minuty, mecz bez pewnych minut kończy serię; seria = `size` (mecze albo minuty), lista minut
+  od 90 (`MIN_MINUTES`). `groupStreaks` dostaje funkcję szukania serii, `topStreakKeys` / `rankStreaks` /
+  `groupRecord` — po `size`. Testy: rodzaje goli, minuty (przebieg 4 meczów — odcinki, minuty w meczach, przerywający
+  gol, seria trwająca).
+- Dane: `match-summary` ładowany dopiero po wybraniu rodzaju w minutach (`PublicStreaksTable`, `usePublicDatasets`).
+  573 mecze — wszystkie z pełnym przebiegiem (długości: 90 × 569, 120 × 3, 77 × 1); suma minut wszystkich odcinków
+  51 647 = łączna długość meczów.
+- Rekordy: Z golem 21 (18.11.2020 – 11.06.2022, przerwała Belgia 0:1), Bez gola 6, Bez straconego 5 (Smuda 2011–12),
+  Ze straconym 11 (2024); Minuty bez straconego — 209 serii od 90′, rekord 513′ (15.11.2011 od 78′ – 08.06.2012 do 51′,
+  7 meczów, przerwał Salpingidis), Teraz 66′ od 24′ meczu ze Szwecją; Minuty bez gola — 180 serii, rekord 661′
+  (przerwał Kryszałowicz 38′), Teraz 74′. Z rywalami (bez straconego): San Marino 652′, Łotwa 510′ (trwa); Na
+  stadionach: Legia 599′, Narodowy 561′.
+- Oś czasu: wysokość słupka = `size` (podpis „Wysokość — minuty / liczba meczów”), podziałka 1–2–5 × 10ⁿ do 6 odcinków
+  (minuty bez gola — 0–800 co 200). W minutach tylko Oś czasu.
+- Sprawdzenie w Edge (bez błędów JS): Z golem — tabela 21, 19, 18, 16, 14, Teraz „2 mecze z golem … 55. miejsce”,
+  Pasek formy z podpisami 21, 19, 18; Minuty bez straconego — ramka 209 / 513′, wiersz rekordu z Przerwał „D. Salpingidis
+  51′”, rozwinięcie „od 78′ … 90′ … do 51′” i „Przerwał — Gol: Dimitris Salpingidis 51′ (Grecja)”; Z rywalami i Na
+  stadionach w minutach; Oś czasu minut bez gola (podpisy 661, 430, 396 …); telefon 390 px — rozwinięcie z minutami
+  w meczach, bez poziomego przewijania. vitest 64 pliki / 495 testów, tsc, eslint.
+- Pasek formy w Golach (pytanie użytkownika „ZRP czy same gole?”, moja propozycja przyjęta — „oki”): zamiast Z-R-P
+  kwadracik w kolorze warunku pary rodzajów (z golem / bez gola, bez straconego / ze straconym), wynik w dymku, z prawej
+  mecze rodzaju z belki w roku („7 z 10”). Wyniki bez zmian. Sprawdzenie w Edge (bez błędów JS): Z golem — legenda
+  „Z golem · Bez gola · Poza serią”, 2026 „7 z 10” (dymek „mecze z golem — 7 z 10 · gole 15:15”), podpisy 19 / 18 / 21;
+  Bez straconego — nagłówek kolumny wychodzi w lewo nad pusty odstęp, 2024 „1 z 13”; Wyniki — Z-R-P jak wcześniej.
+- Panel serii na pasku formy (uwaga użytkownika: dymek zasłania serię; z trzech propozycji wybrana 1 — „tak, 1”):
+  dymek serii przypięty do serii, nie do kursora — nad pierwszym wierszem serii, bez miejsca pod przyklejonymi belkami
+  (górna belka i pasek karty) — pod ostatnim; w poziomie przy wskazanym meczu; przesuwanie po serii zmienia tylko
+  linijkę „Mecz N z M”. Obie zakładki (Wyniki, Gole). Sprawdzenie w Edge (bez błędów JS): seria 18 meczów z golem
+  (1987–1989) — panel nad serią, 0 zasłoniętych meczów serii; seria 150 / 190 px od góry — panel pod serią, 260 px — nad;
+  mecz poza serią — zwykły dymek, rok — bez panelu; Wyniki w jasnym motywie — panel nad serią 7 zwycięstw (1980–1981).

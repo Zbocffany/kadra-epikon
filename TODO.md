@@ -5,7 +5,7 @@ w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [
 
 Stan na 2026-12-23. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
 Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-16 (kronika — wpisy 2026-12-09 …
-2026-12-16). Nowe karty: Okrągłe liczby, Serie (od 2027-01-01 zakładka Drużynowe → Wyniki). **Mecze → Gole** zrobione 2026-12-16 (migracja
+2026-12-16). Nowe karty: Okrągłe liczby, Serie (od 2027-01-01 zakładki Drużynowe → Wyniki i Gole). **Mecze → Gole** zrobione 2026-12-16 (migracja
 094 nałożona; tego samego dnia dodane Rekordy, Wg rozgrywek, Dom / wyjazd, Samobójcze, Połowy w Wg minut oraz wykresy
 Gole w meczu i Rodzaje goli; po przeglądzie — przycisk Szczególne i pary słupków; przejrzane przez użytkownika 2026-12-28
 i wysłanie). Tego samego dnia zasada całego serwisu: **nowy widok zaczyna się od tabeli** (wykres i mapa tylko po
@@ -381,10 +381,15 @@ potem przy przebudowie kolejnych kart.
     nie tnie serii. Seria = co najmniej 2 mecze; ex aequo (sekcja 22). Pominięte: karne z rzędu (rekordy 2–3), serie
     zawodników rywali (rekord 3).
   - ~~**Drużynowe → Wyniki**~~ — zrobione 2027-01-01 (tabela 9 punktów zaakceptowana: Wszystkie · Z rywalami · Na
-    stadionach, belka „Seria”, wiersz „Teraz”, kolumna „Przerwał”; dokumentacja §33, kronika) — **czeka na przegląd
-    użytkownika**; ~~wykres „pasek formy”~~ — zrobiony 2027-01-01 (rok pod rokiem, serie z tabeli wyróżnione,
+    stadionach, belka „Seria”, wiersz „Teraz”, kolumna „Przerwał”; dokumentacja §33, kronika);
+    ~~wykres „pasek formy”~~ — zrobiony 2027-01-01 (rok pod rokiem, serie z tabeli wyróżnione,
     kliknięcie — tabela z serią); ~~„Oś czasu”~~ — druga forma wykresu, zrobiona 2027-01-01 (najdłuższe do 10 bez
-    dzielenia równych) — **czeka na przegląd użytkownika**, potem commit → Gole (tabela 9 punktów).
+    dzielenia równych) — przejrzane, wysłane 2027-01-01 (f95154f).
+  - ~~**Drużynowe → Gole**~~ — zrobione 2027-01-01 (tabela 9 punktów zaakceptowana: Z golem · Bez gola · Minuty bez
+    gola · Bez straconego · Ze straconym · Minuty bez straconego; minuty od gola do gola, od 90 minut, Przerwał —
+    strzelec i minuta; Pasek formy i Oś czasu, w minutach tylko Oś czasu; pasek formy w Golach — kolor warunku pary
+    zamiast Z-R-P; dymek serii przypięty do serii; dokumentacja §33, kronika) — przejrzane przez użytkownika
+    i wysłane 2027-01-01. Następna: **Kartki** (tabela 9 punktów).
   - Ogólne (później): wykres „dobre i złe okresy” — jedna oś lat, w górę serie bez porażki (zielone), w dół bez
     zwycięstwa (czerwone); propozycja przyjęta 2027-01-01 jako pomysł na zakładkę Ogólne.
 - **Piłkarze — pary i grupy zawodników: kto grał razem** (pomysł użytkownika 2026-12-17; decyzja użytkownika

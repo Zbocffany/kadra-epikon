@@ -1,7 +1,10 @@
 // Karta Serie (/streaks) — serie meczów z rzędu. Układ karty przyjęty przez użytkownika 2027-01-01 (tryby Drużynowe ·
-// Indywidualne, zakładki po kolei — każda z własną tabelą 9 punktów; TODO → „Karta Serie”). Pierwsza zakładka:
-// Drużynowe → Wyniki (tabela 9 punktów zaakceptowana 2027-01-01): Zwycięstwa · Bez porażki · Remisy · Bez zwycięstwa ·
-// Porażki, widoki Wszystkie · Z rywalami · Na stadionach.
+// Indywidualne, zakładki po kolei — każda z własną tabelą 9 punktów; TODO → „Karta Serie”). Zakładki:
+// - Drużynowe → Wyniki (2027-01-01): Zwycięstwa · Bez porażki · Remisy · Bez zwycięstwa · Porażki;
+// - Drużynowe → Gole (tabela 9 punktów zaakceptowana 2027-01-01): Z golem · Bez gola · Bez straconego · Ze straconym
+//   (wynik meczu: z dogrywką, samobójcze rywala — Polsce, bez serii karnych) i serie w minutach — bez strzelonego
+//   i bez straconego gola (`findMinuteStreaks`, z przebiegu meczów).
+// Widoki Wszystkie · Z rywalami · Na stadionach.
 //
 // Zasady liczenia:
 // - ciąg = mecze Polski rozegrane, statystyczne, bez walkowerów (jak Okrągłe liczby), po kolei; filtry karty (Rozgrywki,
@@ -10,10 +13,15 @@
 // - seria = kolejne mecze ciągu spełniające warunek; na listach od 2 meczów (MIN_STREAK), obecna seria — także 1;
 // - seria karnych = remis (jak w całym serwisie) — przerywa serię zwycięstw, należy do serii bez porażki;
 // - miejsce w historii — równe serie mają to samo miejsce (ex aequo, `numberInOrder`, sekcja 22), liczone z całego ciągu
-//   (bez Okresu).
+//   (bez Okresu);
+// - „rozmiar” serii (`size`) — liczba meczów, a w seriach minut — minuty; od niego miejsca, rekordy i kolejność.
+// Minuty (Gole, decyzje użytkownika 2027-01-01): minuty bez doliczonego czasu (gol w 90+3 = 90′, w 45+2 = 45′), mecz
+// z dogrywką — 120, przerwany / złoty gol — do tej minuty (`MatchFlow.length`); seria biegnie od gola do gola przez
+// kolejne mecze ciągu; na liście od 90 minut (MIN_MINUTES); mecz bez pewnych minut goli kończy serię (bez gola).
 
 import { compareMatchesChronologically, isMilestoneMatch } from '@/lib/public/milestones/milestones'
 import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
+import type { FlowGoal, MatchFlow } from '@/lib/public/matches/results'
 import { numberInOrder } from '@/lib/public/numbering'
 
 export type ResultKind = 'wins' | 'unbeaten' | 'draws' | 'winless' | 'losses'
@@ -21,6 +29,8 @@ export const RESULT_KINDS: readonly ResultKind[] = ['wins', 'unbeaten', 'draws',
 
 // Seria to co najmniej dwa mecze (jeden mecz nie jest serią — definicja, nie próg próby).
 export const MIN_STREAK = 2
+// Seria minut — co najmniej pełny mecz (krótszy odcinek między golami to nie seria).
+export const MIN_MINUTES = 90
 
 // Mecz ciągu: rozegrany, statystyczny, bez walkowerów, z Polską (jak Okrągłe liczby).
 export function isStreakMatch(match: PublicMatch): boolean {
@@ -56,14 +66,52 @@ export function resultHit(kind: ResultKind): (match: PublicMatch) => boolean {
   }
 }
 
+// Gole: seria meczów z golem / bez gola / bez straconego / ze straconym (wynik meczu).
+export type GoalStreakKind = 'scored' | 'blank' | 'clean' | 'conceded'
+
+export function goalHit(kind: GoalStreakKind): (match: PublicMatch) => boolean {
+  return (match) => {
+    const scored = goalsOfSide(match, match.polandSide)
+    const conceded = goalsOfSide(match, otherSide(match.polandSide))
+    switch (kind) {
+      case 'scored':
+        return scored > 0
+      case 'blank':
+        return scored === 0
+      case 'clean':
+        return conceded === 0
+      case 'conceded':
+        return conceded > 0
+    }
+  }
+}
+
+// Seria minut: gdzie się zaczęła i skończyła, minuty w każdym meczu, gol, który ją przerwał.
+export type MinuteSpan = {
+  // Minuta pierwszego meczu, od której biegnie (0 — od początku meczu; inaczej minuta poprzedniego gola).
+  from: number
+  // Minuta ostatniego meczu, w której się skończyła (gol) albo koniec meczu (seria trwa / mecz bez pewnych minut).
+  to: number
+  // Minuty serii w kolejnych meczach (jak `matches`).
+  perMatch: readonly number[]
+  // Gol, który przerwał serię (w ostatnim meczu); null — seria trwa albo przerwał ją mecz bez pewnych minut.
+  goal: FlowGoal | null
+}
+
 export type Streak = {
-  // Unikalny w ciągu: id pierwszego meczu.
+  // Unikalny w ciągu: id pierwszego meczu (seria minut — z minutą początku).
   key: string
   matches: readonly PublicMatch[]
   first: PublicMatch
   last: PublicMatch
+  // Liczba meczów serii.
   length: number
-  // Następny mecz ciągu — ten, który przerwał serię; null — seria trwa (doszła do ostatniego meczu ciągu).
+  // Rozmiar serii — od niego miejsca i rekordy: mecze, a w serii minut — minuty.
+  size: number
+  // Seria minut; null — seria meczów.
+  minutes: MinuteSpan | null
+  // Następny mecz ciągu — ten, który przerwał serię; null — seria trwa (doszła do ostatniego meczu ciągu). Seria minut:
+  // gol jest w `minutes.goal`, tu tylko mecz bez pewnych minut goli, który ją przerwał.
   breaker: PublicMatch | null
   live: boolean
   wins: number
@@ -80,7 +128,7 @@ function coachesOf(match: PublicMatch): string[] {
   return (match.polandCoach ?? '').split(',').map((name) => name.trim()).filter(Boolean)
 }
 
-function buildStreak(matches: PublicMatch[], breaker: PublicMatch | null): Streak {
+function buildStreak(matches: PublicMatch[], breaker: PublicMatch | null, minutes: MinuteSpan | null = null, live = breaker === null): Streak {
   let wins = 0
   let draws = 0
   let losses = 0
@@ -97,13 +145,15 @@ function buildStreak(matches: PublicMatch[], breaker: PublicMatch | null): Strea
     for (const coach of coachesOf(match)) if (!coaches.includes(coach)) coaches.push(coach)
   }
   return {
-    key: matches[0].id,
+    key: minutes ? `${matches[0].id}:${minutes.from}` : matches[0].id,
     matches,
     first: matches[0],
     last: matches[matches.length - 1],
     length: matches.length,
+    size: minutes ? minutes.perMatch.reduce((sum, value) => sum + value, 0) : matches.length,
+    minutes,
     breaker,
-    live: breaker === null,
+    live,
     wins,
     draws,
     losses,
@@ -129,10 +179,68 @@ export function findStreaks(sequence: readonly PublicMatch[], hit: (match: Publi
   return streaks
 }
 
-// Miejsce w historii: od najdłuższej, równe serie — to samo miejsce (1, 1, 3). Tylko serie od MIN_STREAK meczów.
-export function rankStreaks(streaks: readonly Streak[]): Map<string, number> {
+// Serie minut w ciągu: od gola do gola (`against`: 'conceded' — bez straconego, gole rywala przerywają; 'scored' — bez
+// strzelonego, gole Polski). Mecz bez przebiegu albo z niepewnymi minutami (liczba goli niezgodna z wynikiem, gol bez
+// minuty) kończy serię — następna zaczyna się w kolejnym meczu. Serie bez minut (gol w tej samej minucie) — pominięte.
+export function findMinuteStreaks(
+  sequence: readonly PublicMatch[],
+  flows: ReadonlyMap<number, MatchFlow>,
+  against: 'conceded' | 'scored'
+): Streak[] {
+  const streaks: Streak[] = []
+  let matches: PublicMatch[] = []
+  let perMatch: number[] = []
+  let from = 0
+  // Długość poprzedniego meczu — koniec serii, którą przerwał mecz bez pewnych minut.
+  let previousLength = 90
+  const add = (match: PublicMatch, value: number) => {
+    // Seria zaczęta w ostatniej minucie meczu (gol w 90′) — zaczyna się od następnego meczu, od 0′.
+    if (value <= 0 && matches.length === 0) {
+      from = 0
+      return
+    }
+    if (matches[matches.length - 1] === match) perMatch[perMatch.length - 1] += value
+    else {
+      matches.push(match)
+      perMatch.push(value)
+    }
+  }
+  const close = (to: number, goal: FlowGoal | null, breaker: PublicMatch | null, live: boolean) => {
+    if (matches.length > 0 && perMatch.some((value) => value > 0)) streaks.push(buildStreak(matches, breaker, { from, to, perMatch, goal }, live))
+    matches = []
+    perMatch = []
+  }
+  for (const match of sequence) {
+    const flow = flows.get(match.idx)
+    const goals = flow ? flow.goals.filter((goal) => goal.polish === (against === 'scored')) : []
+    if (!flow || !flow.complete || goals.some((goal) => goal.minute === null)) {
+      // Mecz bez pewnych minut: przerywa serię (jak mecz) — następna od początku kolejnego meczu.
+      close(previousLength, null, match, false)
+      from = 0
+      continue
+    }
+    let last = 0
+    const sorted = [...goals].sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0) || a.extra - b.extra || a.order - b.order)
+    for (const goal of sorted) {
+      const minute = Math.min(goal.minute ?? 0, flow.length)
+      add(match, minute - last)
+      close(minute, goal, null, false)
+      from = minute
+      last = minute
+    }
+    add(match, Math.max(0, flow.length - last))
+    previousLength = flow.length
+  }
+  const lastMatch = sequence[sequence.length - 1]
+  if (lastMatch) close(flows.get(lastMatch.idx)?.length ?? 90, null, null, true)
+  return streaks
+}
+
+// Miejsce w historii: od najdłuższej, równe serie — to samo miejsce (1, 1, 3). Tylko serie od `min` (mecze: MIN_STREAK,
+// minuty: MIN_MINUTES).
+export function rankStreaks(streaks: readonly Streak[], min = MIN_STREAK): Map<string, number> {
   return numberInOrder(
-    streaks.filter((streak) => streak.length >= MIN_STREAK).map((streak) => [streak.key, streak.length] as const),
+    streaks.filter((streak) => streak.size >= min).map((streak) => [streak.key, streak.size] as const),
     (a, b) => b - a
   )
 }
@@ -142,12 +250,12 @@ export function streakInPeriod(streak: Streak, fromYear: number | null, toYear: 
   return (fromYear === null || streak.last.year >= fromYear) && (toYear === null || streak.first.year <= toYear)
 }
 
-// Najdłuższe serie (oś czasu, decyzja użytkownika 2027-01-01): „do `limit`, bez dzielenia równych” — długości od
-// najdłuższej, dopóki wszystkie serie danej długości mieszczą się w limicie (np. Remisy: 4 i sześć po 3 = 7, nie 27
+// Najdłuższe serie (oś czasu, decyzja użytkownika 2027-01-01): „do `limit`, bez dzielenia równych” — rozmiary od
+// największego, dopóki wszystkie serie danego rozmiaru mieszczą się w limicie (np. Remisy: 4 i sześć po 3 = 7, nie 27
 // z dwumeczowymi). Najdłuższa długość — zawsze, choćby serii było więcej niż limit (rekord zawsze wyróżniony).
 export function topStreakKeys(streaks: readonly Streak[], limit: number): Set<string> {
   const counts = new Map<number, number>()
-  for (const streak of streaks) counts.set(streak.length, (counts.get(streak.length) ?? 0) + 1)
+  for (const streak of streaks) counts.set(streak.size, (counts.get(streak.size) ?? 0) + 1)
   const lengths = [...counts.keys()].sort((a, b) => b - a)
   let total = 0
   const chosen = new Set<number>()
@@ -157,12 +265,12 @@ export function topStreakKeys(streaks: readonly Streak[], limit: number): Set<st
     chosen.add(length)
     total += count
   }
-  return new Set(streaks.filter((streak) => chosen.has(streak.length)).map((streak) => streak.key))
+  return new Set(streaks.filter((streak) => chosen.has(streak.size)).map((streak) => streak.key))
 }
 
 // Kolejność listy: od najdłuższej, równe — od najstarszej (kto pierwszy osiągnął).
 export function compareStreaks(a: Streak, b: Streak): number {
-  return b.length - a.length || compareMatchesChronologically(a.first, b.first)
+  return b.size - a.size || compareMatchesChronologically(a.first, b.first)
 }
 
 export type CurrentStreak = {
@@ -197,10 +305,11 @@ export type StreakGroup = {
   current: Streak | null
 }
 
+// `find` — serie ciągu grupy: `(matches) => findStreaks(matches, hit)` albo serie minut.
 export function groupStreaks(
   sequence: readonly PublicMatch[],
   keyOf: (match: PublicMatch) => string | null,
-  hit: (match: PublicMatch) => boolean
+  find: (matches: readonly PublicMatch[]) => Streak[]
 ): StreakGroup[] {
   const byKey = new Map<string, PublicMatch[]>()
   for (const match of sequence) {
@@ -211,23 +320,23 @@ export function groupStreaks(
     else byKey.set(key, [match])
   }
   return [...byKey].map(([key, matches]) => {
-    const streaks = findStreaks(matches, hit)
+    const streaks = find(matches)
     const last = streaks[streaks.length - 1]
     return { key, matches, streaks, current: last?.live ? last : null }
   })
 }
 
-// Rekord grupy wśród serii z listy (np. w okresie): najdłuższa, przy równych — najnowsza; `count` — ile serii ma tę
-// długość („2 razy”). null — grupa bez serii od MIN_STREAK meczów.
-export function groupRecord(streaks: readonly Streak[], listed: (streak: Streak) => boolean = () => true): { best: Streak; count: number } | null {
+// Rekord grupy wśród serii z listy (np. w okresie): najdłuższa, przy równych — najnowsza; `count` — ile serii ma ten
+// rozmiar („2 razy”). null — grupa bez serii od `min` (mecze: MIN_STREAK, minuty: MIN_MINUTES).
+export function groupRecord(streaks: readonly Streak[], listed: (streak: Streak) => boolean = () => true, min = MIN_STREAK): { best: Streak; count: number } | null {
   let best: Streak | null = null
   let count = 0
   for (const streak of streaks) {
-    if (streak.length < MIN_STREAK || !listed(streak)) continue
-    if (!best || streak.length > best.length) {
+    if (streak.size < min || !listed(streak)) continue
+    if (!best || streak.size > best.size) {
       best = streak
       count = 1
-    } else if (streak.length === best.length) {
+    } else if (streak.size === best.size) {
       best = streak
       count += 1
     }

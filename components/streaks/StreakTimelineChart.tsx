@@ -3,7 +3,8 @@
 // Oś czasu — druga forma wykresu zakładki Serie → Drużynowe → Wyniki, widok Wszystkie (propozycja zaakceptowana przez
 // użytkownika 2027-01-01: „kilka serii na osi czasu”), obok paska formy (belka „Na wykresie”: Pasek formy · Oś czasu):
 // - oś pozioma — lata (kalendarz: pytanie brzmi „kiedy”); słupek = seria w miejscu, w którym była: szerokość — od
-//   pierwszego do ostatniego meczu (najmniej kilka pikseli), wysokość — liczba meczów, od osi zera;
+//   pierwszego do ostatniego meczu (najmniej kilka pikseli), wysokość — rozmiar serii (`size`: mecze, w Golach przy
+//   minutach — minuty), od osi zera;
 // - pełny kolor — najdłuższe serie: do 10, bez dzielenia równych (`topStreakKeys`; Remisy — 7, a nie 27 z dwumeczowymi),
 //   z liczbą nad słupkiem; bledsze — pozostałe serie z tabeli (filtry, okres, szukaj), żeby było widać, czy długa seria
 //   to wyjątek; kolor — rodzaj serii (zwycięstwa / bez porażki zielone, remisy szare, porażki / bez zwycięstwa czerwone);
@@ -22,6 +23,8 @@ const TOP_LIMIT = 10
 // Blade słupki pozostałych serii — jak mecze poza serią na pasku formy (28%).
 const FADED_OPACITY = 0.28
 const AXIS_BAND = 22
+// Krok podziałki pionowej: najmniejszy, przy którym jest najwyżej 6 odcinków (mecze 1–5, minuty 100–200).
+const Y_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000]
 const LABEL_H = 12
 const RADIUS = 4
 
@@ -49,6 +52,7 @@ export default function StreakTimelineChart({
   to,
   color,
   title,
+  height: heightLabel,
   details,
   onSelect,
 }: {
@@ -61,6 +65,8 @@ export default function StreakTimelineChart({
   color: string
   // Co pokazano („serie zwycięstw z rzędu”).
   title: string
+  // Co mierzy wysokość słupka („liczba meczów”, „minuty”).
+  height: string
   // Dymek: nagłówek i linijki (daty, bilans, trener, co przerwało).
   details: (streak: Streak) => TimelineDetails
   onSelect: (streak: Streak) => void
@@ -93,8 +99,8 @@ export default function StreakTimelineChart({
   const x = (time: number) => padLeft + ((time - t0) / (t1 - t0)) * plotW
 
   // Skala pionowa: od zera do najdłuższej serii, zaokrąglonej w górę do kroku podziałki.
-  const longest = Math.max(2, ...streaks.map((streak) => streak.length))
-  const yStep = longest <= 5 ? 1 : longest <= 10 ? 2 : 5
+  const longest = Math.max(2, ...streaks.map((streak) => streak.size))
+  const yStep = Y_STEPS.find((step) => longest / step <= 6) ?? Y_STEPS[Y_STEPS.length - 1]
   const yMax = Math.ceil(longest / yStep) * yStep
   const yTicks: number[] = []
   for (let value = 0; value <= yMax; value += yStep) yTicks.push(value)
@@ -121,9 +127,9 @@ export default function StreakTimelineChart({
   const labels: Label[] = []
   const labelOrder = columns
     .filter((column) => column.top || column.streak.live)
-    .sort((a, b) => b.streak.length - a.streak.length || a.center - b.center)
+    .sort((a, b) => b.streak.size - a.streak.size || a.center - b.center)
   for (const column of labelOrder) {
-    const text = [column.top ? String(column.streak.length) : null, column.streak.live ? 'trwa' : null].filter(Boolean).join(' · ')
+    const text = [column.top ? String(column.streak.size) : null, column.streak.live ? 'trwa' : null].filter(Boolean).join(' · ')
     const textW = text.length * 6.4 + 2
     let anchor: Label['anchor'] = 'middle'
     let left = column.center - textW / 2
@@ -135,7 +141,7 @@ export default function StreakTimelineChart({
       left = Math.min(padLeft + plotW, column.x1) - textW
     }
     const right = left + textW
-    const columnTop = yRel(column.streak.length)
+    const columnTop = yRel(column.streak.size)
     let y = columnTop - 4
     while (placed.some((other) => left < other.right + 3 && right > other.left - 3 && Math.abs(other.y - y) < LABEL_H)) y -= LABEL_H
     placed.push({ left, right, y })
@@ -246,6 +252,7 @@ export default function StreakTimelineChart({
           <svg width={14} height={10} aria-hidden><rect x={0} y={0} width={14} height={10} rx={2} fill={color} fillOpacity={FADED_OPACITY} /></svg>
           Pozostałe serie
         </span>
+        <span className="text-[var(--kv-text-subtle)]">Wysokość — {heightLabel}</span>
       </div>
       <div ref={boxRef} className="relative" style={{ height }}>
         <svg
@@ -289,7 +296,7 @@ export default function StreakTimelineChart({
               column.top === strong ? (
                 <path
                   key={`${column.streak.key}:${strong ? 1 : 0}`}
-                  d={columnPath(column.x0, column.x1, topPad + yRel(column.streak.length), base - 0.5)}
+                  d={columnPath(column.x0, column.x1, topPad + yRel(column.streak.size), base - 0.5)}
                   fill={color}
                   fillOpacity={strong || active === index ? 1 : FADED_OPACITY}
                   stroke={active === index ? 'var(--kv-text)' : undefined}
@@ -344,7 +351,7 @@ export default function StreakTimelineChart({
         </div>
       ) : null}
       <div className="px-1 pt-2 text-[12px] text-[var(--kv-text-subtle)]">
-        Słupek to seria: szerokość — od pierwszego do ostatniego meczu, wysokość — liczba meczów. Kliknij słupek, aby zobaczyć serię w tabeli.
+        Słupek to seria: szerokość — od pierwszego do ostatniego meczu, wysokość — {heightLabel}. Kliknij słupek, aby zobaczyć serię w tabeli.
       </div>
     </div>
   )
