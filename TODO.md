@@ -5,7 +5,7 @@ w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [
 
 Stan na 2026-12-23. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
 Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-16 (kronika — wpisy 2026-12-09 …
-2026-12-16). Nowe karty: Okrągłe liczby, Serie (na razie pusta strona). **Mecze → Gole** zrobione 2026-12-16 (migracja
+2026-12-16). Nowe karty: Okrągłe liczby, Serie (od 2027-01-01 zakładka Drużynowe → Wyniki). **Mecze → Gole** zrobione 2026-12-16 (migracja
 094 nałożona; tego samego dnia dodane Rekordy, Wg rozgrywek, Dom / wyjazd, Samobójcze, Połowy w Wg minut oraz wykresy
 Gole w meczu i Rodzaje goli; po przeglądzie — przycisk Szczególne i pary słupków; przejrzane przez użytkownika 2026-12-28
 i wysłanie). Tego samego dnia zasada całego serwisu: **nowy widok zaczyna się od tabeli** (wykres i mapa tylko po
@@ -361,6 +361,32 @@ potem przy przebudowie kolejnych kart.
   76 (1984–1990), Widzew 48, Napoli 47 (2016–2021), Legia 45; potem na karcie Kluby w rozwinięciu klubu odnośnik, np.
   „Najdłuższa seria: 76 meczów →”.
   Wykres: „pasek formy” (mecz = kwadracik Z / R / P na osi czasu, serie zaznaczone).
+  **Układ przyjęty przez użytkownika 2027-01-01** (jego lista przykładów i moja propozycja; każda zakładka przed
+  budową — tabela 9 punktów; kolejność: Drużynowe → Wyniki, Gole, Kartki, Skład, na końcu Ogólne, potem Indywidualne):
+  - Przełącznik trybu **Drużynowe · Indywidualne**; bez trybu Rywale — serie z rywalem od strony Polski (widok
+    „Z rywalami”). Serie jednej osoby / miejsca — na podstronach (później); na karcie osoba = jeden wiersz (jej
+    najdłuższa seria).
+  - Drużynowe: Ogólne (przegląd: rodzaj serii — rekord, teraz, miejsce) · Wyniki (Zwycięstwa · Bez porażki · Remisy ·
+    Bez zwycięstwa · Porażki; Pokaż: Wszystkie · Z rywalami · Na stadionach) · Gole (Z golem · Bez gola · Bez
+    straconego · Ze straconym; też w minutach — bez straconego / bez strzelonego gola) · Kartki (od 1970: z kartką Polski
+    — „żółte kartki ogólnie” = drużyna, bez kartki) · Skład (Kluby, Kraje klubów, Miasta urodzenia, z debiutantem / bez).
+    Wiersz **„Teraz”** nad tabelą — obecna seria i miejsce w historii, zawsze widoczny (brak — „ostatnie zwycięstwo …”).
+  - Indywidualne: Ogólne · Występy (Mecze · 1. skład · Z ławki · Pełne mecze · Z opaską) · Gole (z golem, z asystą,
+    gol lub asysta) · Bramkarze (w bramce, czyste konta, minuty bez puszczonego gola) · Wyniki z nim na boisku ·
+    Kartki (z żółtą, bez kartki) · Trenerzy. Pole **„Trwające”** (seria nieprzerwana do ostatniego meczu, z miejscem
+    w historii) zamiast / obok „Aktywni” — do potwierdzenia przy tabeli 9 punktów.
+  - „Z rzędu” u zawodnika: obecność (występy, 1. skład, z ławki, w bramce, opaska) — kolejne mecze reprezentacji
+    (opuszczony przerywa); wyczyn (gol, asysta, kartka, czyste konto, wynik z nim) — kolejne jego występy.
+  - Filtry wyznaczają ciąg meczów (u siebie = kolejne mecze u siebie, Rywal, Rozgrywki); Okres tylko zawęża listę,
+    nie tnie serii. Seria = co najmniej 2 mecze; ex aequo (sekcja 22). Pominięte: karne z rzędu (rekordy 2–3), serie
+    zawodników rywali (rekord 3).
+  - ~~**Drużynowe → Wyniki**~~ — zrobione 2027-01-01 (tabela 9 punktów zaakceptowana: Wszystkie · Z rywalami · Na
+    stadionach, belka „Seria”, wiersz „Teraz”, kolumna „Przerwał”; dokumentacja §33, kronika) — **czeka na przegląd
+    użytkownika**; ~~wykres „pasek formy”~~ — zrobiony 2027-01-01 (rok pod rokiem, serie z tabeli wyróżnione,
+    kliknięcie — tabela z serią); ~~„Oś czasu”~~ — druga forma wykresu, zrobiona 2027-01-01 (najdłuższe do 10 bez
+    dzielenia równych) — **czeka na przegląd użytkownika**, potem commit → Gole (tabela 9 punktów).
+  - Ogólne (później): wykres „dobre i złe okresy” — jedna oś lat, w górę serie bez porażki (zielone), w dół bez
+    zwycięstwa (czerwone); propozycja przyjęta 2027-01-01 jako pomysł na zakładkę Ogólne.
 - **Piłkarze — pary i grupy zawodników: kto grał razem** (pomysł użytkownika 2026-12-17; decyzja użytkownika
   2026-12-23: **po zakończeniu wszystkich kart**, także Serie — wcześniej „po karcie Mecze”). Przed robotą — ustalenia
   z użytkownikiem (pytania niżej). Gole par (z podania partnera, mecze razem na boisku, % goli Polski) są już w Gole →

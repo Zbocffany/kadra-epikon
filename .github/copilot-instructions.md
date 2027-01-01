@@ -1135,8 +1135,8 @@ Bieżąca lista zadań (co dalej, decyzje czekające na użytkownika, stałe czy
 
 - `components/navigation/PublicTopMenu.tsx`: własne tokeny kolorów `.kv-nav` (globals.css) w palecie kart V2.
   Komputer (od `lg`): wszystkie karty jako przyciski w grupach (Mecze i ludzie | Miejsca | Ciekawostki), ikony od `xl`.
-  Ciekawostki (2026-12-14, decyzja użytkownika): Okrągłe liczby (`/milestones`, sekcja 21) i Serie (`/streaks` — na
-  razie pusta strona z tytułem, plan w TODO) — w miejscu kart Polska (`/poland`, mapa województw urodzenia)
+  Ciekawostki (2026-12-14, decyzja użytkownika): Okrągłe liczby (`/milestones`, sekcja 21) i Serie (`/streaks`, sekcja 33;
+  od 2027-01-01 zakładka Drużynowe → Wyniki) — w miejscu kart Polska (`/poland`, mapa województw urodzenia)
   i Statystyki (`/statistics`, mapa rywali), które usunięto razem z ich kodem; ich treść jest w mapach Piłkarzy
   i Meczów, a stare adresy przekierowuje `next.config.ts` (`/players?as=map`, `/matches?as=map`).
   Telefon: zwarty pasek (domek, nazwa karty, lupa, ustawienia, „Menu”) + lista kart w grupach. Nowa karta = wpis w `GROUPS`.
@@ -2877,3 +2877,58 @@ ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ
   lista stadionów szuka też po dawnych nazwach; formularz meczu (`getAdminMatchCreateOptions(match_date)`) — stadion
   pod nazwą z dnia meczu („Nepstadion (Budapeszt) · dziś Puskas Ferenc Stadion”), wyszukiwanie po wszystkich nazwach;
   import meczu rozpoznaje stadion po dawnej nazwie (`DbStadium.otherNames`); kontrola „Stadiony” (§25).
+
+## 33) Serie (karta V2, `/streaks`; układ przyjęty przez użytkownika 2027-01-01)
+
+- Karta `components/streaks/PublicStreaksV2.tsx` (dane `PublicStreaksTable.tsx` — sam katalog meczów, `PAGE_DATASETS`),
+  liczenie `lib/public/streaks/streaks.ts` + testy. Układ całej karty (tryby Drużynowe · Indywidualne, zakładki
+  i rodzaje serii, reguła „z rzędu” u zawodnika) — TODO → „Karta Serie”; każda zakładka przed budową — tabela 9 punktów.
+  Przełącznik trybu dojdzie z pierwszą zakładką Indywidualnych (bez martwego przycisku); zakładka Ogólne (przegląd
+  wszystkich rodzajów) — na końcu Drużynowych.
+- Zasady liczenia: ciąg = mecze Polski rozegrane, statystyczne, bez walkowerów (`isStreakMatch` = jak Okrągłe liczby),
+  po kolei; seria karnych = remis. Filtry Rozgrywki, Miejsce, Rywal, Konfederacja wyznaczają ciąg („u siebie” = kolejne
+  mecze u siebie); **Okres tylko zawęża listę** — seria, która choć jednym meczem jest w okresie, bez cięcia długości
+  (`streakInPeriod`). Seria = co najmniej 2 mecze (`MIN_STREAK` — definicja, nie próg próby); obecna seria — także 1
+  mecz (bez miejsca). Miejsce w historii — `rankStreaks` (`numberInOrder`, ex aequo 1, 1, 3; sekcja 22) z całego ciągu
+  bez Okresu, więc w okresie numery zostają historyczne (lata 80.: 1, 1, 13).
+- **Drużynowe → Wyniki** (tabela 9 punktów zaakceptowana 2027-01-01): Pokaż — Wszystkie · Z rywalami · Na stadionach;
+  druga belka „Seria” — Zwycięstwa · Bez porażki · Remisy · Bez zwycięstwa · Porażki (`kind`; na start Wszystkie +
+  Zwycięstwa; belki niezależne).
+  * Wszystkie: wiersz = seria — miejsce, okres (data i flaga rywala pierwszego i ostatniego meczu, znaczek „trwa”),
+    Mecze, Z-R-P, Gole, Trener (kilku po kolei), Przerwał (flaga rywala i wynik Polski następnego meczu, dymek — mecz).
+    Sortowanie: Mecze ▼ (równe — od najstarszej) albo Data (początek serii). Nad tabelą wiersz **„Teraz”**: obecna seria
+    („3 mecze bez zwycięstwa · od … · trwa · Z-R-P · gole · 24. miejsce”), kliknięcie rozwija mecze; jeden mecz — „bez
+    miejsca”; brak — „Ostatnie zwycięstwo: …” (słowa rodzaju: `KIND_META.lastHit`); okres kończy się przed ostatnim
+    meczem — dopisek „Okres nie obejmuje ostatniego meczu”.
+  * Z rywalami (kraj-następca, `opponentKeyOf` — ZSRR z Rosją) / Na stadionach (`venueStadiumId`, obecna krótka nazwa
+    i miasto, dymek — pełna i dawne nazwy): ciąg każdej grupy osobno (`groupStreaks`); Rekord — najdłuższa seria z listy
+    (`groupRecord`; równe — najnowsza, „×2” i dymek z latami), Okres rekordu, Teraz (seria, której ostatni mecz z rywalem /
+    na stadionie nie przerwał; „–”), Mecze; lista — grupy z serią od 2 meczów; miejsce według sortowanej kolumny (ex
+    aequo). Znaczek „trwa” przy nazwie — rekord jeszcze trwa (też wtedy, gdy Polska więcej tam nie grała — Eden Gardens
+    1984). Telefon: Rekord + kolumna zmienna (Teraz / Mecze, `show`).
+  * Rozwinięcie: mecze serii po kolei (komputer — trener przy pierwszym meczu i przy zmianie), na dole mecz, który
+    przerwał serię („Przerwał”), albo „Seria trwa.”; grupy — nad meczami linijka „Rekord … · Teraz …” i odnośnik „Strona
+    rywala →” / „Mecze na stadionie →”. Telefon — podsumowanie (Od, Do, Z-R-P, Gole, Trener, Przerwał).
+  * Ramka: Mecze (filtry i okres) · Serie (od 2 meczów, w okresie) · Rekord. Dekady kolorem — tylko Wszystkie (dekada
+    pierwszego meczu serii). Wyszukiwarka: Wszystkie — rywal albo trener w serii; Z rywalami — rywal (też dawne
+    państwa); Na stadionach — stadion, miasto, dawne nazwy.
+  * Wszystkie — forma „Wykres”: **pasek formy** (`StreakFormChart`, 2027-01-01; kod ładowany po wybraniu formy):
+    wiersz = rok (tylko lata z meczami ciągu, przeskok lat — odstęp), kwadracik = mecz po kolei w kolorze wyniku Polski
+    (`--kv-chart-win / draw / loss`, karne = remis). Wyróżnione = serie z tabeli (filtry, okres, szukaj; od 2 meczów)
+    w pełnym kolorze, reszta meczów blada (28% koloru); najechanie — obwódka całej serii i dymek (mecz, seria, miejsce,
+    daty, „mecz N z M”); kliknięcie — tabela z rozwiniętą serią (Wstecz — wykres). Liczba w ostatnim meczu serii —
+    tylko serie z miejsc 1–3 w historii. Z prawej (komputer) bilans roku Z-R-P. Przy wykresie belka „Seria” nazywa się
+    „Na wykresie” (ten sam wybór `kind`); „Teraz” zostaje nad paskiem; nowy widok — tabela. Z rywalami / Na
+    stadionach — bez wykresu.
+  * Drugi wykres Wszystkich — **Oś czasu** (`StreakTimelineChart`, 2027-01-01, propozycja zaakceptowana przez
+    użytkownika): w belce „Na wykresie” za kreską dwie formy **Pasek formy · Oś czasu** (`cform=timeline`, wykres
+    zaczyna się od paska formy). Oś pozioma — lata kalendarza; słupek = seria: szerokość od pierwszego do ostatniego
+    meczu (najmniej 4 px, telefon 3), wysokość — liczba meczów od zera. Pełny kolor — najdłuższe serie **do 10, bez
+    dzielenia równych** (`topStreakKeys`: długości od najdłuższej, dopóki wszystkie serie tej długości mieszczą się
+    w limicie; najdłuższa zawsze — Zwycięstwa 7, Bez porażki 10, Remisy 7, Bez zwycięstwa 10, Porażki 9; wariant „z
+    remisami na granicy” dawał 27 remisów i 42 porażki), z liczbą nad słupkiem; bledsze (28%) — pozostałe serie z tabeli.
+    Kolor rodzaju: zwycięstwa / bez porażki — `--kv-chart-win`, remisy — `--kv-chart-draw`, porażki / bez zwycięstwa —
+    `--kv-chart-loss`. Seria, która trwa — „trwa” nad słupkiem; nakładające się podpisy piętro wyżej z kreską. Obsługa
+    jak wykres Rywali (najechanie / dotknięcie — liczby, kliknięcie / drugie dotknięcie — tabela z serią; ← → Enter Esc).
+    Okres zawęża oś do lat meczów w okresie. Seria 1921–1980 (bez zwycięstwa, porażki) jest dziś szerokim blokiem —
+    zniknie po dopisaniu meczów (bez dopisków w UI).

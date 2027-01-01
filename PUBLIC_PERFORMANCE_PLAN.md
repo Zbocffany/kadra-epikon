@@ -3157,3 +3157,56 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   miast — Polska, „213 miast”, „Poza Polską: 11 miast”; mapa województw (Występy) — Śląskie 1514, kafelek „Poza
   dzisiejszą Polską 208”. Telefon 390 px — rozwinięte województwo i miasto („ur. 1964”, „Lata w kadrze 1980–2004”) oraz
   mapa bez poziomego przewijania. vitest 63 pliki / 487 testów, tsc, eslint.
+
+### Serie → Drużynowe → Wyniki (2027-01-01)
+
+- Układ karty Serie przyjęty przez użytkownika 2027-01-01 (jego lista przykładów — serie piłkarzy, drużyny, klubów,
+  miast; moja propozycja): tryby Drużynowe · Indywidualne, zakładki po kolei, wiersz „Teraz” w Drużynowych, pole
+  „Trwające” w Indywidualnych, reguła „z rzędu” u zawodnika (obecność — mecze kadry, wyczyn — jego występy), filtry
+  wyznaczają ciąg, Okres tylko zawęża listę; pominięte karne z rzędu (rekordy 2–3) i serie zawodników rywali (rekord 3).
+  Zapis — TODO → „Karta Serie”, dokumentacja §33.
+- Tabela 9 punktów zakładki Drużynowe → Wyniki zaakceptowana 2027-01-01 („tak”; na start Zwycięstwa, kolumna
+  „Przerwał”, „Teraz” rozwija mecze, wykres „pasek formy” — osobny krok).
+- Dane (573 mecze): Zwycięstwa 7 — pięć razy (1980–81 Kulesza / Obrębski, 1988–89 Łazarek, 1998–99 Wójcik, 2003–04
+  i 2005 Janas); Bez porażki 13 — Engel 2000–01 (przerwała Białoruś 1:4), Nawałka 2016–17 (Dania 0:4); Remisy 4 (1993);
+  Bez zwycięstwa 13 (1995–96, 0-6-7, trzech trenerów); Porażki 5 (1993). Serii od 2 meczów: 67 / 85 / 27 / 74 / 42.
+  Teraz: 3 mecze bez zwycięstwa (od 05.10.2026, 24. miejsce), 1 bez porażki, 1 remis. Z rywalami: San Marino 10
+  zwycięstw (trwa), Finlandia 10 bez porażki, Anglia 17 bez zwycięstwa (1986–2021, trwa), Szwecja 6 porażek. Na
+  stadionach: Narodowy 21 bez porażki (2014–21, teraz 7), Wembley 7 porażek (trwa). U siebie (filtr): bez porażki 15
+  (1984–87), teraz 4 (18. miejsce).
+- Kod: `lib/public/streaks/streaks.ts` (`findStreaks`, `rankStreaks`, `currentStreak`, `groupStreaks`, `groupRecord`,
+  `streakInPeriod`) + 5 testów; karta `components/streaks/PublicStreaksV2.tsx` + `PublicStreaksTable.tsx`, strona
+  `app/streaks/page.tsx`, `PAGE_DATASETS['/streaks']` — sam katalog meczów.
+- Sprawdzenie w Edge (bez błędów JS): Wszystkie — Bez porażki (1 · 16.08.2000 – 01.09.2001 · 13 · 8-5-0 · 27:9 · Engel ·
+  1:4), Bez zwycięstwa z rozwiniętym „Teraz” (3 mecze, trener Urban przy pierwszym); Z rywalami — San Marino i Finlandia
+  10, rozwinięcie Finlandii („Teraz: 1 mecz bez porażki (od 07.09.2025)”); Na stadionach — Narodowy 21, Stadion Legii
+  8 ×2, sortowanie po Teraz; filtr Dom — rekord 15; Okres 1980–1989 — miejsca 1, 1, 13, „Okres nie obejmuje ostatniego
+  meczu”. Telefon 390 px — „Teraz”, rozwinięta seria z podsumowaniem, Z rywalami (Anglia 17 · 17), bez poziomego
+  przewijania. vitest 64 pliki / 492 testy, tsc, eslint.
+
+### Serie → Drużynowe → Wyniki: pasek formy (2027-01-01)
+
+- Prośba użytkownika: najpierw pasek formy, potem przegląd i commit całej zakładki. Forma „Wykres” w widoku Wszystkie
+  (`components/streaks/StreakFormChart.tsx`, ładowany po wybraniu formy; `as=chart` w adresie, nowy widok — tabela).
+- Układ: wiersz = rok (48 lat z meczami ciągu: 1921 i 1980–2026, najwięcej 18 meczów w 1980), kwadracik = mecz w kolorze
+  wyniku; serie z tabeli (filtry, okres, szukaj) w pełnym kolorze, reszta blada; liczba w ostatnim meczu tylko dla
+  miejsc 1–3 (Zwycięstwa — pięć razy 7; Bez porażki — 13, 10, 10, 10, 13); bilans roku Z-R-P z prawej (komputer).
+  Belka „Seria” przy wykresie — „Na wykresie” (zasada drugiej belki), „Teraz” nad paskiem.
+- Sprawdzenie w Edge (bez błędów JS): komputer ciemny i jasny — 48 wierszy, kwadracik 36 × 16 px, najechanie obrysowuje
+  9 meczów serii 1921–1980 (dymek: „Seria: 9 meczów bez zwycięstwa · 3. miejsce w historii … mecz 4 z 9”); kliknięcie
+  „13” w Bez porażki → tabela z rozwiniętą serią Engela (16.08.2000 – 01.09.2001, przewinięta na środek); telefon
+  390 px — kwadracik 12 × 14 px, bez poziomego przewijania. vitest 64 pliki / 492 testy, tsc, eslint.
+
+### Serie → Drużynowe → Wyniki: oś czasu (2027-01-01)
+
+- Pomysł użytkownika („kilka serii na osi czasu”), moja propozycja zaakceptowana („tak”): druga forma wykresu
+  w Wszystkie — belka „Na wykresie” za kreską: Pasek formy · Oś czasu (`cform=timeline`); na Ogólne później „dobre
+  i złe okresy” (w górę bez porażki, w dół bez zwycięstwa).
+- `StreakTimelineChart`: oś lat, słupek = seria (szerokość — czas trwania, wysokość — mecze), najdłuższe „do 10, bez
+  dzielenia równych” (`topStreakKeys` + test) — 7 / 10 / 7 / 10 / 9 serii; reszta serii z tabeli blada; „trwa” nad
+  serią, która trwa; podpisy bez nakładania (piętra z kreską).
+- Sprawdzenie w Edge (bez błędów JS): Bez porażki — 85 słupków, 10 wyróżnionych (13, 13, 10, 10, 10, 9, 9, 8, 8, 8),
+  dymek serii Engela i kliknięcie → tabela z rozwiniętą serią; Bez zwycięstwa — „trwa” przy obecnej serii 3, seria
+  1921–1980 szerokim blokiem (zostaje — pełne dane); Okres 2000–2026 w jasnym motywie — oś 2000–2025, 7 ×3 na granicy
+  dziesiątki wyróżnione razem; telefon 390 px (Porażki) — podpisy piętrami, bez poziomego przewijania. vitest 64 pliki /
+  493 testy, tsc, eslint.

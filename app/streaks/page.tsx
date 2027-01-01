@@ -1,13 +1,12 @@
-import { KvPageHeader } from '@/components/kadra-v2/KadraV2Parts'
+import { getPublicCacheVersion } from '@/lib/db/publicCache'
+import PublicStreaksTable from '@/components/streaks/PublicStreaksTable'
+import { toSearchString } from '@/lib/utils/searchString'
+import type { RawSearchParams } from '@/lib/pagination'
 
-// Karta Serie (passy: zwycięstw, meczów bez porażki, z golem…) — na razie pusta strona z tytułem; miejsce w menu
-// zarezerwowane (decyzja użytkownika 2026-12-14, razem z kartą Okrągłe liczby).
-export default function PublicStreaksPage() {
-  return (
-    <main className="kadra-v2 font-barlow min-h-screen px-4 pb-32 pt-8 sm:px-8">
-      <div className="mx-auto max-w-[80rem]">
-        <KvPageHeader title="Serie" />
-      </div>
-    </main>
-  )
+// Karta Serie (Kadra V2): serie meczów z rzędu — liczone w przeglądarce z publicznych zbiorów (lib/public/streaks).
+// Układ karty przyjęty przez użytkownika 2027-01-01; pierwsza zakładka: Drużynowe → Wyniki.
+export default async function PublicStreaksPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
+  const [version, resolvedSearchParams] = await Promise.all([getPublicCacheVersion(), searchParams])
+
+  return <PublicStreaksTable version={version} initialSearch={toSearchString(resolvedSearchParams)} />
 }

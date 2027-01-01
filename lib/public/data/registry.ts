@@ -68,6 +68,8 @@ export const PAGE_DATASETS: Record<string, readonly PublicDatasetName[]> = {
   // Okrągłe liczby: Reprezentacja z katalogu + sędziowie (sędzia N-tego meczu); piłkarze i trenerzy — dopiero
   // na zakładkach, które ich potrzebują.
   '/milestones': ['match-catalog', 'referees'],
+  // Serie: Drużynowe → Wyniki z samego katalogu meczów.
+  '/streaks': ['match-catalog'],
 }
 
 export function datasetsForPath(href: string): readonly PublicDatasetName[] {
