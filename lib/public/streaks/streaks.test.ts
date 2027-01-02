@@ -10,6 +10,7 @@ import {
   goalHit,
   groupRecord,
   groupStreaks,
+  presenceGroups,
   rankStreaks,
   resultHit,
   streakInPeriod,
@@ -223,5 +224,13 @@ describe('serie wyników (2027-01-01)', () => {
       [1, 0, 80],
       [1, 3, null],
     ])
+  })
+
+  it('obecność (Skład → Kluby): seria w całym ciągu, mecz bez klucza przerywa, trwa do końca', () => {
+    const list = [0, 1, 2, 3, 4].map((idx) => match(idx, '1:0'))
+    const keys: string[][] = [['a', 'b'], ['a'], ['b'], ['a', 'b'], ['a']]
+    const groups = presenceGroups(list, (item) => new Set(keys[item.idx]))
+    const summary = Object.fromEntries(groups.map((group) => [group.key, [group.streaks.map((streak) => streak.length), group.current?.length ?? 0, group.matches.length, group.streaks[0].breaker?.idx ?? null]]))
+    expect(summary).toEqual({ a: [[2, 2], 2, 4, 2], b: [[1, 2], 0, 3, 1] })
   })
 })

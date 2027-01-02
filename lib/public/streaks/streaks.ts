@@ -6,7 +6,9 @@
 //   i bez straconego gola (`findMinuteStreaks`, z przebiegu meczów) oraz gole z rzędu — strzelone i stracone
 //   (`findGoalRuns`, widok „Gole z rzędu”, tabela 9 punktów zaakceptowana 2027-01-01);
 // - Drużynowe → Kartki (tabela 9 punktów zaakceptowana 2027-01-01): Z kartką · Bez kartki · Bez czerwonej (`cardHit`,
-//   kartki zawodników Polski z przebiegu meczów; ciąg — tylko mecze od 31 maja 1970 r., `cardsCount`).
+//   kartki zawodników Polski z przebiegu meczów; ciąg — tylko mecze od 31 maja 1970 r., `cardsCount`);
+// - Drużynowe → Skład (tabela 9 punktów zaakceptowana 2027-01-02): skład meczu — lib/public/streaks/squad.ts; serie
+//   obecności klubu / kraju klubu / miasta urodzenia w kolejnych meczach całego ciągu — `presenceGroups`.
 // Widoki Wszystkie · Z rywalami · Na stadionach.
 //
 // Zasady liczenia:
@@ -404,6 +406,44 @@ export function groupStreaks(
     const streaks = find(matches)
     const last = streaks[streaks.length - 1]
     return { key, matches, streaks, current: last?.live ? last : null }
+  })
+}
+
+// Skład → Kluby / Kraje klubów / Miasta urodzenia: grupa = klucz (klub, kraj, miasto) obecny w meczu, a seria —
+// kolejne mecze **całego ciągu**, w których ten klucz jest (np. zagrał zawodnik klubu); mecz bez niego przerywa serię
+// (inaczej niż `groupStreaks`, gdzie ciąg grupy to tylko jej mecze). `matches` — mecze z kluczem.
+export function presenceGroups(sequence: readonly PublicMatch[], keysOf: (match: PublicMatch) => ReadonlySet<string>): StreakGroup[] {
+  const groups = new Map<string, { run: PublicMatch[]; matches: PublicMatch[]; streaks: Streak[] }>()
+  const active = new Set<string>()
+  for (const match of sequence) {
+    const keys = keysOf(match)
+    for (const key of active) {
+      if (keys.has(key)) continue
+      const group = groups.get(key)
+      if (group) {
+        group.streaks.push(buildStreak(group.run, match))
+        group.run = []
+      }
+      active.delete(key)
+    }
+    for (const key of keys) {
+      let group = groups.get(key)
+      if (!group) {
+        group = { run: [], matches: [], streaks: [] }
+        groups.set(key, group)
+      }
+      group.run.push(match)
+      group.matches.push(match)
+      active.add(key)
+    }
+  }
+  for (const key of active) {
+    const group = groups.get(key)
+    if (group) group.streaks.push(buildStreak(group.run, null))
+  }
+  return [...groups].map(([key, group]) => {
+    const last = group.streaks[group.streaks.length - 1]
+    return { key, matches: group.matches, streaks: group.streaks, current: last?.live ? last : null }
   })
 }
 

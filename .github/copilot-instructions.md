@@ -3010,3 +3010,38 @@ ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ
     żółta, Bez kartki / Bez czerwonej — zielona.
   * Rekordy (572 mecze od 1980, 2027-01-01): Z kartką 18 (08.09.2021 – 04.12.2022, 41:38), Teraz 7 (13. miejsce); Bez
     kartki 13 (1988–1989); Bez czerwonej 107 (1985–1993, przerwał R. Szewczyk 58′), Teraz 65 od 19.06.2021 — 2. miejsce.
+- **Drużynowe → Skład** (`tab=squad`; tabela 9 punktów zaakceptowana 2027-01-02; skład meczu —
+  `lib/public/streaks/squad.ts`, zbiory `players-poland` + `player-clubs-poland` + `player-birthplaces` doczytywane po
+  wejściu w zakładkę, panel „Wczytywanie składów meczów…”). Decyzje użytkownika: liczy się zawodnik, który **zagrał**
+  (także z ławki; sama kadra meczowa nie), i **klub z dnia meczu** (kraj klubu też z dnia meczu — `clubCountryOn`,
+  Pogoń Lwów 1921 = klub polski); debiut = pierwszy mecz zawodnika na boisku; występ bez klubu nie liczy się do żadnego
+  klubu i nie przerywa serii „tylko …”. Pokaż (tylko w Składzie; Z rywalami / Na stadionach tu nie ma — przy zmianie
+  zakładki widok spoza zakładki → Wszystkie): **Wszystkie · Kluby · Kraje klubów · Miasta urodzenia**
+  (`view=clubs / countries / births`).
+  * Wszystkie — belka „Seria”: Z debiutantem · Bez debiutanta · Z polskim klubem · Z zagranicznym klubem · Tylko polskie
+    · Tylko zagraniczne (krótkie nazwy — decyzja użytkownika 2027-01-02, żeby belka „Na wykresie” z formami mieściła się
+    w jednym rzędzie na 1280 px; dymki i legenda paska formy — pełne „Tylko polskie kluby”; `kind` = `debut` / `noDebut` / `polishClub` / `foreignClub` / `onlyPolish` /
+    `onlyForeign`, `squadHit`; na start Z debiutantem). Z polskim klubem powtarza wiersz Polska w Krajach klubów — za
+    zgodą użytkownika („możesz zdublować”). Kolumny: # · Okres · Mecze · Z-R-P · trzecia kolumna — **Debiutanci** (Z
+    debiutantem; dymek — kto), **Zawodnicy** (Bez debiutanta — różni zawodnicy w serii; debiutantów tam zawsze 0),
+    **Kluby** (przy rodzajach klubowych: występy z klubów polskich : zagranicznych, dymek — bez klubu) · Trener ·
+    Przerwał — mecz (rywal i wynik) albo przy Bez debiutanta / Tylko … — zawodnik, który przerwał (debiutant, zawodnik
+    z klubu drugiego rodzaju; flaga kraju klubu, „+N”, dymek — klub z dnia meczu i mecz; `squadBreakers`). Rozwinięcie —
+    w komórce debiutanci meczu albo bilans polskie : zagraniczne (dymek — zawodnicy z klubami). Teraz — jak w Wynikach
+    („141 meczów z zawodnikiem z zagranicznego klubu · od 05.03.2014 · trwa · 1. miejsce”). Pasek formy: debiutanci —
+    z debiutantem (zielony) / bez (szary); kluby — tylko polskie (`--kv-chart-league-pol`) · polskie i zagraniczne
+    (szary) · tylko zagraniczne (`--kv-chart-league-ger`); oś czasu w tych kolorach. Wyszukiwarka — też zawodnik, który
+    zagrał w meczu serii albo ją przerwał.
+  * Kluby / Kraje klubów / Miasta urodzenia — wiersz = klub / kraj klubu / miasto urodzenia, seria = kolejne mecze
+    **całego ciągu**, w których zagrał jego zawodnik (`presenceGroups`; mecz bez niego przerywa — inaczej niż Z rywalami,
+    gdzie ciąg to mecze z rywalem). Kolumny jak w Z rywalami: Rekord · Okres · Teraz · Mecze (z jego zawodnikiem); belka
+    „Seria” z jednym rodzajem (`club` / `clubCountry` / `birthCity` — Z zawodnikiem klubu · Z klubem z kraju · Z urodzonym
+    w mieście), przy Klubach i Miastach przełączniki **Polskie · Zagraniczne** (`loc=pl / foreign`: klub polski /
+    zagraniczny z dnia meczu; urodzony w Polsce / za granicą — `isBornInPoland`, jak karta Miasta). Nazwa klubu obecna
+    (dawne w dymku), w rozwinięciu zawodnicy grupy w meczu (pierwszy, „+N”, dymek — z klubem z dnia meczu); rozwinięcie
+    kończy odnośnik: klub → karta Kluby z wyszukanym klubem (`/clubs?q=`; strona klubu — później), miasto → Miasta →
+    Urodzeni (`/cities?tab=births&q=`); kraj — bez odnośnika. Ramka: Mecze · Kluby / Kraje / Miasta (z serią) · Rekord.
+  * Rekordy (573 mecze, 2027-01-02): Z debiutantem 8 (1987–88), Teraz 2; Bez debiutanta 12 (2022–23); Z polskim klubem
+    426 (1921–2013; luka w danych), Teraz 9; Z zagranicznym klubem 141 od 05.03.2014 (trwa); Tylko polskie kluby 9
+    (1980–81, bez luki); Tylko zagraniczne kluby 3 ×2 (2024, 2024–25). Kluby: Górnik Zabrze 76 (1984–90), Widzew 48,
+    Napoli 47, Legia 45; Kraje: Włochy 131 (trwa), Anglia 97; Miasta: Warszawa 45, Słupsk 41, Poznań 38.

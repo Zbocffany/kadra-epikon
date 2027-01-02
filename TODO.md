@@ -392,11 +392,16 @@ potem przy przebudowie kolejnych kart.
     i wysłane 2027-01-01 (39abd4f).
   - ~~**Drużynowe → Kartki**~~ — zrobione 2027-01-01 (tabela 9 punktów zaakceptowana: Z kartką · Bez kartki · Bez
     czerwonej, od 1970, kolumna Kartki Polska : rywale, Przerwał — ukarany zawodnik; pasek formy w kolorach kartek;
-    dokumentacja §33, kronika) — **czeka na przegląd użytkownika**, potem commit → Skład (tabela 9 punktów).
-    Tego samego dnia w Golach dodane **2+ gole** (prośba użytkownika, zaraz za Z golem), serie minut przeniesione do
-    widoku Pokaż **W minutach**, a Bez czerwonej tylko w Wszystkich Kartek — czeka na przegląd razem z Kartkami.
-    Także widok Pokaż **Gole z rzędu** w Golach (tabela 9 punktów zaakceptowana: Strzelone · Stracone, gole jednej
-    drużyny bez gola drugiej przez kolejne mecze; rekord 12 i 9) — czeka na przegląd razem z Kartkami.
+    dokumentacja §33, kronika). Tego samego dnia w Golach dodane **2+ gole** (prośba użytkownika, zaraz za Z golem),
+    serie minut przeniesione do widoku Pokaż **W minutach**, Bez czerwonej tylko w Wszystkich Kartek i widok Pokaż
+    **Gole z rzędu** w Golach (tabela 9 punktów zaakceptowana: Strzelone · Stracone, gole jednej drużyny bez gola
+    drugiej przez kolejne mecze; rekord 12 i 9) — przejrzane przez użytkownika i wysłane 2027-01-02 (09c9a16).
+  - ~~**Drużynowe → Skład**~~ — zrobione 2027-01-02 (tabela 9 punktów zaakceptowana: Wszystkie — Z debiutantem · Bez
+    debiutanta · Z polskim klubem · Z zagranicznym klubem · Tylko polskie kluby · Tylko zagraniczne kluby; Kluby · Kraje
+    klubów · Miasta urodzenia — seria obecności w całym ciągu, Polskie · Zagraniczne; dokumentacja §33, kronika).
+    Decyzje użytkownika 2027-01-02: liczy się zawodnik, który **zagrał** w meczu (sama kadra meczowa nie wystarczy);
+    klub — **z dnia meczu**, nie cała historia zawodnika; Z polskim klubem mimo powtórki z Krajami klubów; nazwa klubu
+    obecna, rozwinięcie z odnośnikiem do karty Kluby; przyciski „Tylko polskie” / „Tylko zagraniczne” (krótko). **Czeka na przegląd użytkownika**, potem commit → Ogólne.
   - Ogólne (później): wykres „dobre i złe okresy” — jedna oś lat, w górę serie bez porażki (zielone), w dół bez
     zwycięstwa (czerwone); propozycja przyjęta 2027-01-01 jako pomysł na zakładkę Ogólne.
 - **Piłkarze — pary i grupy zawodników: kto grał razem** (pomysł użytkownika 2026-12-17; decyzja użytkownika

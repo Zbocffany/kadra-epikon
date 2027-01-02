@@ -3301,3 +3301,24 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   szukaj „lewandowski” (50 serii), Stracone + oś czasu („Wysokość — gole”), Gole z rzędu → Wyniki (widok Wszystkie),
   telefon 390 px (Pokaż „Wszystkie Gole z rzędu +3”, podsumowanie Od / Do / Gole / Mecze / Trener / Przerwał) — bez
   poziomego przewijania. vitest 64 pliki / 497 testów, tsc, eslint.
+- 2027-01-02: wysłane 09c9a16 (Kartki, 2+ gole, W minutach, Gole z rzędu — po przeglądzie użytkownika). Serie →
+  Drużynowe → **Skład** (decyzje użytkownika przed tabelą: liczy się zawodnik, który zagrał, i klub z dnia meczu; tabela 9
+  punktów zaakceptowana z odpowiedziami: Z polskim klubem mimo powtórki, Tylko zagraniczne kluby zostaje, nazwa klubu
+  obecna, odnośnik do karty Kluby, Teraz w grupach jako kolumna). Nowe `lib/public/streaks/squad.ts` (`buildSquadIndex`
+  — mecz → zawodnicy, którzy zagrali, z klubem / krajem klubu z dnia meczu, miastem urodzenia i debiutem; `squadHit`,
+  `squadBreakers`, `squadBalance`, `squadGroupKey`) + test; `presenceGroups` w streaks.ts (seria obecności klucza
+  w całym ciągu) + test. Karta: zakładka Skład (ikonka składu), Pokaż Wszystkie · Kluby · Kraje klubów · Miasta
+  urodzenia (`viewOptionsOf`, `viewIn`), grupy Składu przez `squadGroupRowOf` / `groupTextsOf` (wspólne z Z rywalami),
+  przełączniki Polskie · Zagraniczne (`loc`), zbiory doczytywane w PublicStreaksTable po wejściu w zakładkę. Dane zgodne
+  z tabelą: Z debiutantem 57 serii, rekord 8; Bez debiutanta 12; Z polskim klubem 426 / Teraz 9 (5. miejsce);
+  Z zagranicznym klubem 141 trwa; Tylko polskie kluby 14 (1921–1980 — luka) i 9; Tylko zagraniczne 3 ×2; Kluby 228
+  z serią (Górnik 76, przerwał mecz ze Szkocją 19.05.1990), Zagraniczne — Napoli 47, Austria Wiedeń 24; Kraje — Polska
+  426, Włochy 131 trwa (Zalewski w ostatnich meczach); Miasta — Warszawa 45. Edge (bez błędów JS): tabele wszystkich
+  rodzajów i widoków, rozwinięcia (Górnik, Tylko polskie 1980–81 z „G. Lato +2” z flagą Belgii, Włochy), przełącznik
+  Zagraniczne, pasek formy Z zagranicznym klubem (trzy kolory), telefon 390 px bez poziomego przewijania. Belka „Na
+  wykresie” (6 rodzajów + 2 formy) mieści się na 1440 px; na 1280 px „Oś czasu” chowa się pod „+1”. vitest 65 plików /
+  500 testów, tsc, eslint.
+- Skład — po przeglądzie użytkownika: „trwa” przy nazwie w grupach zostaje (znaczy: rekord trwa; Polska — rekord 426
+  skończony w 2013, Teraz 9 to inna seria). Przyciski skrócone do „Tylko polskie” / „Tylko zagraniczne” (decyzja
+  użytkownika) — belka „Na wykresie” z Paskiem formy i Osią czasu mieści się w jednym rzędzie na 1280 px (905/905);
+  telefon bez zmian. Legenda paska formy i dymki — pełne nazwy.

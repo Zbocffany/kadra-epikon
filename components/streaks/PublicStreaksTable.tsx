@@ -6,6 +6,10 @@ import { usePublicDatasets } from '@/lib/public/data/client'
 import { decodeMatchCatalog } from '@/lib/public/matches/catalog'
 import { matchFlows } from '@/lib/public/matches/results'
 import { decodeMatchSummary } from '@/lib/public/matches/summary'
+import { decodePlayers } from '@/lib/public/players/players'
+import { decodePlayerClubs } from '@/lib/public/clubs/clubs'
+import { decodeBirthplaces } from '@/lib/public/venues/birthplaces'
+import { buildSquadIndex } from '@/lib/public/streaks/squad'
 
 // Zbiory z rejestru (lib/public/data/registry.ts): serie meczów liczą się z samego katalogu meczów.
 const DATASETS = ['match-catalog'] as const
@@ -13,6 +17,8 @@ const DATASETS = ['match-catalog'] as const
 // z adresu z nimi; stare adresy serii minut — `kind`).
 const SUMMARY_DATASETS = ['match-summary'] as const
 const MINUTE_KINDS = ['blankMin', 'cleanMin']
+// Skład meczów (zawodnicy, którzy zagrali, klub z dnia meczu, miasto urodzenia) — dopiero po wejściu w zakładkę Skład.
+const SQUAD_DATASETS = ['players-poland', 'player-clubs-poland', 'player-birthplaces'] as const
 
 function needsFlows(params: URLSearchParams): boolean {
   const tab = params.get('tab')
@@ -35,6 +41,16 @@ export default function PublicStreaksTable({ version, initialSearch }: { version
   )
   const flowsStatus: FlowsStatus = !flowsRequested ? 'idle' : flows ? 'ready' : summaryData.error ? 'error' : 'loading'
 
+  const [squadRequested, setSquadRequested] = useState(() => initial.get('tab') === 'squad')
+  const squadData = usePublicDatasets(SQUAD_DATASETS, version, squadRequested)
+  const requestSquad = useCallback(() => setSquadRequested(true), [])
+  const squad = useMemo(() => {
+    if (!squadData.data || !decoded) return null
+    const players = decodePlayers(squadData.data['players-poland'], decoded.matches)
+    return buildSquadIndex(players, decodePlayerClubs(squadData.data['player-clubs-poland']), decodeBirthplaces(squadData.data['player-birthplaces']))
+  }, [squadData.data, decoded])
+  const squadStatus: FlowsStatus = !squadRequested ? 'idle' : squad ? 'ready' : squadData.error ? 'error' : 'loading'
+
   // Szkielet karty od razu (ten sam układ co po wczytaniu) — komunikat „Wczytywanie…” pojawia się w panelu treści.
   return (
     <PublicStreaksV2
@@ -44,6 +60,9 @@ export default function PublicStreaksTable({ version, initialSearch }: { version
       flows={flows}
       flowsStatus={flowsStatus}
       onFlowsNeeded={requestFlows}
+      squad={squad}
+      squadStatus={squadStatus}
+      onSquadNeeded={requestSquad}
     />
   )
 }
