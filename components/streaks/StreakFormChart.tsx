@@ -12,9 +12,10 @@
 //   w poziomie — przy wskazanym meczu; przesuwanie po serii zmienia tylko linijkę meczu. Mecze poza serią — zwykły dymek;
 // - liczba w ostatnim meczu serii — długość serii z pierwszej trójki w historii (wybiórczo, nie przy każdej serii);
 // - z prawej (komputer) bilans roku Z-R-P.
-// Zakładka Gole (decyzja użytkownika 2027-01-01, `marks`): kwadracik w kolorze warunku pary rodzajów — z golem / bez
-// gola, bez straconego / ze straconym (czerwony w całej zakładce znaczy „bez gola” / „ze straconym”, nie porażkę); wynik
-// zostaje w dymku; z prawej — mecze rodzaju z belki w roku („8 z 10”).
+// Zakładki Gole i Kartki (decyzje użytkownika 2027-01-01, `marks`): kwadracik w kolorze tematu zakładki zamiast wyniku —
+// Gole: warunek pary rodzajów (z golem / bez gola, bez straconego / ze straconym; czerwony w zakładce znaczy „bez gola”
+// / „ze straconym”, nie porażkę); Kartki: kartki Polski w meczu (bez kartki / żółta / czerwona). Wynik zostaje
+// w dymku; z prawej — mecze rodzaju z belki w roku („8 z 10”).
 // Seria przechodzi przez koniec roku — ciągnie się w następnym wierszu (ciąg meczów, nie lata).
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -28,17 +29,21 @@ import { polandOutcome, type Streak } from '@/lib/public/streaks/streaks'
 
 type Outcome = 'W' | 'D' | 'L'
 
-// Gole: kolor kwadracika z warunku pary rodzajów zamiast wyniku.
+// Poziom kwadracika (Gole, Kartki): nazwa w legendzie, kolor i kolor liczby na nim.
+export type FormLevel = { label: string; color: string; ink: string }
+
+// Gole, Kartki: kolor kwadracika z tematu zakładki zamiast wyniku.
 export type FormMarks = {
-  // Zielony kwadracik (Polska strzeliła gola / nie straciła gola); pozostałe mecze — czerwone.
-  good: (match: PublicMatch) => boolean
-  goodLabel: string
-  badLabel: string
+  // Poziomy po kolei (legenda; poza serią — bledsze pierwszy i ostatni) i poziom meczu (indeks w `levels`).
+  levels: readonly FormLevel[]
+  levelOf: (match: PublicMatch) => number
   // Kolumna z prawej — nagłówek („Bez gola”) i mecze rodzaju z belki w roku.
   column: string
   counts: (match: PublicMatch) => boolean
   // Do dymków: „mecze bez gola”.
   phrase: string
+  // Dymek roku: zamiast goli roku (Kartki — „kartki 12:15”).
+  yearNote?: (matches: readonly PublicMatch[]) => string
 }
 
 const OUTCOME_COLOR: Record<Outcome, string> = { W: 'var(--kv-chart-win)', D: 'var(--kv-chart-draw)', L: 'var(--kv-chart-loss)' }
@@ -135,8 +140,14 @@ export default function StreakFormChart({
   const groupRef = useRef<HTMLDivElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
   const rows = useMemo(() => yearRows(matches, marks?.counts), [matches, marks])
-  // Kolor kwadracika: wynik meczu albo (Gole) zielony / czerwony według warunku pary.
-  const toneOf = (match: PublicMatch): Outcome | null => (marks ? (marks.good(match) ? 'W' : 'L') : polandOutcome(match))
+  // Kolor kwadracika: wynik meczu albo (Gole, Kartki) poziom meczu.
+  const toneOf = (match: PublicMatch): { color: string; ink: string } | null => {
+    if (marks) return marks.levels[marks.levelOf(match)] ?? null
+    const outcome = polandOutcome(match)
+    return outcome ? { color: OUTCOME_COLOR[outcome], ink: OUTCOME_INK[outcome] } : null
+  }
+  const yearNoteOf = (row: YearRow) => marks?.yearNote?.(row.matches) ?? `gole ${row.scored}:${row.conceded}`
+  const fadedPair = marks ? [marks.levels[0].color, marks.levels[marks.levels.length - 1].color] : [OUTCOME_COLOR.W, OUTCOME_COLOR.L]
   const columns = Math.max(1, ...rows.map((row) => row.matches.length))
   // Kwadraciki najwyżej CELL_MAX — bilans roku tuż za najdłuższym rokiem, nie na końcu ramki.
   const trackStyle = { gridTemplateColumns: `repeat(${columns}, minmax(0, ${CELL_MAX}))`, maxWidth: `calc(${columns} * ${CELL_MAX} + ${columns - 1} * 2px)` }
@@ -150,8 +161,9 @@ export default function StreakFormChart({
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-[var(--kv-text-muted)]">
       {marks ? (
         <>
-          <span className="inline-flex items-center gap-1.5"><LegendSquare color={OUTCOME_COLOR.W} />{marks.goodLabel}</span>
-          <span className="inline-flex items-center gap-1.5"><LegendSquare color={OUTCOME_COLOR.L} />{marks.badLabel}</span>
+          {marks.levels.map((level) => (
+            <span key={level.label} className="inline-flex items-center gap-1.5"><LegendSquare color={level.color} />{level.label}</span>
+          ))}
         </>
       ) : (
         <>
@@ -162,8 +174,8 @@ export default function StreakFormChart({
       )}
       <span className="inline-flex items-center gap-1.5" data-tooltip-info={`Mecz, który nie należy do żadnej z wyróżnionych serii — ten sam kolor${marks ? '' : ' wyniku'}, tylko bledszy`}>
         <span className="inline-flex gap-px">
-          <LegendSquare color={faded(OUTCOME_COLOR.W)} />
-          <LegendSquare color={faded(OUTCOME_COLOR.L)} />
+          <LegendSquare color={faded(fadedPair[0])} />
+          <LegendSquare color={faded(fadedPair[1])} />
         </span>
         Poza serią
       </span>
@@ -171,8 +183,8 @@ export default function StreakFormChart({
   )
 
   function cell(match: PublicMatch) {
-    const outcome = toneOf(match)
-    const color = outcome ? OUTCOME_COLOR[outcome] : 'var(--kv-chart-grid)'
+    const tone = toneOf(match)
+    const color = tone?.color ?? 'var(--kv-chart-grid)'
     const streak = streakOf.get(match.id)
     const score = `${goalsOfSide(match, match.polandSide)}:${goalsOfSide(match, otherSide(match.polandSide))}`
     if (!streak) {
@@ -204,7 +216,7 @@ export default function StreakFormChart({
         data-streak-key={streak.key}
         data-match-id={match.id}
         className="flex h-[14px] items-center justify-center rounded-[3px] focus-visible:outline-none md:h-4"
-        style={{ background: color, color: outcome ? OUTCOME_INK[outcome] : 'var(--kv-text)', boxShadow: hovered ? 'inset 0 0 0 2px var(--kv-text)' : undefined }}
+        style={{ background: color, color: tone?.ink ?? 'var(--kv-text)', boxShadow: hovered ? 'inset 0 0 0 2px var(--kv-text)' : undefined }}
         aria-label={`Seria: ${describe(streak)}${place}, ${span}. Pokaż serię w tabeli`}
       >
         {label !== null ? <span className="text-[10px] font-bold leading-none tabular-nums">{label}</span> : null}
@@ -323,7 +335,7 @@ export default function StreakFormChart({
                 <span
                   onMouseEnter={() => setHover(null)}
                   className="w-9 shrink-0 text-right text-[12px] font-semibold tabular-nums text-[var(--kv-text-muted)] md:w-10"
-                  data-tooltip={`${row.year}: ${formatNumber(row.matches.length)} ${pluralPl(row.matches.length, ...MATCH_WORDS)} · ${marks ? `${marks.phrase} ${row.counted}` : `Z-R-P ${row.wins}-${row.draws}-${row.losses}`} · gole ${row.scored}:${row.conceded}`}
+                  data-tooltip={`${row.year}: ${formatNumber(row.matches.length)} ${pluralPl(row.matches.length, ...MATCH_WORDS)} · ${marks ? `${marks.phrase} ${row.counted}` : `Z-R-P ${row.wins}-${row.draws}-${row.losses}`} · ${yearNoteOf(row)}`}
                 >
                   {row.year}
                 </span>
@@ -335,7 +347,7 @@ export default function StreakFormChart({
                   className="w-14 shrink-0 text-right text-[12px] font-semibold tabular-nums text-[var(--kv-text-subtle)] max-md:hidden"
                   data-tooltip={
                     marks
-                      ? `${row.year}: ${marks.phrase} — ${row.counted} z ${row.matches.length} · gole ${row.scored}:${row.conceded}`
+                      ? `${row.year}: ${marks.phrase} — ${row.counted} z ${row.matches.length} · ${yearNoteOf(row)}`
                       : `Bilans ${row.year}: zwycięstwa ${row.wins}, remisy ${row.draws}, porażki ${row.losses}`
                   }
                 >

@@ -9,17 +9,23 @@ import { decodeMatchSummary } from '@/lib/public/matches/summary'
 
 // Zbiory z rejestru (lib/public/data/registry.ts): serie meczów liczą się z samego katalogu meczów.
 const DATASETS = ['match-catalog'] as const
-// Przebieg meczów (minuty goli) — dopiero po wybraniu serii minut (Gole → Minuty bez gola / bez straconego) albo adres
-// z nimi.
+// Przebieg meczów (minuty goli, kartki) — dopiero po wejściu w widok Gole → W minutach albo w zakładkę Kartki (także
+// z adresu z nimi; stare adresy serii minut — `kind`).
 const SUMMARY_DATASETS = ['match-summary'] as const
 const MINUTE_KINDS = ['blankMin', 'cleanMin']
+
+function needsFlows(params: URLSearchParams): boolean {
+  const tab = params.get('tab')
+  const view = params.get('view')
+  return tab === 'cards' || (tab === 'goals' && (view === 'minutes' || view === 'runs' || MINUTE_KINDS.includes(params.get('kind') ?? '')))
+}
 
 export default function PublicStreaksTable({ version, initialSearch }: { version: number; initialSearch?: string }) {
   const { data, error } = usePublicDatasets(DATASETS, version)
   const decoded = useMemo<StreaksData | null>(() => (data ? { matches: decodeMatchCatalog(data['match-catalog']) } : null), [data])
 
   const initial = new URLSearchParams(initialSearch ?? '')
-  const [flowsRequested, setFlowsRequested] = useState(() => initial.get('tab') === 'goals' && MINUTE_KINDS.includes(initial.get('kind') ?? ''))
+  const [flowsRequested, setFlowsRequested] = useState(() => needsFlows(initial))
   const summaryData = usePublicDatasets(SUMMARY_DATASETS, version, flowsRequested)
   const requestFlows = useCallback(() => setFlowsRequested(true), [])
   // Numery meczów jak w katalogu (ta sama wersja danych).

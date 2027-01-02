@@ -3248,3 +3248,56 @@ Jeśli nie — trzeba ją od razu projektować zgodnie z tym planem.
   linijkę „Mecz N z M”. Obie zakładki (Wyniki, Gole). Sprawdzenie w Edge (bez błędów JS): seria 18 meczów z golem
   (1987–1989) — panel nad serią, 0 zasłoniętych meczów serii; seria 150 / 190 px od góry — panel pod serią, 260 px — nad;
   mecz poza serią — zwykły dymek, rok — bez panelu; Wyniki w jasnym motywie — panel nad serią 7 zwycięstw (1980–1981).
+
+### Serie → Drużynowe → Kartki (2027-01-01)
+
+- Prośba użytkownika „commit i push i następna zakładka” (Gole wysłane — 39abd4f); tabela 9 punktów zaakceptowana
+  („tak”, z moimi propozycjami do pytań 1–5). Zakładka Kartki (`tab=cards`), belka „Seria”: Z kartką · Bez kartki ·
+  Bez czerwonej; Pokaż — Wszystkie · Z rywalami · Na stadionach.
+- Dane (572 mecze od 1980 — wszystkie z przebiegiem): Polska 730 kartek (703 żółte, 18 drugich żółtych, 9 czerwonych),
+  rywale 874; bez kartki Polski 193 mecze (lata 80. — 71 ze 120, lata 20. — 11 z 79); z czerwoną 26 meczów, nigdy dwa
+  z rzędu (rodzaj pominięty). 30 kartek Polski bez minuty (Przerwał — samo nazwisko).
+- Liczenie: `cardHit` (streaks.ts, test — żółta, druga żółta, kartka rywala, bez przebiegu); ciąg zawężony do
+  `cardsCount`. Karta: kolumna Kartki (Polska : rywale), Przerwał z `CardBreaker`, ikonki kartek w rozwinięciu
+  (`MatchCardIcons`), „Teraz” z kartkami, wyszukiwanie zawodnika z kartką. Pasek formy — `FormMarks` uogólniony do
+  poziomów (`levels` / `levelOf`, Gole — dwa, Kartki — trzy) i `yearNote`; nowy kolor `--kv-chart-card-yellow`
+  (ciemny #eab308, jasny #d29c05 — walidator palety: pary z zielenią i czerwienią przechodzą; zieleń–czerwień dla
+  daltonistów jak dotąd).
+- Rekordy: Z kartką 18 (08.09.2021 – 04.12.2022, Sousa / Michniewicz, kartki 41:38, przerwały Czechy 1:3), Teraz 7 od
+  03.06.2026 (13. miejsce); Bez kartki 13 (1988–89, Łazarek), Teraz brak (ostatni 31.05.2026 z Ukrainą); Bez czerwonej
+  107 (1985–1993, przerwał R. Szewczyk 58′ z Norwegią), Teraz 65 od 19.06.2021 — 2. miejsce. Z rywalami (Z kartką):
+  Anglia 13 (trwa), Szwecja 11 (trwa).
+- Sprawdzenie w Edge (bez błędów JS): tabela Z kartką (ramka 572 / 68 / 18, dymek Kartki „Polska: 41 kartek — żółte
+  41, czerwone 0 …”), Bez czerwonej z rozwinięciem (44 ikonki kartek, „Przerwał R. Szewczyk 58′”), Z rywalami, pasek
+  formy Bez kartki (legenda „Bez kartki · Żółta kartka · Czerwona kartka · Poza serią”, 1980 „13 z 18”, dymek roku
+  „kartki 7:6”), oś czasu Z kartką w jasnym motywie (żółte słupki, 18 / 17 / 12 …, „trwa”), telefon 390 px —
+  podsumowanie i ikonki, bez poziomego przewijania. vitest 64 pliki / 496 testów, tsc, eslint.
+- Gole → **2+ gole** (prośba użytkownika: mecze z rzędu z co najmniej dwoma golami Polaków, zaraz za Z golem; inny
+  pomysł na miejsce — brak): `goalHit('twoPlus')` + test. 236 meczów z 2+ golami (z 573), 57 serii; rekord 7 dwa razy
+  (1980–81 Kulesza / Obrębski, 22:5; 2003–04 Janas, 24:6), potem 6 (1998, 2014); Teraz brak (ostatni 02.10.2026, Polska
+  – Rumunia 6:0); Z rywalami: San Marino 9 (trwa), Bułgaria 6 (trwa). 3+ — rekord 4, pominięte. Pasek formy w trzech
+  poziomach (2+ gole · 1 gol · Bez gola). Edge: belka w jednym rzędzie na 1440 px i na 1280 px z formami wykresu,
+  telefon — „+4” jak dotąd; bez błędów JS.
+- Dwie zmiany po pytaniu użytkownika (moja opinia zaakceptowana — „tak”): (1) Kartki → **Bez czerwonej tylko
+  w Wszystkich** — w grupach rekord obejmował wszystkie mecze u 74% rywali (88% trwa) i 87% stadionów (97% trwa), więc
+  Rekord powtarzał kolumnę Mecze; Z kartką i Bez kartki w grupach zostają (u rywali „wszystkie mecze” tylko w 11%).
+  (2) Gole → serie minut w nowym widoku Pokaż **W minutach** (nie „Wg minut” — w Mecze → Gole / Kartki ta nazwa znaczy
+  przedziały po 15 minut): Seria — Bez straconego · Bez gola (start Bez straconego), wiersz Teraz, wykres od razu oś
+  czasu bez przycisków formy; belka Seria w pozostałych widokach — 5 przycisków (telefon „+2” zamiast „+4”); minut nie
+  ma w Z rywalami / Na stadionach; stare adresy `kind=blankMin / cleanMin` otwierają W minutach. Kod: `kindsOf` /
+  `defaultKindOf` / `viewIn`, `grouped` = tylko rywale i stadiony. Edge (bez błędów JS): Gole → W minutach (513′,
+  Teraz 66′, oś czasu), stary adres (661′ Kryszałowicz), Kartki → Z rywalami (Seria: Z kartką · Bez kartki; powrót do
+  Wszystkich — trzy rodzaje), Gole W minutach → Kartki (widok Wszystkie), telefon 390 px — bez poziomego przewijania.
+- Gole → widok Pokaż **Gole z rzędu** (pytanie użytkownika „czy to ma sens” → nazwa „Gole z rzędu”, tabela 9 punktów
+  zaakceptowana): `findGoalRuns(sequence, flows, side)` + `Streak.run` (gole serii z meczami, gol, który przerwał) + test
+  (kolejność po minutach, seria przez mecz bezbramkowy, przerwanie golem i niepewnym meczem). Karta: rodzaje
+  `runScored` / `runConceded` (Strzelone · Stracone), `renderMinutes` wspólny dla minut i goli z rzędu (`edgesOf` —
+  minuta początku / końca i gol, który przerwał), komórka rozwinięcia z golami serii, „Teraz” z ostatnim golem, gdy
+  serii brak; przebieg meczów doczytywany także dla `view=runs` (PublicStreaksTable). Dane (573 mecze): Strzelone 200
+  serii od 2 goli, rekord 12 (2014, Nawałka, przerwał S. Maloney 18′), 11 ×2, 10; Teraz brak (ostatni gol Polski
+  Benedyczak 16′ ze Szwecją); Stracone 155 serii, rekord 9 ×4, Teraz 1 (od 24′ ze Szwecją). Słupek 1921–1980 na osi
+  czasu Straconych (2 gole) — luka w danych, jak w minutach. Edge (bez błędów JS): tabela i rozwinięcie rekordu
+  („Przerwał — Gol: Shaun Maloney 18′ (Szkocja)”), rozwinięcie 2003–04 z meczem Polska – USA i „D. Beasley 26′”,
+  szukaj „lewandowski” (50 serii), Stracone + oś czasu („Wysokość — gole”), Gole z rzędu → Wyniki (widok Wszystkie),
+  telefon 390 px (Pokaż „Wszystkie Gole z rzędu +3”, podsumowanie Od / Do / Gole / Mecze / Trener / Przerwał) — bez
+  poziomego przewijania. vitest 64 pliki / 497 testów, tsc, eslint.

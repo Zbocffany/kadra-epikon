@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { PublicMatch } from '@/lib/public/matches/catalog'
 import type { FlowGoal, MatchFlow } from '@/lib/public/matches/results'
 import {
+  cardHit,
   currentStreak,
+  findGoalRuns,
   findMinuteStreaks,
   findStreaks,
   goalHit,
@@ -131,10 +133,12 @@ describe('serie wyników (2027-01-01)', () => {
     expect(topStreakKeys([], 10).size).toBe(0)
   })
 
-  it('gole: z golem, bez gola, bez straconego, ze straconym (wynik meczu)', () => {
+  it('gole: z golem, 2+ gole, bez gola, bez straconego, ze straconym (wynik meczu)', () => {
     const list = [match(0, '2:0'), match(1, '1:1'), match(2, '0:0'), match(3, '0:2'), match(4, '3:1')]
     const lengths = (kind: Parameters<typeof goalHit>[0]) => findStreaks(list, goalHit(kind)).map((streak) => streak.length)
     expect(lengths('scored')).toEqual([2, 1])
+    // 2:0, potem 1:1 przerywa; 3:1 — sam.
+    expect(lengths('twoPlus')).toEqual([1, 1])
     expect(lengths('blank')).toEqual([2])
     expect(lengths('clean')).toEqual([1, 1])
     expect(lengths('conceded')).toEqual([1, 2])
@@ -171,5 +175,53 @@ describe('serie wyników (2027-01-01)', () => {
     const blank = findMinuteStreaks(list.slice(0, 4), flows, 'scored')
     expect(blank.map((streak) => [streak.size, streak.live])).toEqual([[10, false], [250, false], [130, true]])
     expect(blank[1].minutes?.goal?.minute).toBe(50)
+  })
+
+  it('kartki: z kartką, bez kartki, bez czerwonej (kartki zawodników Polski; mecz bez przebiegu przerywa)', () => {
+    const card = (polish: boolean, kind: 'yellow' | 'second' | 'red') => ({ minute: 30, extra: 0, polish, kind, player: null, order: 0 })
+    const flow = (cards: ReturnType<typeof card>[]) => ({ cards }) as unknown as MatchFlow
+    // 0: żółta Polski, 1: druga żółta Polski (kartka i czerwona), 2: tylko kartka rywala, 3: bez kartek,
+    // 4: bez przebiegu, 5: bezpośrednia czerwona Polski.
+    const flows = new Map<number, MatchFlow>([
+      [0, flow([card(true, 'yellow'), card(false, 'yellow')])],
+      [1, flow([card(true, 'second')])],
+      [2, flow([card(false, 'red')])],
+      [3, flow([])],
+      [5, flow([card(true, 'red')])],
+    ])
+    const list = [0, 1, 2, 3, 4, 5].map((idx) => match(idx, '1:0'))
+    const lengths = (kind: 'carded' | 'noCard' | 'noRed') => findStreaks(list, cardHit(kind, flows)).map((streak) => streak.length)
+    expect(lengths('carded')).toEqual([2, 1])
+    expect(lengths('noCard')).toEqual([2])
+    expect(lengths('noRed')).toEqual([1, 2])
+  })
+
+  it('gole z rzędu: przez mecze (także bezbramkowe), przerywa gol drugiej drużyny albo niepewny mecz', () => {
+    const goal = (minute: number, polish: boolean, order = 0) => ({ minute, extra: 0, polish, order, kind: 'goal', scorer: null, assist: null }) as unknown as FlowGoal
+    const flow = (goals: FlowGoal[], complete = true) => ({ goals, length: 90, complete }) as unknown as MatchFlow
+    const list = [0, 1, 2, 3, 4].map((idx) => match(idx, '1:0'))
+    const flows = new Map<number, MatchFlow>([
+      // Kolejność w meczu po minutach (nie po kolejności na liście).
+      [0, flow([goal(30, true, 2), goal(10, true, 1), goal(50, false, 3), goal(80, true, 4)])],
+      [1, flow([])],
+      [2, flow([goal(5, true), goal(60, false, 1)])],
+      // Niepewny przebieg — przerywa.
+      [3, flow([], false)],
+      [4, flow([goal(15, true)])],
+    ])
+    const scored = findGoalRuns(list, flows, 'scored')
+    expect(scored.map((streak) => [streak.size, streak.length, streak.live, streak.breaker?.idx ?? null])).toEqual([
+      [2, 1, false, 0],
+      // 80′ meczu 0 i 5′ meczu 2 — przez bezbramkowy mecz 1; przerwał gol rywala w 60′ meczu 2.
+      [2, 3, false, 2],
+      [1, 1, true, null],
+    ])
+    expect(scored[1].run?.breakerGoal?.minute).toBe(60)
+    expect(scored[0].run?.goals.map((item) => item.goal.minute)).toEqual([10, 30])
+    const conceded = findGoalRuns(list, flows, 'conceded')
+    expect(conceded.map((streak) => [streak.size, streak.breaker?.idx ?? null, streak.run?.breakerGoal?.minute ?? null])).toEqual([
+      [1, 0, 80],
+      [1, 3, null],
+    ])
   })
 })

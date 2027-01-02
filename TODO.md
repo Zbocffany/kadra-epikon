@@ -5,7 +5,7 @@ w [PUBLIC_PERFORMANCE_PLAN.md](PUBLIC_PERFORMANCE_PLAN.md). Zasady techniczne: [
 
 Stan na 2026-12-23. Karty wzorcowe V2: Piłkarze, Trenerzy, Sędziowie. Mecze: zakładki Mecze (z wykresami i mapą),
 Wyniki i Frekwencja (z mapą) zrobione i przejrzane przez użytkownika 2026-12-16 (kronika — wpisy 2026-12-09 …
-2026-12-16). Nowe karty: Okrągłe liczby, Serie (od 2027-01-01 zakładki Drużynowe → Wyniki i Gole). **Mecze → Gole** zrobione 2026-12-16 (migracja
+2026-12-16). Nowe karty: Okrągłe liczby, Serie (od 2027-01-01 zakładki Drużynowe → Wyniki, Gole i Kartki). **Mecze → Gole** zrobione 2026-12-16 (migracja
 094 nałożona; tego samego dnia dodane Rekordy, Wg rozgrywek, Dom / wyjazd, Samobójcze, Połowy w Wg minut oraz wykresy
 Gole w meczu i Rodzaje goli; po przeglądzie — przycisk Szczególne i pary słupków; przejrzane przez użytkownika 2026-12-28
 i wysłanie). Tego samego dnia zasada całego serwisu: **nowy widok zaczyna się od tabeli** (wykres i mapa tylko po
@@ -389,7 +389,14 @@ potem przy przebudowie kolejnych kart.
     gola · Bez straconego · Ze straconym · Minuty bez straconego; minuty od gola do gola, od 90 minut, Przerwał —
     strzelec i minuta; Pasek formy i Oś czasu, w minutach tylko Oś czasu; pasek formy w Golach — kolor warunku pary
     zamiast Z-R-P; dymek serii przypięty do serii; dokumentacja §33, kronika) — przejrzane przez użytkownika
-    i wysłane 2027-01-01. Następna: **Kartki** (tabela 9 punktów).
+    i wysłane 2027-01-01 (39abd4f).
+  - ~~**Drużynowe → Kartki**~~ — zrobione 2027-01-01 (tabela 9 punktów zaakceptowana: Z kartką · Bez kartki · Bez
+    czerwonej, od 1970, kolumna Kartki Polska : rywale, Przerwał — ukarany zawodnik; pasek formy w kolorach kartek;
+    dokumentacja §33, kronika) — **czeka na przegląd użytkownika**, potem commit → Skład (tabela 9 punktów).
+    Tego samego dnia w Golach dodane **2+ gole** (prośba użytkownika, zaraz za Z golem), serie minut przeniesione do
+    widoku Pokaż **W minutach**, a Bez czerwonej tylko w Wszystkich Kartek — czeka na przegląd razem z Kartkami.
+    Także widok Pokaż **Gole z rzędu** w Golach (tabela 9 punktów zaakceptowana: Strzelone · Stracone, gole jednej
+    drużyny bez gola drugiej przez kolejne mecze; rekord 12 i 9) — czeka na przegląd razem z Kartkami.
   - Ogólne (później): wykres „dobre i złe okresy” — jedna oś lat, w górę serie bez porażki (zielone), w dół bez
     zwycięstwa (czerwone); propozycja przyjęta 2027-01-01 jako pomysł na zakładkę Ogólne.
 - **Piłkarze — pary i grupy zawodników: kto grał razem** (pomysł użytkownika 2026-12-17; decyzja użytkownika

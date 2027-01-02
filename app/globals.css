@@ -371,6 +371,9 @@ html.theme-dark .public-theme .table-data-row:hover {
   --kv-chart-win-ink: #ffffff;
   --kv-chart-draw-ink: #ffffff;
   --kv-chart-loss-ink: #ffffff;
+  /* Kartka żółta (Serie → Kartki: pasek formy, oś czasu) — walidator palety z win / loss na tle --kv-row-bg. */
+  --kv-chart-card-yellow: #eab308;
+  --kv-chart-card-yellow-ink: #111827;
   /* słupek rywali nałożony na słupek Polski (Mecze → Gole → PL/rywal na mecz, lata / dekady): krycie czerwieni —
      część wspólna zostaje zielonkawa (przy 0,45 robiła się oliwkowa i przeważała nad zielenią — próby 2026-12-20),
      nadwyżka rywali — przygaszona czerwień; poziom rywali pokazuje kreska w pełnym kolorze */
@@ -505,6 +508,8 @@ html.theme-light .kadra-v2 {
   --kv-chart-win-ink: #ffffff;
   --kv-chart-draw-ink: #111827;
   --kv-chart-loss-ink: #111827;
+  --kv-chart-card-yellow: #d29c05;
+  --kv-chart-card-yellow-ink: #111827;
   /* jasny motyw: krycie mniejsze — ciemna zieleń z czerwienią szybko brązowieje; nadwyżka rywali — blady róż */
   --kv-chart-overlay-opacity: 0.25;
   --kv-chart-overlay-gray-opacity: 0.4;

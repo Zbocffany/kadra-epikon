@@ -19,12 +19,24 @@
 //   (`StreakTimelineChart`; seria = słupek na osi lat, najdłuższe do 10 bez dzielenia równych). Belka „Seria” przy
 //   wykresie staje się belką „Na wykresie” (ten sam wybór, `kind`); nowy widok — tabela, wykres zaczyna się od paska
 //   formy (forma niezapamiętywana).
-// Drużynowe → Gole (tabela 9 punktów zaakceptowana 2027-01-01): ten sam układ, belka „Seria”: Z golem · Bez gola ·
-// Minuty bez gola · Bez straconego · Ze straconym · Minuty bez straconego (na start Z golem). Serie minut (`size` =
+// Drużynowe → Gole (tabela 9 punktów zaakceptowana 2027-01-01): ten sam układ, belka „Seria”: Z golem · 2+ gole · Bez gola ·
+// Bez straconego · Ze straconym (na start Z golem); serie minut — osobny widok Pokaż „W minutach” (decyzja użytkownika
+// 2027-01-01; Seria: Bez straconego · Bez gola, bez minut w Z rywalami / Na stadionach). Serie minut (`size` =
 // minuty, na liście od 90): kolumny # · Okres (z minutą początku i końca) · Minuty · Mecze · Trener · Przerwał (strzelec
 // i minuta gola); rozwinięcie — minuty w każdym meczu, na dole gol, który przerwał; przebieg meczów (`flows`, zbiór
 // „podsumowanie meczu”) doczytywany po wybraniu minut; wykres — tylko Oś czasu (seria minut zaczyna się i kończy
 // w trakcie meczu, pasek formy pokazuje całe mecze). Zmiana zakładki — widok i filtry zostają, reszta od nowa.
+// Drużynowe → Kartki (tabela 9 punktów zaakceptowana 2027-01-01): belka „Seria”: Z kartką · Bez kartki · Bez czerwonej
+// (kartki zawodników Polski; ciąg — tylko mecze od 31 maja 1970 r.; przebieg meczów doczytywany po wejściu w zakładkę).
+// Kolumny Wszystkich: # · Okres · Mecze · Z-R-P · Kartki (Polska : rywal) · Trener · Przerwał (Z kartką — mecz bez
+// kartki; Bez kartki / Bez czerwonej — ukarany zawodnik, minuta i ikonka kartki); rozwinięcie — ikonki kartek Polski
+// w każdym meczu; pasek formy w kolorach kartek (bez kartki / żółta / czerwona), oś czasu — Z kartką na żółto.
+// Bez czerwonej tylko w Wszystkich (decyzja użytkownika 2027-01-01 — w grupach rekord = prawie zawsze wszystkie mecze).
+// Drużynowe → Gole → Gole z rzędu (tabela 9 punktów zaakceptowana 2027-01-01): widok Pokaż tylko w Golach, belka „Seria”:
+// Strzelone · Stracone — gole jednej drużyny z rzędu bez gola drugiej, przez kolejne mecze (`findGoalRuns`; `size` =
+// gole, na liście od 2). Kolumny # · Okres (data, flaga i minuta pierwszego i ostatniego gola) · Gole · Mecze (od meczu
+// z pierwszym do meczu z ostatnim golem) · Trener · Przerwał (strzelec i minuta gola drugiej drużyny); rozwinięcie — gole
+// serii w każdym meczu; wykres — tylko Oś czasu (wysokość = gole); bez Z rywalami / Na stadionach (widok osobny).
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
@@ -33,7 +45,7 @@ import dynamic from 'next/dynamic'
 import CountryFlag from '@/components/CountryFlag'
 import SmartPrefetchLink from '@/components/navigation/SmartPrefetchLink'
 import { ScoreboardIcon, StreakIcon } from '@/components/kadra-v2/KadraV2Icons'
-import { GoalIcon } from '@/components/icons'
+import { GoalIcon, RedCardIcon, SecondYellowCardIcon, YellowCardIcon } from '@/components/icons'
 import { KvDivider, type KvStatsItem, type KvTab } from '@/components/kadra-v2/KadraV2Parts'
 import { KV_PAGE_SIZE, KvCardLayout, KvPanelMessage, KvViewBar } from '@/components/kadra-v2/KadraV2Layout'
 import { KV_EXPAND_PAGE, KvExpandChevron, KvExpansion, KvExpansionLink, KvMatchLine } from '@/components/kadra-v2/KadraV2Expand'
@@ -51,7 +63,7 @@ import {
   type KvSortDir,
 } from '@/components/kadra-v2/KadraV2Table'
 import { FormLoading, PhoneSummary } from '@/components/clubs/clubParts'
-import type { FormMarks } from '@/components/streaks/StreakFormChart'
+import type { FormLevel, FormMarks } from '@/components/streaks/StreakFormChart'
 import { MatchScore, RIVAL_ROW_CLASS, RIVAL_WORDS, RivalsTableFrame } from '@/components/countries/countryParts'
 import { STADIUM_WORDS } from '@/components/venues/venueParts'
 import { formatDate } from '@/lib/matches/display'
@@ -67,7 +79,9 @@ import {
   type MatchFilterState,
 } from '@/lib/public/filters/matchFilters'
 import { goalsOfSide, otherSide, scoreTooltip, type PublicMatch } from '@/lib/public/matches/catalog'
-import type { FlowGoal, MatchFlow } from '@/lib/public/matches/results'
+import type { FlowCard, FlowGoal, MatchFlow } from '@/lib/public/matches/results'
+import { matchCards, type CardTally } from '@/lib/public/matches/cards'
+import { cardsCount, NO_CARD_MATCHES_MESSAGE } from '@/lib/public/cards'
 import { displayName, shortDisplayName } from '@/lib/public/people'
 import { matchCompetitionLabel } from '@/lib/public/matches/editions'
 import { compareMatchesChronologically } from '@/lib/public/milestones/milestones'
@@ -75,7 +89,9 @@ import { decadeOfYear } from '@/lib/public/decades'
 import { numberInOrder } from '@/lib/public/numbering'
 import { formatNumber, formatYearRange, normalizeText, pluralPl } from '@/lib/public/format'
 import {
+  cardHit,
   currentStreak,
+  findGoalRuns,
   findMinuteStreaks,
   findStreaks,
   goalHit,
@@ -90,6 +106,7 @@ import {
   resultHit,
   streakInPeriod,
   streakSequence,
+  type CardStreakKind,
   type GoalStreakKind,
   type ResultKind,
   type Streak,
@@ -101,7 +118,7 @@ export type StreaksData = { matches: PublicMatch[] }
 const NO_MATCHES: PublicMatch[] = []
 const NO_STREAKS: Streak[] = []
 
-// Stan zbioru „podsumowanie meczu” (minuty goli) — doczytywany dopiero przy seriach minut.
+// Stan zbioru „podsumowanie meczu” (minuty goli, kartki) — doczytywany dopiero przy seriach minut i w zakładce Kartki.
 export type FlowsStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 // Pasek formy — kod pobierany dopiero po wybraniu formy „Wykres”.
@@ -118,29 +135,69 @@ const StreakTimelineChart = dynamic(() => import('@/components/streaks/StreakTim
 // Typy i stan w URL
 // ---------------------------------------------------------------------------
 
-type Tab = 'results' | 'goals'
-// Gole: serie meczów (wynik meczu) i serie minut (przebieg meczu).
+type Tab = 'results' | 'goals' | 'cards'
+// Gole: serie meczów (wynik meczu), serie minut i gole z rzędu (przebieg meczu).
 type MinuteKind = 'blankMin' | 'cleanMin'
-type GoalKind = GoalStreakKind | MinuteKind
-type Kind = ResultKind | GoalKind
-type View = 'all' | 'rivals' | 'stadiums'
+type RunKind = 'runScored' | 'runConceded'
+type GoalKind = GoalStreakKind | MinuteKind | RunKind
+type Kind = ResultKind | GoalKind | CardStreakKind
+// W minutach i Gole z rzędu — tylko w Golach (decyzje użytkownika 2027-01-01).
+type View = 'all' | 'rivals' | 'stadiums' | 'minutes' | 'runs'
 type SortKey = 'length' | 'from' | 'record' | 'current' | 'matches'
 // Telefon (Z rywalami / Na stadionach): kolumna zmienna obok Rekordu.
 type GroupVariable = 'current' | 'matches'
 // Wykres: pasek formy albo oś czasu.
 type ChartForm = 'strip' | 'timeline'
 
-const VIEWS: readonly View[] = ['all', 'rivals', 'stadiums']
-const GOAL_KINDS: readonly GoalKind[] = ['scored', 'blank', 'blankMin', 'clean', 'conceded', 'cleanMin']
-const TAB_KINDS: Record<Tab, readonly Kind[]> = { results: RESULT_KINDS, goals: GOAL_KINDS }
-const DEFAULT_KIND: Record<Tab, Kind> = { results: 'wins', goals: 'scored' }
+const VIEWS: readonly View[] = ['all', 'rivals', 'stadiums', 'minutes', 'runs']
+const GOAL_KINDS: readonly GoalKind[] = ['scored', 'twoPlus', 'blank', 'blankMin', 'clean', 'conceded', 'cleanMin', 'runScored', 'runConceded']
+const CARD_KINDS: readonly CardStreakKind[] = ['carded', 'noCard', 'noRed']
+const TAB_KINDS: Record<Tab, readonly Kind[]> = { results: RESULT_KINDS, goals: GOAL_KINDS, cards: CARD_KINDS }
+const DEFAULT_KIND: Record<Tab, Kind> = { results: 'wins', goals: 'scored', cards: 'carded' }
+// Gole → W minutach: serie minut (na start bez straconego — najbardziej znana statystyka minut).
+const MINUTE_VIEW_KINDS: readonly Kind[] = ['cleanMin', 'blankMin']
+// Gole → Gole z rzędu: strzelone i stracone (na start strzelone).
+const RUN_VIEW_KINDS: readonly Kind[] = ['runScored', 'runConceded']
+// Widoki tylko w Golach.
+const GOAL_VIEWS: readonly View[] = ['minutes', 'runs']
+
+// Rodzaje na belce „Seria” w zakładce i widoku (decyzje użytkownika 2027-01-01): Gole — minuty tylko w W minutach,
+// gole z rzędu tylko w Gole z rzędu; Kartki — Bez czerwonej tylko w Wszystkich (w grupach rekord to prawie zawsze
+// wszystkie mecze i prawie zawsze trwa).
+function kindsOf(tab: Tab, view: View): readonly Kind[] {
+  if (tab === 'goals') {
+    if (view === 'minutes') return MINUTE_VIEW_KINDS
+    if (view === 'runs') return RUN_VIEW_KINDS
+    return GOAL_KINDS.filter((kind) => !isMinuteKind(kind) && !isRunKind(kind))
+  }
+  if (tab === 'cards' && (view === 'rivals' || view === 'stadiums')) return CARD_KINDS.filter((kind) => kind !== 'noRed')
+  return TAB_KINDS[tab]
+}
+
+function defaultKindOf(tab: Tab, view: View): Kind {
+  return kindsOf(tab, view)[0] ?? DEFAULT_KIND[tab]
+}
+
+// Widok w zakładce: W minutach i Gole z rzędu tylko w Golach.
+function viewIn(tab: Tab, view: View): View {
+  return GOAL_VIEWS.includes(view) && tab !== 'goals' ? 'all' : view
+}
+const TABS: readonly Tab[] = ['results', 'goals', 'cards']
 
 function isMinuteKind(kind: Kind): kind is MinuteKind {
   return kind === 'blankMin' || kind === 'cleanMin'
 }
 
-// Warunek serii meczów (Wyniki albo Gole).
-function hitOf(kind: Exclude<Kind, MinuteKind>): (match: PublicMatch) => boolean {
+function isRunKind(kind: Kind): kind is RunKind {
+  return kind === 'runScored' || kind === 'runConceded'
+}
+
+function isCardKind(kind: Kind): kind is CardStreakKind {
+  return (CARD_KINDS as readonly string[]).includes(kind)
+}
+
+// Warunek serii meczów z samego katalogu (Wyniki albo Gole).
+function hitOf(kind: Exclude<Kind, MinuteKind | RunKind | CardStreakKind>): (match: PublicMatch) => boolean {
   return (RESULT_KINDS as readonly string[]).includes(kind) ? resultHit(kind as ResultKind) : goalHit(kind as GoalStreakKind)
 }
 const ALL_SORT: readonly SortKey[] = ['length', 'from']
@@ -165,18 +222,21 @@ function parseUiState(search: string): UiState {
   const params = new URLSearchParams(search)
   const rawSort = params.get('sort')
   const show = params.get('show')
-  const view = VIEWS.find((key) => key === params.get('view')) ?? 'all'
-  const tab: Tab = params.get('tab') === 'goals' ? 'goals' : 'results'
+  const tab: Tab = TABS.find((key) => key === params.get('tab')) ?? 'results'
+  const rawKind = params.get('kind') ?? ''
+  // Stare adresy serii minut (Gole, bez widoku) — widok W minutach.
+  const minuteLink = tab === 'goals' && (rawKind === 'blankMin' || rawKind === 'cleanMin')
+  const view = minuteLink ? 'minutes' : viewIn(tab, VIEWS.find((key) => key === params.get('view')) ?? 'all')
   return {
     ...readMatchFilters(params),
     tab,
     view,
-    kind: TAB_KINDS[tab].find((key) => key === params.get('kind')) ?? DEFAULT_KIND[tab],
+    kind: kindsOf(tab, view).find((key) => key === rawKind) ?? defaultKindOf(tab, view),
     q: params.get('q') ?? '',
     sort: rawSort && (SORT_KEYS as readonly string[]).includes(rawSort) ? (rawSort as SortKey) : null,
     dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
     show: show === 'current' || show === 'matches' ? show : null,
-    as: params.get('as') === 'chart' && view === 'all' ? 'chart' : 'table',
+    as: params.get('as') === 'chart' && (view === 'all' || GOAL_VIEWS.includes(view)) ? 'chart' : 'table',
     form: params.get('cform') === 'timeline' ? 'timeline' : 'strip',
   }
 }
@@ -185,7 +245,7 @@ function buildSearch(state: UiState): string {
   const params = new URLSearchParams()
   if (state.tab !== 'results') params.set('tab', state.tab)
   if (state.view !== 'all') params.set('view', state.view)
-  if (state.kind !== DEFAULT_KIND[state.tab]) params.set('kind', state.kind)
+  if (state.kind !== defaultKindOf(state.tab, state.view)) params.set('kind', state.kind)
   if (state.q.trim()) params.set('q', state.q.trim())
   writeMatchFilters(params, state)
   if (state.sort) {
@@ -225,9 +285,13 @@ type KindMeta = {
   color: string
   // Seria minut (`size` = minuty).
   minutes?: boolean
+  // Gole z rzędu (`size` = gole).
+  run?: boolean
 }
 
+const CARD_RULE = 'Tylko mecze od 31 maja 1970 r. (wcześniej nie było kartek) i kartki zawodników (bez trenera).'
 const MINUTE_RULE = 'od gola do gola przez kolejne mecze, bez doliczonego czasu (gol w 90+3 = 90′), dogrywka — 120 minut; na liście serie od 90 minut'
+const RUN_RULE = 'także przez kolejne mecze — mecz bez gola nie przerywa serii. Wynik meczu z dogrywką, gol samobójczy liczy się drużynie, która zyskała gola, bez serii rzutów karnych; gole w meczu po kolei według minut, mecz bez pewnego przebiegu (minut goli) przerywa serię. Na liście serie od 2 goli.'
 
 const KIND_META: Record<Kind, KindMeta> = {
   wins: {
@@ -284,6 +348,15 @@ const KIND_META: Record<Kind, KindMeta> = {
     chart: 'serie meczów z golem',
     color: 'var(--kv-chart-win)',
   },
+  twoPlus: {
+    label: '2+ gole',
+    title: 'Mecze z rzędu, w których Polska strzeliła co najmniej dwa gole — wynik meczu (z dogrywką; gol samobójczy rywala liczy się Polsce; bez serii rzutów karnych).',
+    words: MATCH_WORDS,
+    suffix: 'z co najmniej 2 golami',
+    lastHit: 'Ostatni mecz z co najmniej 2 golami',
+    chart: 'serie meczów z co najmniej 2 golami',
+    color: 'var(--kv-chart-win)',
+  },
   blank: {
     label: 'Bez gola',
     title: 'Mecze z rzędu bez gola Polski — wynik meczu (z dogrywką; bez serii rzutów karnych).',
@@ -294,7 +367,7 @@ const KIND_META: Record<Kind, KindMeta> = {
     color: 'var(--kv-chart-loss)',
   },
   blankMin: {
-    label: 'Minuty bez gola',
+    label: 'Bez gola',
     title: `Minuty z rzędu bez gola Polski — ${MINUTE_RULE}.`,
     words: MINUTE_WORDS,
     suffix: 'bez strzelonego gola',
@@ -322,7 +395,7 @@ const KIND_META: Record<Kind, KindMeta> = {
     color: 'var(--kv-chart-loss)',
   },
   cleanMin: {
-    label: 'Minuty bez straconego',
+    label: 'Bez straconego',
     title: `Minuty z rzędu bez straconego gola — ${MINUTE_RULE}.`,
     words: MINUTE_WORDS,
     suffix: 'bez straconego gola',
@@ -331,28 +404,99 @@ const KIND_META: Record<Kind, KindMeta> = {
     color: 'var(--kv-chart-win)',
     minutes: true,
   },
+  runScored: {
+    label: 'Strzelone',
+    title: `Gole Polski z rzędu, bez gola rywala pomiędzy — ${RUN_RULE}`,
+    words: ['gol', 'gole', 'goli'],
+    suffix: 'z rzędu',
+    lastHit: 'Ostatni gol Polski',
+    chart: 'serie goli Polski z rzędu',
+    color: 'var(--kv-chart-win)',
+    run: true,
+  },
+  runConceded: {
+    label: 'Stracone',
+    title: `Stracone gole z rzędu, bez gola Polski pomiędzy — ${RUN_RULE}`,
+    words: ['stracony gol', 'stracone gole', 'straconych goli'],
+    suffix: 'z rzędu',
+    lastHit: 'Ostatni stracony gol',
+    chart: 'serie straconych goli z rzędu',
+    color: 'var(--kv-chart-loss)',
+    run: true,
+  },
+  carded: {
+    label: 'Z kartką',
+    title: `Mecze z rzędu, w których zawodnik Polski dostał kartkę — żółtą, drugą żółtą albo czerwoną. ${CARD_RULE}`,
+    words: MATCH_WORDS,
+    suffix: 'z kartką',
+    lastHit: 'Ostatni mecz z kartką',
+    chart: 'serie meczów z kartką',
+    color: 'var(--kv-chart-card-yellow)',
+  },
+  noCard: {
+    label: 'Bez kartki',
+    title: `Mecze z rzędu bez kartki zawodnika Polski. ${CARD_RULE}`,
+    words: MATCH_WORDS,
+    suffix: 'bez kartki',
+    lastHit: 'Ostatni mecz bez kartki',
+    chart: 'serie meczów bez kartki',
+    color: 'var(--kv-chart-win)',
+  },
+  noRed: {
+    label: 'Bez czerwonej',
+    title: `Mecze z rzędu bez czerwonej kartki zawodnika Polski (druga żółta albo bezpośrednia czerwona). ${CARD_RULE}`,
+    words: MATCH_WORDS,
+    suffix: 'bez czerwonej kartki',
+    lastHit: 'Ostatni mecz bez czerwonej kartki',
+    chart: 'serie meczów bez czerwonej kartki',
+    color: 'var(--kv-chart-win)',
+  },
 }
 
-function kindOptions(tab: Tab) {
-  return TAB_KINDS[tab].map((key) => ({ key, label: KIND_META[key].label, title: KIND_META[key].title }))
+// „od 2 meczów” / „od 90 minut” / „od 2 goli” — najmniejsza seria na liście.
+function minimumText(kind: Kind): string {
+  return KIND_META[kind].minutes ? `od ${MIN_MINUTES} minut` : KIND_META[kind].run ? `od ${MIN_STREAK} goli` : `od ${MIN_STREAK} meczów`
+}
+
+function kindOptions(tab: Tab, view: View) {
+  return kindsOf(tab, view).map((key) => ({ key, label: KIND_META[key].label, title: KIND_META[key].title }))
 }
 // Przy wykresie ten sam wybór w belce „Na wykresie” — dymek mówi, co pokaże wykres.
-function kindChartOptions(tab: Tab) {
-  return TAB_KINDS[tab].map((key) => ({
+function kindChartOptions(tab: Tab, view: View) {
+  return kindsOf(tab, view).map((key) => ({
     key,
     label: KIND_META[key].label,
-    title: `Na wykresie ${KIND_META[key].chart} (${KIND_META[key].minutes ? `od ${MIN_MINUTES} minut` : `od ${MIN_STREAK} meczów`})`,
+    title: `Na wykresie ${KIND_META[key].chart} (${minimumText(key)})`,
   }))
 }
-const CHART_FORMS: ReadonlyArray<{ key: ChartForm; label: string; title: string }> = [
-  { key: 'strip', label: 'Pasek formy', title: 'Mecze rok po roku — kwadracik = zwycięstwo, remis albo porażka; serie wyróżnione, pozostałe mecze bledsze' },
-  { key: 'timeline', label: 'Oś czasu', title: 'Serie na osi lat — słupek = seria (szerokość: od pierwszego do ostatniego meczu, wysokość: liczba meczów); najdłuższe do 10 w pełnym kolorze' },
-]
+// Co znaczy kwadracik paska formy w zakładce.
+const STRIP_CELL: Record<Tab, string> = {
+  results: 'zwycięstwo, remis albo porażka',
+  goals: 'mecz z golem albo bez (strzelonym albo straconym — według wybranej serii; przy 2+ golach także 1 gol)',
+  cards: 'mecz bez kartki, z żółtą albo z czerwoną kartką Polski',
+}
+
+function chartFormsOf(tab: Tab): ReadonlyArray<{ key: ChartForm; label: string; title: string }> {
+  return [
+    { key: 'strip', label: 'Pasek formy', title: `Mecze rok po roku — kwadracik = ${STRIP_CELL[tab]}; serie wyróżnione, pozostałe mecze bledsze` },
+    { key: 'timeline', label: 'Oś czasu', title: 'Serie na osi lat — słupek = seria (szerokość: od pierwszego do ostatniego meczu, wysokość: długość serii); najdłuższe do 10 w pełnym kolorze' },
+  ]
+}
 
 const VIEW_OPTIONS: ReadonlyArray<{ key: View; label: string; title: string }> = [
   { key: 'all', label: 'Wszystkie', title: 'Wszystkie serie Polski — od najdłuższej; nad tabelą seria, która trwa teraz, z miejscem w historii' },
   { key: 'rivals', label: 'Z rywalami', title: 'Najdłuższa seria z każdym rywalem (kolejne mecze z tym rywalem — ZSRR liczony z Rosją, jak na karcie Rywale) i seria, która trwa teraz' },
   { key: 'stadiums', label: 'Na stadionach', title: 'Najdłuższa seria na każdym stadionie (kolejne mecze Polski na tym stadionie) i seria, która trwa teraz' },
+  {
+    key: 'minutes',
+    label: 'W minutach',
+    title: 'Serie mierzone w minutach — bez straconego i bez strzelonego gola, od gola do gola przez kolejne mecze (bez doliczonego czasu); nad tabelą seria, która trwa teraz',
+  },
+  {
+    key: 'runs',
+    label: 'Gole z rzędu',
+    title: 'Gole jednej drużyny z rzędu — strzelone bez gola rywala albo stracone bez gola Polski, także przez kolejne mecze; nad tabelą seria, która trwa teraz',
+  },
 ]
 
 // „3 zwycięstwa z rzędu”, „3 mecze bez porażki”; jeden mecz — „1 zwycięstwo” (bez „z rzędu”).
@@ -374,23 +518,150 @@ function rivalNameOf(match: PublicMatch): string {
 // bez straconego / ze straconym; kolumna z prawej — mecze rodzaju z belki w roku.
 const FORM_PAIRS: Record<GoalStreakKind, { good: GoalStreakKind; goodLabel: string; badLabel: string }> = {
   scored: { good: 'scored', goodLabel: 'Z golem', badLabel: 'Bez gola' },
+  twoPlus: { good: 'twoPlus', goodLabel: '2+ gole', badLabel: 'Bez gola' },
   blank: { good: 'scored', goodLabel: 'Z golem', badLabel: 'Bez gola' },
   clean: { good: 'clean', goodLabel: 'Bez straconego', badLabel: 'Ze straconym' },
   conceded: { good: 'clean', goodLabel: 'Bez straconego', badLabel: 'Ze straconym' },
 }
+const GOOD_LEVEL = { color: 'var(--kv-chart-win)', ink: 'var(--kv-chart-win-ink)' }
+const BAD_LEVEL = { color: 'var(--kv-chart-loss)', ink: 'var(--kv-chart-loss-ink)' }
+// 2+ gole — trzy poziomy: 2+ gole, 1 gol (szary), bez gola (czerwony, jak w całej zakładce).
+const TWO_PLUS_LEVELS: readonly FormLevel[] = [
+  { label: '2+ gole', ...GOOD_LEVEL },
+  { label: '1 gol', color: 'var(--kv-chart-draw)', ink: 'var(--kv-chart-draw-ink)' },
+  { label: 'Bez gola', ...BAD_LEVEL },
+]
+// Pasek formy w Kartkach (decyzja użytkownika 2027-01-01): kwadracik w kolorze kartek Polski w meczu — jeden pasek dla
+// wszystkich trzech rodzajów, różnią się wyróżnionymi seriami.
+const CARD_LEVELS: readonly FormLevel[] = [
+  { label: 'Bez kartki', ...GOOD_LEVEL },
+  { label: 'Żółta kartka', color: 'var(--kv-chart-card-yellow)', ink: 'var(--kv-chart-card-yellow-ink)' },
+  { label: 'Czerwona kartka', ...BAD_LEVEL },
+]
 
-function formMarksOf(kind: Kind): FormMarks | undefined {
+function formMarksOf(kind: Kind, flows: ReadonlyMap<number, MatchFlow> | null): FormMarks | undefined {
+  if (isCardKind(kind)) {
+    if (!flows) return undefined
+    const meta = KIND_META[kind]
+    return {
+      levels: CARD_LEVELS,
+      levelOf: (match) => {
+        const flow = flows.get(match.idx)
+        const cards = flow ? matchCards(flow).poland : null
+        return !cards ? -1 : cards.reds > 0 ? 2 : cards.cards > 0 ? 1 : 0
+      },
+      column: meta.label,
+      counts: cardHit(kind, flows),
+      phrase: `mecze ${meta.suffix}`,
+      yearNote: (matches) => `kartki ${cardsBalance(cardsOfMatches(matches, flows))} (Polska : rywale)`,
+    }
+  }
   if (!(kind in FORM_PAIRS)) return undefined
   const goalKind = kind as GoalStreakKind
   const pair = FORM_PAIRS[goalKind]
+  const good = goalHit(pair.good)
+  if (goalKind === 'twoPlus') {
+    return {
+      levels: TWO_PLUS_LEVELS,
+      levelOf: (match) => Math.max(0, 2 - goalsOfSide(match, match.polandSide)),
+      column: KIND_META.twoPlus.label,
+      counts: good,
+      phrase: `mecze ${KIND_META.twoPlus.suffix}`,
+    }
+  }
   return {
-    good: goalHit(pair.good),
-    goodLabel: pair.goodLabel,
-    badLabel: pair.badLabel,
+    levels: [{ label: pair.goodLabel, ...GOOD_LEVEL }, { label: pair.badLabel, ...BAD_LEVEL }],
+    levelOf: (match) => (good(match) ? 0 : 1),
     column: KIND_META[goalKind].label,
     counts: goalHit(goalKind),
     phrase: `mecze ${KIND_META[goalKind].suffix}`,
   }
+}
+
+// --- Kartki ---
+
+type CardsBalance = { poland: CardTally; rival: CardTally }
+
+// Kartki Polski i rywali w meczach (bez przebiegu — pominięte).
+function cardsOfMatches(matches: readonly PublicMatch[], flows: ReadonlyMap<number, MatchFlow>): CardsBalance {
+  const poland = { cards: 0, yellows: 0, reds: 0 }
+  const rival = { cards: 0, yellows: 0, reds: 0 }
+  for (const match of matches) {
+    const flow = flows.get(match.idx)
+    if (!flow) continue
+    const cards = matchCards(flow)
+    for (const [sum, tally] of [[poland, cards.poland], [rival, cards.rival]] as const) {
+      sum.cards += tally.cards
+      sum.yellows += tally.yellows
+      sum.reds += tally.reds
+    }
+  }
+  return { poland, rival }
+}
+
+function cardsBalance(balance: CardsBalance): string {
+  return `${balance.poland.cards}:${balance.rival.cards}`
+}
+
+function cardsBalanceTitle(balance: CardsBalance, rivals = 'rywali'): string {
+  const line = (who: string, tally: CardTally) => `${who}: ${formatNumber(tally.cards)} ${pluralPl(tally.cards, 'kartka', 'kartki', 'kartek')} — żółte ${tally.yellows}, czerwone ${tally.reds}`
+  return `${line('Polska', balance.poland)}\n${line(rivals === 'rywali' ? 'Rywale' : rivals, balance.rival)}\n(druga żółta liczy się jako żółta i czerwona)`
+}
+
+const CARD_KIND_NAME: Record<FlowCard['kind'], string> = { yellow: 'żółta', second: 'druga żółta', red: 'czerwona' }
+
+function CardKindIcon({ kind, className = 'h-4 w-4 shrink-0' }: { kind: FlowCard['kind']; className?: string }) {
+  if (kind === 'red') return <RedCardIcon className={className} />
+  if (kind === 'second') return <SecondYellowCardIcon className={className} />
+  return <YellowCardIcon className={className} />
+}
+
+function cardMinuteText(card: FlowCard): string {
+  return card.minute === null ? '' : `${card.minute}${card.extra ? `+${card.extra}` : ''}′`
+}
+
+// „Roman Szewczyk 58′ — czerwona”.
+function cardText(card: FlowCard): string {
+  const name = card.player ? displayName(card.player) : 'nieznany zawodnik'
+  const minute = cardMinuteText(card)
+  return `${name}${minute ? ` ${minute}` : ''} — ${CARD_KIND_NAME[card.kind]}`
+}
+
+// Kartka, która przerwała serię Bez kartki / Bez czerwonej: pierwsza kartka Polski (czerwona — pierwsza czerwona)
+// w meczu, który przerwał serię.
+function breakerCardOf(kind: Kind, streak: Streak, flows: ReadonlyMap<number, MatchFlow> | null): FlowCard | null {
+  if ((kind !== 'noCard' && kind !== 'noRed') || !streak.breaker || !flows) return null
+  const cards = flows.get(streak.breaker.idx)?.cards ?? []
+  return cards.find((card) => card.polish && (kind === 'noCard' || card.kind !== 'yellow')) ?? null
+}
+
+// Przerwał (Bez kartki / Bez czerwonej): ikonka kartki, nazwisko i minuta; w dymku kartka i mecz.
+function CardBreaker({ card, match }: { card: FlowCard; match: PublicMatch }) {
+  const minute = cardMinuteText(card)
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5" data-tooltip={`Kartka: ${cardText(card)}\n${matchText(match)}`}>
+      <CardKindIcon kind={card.kind} />
+      <span className="truncate text-[14px] font-semibold">{card.player ? shortDisplayName(card.player) : '–'}</span>
+      {minute ? <span className="shrink-0 text-[13px] font-bold tabular-nums">{minute}</span> : null}
+    </span>
+  )
+}
+
+// Rozwinięcie: kartki Polski w meczu — ikonki (liczba przy kilku takich samych), w dymku ukarani z minutą.
+function MatchCardIcons({ cards }: { cards: readonly FlowCard[] }) {
+  const polish = cards.filter((card) => card.polish)
+  if (polish.length === 0) return <span className="shrink-0 text-[12px] text-[var(--kv-text-subtle)]" data-tooltip="Bez kartki Polski">–</span>
+  const kinds = (['yellow', 'second', 'red'] as const).map((kind) => [kind, polish.filter((card) => card.kind === kind).length] as const).filter(([, count]) => count > 0)
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5" data-tooltip={`Kartki Polski:\n${polish.map(cardText).join('\n')}`}>
+      {kinds.map(([kind, count]) => (
+        <span key={kind} className="inline-flex items-center gap-0.5">
+          <CardKindIcon kind={kind} className="h-3.5 w-3.5 shrink-0" />
+          {count > 1 ? <span className="text-[12px] font-bold tabular-nums">{count}</span> : null}
+        </span>
+      ))}
+    </span>
+  )
 }
 
 function matchText(match: PublicMatch): string {
@@ -487,9 +758,46 @@ function minuteCellText(streak: Streak, index: number): string {
   return `${span.perMatch[index] ?? 0}′`
 }
 
-// „15.11.2011 · Węgry · 78′” (Od / Do w podsumowaniu).
-function minuteEdgeText(match: PublicMatch, minute: number): string {
-  return `${formatDate(match.date)} · ${rivalNameOf(match)} · ${minute}′`
+// „15.11.2011 · Węgry · 78′” (Od / Do w podsumowaniu); bez minuty — bez ostatniego członu.
+function minuteEdgeText(match: PublicMatch, minute: string | null): string {
+  return `${formatDate(match.date)} · ${rivalNameOf(match)}${minute ? ` · ${minute}` : ''}`
+}
+
+// Serie minut i gole z rzędu: minuta początku i końca (seria minut, która trwa — bez końca) oraz gol, który przerwał
+// serię, z jego meczem (seria minut — ostatni mecz serii, gole z rzędu — mecz, który przerwał).
+type StreakEdges = { from: string; to: string | null; goal: FlowGoal | null; goalMatch: PublicMatch | null }
+
+function edgesOf(streak: Streak): StreakEdges | null {
+  const span = streak.minutes
+  if (span) return { from: `${span.from}′`, to: streak.live ? null : `${span.to}′`, goal: span.goal, goalMatch: span.goal ? streak.last : null }
+  const run = streak.run
+  if (!run || run.goals.length === 0) return null
+  return {
+    from: goalMinuteText(run.goals[0].goal),
+    to: goalMinuteText(run.goals[run.goals.length - 1].goal),
+    goal: run.breakerGoal,
+    goalMatch: run.breakerGoal ? streak.breaker : null,
+  }
+}
+
+// Start serii w meczu (sortowanie równych serii z tym samym pierwszym meczem).
+function startOf(streak: Streak): number {
+  const first = streak.run?.goals[0]?.goal
+  return streak.minutes?.from ?? (first ? (first.minute ?? 0) * 100 + first.extra : 0)
+}
+
+// Gole z rzędu — gole serii w meczu (rozwinięcie): pierwszy strzelec z minutą, „+2” przy kilku; w dymku wszystkie.
+function RunGoalsCell({ streak, match }: { streak: Streak; match: PublicMatch }) {
+  const goals = (streak.run?.goals ?? []).filter((item) => item.match.id === match.id).map((item) => item.goal)
+  if (goals.length === 0) return <span className="shrink-0 text-[12px] text-[var(--kv-text-subtle)]" data-tooltip="W tym meczu nie padł gol — seria trwa dalej">–</span>
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5" data-tooltip={`Gole serii w tym meczu:\n${goals.map((goal) => goalText(goal, match)).join('\n')}`}>
+      <GoalIcon className="h-3.5 w-3.5 shrink-0" />
+      <span className="truncate">{scorerOf(goals[0], true)}</span>
+      <span className="shrink-0 font-bold">{goalMinuteText(goals[0])}</span>
+      {goals.length > 1 ? <span className="shrink-0 text-[12px] font-bold text-[var(--kv-text-muted)]">+{goals.length - 1}</span> : null}
+    </span>
+  )
 }
 
 function keyboardToggle(action: () => void) {
@@ -520,6 +828,25 @@ const COL = {
   minutes: { key: 'length', label: 'Minuty', title: 'Długość serii w minutach — od gola do gola przez kolejne mecze, bez doliczonego czasu (dogrywka — 120)', width: '4.5rem', filters: 'applied' },
   games: { key: 'games', label: 'Mecze', title: 'Ile meczów obejmuje seria (pierwszy i ostatni — od minuty / do minuty)', width: '4.5rem', sortable: false },
   goal: { key: 'goal', label: 'Przerwał', title: 'Gol, który przerwał serię — strzelec i minuta (w dymku mecz); seria, która trwa — „–”', width: '11rem', sortable: false },
+  // Gole z rzędu.
+  runGoals: { key: 'length', label: 'Gole', title: 'Długość serii — gole jednej drużyny z rzędu, bez gola drugiej (przez kolejne mecze)', width: '4.5rem', filters: 'applied' },
+  runGames: { key: 'games', label: 'Mecze', title: 'Ile meczów obejmuje seria — od meczu z pierwszym do meczu z ostatnim golem (także mecze bez gola po drodze)', width: '4.5rem', sortable: false },
+  runBreaker: {
+    key: 'goal',
+    label: 'Przerwał',
+    title: 'Gol drugiej drużyny, który przerwał serię — strzelec i minuta (w dymku mecz); seria, która trwa — „–”',
+    width: '11rem',
+    sortable: false,
+  },
+  // Kartki.
+  cards: { key: 'cards', label: 'Kartki', title: 'Kartki Polski i rywali w meczach serii — żółte (z drugą żółtą) i bezpośrednie czerwone, tylko zawodnicy', width: '5rem', sortable: false },
+  cardBreaker: {
+    key: 'breaker',
+    label: 'Przerwał',
+    title: 'Co przerwało serię: Z kartką — mecz bez kartki (rywal i wynik); Bez kartki / Bez czerwonej — ukarany zawodnik Polski i minuta (w dymku mecz); seria, która trwa — „–”',
+    width: '11rem',
+    sortable: false,
+  },
 } as const satisfies Record<string, KvHeadColumn>
 
 const MOBILE_COL = '3.25rem'
@@ -621,7 +948,7 @@ export default function PublicStreaksV2({
   data: StreaksData | null
   error: string | null
   initialSearch: string
-  // Przebieg meczów (minuty goli) — serie minut w Golach; null — jeszcze nie wczytany.
+  // Przebieg meczów (minuty goli, kartki) — serie minut w Golach i zakładka Kartki; null — jeszcze nie wczytany.
   flows: ReadonlyMap<number, MatchFlow> | null
   flowsStatus: FlowsStatus
   onFlowsNeeded: () => void
@@ -646,19 +973,26 @@ export default function PublicStreaksV2({
   }
 
   const { view, kind } = ui
-  const grouped = view !== 'all'
+  // Z rywalami / Na stadionach (W minutach — lista serii jak Wszystkie).
+  const grouped = view === 'rivals' || view === 'stadiums'
   const meta = KIND_META[kind]
   const chartOn = ui.as === 'chart' && !grouped
   const minuteKind = isMinuteKind(kind)
-  // Serie minut — tylko oś czasu (pasek formy pokazuje całe mecze).
-  const chartForm: ChartForm = minuteKind ? 'timeline' : ui.form
-  // Najmniejsza seria na liście: 2 mecze albo 90 minut.
+  const runKind = isRunKind(kind)
+  // Serie minut i gole z rzędu: kolumny z minutami (początek i koniec w trakcie meczu).
+  const edgeKind = minuteKind || runKind
+  // Serie minut i gole z rzędu — tylko oś czasu (pasek formy pokazuje całe mecze).
+  const chartForm: ChartForm = edgeKind ? 'timeline' : ui.form
+  // Najmniejsza seria na liście: 2 mecze, 90 minut albo 2 gole.
   const minSize = minuteKind ? MIN_MINUTES : MIN_STREAK
-  const flowsMissing = minuteKind && !flows
+  // Kartki: cała zakładka z przebiegu meczów.
+  const cardsTab = ui.tab === 'cards'
+  const needsFlows = edgeKind || cardsTab
+  const flowsMissing = needsFlows && !flows
 
   useEffect(() => {
-    if (minuteKind) onFlowsNeeded()
-  }, [minuteKind, onFlowsNeeded])
+    if (needsFlows) onFlowsNeeded()
+  }, [needsFlows, onFlowsNeeded])
 
   const catalog = data?.matches ?? NO_MATCHES
   const streakMatches = useMemo(() => catalog.filter(isStreakMatch), [catalog])
@@ -672,7 +1006,11 @@ export default function PublicStreaksV2({
 
   // Ciąg meczów: filtry bez Okresu (Okres tylko zawęża listę — seria, która choć jednym meczem jest w okresie).
   const sequenceFilters = useMemo<MatchFilterState>(() => ({ ...filters, from: '', to: '' }), [filters])
-  const sequence = useMemo(() => streakSequence(catalog, allowedMatches(catalog, sequenceFilters, 'poland')), [catalog, sequenceFilters])
+  // Kartki — tylko mecze od 31 maja 1970 r. (wcześniej nie było kartek).
+  const sequence = useMemo(() => {
+    const list = streakSequence(catalog, allowedMatches(catalog, sequenceFilters, 'poland'))
+    return cardsTab ? list.filter((match) => cardsCount(match.date)) : list
+  }, [catalog, sequenceFilters, cardsTab])
   const fromYear = from ? Number(from) : null
   const toYear = to ? Number(to) : null
   const periodMatches = useMemo(
@@ -694,6 +1032,15 @@ export default function PublicStreaksV2({
     if (isMinuteKind(kind)) {
       const against = kind === 'cleanMin' ? 'conceded' : 'scored'
       return (matches: readonly PublicMatch[]) => (flows ? findMinuteStreaks(matches, flows, against) : NO_STREAKS)
+    }
+    if (isRunKind(kind)) {
+      const side = kind === 'runScored' ? 'scored' : 'conceded'
+      return (matches: readonly PublicMatch[]) => (flows ? findGoalRuns(matches, flows, side) : NO_STREAKS)
+    }
+    if (isCardKind(kind)) {
+      if (!flows) return () => NO_STREAKS
+      const hit = cardHit(kind, flows)
+      return (matches: readonly PublicMatch[]) => findStreaks(matches, hit)
     }
     const hit = hitOf(kind)
     return (matches: readonly PublicMatch[]) => findStreaks(matches, hit)
@@ -731,13 +1078,17 @@ export default function PublicStreaksV2({
       || streak.matches.some((match) => normalizeText(`${rivalNameOf(match)} ${match.opponentSuccessorName ?? ''}`).includes(query))
       || streak.coaches.some((coach) => normalizeText(coach).includes(query))
       || Boolean(streak.minutes?.goal?.scorer && normalizeText(displayName(streak.minutes.goal.scorer)).includes(query))
+      || Boolean(streak.run && [...streak.run.goals.map((item) => item.goal), ...(streak.run.breakerGoal ? [streak.run.breakerGoal] : [])]
+        .some((goal) => goal.scorer !== null && normalizeText(displayName(goal.scorer)).includes(query)))
+      || (cardsTab && flows !== null && [...streak.matches, ...(streak.breaker ? [streak.breaker] : [])].some((match) =>
+        (flows.get(match.idx)?.cards ?? []).some((card) => card.polish && card.player !== null && normalizeText(displayName(card.player)).includes(query))))
     const factor = sortDir === 'asc' ? -1 : 1
     return periodStreaks
       .filter(matchesQuery)
       .sort((a, b) => (sortKey === 'from'
-        ? factor * compareMatchesChronologically(b.first, a.first) || factor * ((b.minutes?.from ?? 0) - (a.minutes?.from ?? 0))
-        : factor * (b.size - a.size) || compareMatchesChronologically(a.first, b.first) || (a.minutes?.from ?? 0) - (b.minutes?.from ?? 0)))
-  }, [grouped, periodStreaks, query, sortKey, sortDir])
+        ? factor * compareMatchesChronologically(b.first, a.first) || factor * (startOf(b) - startOf(a))
+        : factor * (b.size - a.size) || compareMatchesChronologically(a.first, b.first) || startOf(a) - startOf(b)))
+  }, [grouped, periodStreaks, query, sortKey, sortDir, cardsTab, flows])
 
   // --- Z rywalami / Na stadionach ---
 
@@ -779,7 +1130,14 @@ export default function PublicStreaksV2({
     for (const streak of listedStreaks) for (const match of streak.matches) map.set(match.id, streak)
     return map
   }, [chartOn, listedStreaks])
-  const formMarks = useMemo(() => formMarksOf(kind), [kind])
+  const formMarks = useMemo(() => formMarksOf(kind, flows), [kind, flows])
+  // Kartki serii (kolumna Kartki, Teraz, podsumowanie, wykres).
+  const cardsOf = (streak: Streak): CardsBalance | null => (cardsTab && flows ? cardsOfMatches(streak.matches, flows) : null)
+  // Druga liczba serii: gole albo (Kartki) kartki Polska : rywale.
+  const extraText = (streak: Streak) => {
+    const cards = cardsOf(streak)
+    return cards ? `kartki ${cardsBalance(cards)}` : `gole ${goalsText(streak)}`
+  }
 
   // Oś czasu: lata osi — mecze ciągu w okresie (seria sprzed okresu jest ucięta na brzegu).
   const axisFrom = periodMatches[0]?.year ?? fromYear ?? 0
@@ -788,17 +1146,17 @@ export default function PublicStreaksV2({
   function timelineDetails(streak: Streak) {
     const rank = ranks.get(streak.key)
     const breaker = streak.breaker
-    const span = streak.minutes
+    const edges = edgesOf(streak)
     const title = `${streakPhrase(kind, streak.size)}${rank !== undefined ? ` · ${rank}. miejsce` : ''}`
-    if (span) {
+    if (edges) {
       return {
         title,
         lines: [
-          `${formatDate(streak.first.date)} ${span.from}′ – ${formatDate(streak.last.date)} ${span.to}′${streak.live ? ' · trwa' : ''}`,
+          `${formatDate(streak.first.date)} ${edges.from} – ${formatDate(streak.last.date)}${edges.to ? ` ${edges.to}` : ''}${streak.live ? ' · trwa' : ''}`,
           `${formatNumber(streak.length)} ${pluralPl(streak.length, ...MATCH_WORDS)}`,
           `Trener: ${coachesText(streak)}`,
-          span.goal
-            ? `Przerwał: ${goalText(span.goal, streak.last)}`
+          edges.goal && edges.goalMatch
+            ? `Przerwał: ${goalText(edges.goal, edges.goalMatch)}${edges.goalMatch.id !== streak.last.id ? ` · ${formatDate(edges.goalMatch.date)}` : ''}`
             : breaker
               ? `Przerwał: ${formatDate(breaker.date)} ${breaker.homeTeamName} – ${breaker.awayTeamName} ${breaker.finalScore ?? ''}`.trim()
               : 'Seria trwa — nie przerwał jej jeszcze żaden gol',
@@ -809,10 +1167,11 @@ export default function PublicStreaksV2({
       title,
       lines: [
         `${formatDate(streak.first.date)} – ${formatDate(streak.last.date)}${streak.live ? ' · trwa' : ''}`,
-        `Z-R-P ${balanceText(streak)} · gole ${goalsText(streak)}`,
+        `Z-R-P ${balanceText(streak)} · ${extraText(streak)}`,
         `Trener: ${coachesText(streak)}`,
         breaker
           ? `Przerwał: ${formatDate(breaker.date)} ${breaker.homeTeamName} – ${breaker.awayTeamName} ${breaker.finalScore ?? ''}`.trim()
+            + (breakerCardOf(kind, streak, flows) ? ` · ${cardText(breakerCardOf(kind, streak, flows) as FlowCard)}` : '')
           : 'Seria trwa — nie przerwał jej jeszcze żaden mecz',
       ],
     }
@@ -834,11 +1193,18 @@ export default function PublicStreaksV2({
   const record = periodStreaks.reduce<Streak | null>((best, streak) => (!best || streak.size > best.size ? streak : best), null)
   const recordCount = record ? periodStreaks.filter((streak) => streak.size === record.size).length : 0
   const stats: [KvStatsItem, KvStatsItem, KvStatsItem] = [
-    { value: formatNumber(periodMatches.length), label: 'Mecze', title: 'Mecze Polski na liście — rozegrane, bez walkowerów (filtry i okres)', filters: 'applied' },
+    {
+      value: formatNumber(periodMatches.length),
+      label: 'Mecze',
+      title: cardsTab
+        ? 'Mecze Polski od 31 maja 1970 r. (kartki) — rozegrane, bez walkowerów (filtry i okres)'
+        : 'Mecze Polski na liście — rozegrane, bez walkowerów (filtry i okres)',
+      filters: 'applied',
+    },
     {
       value: flowsMissing ? '–' : formatNumber(periodStreaks.length),
       label: 'Serie',
-      title: `Serie (${minuteKind ? `od ${MIN_MINUTES} minut` : `od ${MIN_STREAK} meczów`}): ${meta.label.toLowerCase()} — choć jednym meczem w okresie`,
+      title: `Serie (${minimumText(kind)}): ${runKind ? `gole z rzędu — ${meta.label.toLowerCase()}` : meta.label.toLowerCase()} — choć jednym meczem w okresie`,
       filters: 'applied',
     },
     {
@@ -874,8 +1240,22 @@ export default function PublicStreaksV2({
     }
     const indexOf = new Map(streak.matches.map((match, index) => [match.id, index]))
     const span = streak.minutes
+    const run = streak.run
+    const breakerCard = breakerCardOf(kind, streak, flows)
+    // Gole z rzędu: gol, który przerwał serię w jej ostatnim meczu — jedna linijka (mecz jest wyżej na liście).
+    const footerGoal = span?.goal ?? (run?.breakerGoal && streak.breaker?.id === streak.last.id ? run.breakerGoal : null)
     const cellOf = (match: PublicMatch) => {
       const index = indexOf.get(match.id) ?? 0
+      // Gole z rzędu — bez trenera (kolumna Trener), komórka na gole serii.
+      if (run) return <RunGoalsCell streak={streak} match={match} />
+      if (cardsTab && flows) {
+        return (
+          <>
+            {coachOf(match, index)}
+            <MatchCardIcons cards={flows.get(match.idx)?.cards ?? []} />
+          </>
+        )
+      }
       if (!span) return coachOf(match, index)
       return (
         <>
@@ -894,22 +1274,33 @@ export default function PublicStreaksV2({
         summary={hidden.length > 0 ? <PhoneSummary items={hidden} /> : undefined}
         footer={
           <>
-            {span?.goal ? (
+            {footerGoal ? (
               <div className="kv-row flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-dashed border-[var(--kv-row-border)] px-4 py-2 text-[13px] max-md:px-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]">Przerwał</span>
-                <span className="font-semibold">Gol: {goalText(span.goal, streak.last)}</span>
+                <span className="font-semibold">Gol: {goalText(footerGoal, streak.last)}</span>
               </div>
             ) : streak.breaker ? (
               <div className="border-t border-dashed border-[var(--kv-row-border)]">
                 <KvMatchLine
                   match={streak.breaker}
                   score={<MatchScore match={streak.breaker} />}
-                  cell={<span className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]" data-tooltip="Ten mecz przerwał serię">Przerwał</span>}
+                  cell={
+                    <>
+                      <span
+                        className="text-[11px] font-bold uppercase tracking-wider text-[var(--kv-text-subtle)]"
+                        data-tooltip={run && !run.breakerGoal ? 'Ten mecz przerwał serię — nie ma pewnego przebiegu (minut goli)' : 'Ten mecz przerwał serię'}
+                      >
+                        Przerwał
+                      </span>
+                      {breakerCard ? <CardBreaker card={breakerCard} match={streak.breaker} /> : null}
+                      {run?.breakerGoal ? <GoalBreaker goal={run.breakerGoal} match={streak.breaker} /> : null}
+                    </>
+                  }
                 />
               </div>
             ) : (
               <div className="kv-row border-t border-dashed border-[var(--kv-row-border)] px-4 py-2 text-[13px] font-semibold text-[var(--kv-green-bright)]">
-                {span ? 'Seria trwa — nie przerwał jej jeszcze żaden gol.' : 'Seria trwa.'}
+                {span || run ? 'Seria trwa — nie przerwał jej jeszcze żaden gol.' : 'Seria trwa.'}
               </div>
             )}
             {link}
@@ -920,23 +1311,28 @@ export default function PublicStreaksV2({
   }
 
   function streakSummary(streak: Streak): Array<[string, ReactNode]> {
-    const span = streak.minutes
-    if (span) {
+    const edges = edgesOf(streak)
+    if (edges) {
       return [
-        ['Od', minuteEdgeText(streak.first, span.from)],
-        ['Do', streak.live ? `${formatDate(streak.last.date)} · ${rivalNameOf(streak.last)} · trwa` : minuteEdgeText(streak.last, span.to)],
+        ['Od', minuteEdgeText(streak.first, edges.from)],
+        ['Do', `${minuteEdgeText(streak.last, edges.to)}${streak.live ? ' · trwa' : ''}`],
+        ...(streak.run ? [['Gole', formatNumber(streak.size)] as [string, ReactNode]] : []),
         ['Mecze', formatNumber(streak.length)],
         ['Trener', coachesText(streak)],
-        ...(span.goal ? [['Przerwał', `${scorerOf(span.goal, true)} ${goalMinuteText(span.goal)}`] as [string, ReactNode]] : []),
+        ...(edges.goal ? [['Przerwał', `${scorerOf(edges.goal, true)} ${goalMinuteText(edges.goal)}`] as [string, ReactNode]] : []),
       ]
     }
     return [
       ['Od', `${formatDate(streak.first.date)} · ${rivalNameOf(streak.first)}`],
       ['Do', `${formatDate(streak.last.date)} · ${rivalNameOf(streak.last)}`],
       ['Z-R-P', balanceText(streak)],
-      ['Gole', goalsText(streak)],
+      cardsOf(streak) ? ['Kartki', cardsBalance(cardsOf(streak) as CardsBalance)] : ['Gole', goalsText(streak)],
       ['Trener', coachesText(streak)],
-      ...(streak.breaker ? [['Przerwał', <RivalScore key="b" match={streak.breaker} />] as [string, ReactNode]] : []),
+      ...(streak.breaker
+        ? [['Przerwał', breakerCardOf(kind, streak, flows)
+            ? <CardBreaker key="b" card={breakerCardOf(kind, streak, flows) as FlowCard} match={streak.breaker} />
+            : <RivalScore key="b" match={streak.breaker} />] as [string, ReactNode]]
+        : []),
     ]
   }
 
@@ -964,7 +1360,7 @@ export default function PublicStreaksV2({
           { key: 'matches', label: 'Mecze' },
         ]
       : [
-          { key: 'length', label: minuteKind ? 'Minuty (długość serii)' : 'Mecze (długość serii)' },
+          { key: 'length', label: minuteKind ? 'Minuty (długość serii)' : runKind ? 'Gole (długość serii)' : 'Mecze (długość serii)' },
           { key: 'from', label: 'Data (początek serii)', order: KV_ORDER_DATE },
         ]
     return (
@@ -992,24 +1388,29 @@ export default function PublicStreaksV2({
     const frame = 'rounded-xl border border-[var(--kv-bar-border)] border-l-4 [border-left-color:var(--kv-bar-accent)] bg-[var(--kv-row-bg)]'
     if (!lastMatch) return null
     if (!streak) {
+      // Gole z rzędu: ostatni gol tej drużyny — ostatni gol ostatniej serii.
+      const lastRunGoal = runKind ? streaks[streaks.length - 1]?.run?.goals.at(-1) ?? null : null
       return (
         <div className={`${frame} flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2`}>
           {label}
           <span className="text-[15px] font-bold">Brak serii</span>
           <span className="text-[13px] font-semibold text-[var(--kv-text-muted)]">
-            {lastHit ? `${meta.lastHit}: ${matchText(lastHit)}` : `${meta.lastHit}: brak w tych meczach`}
+            {lastRunGoal
+              ? `${meta.lastHit}: ${scorerOf(lastRunGoal.goal)} ${goalMinuteText(lastRunGoal.goal)} — ${matchText(lastRunGoal.match)}`
+              : lastHit && !runKind ? `${meta.lastHit}: ${matchText(lastHit)}` : `${meta.lastHit}: brak w tych meczach`}
           </span>
           {outOfPeriod ? <span className="text-[12px] text-[var(--kv-text-subtle)]">Okres nie obejmuje ostatniego meczu</span> : null}
         </div>
       )
     }
     const firstGame = `${streak.first.homeTeamName} – ${streak.first.awayTeamName} ${streak.first.finalScore ?? ''}`.trim()
-    const since = streak.minutes
-      ? `od ${streak.minutes.from}′ meczu ${firstGame} (${formatDate(streak.first.date)})`
+    const edges = edgesOf(streak)
+    const since = edges
+      ? `od ${edges.from} meczu ${firstGame} (${formatDate(streak.first.date)})`
       : streak.length === 1 ? matchText(streak.first) : `od ${formatDate(streak.first.date)} (${firstGame})`
     const noPlace = minuteKind
       ? `Serią jest co najmniej ${MIN_MINUTES} minut — ta ma na razie ${formatNumber(streak.size)}`
-      : `Serią są co najmniej ${MIN_STREAK} mecze — ta ma na razie jeden`
+      : runKind ? `Serią są co najmniej ${MIN_STREAK} gole — ta ma na razie jeden` : `Serią są co najmniej ${MIN_STREAK} mecze — ta ma na razie jeden`
     return (
       <div className={`${frame} overflow-hidden`}>
         <div
@@ -1019,8 +1420,8 @@ export default function PublicStreaksV2({
           {label}
           <span className="text-[16px] font-bold">{streakPhrase(kind, streak.size)}</span>
           <span className="min-w-0 text-[13px] font-semibold text-[var(--kv-text-muted)]">{since}</span>
-          <LiveBadge minutes={minuteKind} />
-          {streak.length > 1 && !streak.minutes ? <span className="text-[13px] font-semibold tabular-nums text-[var(--kv-text-muted)] max-md:hidden">Z-R-P {balanceText(streak)} · gole {goalsText(streak)}</span> : null}
+          <LiveBadge minutes={edgeKind} />
+          {streak.length > 1 && !edges ? <span className="text-[13px] font-semibold tabular-nums text-[var(--kv-text-muted)] max-md:hidden">Z-R-P {balanceText(streak)} · {extraText(streak)}</span> : null}
           {outOfPeriod ? <span className="text-[12px] text-[var(--kv-text-subtle)]">Okres nie obejmuje ostatniego meczu</span> : null}
           <span className="ml-auto flex items-center gap-2">
             {rank !== null ? (
@@ -1044,11 +1445,13 @@ export default function PublicStreaksV2({
 
   function renderAll() {
     if (listedStreaks.length === 0) return <KvPanelMessage>Brak serii pasujących do filtrów.</KvPanelMessage>
-    if (minuteKind) return renderMinutes()
-    // # | Okres (od – do) | Mecze | Z-R-P | Gole | Trener | Przerwał. Telefon: # | Okres (lata) | Mecze.
-    const desktop = `2.75rem minmax(15rem,1fr) ${COL.length.width} ${COL.balance.width} ${COL.goals.width} minmax(7rem,11rem) ${COL.breaker.width}`
+    if (edgeKind) return renderMinutes()
+    // # | Okres (od – do) | Mecze | Z-R-P | Gole (Kartki: Kartki) | Trener | Przerwał. Telefon: # | Okres (lata) | Mecze.
+    const extraCol = cardsTab ? COL.cards : COL.goals
+    const breakerCol = cardsTab ? COL.cardBreaker : COL.breaker
+    const desktop = `2.75rem minmax(15rem,1fr) ${COL.length.width} ${COL.balance.width} ${extraCol.width} minmax(7rem,11rem) ${breakerCol.width}`
     const gridStyle = kvGridStyle(desktop, `2rem minmax(0,1fr) ${MOBILE_COL}`)
-    const minRem = Math.ceil(2.75 + 15 + 4.5 + 5.5 + 4.5 + 7 + 7.5 + 0.75 * 7 + 2)
+    const minRem = Math.ceil(2.75 + 15 + 4.5 + 5.5 + (cardsTab ? 5 : 4.5) + 7 + (cardsTab ? 11 : 7.5) + 0.75 * 7 + 2)
     const header = (
       <>
         <span />
@@ -1059,9 +1462,9 @@ export default function PublicStreaksV2({
         <KvHeadGroup columns={[{ ...COL.length, width: undefined }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup columns={[{ ...COL.length, width: undefined }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="md:hidden" sortHint />
         <KvHeadGroup columns={[COL.balance]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
-        <KvHeadGroup columns={[COL.goals]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup columns={[extraCol]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup columns={[COL.coach]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
-        <KvHeadGroup columns={[COL.breaker]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup columns={[breakerCol]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
       </>
     )
     const visible = listedStreaks.slice(0, visibleCount)
@@ -1070,6 +1473,8 @@ export default function PublicStreaksV2({
       const open = expandedKey === key
       const rank = ranks.get(streak.key)
       const periodTitle = `Od: ${matchText(streak.first)}\nDo: ${matchText(streak.last)}${streak.live ? '\nSeria trwa' : ''}`
+      const cards = cardsOf(streak)
+      const breakerCard = breakerCardOf(kind, streak, flows)
       return (
         <Fragment key={key}>
           <div {...expandableRowProps(key)} data-streak-row={streak.key} className={RIVAL_ROW_CLASS} style={gridStyle} {...kvDecadeAttr(decadesOn, decadeOfYear(streak.first.year))}>
@@ -1090,10 +1495,20 @@ export default function PublicStreaksV2({
             </span>
             <span className="text-center text-[17px] font-bold tabular-nums">{formatNumber(streak.length)}</span>
             <span className="text-center text-[15px] font-semibold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={`Zwycięstwa ${streak.wins}, remisy ${streak.draws}, porażki ${streak.losses}`}>{balanceText(streak)}</span>
-            <span className="text-center text-[15px] font-semibold tabular-nums text-[var(--kv-text-muted)] max-md:hidden">{goalsText(streak)}</span>
+            {cards ? (
+              <span className="text-center text-[15px] font-semibold tabular-nums text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={cardsBalanceTitle(cards)}>{cardsBalance(cards)}</span>
+            ) : (
+              <span className="text-center text-[15px] font-semibold tabular-nums text-[var(--kv-text-muted)] max-md:hidden">{goalsText(streak)}</span>
+            )}
             <span className="min-w-0 truncate text-[14px] font-semibold text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={streak.coaches.length > 1 ? streak.coaches.join('\n') : undefined}>{coachesText(streak)}</span>
-            <span className="flex justify-center max-md:hidden">
-              {streak.breaker ? <RivalScore match={streak.breaker} /> : <span className="text-[14px] text-[var(--kv-text-subtle)]" data-tooltip="Seria trwa">–</span>}
+            <span className="flex min-w-0 justify-center max-md:hidden">
+              {breakerCard && streak.breaker ? (
+                <CardBreaker card={breakerCard} match={streak.breaker} />
+              ) : streak.breaker ? (
+                <RivalScore match={streak.breaker} />
+              ) : (
+                <span className="text-[14px] text-[var(--kv-text-subtle)]" data-tooltip="Seria trwa">–</span>
+              )}
             </span>
           </div>
           {open ? renderStreakExpansion(streak, streakSummary(streak)) : null}
@@ -1108,10 +1523,13 @@ export default function PublicStreaksV2({
     )
   }
 
-  // Serie minut: # | Okres (data, flaga i minuta początku – końca) | Minuty | Mecze | Trener | Przerwał (strzelec
-  // i minuta gola). Telefon: # | Okres (lata) | Minuty.
+  // Serie minut i gole z rzędu: # | Okres (data, flaga i minuta początku – końca) | Minuty / Gole | Mecze | Trener |
+  // Przerwał (strzelec i minuta gola). Telefon: # | Okres (lata) | Minuty / Gole.
   function renderMinutes() {
-    const desktop = `2.75rem minmax(17rem,1fr) ${COL.minutes.width} ${COL.games.width} minmax(7rem,11rem) ${COL.goal.width}`
+    const sizeCol = runKind ? COL.runGoals : COL.minutes
+    const gamesCol = runKind ? COL.runGames : COL.games
+    const goalCol = runKind ? COL.runBreaker : COL.goal
+    const desktop = `2.75rem minmax(17rem,1fr) ${sizeCol.width} ${gamesCol.width} minmax(7rem,11rem) ${goalCol.width}`
     const gridStyle = kvGridStyle(desktop, `2rem minmax(0,1fr) ${MOBILE_COL}`)
     const minRem = Math.ceil(2.75 + 17 + 4.5 + 4.5 + 7 + 11 + 0.75 * 6 + 2)
     const header = (
@@ -1121,22 +1539,22 @@ export default function PublicStreaksV2({
           <KvHeadCount count={listedStreaks.length} words={SERIES_WORDS} />
           <KvHeadGroup columns={[COL.from]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         </span>
-        <KvHeadGroup columns={[{ ...COL.minutes, width: undefined }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
-        <KvHeadGroup columns={[{ ...COL.minutes, width: undefined }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="md:hidden" sortHint />
-        <KvHeadGroup columns={[COL.games]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup columns={[{ ...sizeCol, width: undefined }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup columns={[{ ...sizeCol, width: undefined }]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="md:hidden" sortHint />
+        <KvHeadGroup columns={[gamesCol]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
         <KvHeadGroup columns={[COL.coach]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
-        <KvHeadGroup columns={[COL.goal]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
+        <KvHeadGroup columns={[goalCol]} activeKey={sortKey} dir={sortDir} onSort={headSort} className="max-md:hidden" />
       </>
     )
-    const minuteChip = (minute: number) => <span className="shrink-0 text-[12px] font-bold tabular-nums text-[var(--kv-text-muted)]">{minute}′</span>
+    const minuteChip = (minute: string) => <span className="shrink-0 text-[12px] font-bold tabular-nums text-[var(--kv-text-muted)]">{minute}</span>
     const visible = listedStreaks.slice(0, visibleCount)
     const rows = visible.map((streak) => {
       const key = `s:${streak.key}`
       const open = expandedKey === key
       const rank = ranks.get(streak.key)
-      const span = streak.minutes
-      if (!span) return null
-      const periodTitle = `Od ${span.from}′: ${matchText(streak.first)}\n${streak.live ? `Trwa: ${matchText(streak.last)}` : `Do ${span.to}′: ${matchText(streak.last)}`}`
+      const edges = edgesOf(streak)
+      if (!edges) return null
+      const periodTitle = `Od ${edges.from}: ${matchText(streak.first)}\n${edges.to ? `Do ${edges.to}: ` : 'Trwa: '}${matchText(streak.last)}${streak.live && edges.to ? '\nSeria trwa' : ''}`
       return (
         <Fragment key={key}>
           <div {...expandableRowProps(key)} data-streak-row={streak.key} className={RIVAL_ROW_CLASS} style={gridStyle} {...kvDecadeAttr(decadesOn, decadeOfYear(streak.first.year))}>
@@ -1147,11 +1565,11 @@ export default function PublicStreaksV2({
               <span className="flex min-w-0 items-center gap-1.5 max-md:hidden">
                 <DateChip date={streak.first.date} />
                 <RivalFlag match={streak.first} />
-                {minuteChip(span.from)}
+                {minuteChip(edges.from)}
                 <span className="px-0.5 text-[var(--kv-text-subtle)]">–</span>
                 <DateChip date={streak.last.date} />
                 <RivalFlag match={streak.last} />
-                {streak.live ? null : minuteChip(span.to)}
+                {edges.to ? minuteChip(edges.to) : null}
               </span>
               <span className="truncate text-[15px] font-bold tabular-nums md:hidden">{formatYearRange(streak.first.year, streak.last.year)}</span>
               {streak.live ? <LiveBadge minutes /> : null}
@@ -1161,8 +1579,8 @@ export default function PublicStreaksV2({
             <span className="text-center text-[15px] font-semibold tabular-nums text-[var(--kv-text-muted)] max-md:hidden">{formatNumber(streak.length)}</span>
             <span className="min-w-0 truncate text-[14px] font-semibold text-[var(--kv-text-muted)] max-md:hidden" data-tooltip={streak.coaches.length > 1 ? streak.coaches.join('\n') : undefined}>{coachesText(streak)}</span>
             <span className="flex min-w-0 justify-center max-md:hidden">
-              {span.goal ? (
-                <GoalBreaker goal={span.goal} match={streak.last} />
+              {edges.goal && edges.goalMatch ? (
+                <GoalBreaker goal={edges.goal} match={edges.goalMatch} />
               ) : streak.breaker ? (
                 <RivalScore match={streak.breaker} />
               ) : (
@@ -1301,13 +1719,22 @@ export default function PublicStreaksV2({
   const tabs: KvTab<Tab>[] = [
     { key: 'results', label: 'Wyniki', icon: (cls) => <ScoreboardIcon className={cls} /> },
     { key: 'goals', label: 'Gole', icon: (cls) => <GoalIcon className={cls} /> },
+    { key: 'cards', label: 'Kartki', icon: (cls) => <YellowCardIcon className={cls} />, keepIconColors: true },
   ]
   const viewLabel = [VIEW_OPTIONS.find((option) => option.key === view)?.label ?? '', meta.label, kvPresentationLabel(chartOn ? 'chart' : 'table')].filter(Boolean).join(' · ')
-  const searchPlaceholder = view === 'rivals' ? 'Szukaj: rywal…' : view === 'stadiums' ? 'Szukaj: stadion, miasto…' : minuteKind ? 'Szukaj: rywal, trener, strzelec…' : 'Szukaj: rywal, trener…'
-  const chartForms = minuteKind ? CHART_FORMS.filter((form) => form.key === 'timeline') : CHART_FORMS
+  const searchPlaceholder = view === 'rivals'
+    ? 'Szukaj: rywal…'
+    : view === 'stadiums'
+      ? 'Szukaj: stadion, miasto…'
+      : edgeKind ? 'Szukaj: rywal, trener, strzelec…' : cardsTab ? 'Szukaj: rywal, trener, zawodnik…' : 'Szukaj: rywal, trener…'
+  const chartForms = chartFormsOf(ui.tab)
   const presentationOptions: KvPresentationOption[] = grouped
     ? []
-    : [{ key: 'chart', title: 'pasek formy — mecze rok po roku, kwadracik = zwycięstwo, remis albo porażka; serie z tabeli wyróżnione' }]
+    : minuteKind
+      ? [{ key: 'chart', title: 'oś czasu — serie minut na osi lat (szerokość: od pierwszego do ostatniego meczu, wysokość: minuty); najdłuższe do 10 w pełnym kolorze' }]
+      : runKind
+        ? [{ key: 'chart', title: 'oś czasu — gole z rzędu na osi lat (szerokość: od pierwszego do ostatniego meczu, wysokość: gole); najdłuższe do 10 w pełnym kolorze' }]
+      : [{ key: 'chart', title: `pasek formy — mecze rok po roku, kwadracik = ${STRIP_CELL[ui.tab]}; serie z tabeli wyróżnione` }]
 
   return (
     <KvCardLayout
@@ -1337,8 +1764,10 @@ export default function PublicStreaksV2({
       onTabChange={(next) => {
         if (next === ui.tab) return
         setExpandedKey(null)
-        // Widok (Pokaż) i filtry zostają — te same na każdej zakładce; rodzaj serii, sortowanie i forma od nowa.
-        update({ tab: next, kind: DEFAULT_KIND[next], sort: null, dir: 'desc', show: null, as: 'table', form: 'strip' })
+        // Widok (Pokaż) i filtry zostają — te same na każdej zakładce (W minutach tylko w Golach — wtedy Wszystkie);
+        // rodzaj serii, sortowanie i forma od nowa.
+        const nextView = viewIn(next, view)
+        update({ tab: next, view: nextView, kind: defaultKindOf(next, nextView), sort: null, dir: 'desc', show: null, as: 'table', form: 'strip' })
       }}
     >
       <KvViewBar<View>
@@ -1346,10 +1775,12 @@ export default function PublicStreaksV2({
         active={view}
         onChange={(next) => {
           setExpandedKey(null)
-          // Nowy widok zaczyna się od tabeli (zasada serwisu 2026-12-16).
-          update({ view: next, sort: null, dir: 'desc', show: null, as: 'table' })
+          // Nowy widok zaczyna się od tabeli (zasada serwisu 2026-12-16); rodzaju, którego w widoku nie ma — pierwszy
+          // rodzaj widoku (Gole ↔ W minutach, Kartki: Bez czerwonej → Z kartką w grupach).
+          const nextKind = kindsOf(ui.tab, next).includes(kind) ? kind : defaultKindOf(ui.tab, next)
+          update({ view: next, kind: nextKind, sort: null, dir: 'desc', show: null, as: 'table' })
         }}
-        options={VIEW_OPTIONS}
+        options={ui.tab === 'goals' ? VIEW_OPTIONS : VIEW_OPTIONS.filter((option) => !GOAL_VIEWS.includes(option.key))}
         presentation={presentationOptions.length > 0 ? (
           // Wykres zaczyna się od paska formy (forma niezapamiętywana).
           <KvPresentationSwitch active={chartOn ? 'chart' : 'table'} options={presentationOptions} onChange={(next) => update({ as: next === 'chart' ? 'chart' : 'table', form: 'strip' })} />
@@ -1364,13 +1795,18 @@ export default function PublicStreaksV2({
           setExpandedKey(null)
           update({ kind: next })
         }}
-        options={chartOn ? kindChartOptions(ui.tab) : kindOptions(ui.tab)}
-        forms={chartOn ? { options: chartForms, active: chartForm, onChange: (next) => update({ form: next === 'timeline' ? 'timeline' : 'strip' }) } : undefined}
+        options={chartOn ? kindChartOptions(ui.tab, view) : kindOptions(ui.tab, view)}
+        // Serie minut i gole z rzędu — jedna forma (oś czasu), bez przycisków formy.
+        forms={chartOn && !edgeKind ? { options: chartForms, active: chartForm, onChange: (next) => update({ form: next === 'timeline' ? 'timeline' : 'strip' }) } : undefined}
       />
       {!data ? (
         <KvPanelMessage>{error ? `Nie udało się wczytać danych (${error}). Odśwież stronę.` : 'Wczytywanie meczów…'}</KvPanelMessage>
       ) : flowsMissing ? (
-        <KvPanelMessage>{flowsStatus === 'error' ? 'Nie udało się wczytać przebiegu meczów. Odśwież stronę.' : 'Wczytywanie przebiegu meczów (minuty goli)…'}</KvPanelMessage>
+        <KvPanelMessage>
+          {flowsStatus === 'error' ? 'Nie udało się wczytać przebiegu meczów. Odśwież stronę.' : cardsTab ? 'Wczytywanie przebiegu meczów (kartki)…' : 'Wczytywanie przebiegu meczów (minuty goli)…'}
+        </KvPanelMessage>
+      ) : cardsTab && periodMatches.length === 0 ? (
+        <KvPanelMessage>{NO_CARD_MATCHES_MESSAGE}</KvPanelMessage>
       ) : grouped ? (
         renderGroups()
       ) : (
@@ -1383,7 +1819,7 @@ export default function PublicStreaksV2({
               to={axisTo}
               color={meta.color}
               title={meta.chart}
-              height={minuteKind ? 'minuty' : 'liczba meczów'}
+              height={minuteKind ? 'minuty' : runKind ? 'gole' : 'liczba meczów'}
               details={timelineDetails}
               onSelect={openInTable}
             />

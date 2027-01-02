@@ -2936,10 +2936,16 @@ ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ
     jak wykres Rywali (najechanie / dotknięcie — liczby, kliknięcie / drugie dotknięcie — tabela z serią; ← → Enter Esc).
     Okres zawęża oś do lat meczów w okresie. Seria 1921–1980 (bez zwycięstwa, porażki) jest dziś szerokim blokiem —
     zniknie po dopisaniu meczów (bez dopisków w UI).
-- **Drużynowe → Gole** (`tab=goals`; tabela 9 punktów zaakceptowana 2027-01-01): belka „Seria” — Z golem · Bez gola ·
-  Minuty bez gola · Bez straconego · Ze straconym · Minuty bez straconego (`kind` = `scored` / `blank` / `blankMin` /
-  `clean` / `conceded` / `cleanMin`; na start Z golem). Zmiana zakładki zostawia widok Pokaż i filtry, a rodzaj,
-  sortowanie i formę ustawia od nowa. Pokaż i filtry jak w Wynikach, minuty też w Z rywalami / Na stadionach.
+- **Drużynowe → Gole** (`tab=goals`; tabela 9 punktów zaakceptowana 2027-01-01): Pokaż — Wszystkie · Z rywalami · Na
+  stadionach · **W minutach** (`view=minutes`) · **Gole z rzędu** (`view=runs`) — dwa ostatnie tylko w Golach
+  (decyzje użytkownika 2027-01-01). Belka „Seria”
+  (`kindsOf(tab, view)`): w trzech pierwszych widokach Z golem · 2+ gole · Bez gola · Bez straconego · Ze straconym
+  (`kind` = `scored` / `twoPlus` / `blank` / `clean` / `conceded`; na start Z golem), w W minutach — Bez straconego · Bez
+  gola (`cleanMin` / `blankMin`; na start Bez straconego), w Gole z rzędu — Strzelone · Stracone (`runScored` /
+  `runConceded`; na start Strzelone). Minut i goli z rzędu nie ma w Z rywalami / Na stadionach. Zmiana widoku —
+  rodzaj, którego w nowym widoku nie ma, zmienia się na pierwszy rodzaj widoku; stare adresy `kind=blankMin / cleanMin`
+  otwierają W minutach. Zmiana zakładki zostawia widok Pokaż (W minutach / Gole z rzędu → Wszystkie) i filtry,
+  a rodzaj, sortowanie i formę ustawia od nowa.
   * Rodzaje meczowe (`goalHit`): gole z wyniku meczu — z dogrywką, gol samobójczy rywala liczy się Polsce, bez serii
     karnych. Nazwa „Bez straconego” zostaje (dymek — „czyste konta”). Kolumny, „Teraz”, rozwinięcie i wykresy (Pasek
     formy, Oś czasu) — jak w Wynikach; kolor: z golem / bez straconego — `--kv-chart-win`, bez gola / ze straconym —
@@ -2948,18 +2954,59 @@ ME albo w turnieju olimpijskim; legenda w nagłówku wykresu „▲ turniej (MŚ
     w `StreakFormChart`) — Z golem / Bez gola: zielony = Polska strzeliła gola; Bez straconego / Ze straconym: zielony =
     czyste konto; oba rodzaje pary mają ten sam pasek, różnią się wyróżnionymi seriami. Wynik meczu — w dymku. Kolumna
     z prawej — mecze rodzaju z belki w roku („7 z 10”, nagłówek = nazwa rodzaju; dymek — też gole roku).
-  * **Minuty** (`findMinuteStreaks`, przebieg meczów z `match-summary` — zbiór ładowany dopiero po wybraniu rodzaju
-    w minutach; do tego czasu panel „Wczytywanie przebiegu meczów…”, ramka Serie „–”): seria biegnie od gola do gola
+  * **2+ gole** (`twoPlus`, prośba użytkownika 2027-01-01 — zaraz za Z golem): mecze z rzędu z co najmniej dwoma golami
+    Polski (wynik meczu, jak Z golem). Pasek formy — trzy poziomy: 2+ gole (zielony), 1 gol (`--kv-chart-draw`), bez
+    gola (czerwony). Rekord 7 — dwa razy (12.11.1980 – 01.02.1981, 11.10.2003 – 21.02.2004); 57 serii; 3+ pominięte
+    (rekord 4).
+  * **Minuty — widok W minutach** (`findMinuteStreaks`, przebieg meczów z `match-summary` — zbiór ładowany dopiero po
+    wejściu w widok; do tego czasu panel „Wczytywanie przebiegu meczów…”, ramka Serie „–”): seria biegnie od gola do gola
     przez kolejne mecze ciągu. Minuty bez doliczonego czasu (gol w 90+3 = 90′, w 45+2 = 45′); mecz z dogrywką — 120;
     przerwany / złoty gol — do tej minuty (`MatchFlow.length`). Mecz bez pewnych minut goli kończy serię. Rozmiar serii
     (`size`) = minuty; na liście od 90 minut (`MIN_MINUTES`); miejsca ex aequo. Kontrola: suma minut wszystkich odcinków
     = łączna długość meczów (51 647).
-  * Wszystkie (minuty): # · Okres (data, flaga i minuta początku i końca, np. „15.11.2011 78′ – 08.06.2012 51′”) ·
+  * W minutach: # · Okres (data, flaga i minuta początku i końca, np. „15.11.2011 78′ – 08.06.2012 51′”) ·
     Minuty · Mecze · Trener · Przerwał (strzelec i minuta; przy „bez gola” — strzelec Polski z flagą POL, dymek — mecz).
     „Teraz”: „66 minut bez straconego gola · od 24′ meczu ze Szwecją · trwa · bez miejsca”. Rozwinięcie — minuty serii
     w każdym meczu („od 78′”, „90′”, „do 51′”), na dole „Przerwał — Gol: …” albo „Seria trwa — nie przerwał jej jeszcze
-    żaden gol.”. Ramka Rekord z „′” (513′). Wykres tylko **Oś czasu** (wysokość — minuty, podziałka 1–2–5 × 10ⁿ, do 6
-    odcinków); wyszukiwarka znajduje też strzelca.
+    żaden gol.”. Ramka Rekord z „′” (513′). Wykres tylko **Oś czasu** (ikonka wykresu — od razu oś czasu, bez przycisków
+    formy; wysokość — minuty, podziałka 1–2–5 × 10ⁿ, do 6 odcinków); wyszukiwarka znajduje też strzelca.
   * Rekordy (573 mecze, 2027-01-01): Z golem 21 (2020–2022), Bez gola 6 (1999–2000), Bez straconego 5 (2011–2012), Ze
     straconym 11 (2024); Minuty bez straconego 513′ (15.11.2011 – 08.06.2012, przerwał Salpingidis 51′), Minuty bez
     gola 661′.
+  * **Gole z rzędu** (`findGoalRuns`, tabela 9 punktów zaakceptowana 2027-01-01; przebieg meczów jak w W minutach):
+    kolejne gole jednej drużyny bez gola drugiej, także przez kolejne mecze (mecz bez gola nie przerywa). Wynik meczu
+    z dogrywką, gol samobójczy — drużynie, która zyskała gola, bez serii karnych; gole w meczu po kolei (minuta,
+    doliczona, kolejność zdarzeń); mecz bez pewnego przebiegu kończy serię (Przerwał — ten mecz, bez gola). Filtry
+    wyznaczają ciąg, Okres tylko zawęża listę. `Streak.run` = gole serii (z meczem) + gol, który przerwał; `size` =
+    gole, na liście od 2 (`MIN_STREAK`), miejsca ex aequo; mecze serii — od meczu z pierwszym do meczu z ostatnim
+    golem. Kolumny: # · Okres (data, flaga i minuta pierwszego i ostatniego gola) · Gole · Mecze · Trener · Przerwał
+    (strzelec i minuta gola drugiej drużyny, dymek — mecz); sortowanie Gole ▼ albo Data; telefon # · Okres (lata) ·
+    Gole. „Teraz”: „1 stracony gol · od 24′ meczu … · trwa · bez miejsca”; brak serii — „Ostatni gol Polski: …” /
+    „Ostatni stracony gol: …”. Rozwinięcie — mecze serii, w komórce gole serii w meczu (pierwszy strzelec z minutą,
+    „+N”, dymek — wszystkie; bez trenera), na dole „Przerwał — Gol: …” (gol w ostatnim meczu serii) albo mecz, który
+    przerwał, ze strzelcem. Ramka Mecze · Serie (od 2 goli) · Rekord. Wykres — tylko Oś czasu (wysokość — gole;
+    Strzelone zielone, Stracone czerwone). Wyszukiwarka — rywal, trener, strzelec (w serii albo ten, który przerwał).
+    Rekordy (573 mecze): Strzelone 12 (06.06.2014 60′ Litwa – 14.10.2014 11′ Szkocja, Nawałka, przerwał S. Maloney 18′),
+    potem 11 dwa razy (2003–04, 2009), 200 serii; Stracone 9 — cztery razy (1995–96, 1997–98, 1999–2000, 2010), 155
+    serii.
+- **Drużynowe → Kartki** (`tab=cards`; tabela 9 punktów zaakceptowana 2027-01-01): belka „Seria” — Z kartką · Bez
+  kartki · Bez czerwonej (`kind` = `carded` / `noCard` / `noRed`, `cardHit`; na start Z kartką). „Z czerwoną” pominięte
+  (nigdy dwa mecze z rzędu), bez kartek rywala i bez minut (decyzje użytkownika). **Bez czerwonej tylko w Wszystkich**
+  (decyzja użytkownika 2027-01-01): w Z rywalami / Na stadionach rekord obejmował wszystkie mecze u 74% rywali i 87%
+  stadionów i prawie zawsze trwał — tam belka Z kartką · Bez kartki (przełączenie z Bez czerwonej → Z kartką).
+  * Zasady: ciąg — tylko mecze od 31 maja 1970 r. (`cardsCount`, ta sama granica co Mecze → Kartki); kartka = żółta,
+    druga żółta albo bezpośrednia czerwona zawodnika Polski (bez trenera; `matchCards`), czerwona = druga żółta albo
+    bezpośrednia. Cała zakładka z przebiegu meczów (`match-summary` — po wejściu w zakładkę; panel „Wczytywanie
+    przebiegu meczów (kartki)…”); filtry bez meczów od 1970 — `NO_CARD_MATCHES_MESSAGE`.
+  * Wszystkie: # · Okres · Mecze · Z-R-P · **Kartki** (zamiast Gole; Polska : rywale, dymek — żółte i czerwone obu
+    drużyn) · Trener · Przerwał (11rem we wszystkich rodzajach — nic nie skacze): Z kartką — flaga i wynik meczu bez
+    kartki; Bez kartki / Bez czerwonej — pierwsza kartka Polski (czerwona — pierwsza czerwona) w meczu, który przerwał:
+    ikonka, nazwisko, minuta (`CardBreaker`). „Teraz” z „kartki 127:154”. Rozwinięcie — ikonki kartek Polski w każdym
+    meczu (liczba przy kilku, dymek — ukarani z minutą; „–” bez kartki), na dole mecz, który przerwał, z kartką.
+    Wyszukiwarka — też zawodnik z kartką Polski w serii albo w meczu, który ją przerwał.
+  * Pasek formy: kwadracik w kolorze kartek Polski w meczu — bez kartki `--kv-chart-win`, żółta
+    `--kv-chart-card-yellow` (ciemny #eab308, jasny #d29c05; walidator palety), czerwona `--kv-chart-loss`; jeden pasek
+    dla trzech rodzajów (`CARD_LEVELS` → `marks.levels`); dymek roku — kartki Polska : rywale. Oś czasu: Z kartką —
+    żółta, Bez kartki / Bez czerwonej — zielona.
+  * Rekordy (572 mecze od 1980, 2027-01-01): Z kartką 18 (08.09.2021 – 04.12.2022, 41:38), Teraz 7 (13. miejsce); Bez
+    kartki 13 (1988–1989); Bez czerwonej 107 (1985–1993, przerwał R. Szewczyk 58′), Teraz 65 od 19.06.2021 — 2. miejsce.

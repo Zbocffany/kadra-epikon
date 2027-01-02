@@ -1,9 +1,12 @@
 // Karta Serie (/streaks) — serie meczów z rzędu. Układ karty przyjęty przez użytkownika 2027-01-01 (tryby Drużynowe ·
 // Indywidualne, zakładki po kolei — każda z własną tabelą 9 punktów; TODO → „Karta Serie”). Zakładki:
 // - Drużynowe → Wyniki (2027-01-01): Zwycięstwa · Bez porażki · Remisy · Bez zwycięstwa · Porażki;
-// - Drużynowe → Gole (tabela 9 punktów zaakceptowana 2027-01-01): Z golem · Bez gola · Bez straconego · Ze straconym
+// - Drużynowe → Gole (tabela 9 punktów zaakceptowana 2027-01-01): Z golem · 2+ gole · Bez gola · Bez straconego · Ze straconym
 //   (wynik meczu: z dogrywką, samobójcze rywala — Polsce, bez serii karnych) i serie w minutach — bez strzelonego
-//   i bez straconego gola (`findMinuteStreaks`, z przebiegu meczów).
+//   i bez straconego gola (`findMinuteStreaks`, z przebiegu meczów) oraz gole z rzędu — strzelone i stracone
+//   (`findGoalRuns`, widok „Gole z rzędu”, tabela 9 punktów zaakceptowana 2027-01-01);
+// - Drużynowe → Kartki (tabela 9 punktów zaakceptowana 2027-01-01): Z kartką · Bez kartki · Bez czerwonej (`cardHit`,
+//   kartki zawodników Polski z przebiegu meczów; ciąg — tylko mecze od 31 maja 1970 r., `cardsCount`).
 // Widoki Wszystkie · Z rywalami · Na stadionach.
 //
 // Zasady liczenia:
@@ -22,6 +25,7 @@
 import { compareMatchesChronologically, isMilestoneMatch } from '@/lib/public/milestones/milestones'
 import { goalsOfSide, otherSide, outcomeForSide, type PublicMatch } from '@/lib/public/matches/catalog'
 import type { FlowGoal, MatchFlow } from '@/lib/public/matches/results'
+import { matchCards } from '@/lib/public/matches/cards'
 import { numberInOrder } from '@/lib/public/numbering'
 
 export type ResultKind = 'wins' | 'unbeaten' | 'draws' | 'winless' | 'losses'
@@ -66,8 +70,9 @@ export function resultHit(kind: ResultKind): (match: PublicMatch) => boolean {
   }
 }
 
-// Gole: seria meczów z golem / bez gola / bez straconego / ze straconym (wynik meczu).
-export type GoalStreakKind = 'scored' | 'blank' | 'clean' | 'conceded'
+// Gole: seria meczów z golem / z co najmniej 2 golami (prośba użytkownika 2027-01-01) / bez gola / bez straconego / ze
+// straconym (wynik meczu).
+export type GoalStreakKind = 'scored' | 'twoPlus' | 'blank' | 'clean' | 'conceded'
 
 export function goalHit(kind: GoalStreakKind): (match: PublicMatch) => boolean {
   return (match) => {
@@ -76,12 +81,35 @@ export function goalHit(kind: GoalStreakKind): (match: PublicMatch) => boolean {
     switch (kind) {
       case 'scored':
         return scored > 0
+      case 'twoPlus':
+        return scored >= 2
       case 'blank':
         return scored === 0
       case 'clean':
         return conceded === 0
       case 'conceded':
         return conceded > 0
+    }
+  }
+}
+
+// Kartki: seria meczów z kartką zawodnika Polski / bez kartki / bez czerwonej kartki. Kartka — żółta, druga żółta albo
+// bezpośrednia czerwona; czerwona — druga żółta albo bezpośrednia czerwona (jak karty Trenerzy i Piłkarze). Mecz bez
+// przebiegu nie należy do żadnej serii (przerywa ją). Ciąg zawęża do meczów od 1970 r. wołający (`cardsCount`).
+export type CardStreakKind = 'carded' | 'noCard' | 'noRed'
+
+export function cardHit(kind: CardStreakKind, flows: ReadonlyMap<number, MatchFlow>): (match: PublicMatch) => boolean {
+  return (match) => {
+    const flow = flows.get(match.idx)
+    if (!flow) return false
+    const { poland } = matchCards(flow)
+    switch (kind) {
+      case 'carded':
+        return poland.cards > 0
+      case 'noCard':
+        return poland.cards === 0
+      case 'noRed':
+        return poland.reds === 0
     }
   }
 }
@@ -98,18 +126,27 @@ export type MinuteSpan = {
   goal: FlowGoal | null
 }
 
+// Gole z rzędu: gole serii po kolei (z meczem) i gol drugiej drużyny, który ją przerwał.
+export type GoalRun = {
+  goals: ReadonlyArray<{ goal: FlowGoal; match: PublicMatch }>
+  // Gol, który przerwał serię (jego mecz — `breaker`); null — seria trwa albo przerwał ją mecz bez pewnego przebiegu.
+  breakerGoal: FlowGoal | null
+}
+
 export type Streak = {
-  // Unikalny w ciągu: id pierwszego meczu (seria minut — z minutą początku).
+  // Unikalny w ciągu: id pierwszego meczu (seria minut — z minutą początku, gole z rzędu — z pierwszym golem).
   key: string
   matches: readonly PublicMatch[]
   first: PublicMatch
   last: PublicMatch
   // Liczba meczów serii.
   length: number
-  // Rozmiar serii — od niego miejsca i rekordy: mecze, a w serii minut — minuty.
+  // Rozmiar serii — od niego miejsca i rekordy: mecze, w serii minut — minuty, w golach z rzędu — gole.
   size: number
-  // Seria minut; null — seria meczów.
+  // Seria minut; null — inna seria.
   minutes: MinuteSpan | null
+  // Gole z rzędu; null — inna seria.
+  run: GoalRun | null
   // Następny mecz ciągu — ten, który przerwał serię; null — seria trwa (doszła do ostatniego meczu ciągu). Seria minut:
   // gol jest w `minutes.goal`, tu tylko mecz bez pewnych minut goli, który ją przerwał.
   breaker: PublicMatch | null
@@ -128,7 +165,13 @@ function coachesOf(match: PublicMatch): string[] {
   return (match.polandCoach ?? '').split(',').map((name) => name.trim()).filter(Boolean)
 }
 
-function buildStreak(matches: PublicMatch[], breaker: PublicMatch | null, minutes: MinuteSpan | null = null, live = breaker === null): Streak {
+function buildStreak(
+  matches: PublicMatch[],
+  breaker: PublicMatch | null,
+  minutes: MinuteSpan | null = null,
+  live = breaker === null,
+  run: GoalRun | null = null
+): Streak {
   let wins = 0
   let draws = 0
   let losses = 0
@@ -144,14 +187,16 @@ function buildStreak(matches: PublicMatch[], breaker: PublicMatch | null, minute
     conceded += goalsOfSide(match, otherSide(match.polandSide))
     for (const coach of coachesOf(match)) if (!coaches.includes(coach)) coaches.push(coach)
   }
+  const firstGoal = run?.goals[0]?.goal
   return {
-    key: minutes ? `${matches[0].id}:${minutes.from}` : matches[0].id,
+    key: minutes ? `${matches[0].id}:${minutes.from}` : firstGoal ? `${matches[0].id}:g${firstGoal.minute}.${firstGoal.extra}.${firstGoal.order}` : matches[0].id,
     matches,
     first: matches[0],
     last: matches[matches.length - 1],
     length: matches.length,
-    size: minutes ? minutes.perMatch.reduce((sum, value) => sum + value, 0) : matches.length,
+    size: minutes ? minutes.perMatch.reduce((sum, value) => sum + value, 0) : run ? run.goals.length : matches.length,
     minutes,
+    run,
     breaker,
     live,
     wins,
@@ -233,6 +278,42 @@ export function findMinuteStreaks(
   }
   const lastMatch = sequence[sequence.length - 1]
   if (lastMatch) close(flows.get(lastMatch.idx)?.length ?? 90, null, null, true)
+  return streaks
+}
+
+// Gole z rzędu (`side`: 'scored' — gole Polski, przerywa gol rywala; 'conceded' — gole rywala, przerywa gol Polski):
+// kolejne gole jednej drużyny bez gola drugiej, także przez kolejne mecze ciągu. Gole w meczu po kolei (minuta,
+// doliczona, kolejność zdarzeń); wynik meczu — z dogrywką, samobójczy liczy się drużynie, która zyskała gola, bez serii
+// karnych. Mecze serii — od meczu z pierwszym do meczu z ostatnim golem (także bezbramkowe po drodze). Mecz bez pewnego
+// przebiegu kończy serię (jak w minutach).
+export function findGoalRuns(sequence: readonly PublicMatch[], flows: ReadonlyMap<number, MatchFlow>, side: 'scored' | 'conceded'): Streak[] {
+  const streaks: Streak[] = []
+  let goals: Array<{ goal: FlowGoal; match: PublicMatch }> = []
+  let start = 0
+  let end = 0
+  const close = (breaker: PublicMatch | null, breakerGoal: FlowGoal | null, live: boolean) => {
+    if (goals.length > 0) streaks.push(buildStreak(sequence.slice(start, end + 1), breaker, null, live, { goals, breakerGoal }))
+    goals = []
+  }
+  for (let index = 0; index < sequence.length; index += 1) {
+    const match = sequence[index]
+    const flow = flows.get(match.idx)
+    if (!flow || !flow.complete || flow.goals.some((goal) => goal.minute === null)) {
+      close(match, null, false)
+      continue
+    }
+    const sorted = [...flow.goals].sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0) || a.extra - b.extra || a.order - b.order)
+    for (const goal of sorted) {
+      if (goal.polish === (side === 'scored')) {
+        if (goals.length === 0) start = index
+        goals.push({ goal, match })
+        end = index
+      } else {
+        close(match, goal, false)
+      }
+    }
+  }
+  close(null, null, true)
   return streaks
 }
 
